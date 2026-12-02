@@ -1,0 +1,157 @@
+"""A catalog service with two mutations and a paginated query."""
+enum PageUnit {
+  ROWS
+}
+
+type Item {
+  itemId: ID!
+  name: String!
+  createdAtRevision: ID!
+}
+
+type MutationReceipt {
+  receiptId: ID!
+  revision: ID!
+  contractArtifactId: ID!
+  operationId: String!
+  canonicalVarsDigest: String!
+}
+
+type PageRange {
+  unit: PageUnit!
+  start: Int!
+  length: Int!
+}
+
+type PageInfo {
+  revision: ID!
+  range: PageRange!
+  payloadDigest: String!
+}
+
+type PageBytes {
+  dataBase64: String!
+}
+
+type ItemPageResult {
+  envelope: PageInfo!
+  payload: PageBytes!
+}
+
+input CreateItemInput {
+  name: String!
+}
+
+input RenameItemInput {
+  itemId: ID!
+  revision: ID!
+  name: String!
+}
+
+input ItemPageInput {
+  itemId: ID!
+  revision: ID!
+  unit: PageUnit!
+  start: Int!
+  length: Int!
+}
+
+type Mutation {
+  createItem(input: CreateItemInput!): MutationReceipt!
+    @wes_op(name: "createItem")
+    @wes_artifact(
+      familyId: "example.catalog"
+      schemaId: "example.catalog.v0"
+      artifactId: "fixture-catalog-v0"
+      version: "0"
+    )
+    @wes_fixture_vector(
+      opId: "0x43410001"
+      helperKind: "Mutation"
+      fixtureVarsEncoding: "utf8-semicolon-kv/v0"
+      fixtureVarsBytes: "catalog-service/createItem;name=sample;artifact=fixture-catalog-v0"
+      targetCodec: "wesley-binary/v0"
+      fixtureVector: "catalog-service-vectors.json#createItem"
+    )
+    @wes_footprint(
+      reads: []
+      writes: []
+      creates: ["Item"]
+      slots: []
+      createSlots: [{ slot: "item", kind: "Item" }]
+      updates: []
+      forbids: ["Billing", "Members", "AccessRules", "Preferences"]
+    )
+
+  renameItem(input: RenameItemInput!): MutationReceipt!
+    @wes_op(name: "renameItem")
+    @wes_artifact(
+      familyId: "example.catalog"
+      schemaId: "example.catalog.v0"
+      artifactId: "fixture-catalog-v0"
+      version: "0"
+    )
+    @wes_fixture_vector(
+      opId: "0x43410002"
+      helperKind: "Mutation"
+      fixtureVarsEncoding: "utf8-semicolon-kv/v0"
+      fixtureVarsBytes: "catalog-service/renameItem;itemId=sample;revision=0;name=hello;artifact=fixture-catalog-v0"
+      targetCodec: "wesley-binary/v0"
+      fixtureVector: "catalog-service-vectors.json#renameItem"
+    )
+    @wes_footprint(
+      reads: ["Item"]
+      writes: ["Item"]
+      creates: ["Revision", "Receipt"]
+      slots: [
+        {
+          slot: "item"
+          kind: "Item"
+          bindFromArg: "input.itemId"
+          access: [READ, WRITE]
+        }
+      ]
+      createSlots: [
+        { slot: "revision", kind: "Revision" }
+        { slot: "receipt", kind: "Receipt" }
+      ]
+      updates: [{ slot: "item", fields: ["name"] }]
+      forbids: ["Billing", "Members", "AccessRules", "Preferences"]
+    )
+}
+
+type Query {
+  itemPage(input: ItemPageInput!): ItemPageResult!
+    @wes_op(name: "itemPage")
+    @wes_artifact(
+      familyId: "example.catalog"
+      schemaId: "example.catalog.v0"
+      artifactId: "fixture-catalog-v0"
+      version: "0"
+    )
+    @wes_fixture_vector(
+      opId: "0x43411001"
+      helperKind: "Query"
+      fixtureVarsEncoding: "utf8-semicolon-kv/v0"
+      fixtureVarsBytes: "catalog-service/itemPage;itemId=sample;revision=1;unit=rows;start=0;length=5;artifact=fixture-catalog-v0"
+      targetCodec: "wesley-binary/v0"
+      payloadCodec: "PageBytes"
+      envelope: "PageInfo"
+      fixtureVector: "catalog-service-vectors.json#itemPage"
+    )
+    @wes_footprint(
+      reads: ["Item", "Revision", "Receipt"]
+      writes: []
+      creates: []
+      slots: [
+        {
+          slot: "item"
+          kind: "Item"
+          bindFromArg: "input.itemId"
+          access: [READ]
+        }
+      ]
+      updates: []
+      forbids: ["Billing", "Members", "AccessRules", "Preferences"]
+    )
+}

@@ -25,11 +25,11 @@ input RenameSymbolInput {
 }
 
 type RenameSymbolResult {
-  receipt: RewriteReceipt!
+  receipt: ChangeReceipt!
   changedFiles: [ChangedFile!]!
 }
 
-type RewriteReceipt {
+type ChangeReceipt {
   basisRef: ID!
   resultRef: ID!
   operationId: String!

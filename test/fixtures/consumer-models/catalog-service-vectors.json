@@ -1,0 +1,88 @@
+{
+  "artifact": {
+    "familyId": "example.catalog",
+    "schemaId": "example.catalog.v0",
+    "artifactId": "fixture-catalog-v0",
+    "version": "0"
+  },
+  "fixtureVarsEncoding": "utf8-semicolon-kv/v0",
+  "targetCodec": "wesley-binary/v0",
+  "operations": [
+    {
+      "name": "createItem",
+      "operationType": "MUTATION",
+      "opIdHex": "0x43410001",
+      "opIdDecimal": 1128333313,
+      "helperKind": "Mutation",
+      "fixtureVarsBytes": "catalog-service/createItem;name=sample;artifact=fixture-catalog-v0",
+      "declaredFootprint": {
+        "reads": [],
+        "writes": [],
+        "creates": ["Item"],
+        "forbids": ["Billing", "Members", "AccessRules", "Preferences"]
+      },
+      "helperShape": {
+        "frame": "Mutation",
+        "entrypoint": "apply",
+        "fields": [
+          "contract_artifact_id",
+          "operation_id",
+          "fixture_vars_bytes",
+          "declared_footprint"
+        ]
+      }
+    },
+    {
+      "name": "renameItem",
+      "operationType": "MUTATION",
+      "opIdHex": "0x43410002",
+      "opIdDecimal": 1128333314,
+      "helperKind": "Mutation",
+      "fixtureVarsBytes": "catalog-service/renameItem;itemId=sample;revision=0;name=hello;artifact=fixture-catalog-v0",
+      "declaredFootprint": {
+        "reads": ["Item"],
+        "writes": ["Item"],
+        "creates": ["Revision", "Receipt"],
+        "forbids": ["Billing", "Members", "AccessRules", "Preferences"]
+      },
+      "helperShape": {
+        "frame": "Mutation",
+        "entrypoint": "apply",
+        "fields": [
+          "contract_artifact_id",
+          "operation_id",
+          "fixture_vars_bytes",
+          "declared_footprint"
+        ]
+      }
+    },
+    {
+      "name": "itemPage",
+      "operationType": "QUERY",
+      "opIdHex": "0x43411001",
+      "opIdDecimal": 1128337409,
+      "helperKind": "Query",
+      "fixtureVarsBytes": "catalog-service/itemPage;itemId=sample;revision=1;unit=rows;start=0;length=5;artifact=fixture-catalog-v0",
+      "payloadCodec": "PageBytes",
+      "envelope": "PageInfo",
+      "expectedPageBytesHex": "68656c6c6f",
+      "declaredFootprint": {
+        "reads": ["Item", "Revision", "Receipt"],
+        "writes": [],
+        "creates": [],
+        "forbids": ["Billing", "Members", "AccessRules", "Preferences"]
+      },
+      "helperShape": {
+        "frame": "Query",
+        "entrypoint": "observe",
+        "fields": [
+          "contract_artifact_id",
+          "query_id",
+          "fixture_vars_bytes",
+          "page_info",
+          "page_bytes"
+        ]
+      }
+    }
+  ]
+}

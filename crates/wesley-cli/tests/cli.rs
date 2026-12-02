@@ -756,7 +756,7 @@ fn schema_hash_matches_l1_hash_fixture() {
 fn schema_operations_emit_root_operation_catalog_as_json() {
     let output = wesley()
         .args(["schema", "operations", "--schema"])
-        .arg(fixture("test/fixtures/consumer-models/jedit-rope.graphql"))
+        .arg(fixture("test/fixtures/consumer-models/collections.graphql"))
         .arg("--json")
         .output()
         .expect("wesley should run");
@@ -774,44 +774,41 @@ fn schema_operations_emit_root_operation_catalog_as_json() {
         5
     );
 
-    let create_buffer = operations
+    let create_collection = operations
         .as_array()
         .expect("operations should be array")
         .iter()
         .find(|operation| operation["fieldName"] == "createCollection")
         .expect("createCollection should be present");
-    assert_eq!(create_buffer["operationType"], "MUTATION");
-    assert_eq!(create_buffer["rootTypeName"], "Mutation");
+    assert_eq!(create_collection["operationType"], "MUTATION");
+    assert_eq!(create_collection["rootTypeName"], "Mutation");
     assert_eq!(
-        create_buffer["arguments"][0]["type"]["base"],
+        create_collection["arguments"][0]["type"]["base"],
         "CreateCollectionInput"
     );
     assert_eq!(
-        create_buffer["resultType"]["base"],
+        create_collection["resultType"]["base"],
         "CreateCollectionResult"
     );
     assert_eq!(
-        create_buffer["directives"]["wes_op"]["name"],
+        create_collection["directives"]["wes_op"]["name"],
         "createCollection"
     );
     assert_eq!(
-        create_buffer["directives"]["wes_footprint"]["creates"][0],
+        create_collection["directives"]["wes_footprint"]["creates"][0],
         "Collection"
     );
 
-    let text_window = operations
+    let item_page = operations
         .as_array()
         .expect("operations should be array")
         .iter()
-        .find(|operation| operation["fieldName"] == "textWindow")
-        .expect("textWindow should be present");
-    assert_eq!(text_window["operationType"], "QUERY");
-    assert_eq!(text_window["rootTypeName"], "Query");
-    assert_eq!(
-        text_window["arguments"][0]["type"]["base"],
-        "TextWindowInput"
-    );
-    assert_eq!(text_window["resultType"]["base"], "TextWindowReading");
+        .find(|operation| operation["fieldName"] == "itemPage")
+        .expect("itemPage should be present");
+    assert_eq!(item_page["operationType"], "QUERY");
+    assert_eq!(item_page["rootTypeName"], "Query");
+    assert_eq!(item_page["arguments"][0]["type"]["base"], "ItemPageInput");
+    assert_eq!(item_page["resultType"]["base"], "ItemPageResult");
 }
 
 #[test]
@@ -1236,11 +1233,11 @@ fn emit_commands_write_deterministic_metadata_sidecars() {
 }
 
 #[test]
-fn emit_commands_include_jedit_operation_bindings() {
-    let dir = temp_dir("emit-jedit-operation-bindings");
+fn emit_commands_include_collection_operation_bindings() {
+    let dir = temp_dir("emit-collection-operation-bindings");
     let rust_out = dir.join("generated").join("model.rs");
     let typescript_out = dir.join("generated").join("types.ts");
-    let schema = fixture("test/fixtures/consumer-models/jedit-rope.graphql");
+    let schema = fixture("test/fixtures/consumer-models/collections.graphql");
 
     let rust_output = wesley()
         .args(["emit", "rust", "--schema"])
@@ -1264,28 +1261,21 @@ fn emit_commands_include_jedit_operation_bindings() {
     let generated_typescript =
         std::fs::read_to_string(&typescript_out).expect("TypeScript output should read");
 
-    assert!(generated_rust.contains("pub struct MutationCreateBufferWorldlineRequest {"));
-    assert!(generated_rust.contains("pub input: CreateBufferWorldlineInput,"));
+    assert!(generated_rust.contains("pub struct MutationCreateCollectionRequest {"));
+    assert!(generated_rust.contains("pub input: CreateCollectionInput,"));
     assert!(generated_rust
-        .contains("pub type MutationCreateBufferWorldlineResponse = CreateBufferWorldlineResult;"));
+        .contains("pub type MutationCreateCollectionResponse = CreateCollectionResult;"));
     assert!(generated_rust.contains("pub const OPERATION_TYPE: &'static str = \"MUTATION\";"));
-    assert!(
-        generated_rust.contains("pub const FIELD_NAME: &'static str = \"createBufferWorldline\";")
-    );
+    assert!(generated_rust.contains("pub const FIELD_NAME: &'static str = \"createCollection\";"));
     assert!(!generated_rust.contains("pub struct Mutation {"));
 
-    assert!(
-        generated_typescript.contains("export interface MutationCreateBufferWorldlineRequest {")
-    );
-    assert!(generated_typescript.contains("  input: CreateBufferWorldlineInput;"));
-    assert!(generated_typescript.contains(
-        "export type MutationCreateBufferWorldlineResponse = CreateBufferWorldlineResult;"
-    ));
-    assert!(
-        generated_typescript.contains("export const mutationCreateBufferWorldlineOperation = {")
-    );
+    assert!(generated_typescript.contains("export interface MutationCreateCollectionRequest {"));
+    assert!(generated_typescript.contains("  input: CreateCollectionInput;"));
+    assert!(generated_typescript
+        .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;"));
+    assert!(generated_typescript.contains("export const mutationCreateCollectionOperation = {"));
     assert!(generated_typescript.contains("  operationType: \"MUTATION\","));
-    assert!(generated_typescript.contains("  fieldName: \"createBufferWorldline\","));
+    assert!(generated_typescript.contains("  fieldName: \"createCollection\","));
     assert!(!generated_typescript.contains("export interface Mutation {"));
 
     let _ = std::fs::remove_dir_all(dir);
