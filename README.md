@@ -5,4 +5,4 @@ branch shares no history with the default branch and is never merged. Written by
 
 | Round | Reports |
 | --- | --- |
-| 1 | [case](round-1/case.md) |
+| 1 | [case](round-1/case.md), [report](round-1/report.md) |
