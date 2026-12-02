@@ -20,6 +20,19 @@ wesley emit typescript --schema shop.graphql --out shop.ts
 them, and the [CLI reference](https://github.com/flyingrobots/wesley/blob/main/docs/cli.md) is the help output in
 full.
 
+## Reading a diagnostic
+
+A located parse error such as `probe.graphql:7:5: expected a type` is text on
+stderr, including when successful output was requested as JSON. For a schema
+read from Git, the prefix is the revision and the repository-relative path.
+For example, `git show HEAD:schemas/shop.graphql` opens the blob identified by
+`HEAD:schemas/shop.graphql:7:5:`, even from a nested working directory.
+
+With `operation selections`, an undefined declared root or nested field return
+type names the schema file. An unknown selected field, fragment or malformed
+operation names the operation file. The separate `operation directive-args`
+command can report coordinates without adding a filename.
+
 The crate is called `wesley-cli` because `wesley` was already taken on
 crates.io. The binary it installs is `wesley`.
 

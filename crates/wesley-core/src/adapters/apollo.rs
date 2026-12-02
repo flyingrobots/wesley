@@ -24,6 +24,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 mod directive_definitions;
 mod directive_literal;
 mod directive_usage;
+mod selection_coordinates;
+
+pub use selection_coordinates::{
+    resolve_operation_selections_with_schema, resolve_operation_selections_with_schema_input,
+    SelectionInput, SelectionResolutionError,
+};
 
 use directive_definitions::directive_definitions_from_document;
 use directive_usage::check_directive_usages;
@@ -1154,86 +1160,6 @@ pub fn resolve_operation_selections(operation_sdl: &str) -> Result<Vec<String>, 
     Ok(selections)
 }
 
-/// Resolves schema-coordinate field selections from a single GraphQL operation.
-pub fn resolve_operation_selections_with_schema(
-    schema_sdl: &str,
-    operation_sdl: &str,
-) -> Result<Vec<String>, WesleyError> {
-    resolve_operation_selections_with_schema_input(schema_sdl, operation_sdl)
-        .map_err(|failure| failure.error)
-}
-
-/// The input of [`resolve_operation_selections_with_schema_input`] that caused a failure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SelectionInput {
-    /// The schema SDL.
-    Schema,
-    /// The operation document.
-    Operation,
-}
-
-/// A selection-resolution failure, with the input that caused it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SelectionResolutionError {
-    /// Which input caused the failure.
-    pub input: SelectionInput,
-    /// The underlying error.
-    pub error: WesleyError,
-}
-
-/// Like [`resolve_operation_selections_with_schema`], but also reports whether a
-/// failure comes from the schema or from the operation document.
-///
-/// Schema failures are parse and lowering errors in the schema, and an explicit
-/// `schema { ... }` root operation type that the schema does not define.
-pub fn resolve_operation_selections_with_schema_input(
-    schema_sdl: &str,
-    operation_sdl: &str,
-) -> Result<Vec<String>, SelectionResolutionError> {
-    let schema_failure = |error| SelectionResolutionError {
-        input: SelectionInput::Schema,
-        error,
-    };
-    let operation_failure = |error| SelectionResolutionError {
-        input: SelectionInput::Operation,
-        error,
-    };
-
-    let adapter = ApolloLoweringAdapter::new(0);
-    let ir = adapter
-        .parse_and_lower(schema_sdl)
-        .map_err(schema_failure)?;
-    let root_types = extract_root_types(schema_sdl).map_err(schema_failure)?;
-
-    let parsed = parse_operation_document(operation_sdl).map_err(operation_failure)?;
-    let op = parsed.only_operation().map_err(operation_failure)?;
-    let mut selections = Vec::new();
-
-    if let Some(selection_set) = op.selection_set() {
-        let root_type = root_types
-            .root_for_operation(op)
-            .map_err(operation_failure)?;
-        let schema = SchemaIndex::new(&ir);
-        if schema.type_kind(root_type).is_none() && root_types.is_declared(root_type) {
-            return Err(schema_failure(lowering_error_value(
-                "schema",
-                format!("Schema root operation type '{root_type}' is not defined"),
-            )));
-        }
-        collect_schema_coordinates(
-            &selection_set,
-            root_type,
-            &schema,
-            &parsed.fragments,
-            &mut Vec::new(),
-            &mut selections,
-        )
-        .map_err(operation_failure)?;
-    }
-
-    Ok(selections)
-}
-
 /// Compiles runtime-provided SDL plus one GraphQL operation into an operation artifact.
 ///
 /// This is a compiler-only entry point. It validates and inspects the declared
@@ -1555,94 +1481,6 @@ fn collect_selection_paths(
                     collect_selection_paths(
                         &inline_selection_set,
                         prefix,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
-
-fn collect_schema_coordinates(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    schema: &SchemaIndex<'_>,
-    fragments: &BTreeMap<String, cst::FragmentDefinition>,
-    active_fragments: &mut Vec<String>,
-    actual_selections: &mut Vec<String>,
-) -> Result<(), WesleyError> {
-    for selection in selection_set.selections() {
-        match selection {
-            cst::Selection::Field(field) => {
-                let field_name = required_name(field.name(), "Field selection missing name")?;
-                let schema_field = schema.field(parent_type, &field_name)?;
-                let coordinate = format!("{parent_type}.{field_name}");
-                push_unique(actual_selections, coordinate);
-
-                if let Some(nested_selection_set) = field.selection_set() {
-                    let nested_parent = schema_field.r#type.base.as_str();
-                    schema.require_type(nested_parent)?;
-                    collect_schema_coordinates(
-                        &nested_selection_set,
-                        nested_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-            }
-            cst::Selection::FragmentSpread(spread) => {
-                let name = spread
-                    .fragment_name()
-                    .and_then(|fragment_name| fragment_name.name())
-                    .map(|name| name.text().to_string())
-                    .ok_or_else(|| {
-                        operation_error_value("Fragment spread missing name".to_string())
-                    })?;
-
-                if active_fragments.contains(&name) {
-                    return operation_error(format!(
-                        "Cyclic fragment spread detected for fragment '{name}'"
-                    ));
-                }
-
-                let fragment = fragments.get(&name).ok_or_else(|| {
-                    operation_error_value(format!("Unknown fragment spread '{name}'"))
-                })?;
-                let fragment_parent = fragment_type_condition(fragment)?;
-                validate_fragment_type_condition(parent_type, &fragment_parent, schema, &name)?;
-
-                active_fragments.push(name);
-                if let Some(fragment_selection_set) = fragment.selection_set() {
-                    collect_schema_coordinates(
-                        &fragment_selection_set,
-                        &fragment_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-                active_fragments.pop();
-            }
-            cst::Selection::InlineFragment(fragment) => {
-                let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                    named_type_name(type_condition.named_type(), "Inline fragment missing type")?
-                } else {
-                    parent_type.to_string()
-                };
-                validate_fragment_type_condition(parent_type, &inline_parent, schema, "inline")?;
-
-                if let Some(inline_selection_set) = fragment.selection_set() {
-                    collect_schema_coordinates(
-                        &inline_selection_set,
-                        &inline_parent,
-                        schema,
                         fragments,
                         active_fragments,
                         actual_selections,
