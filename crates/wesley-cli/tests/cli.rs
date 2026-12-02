@@ -1476,6 +1476,22 @@ fn fixture(relative: impl AsRef<std::path::Path>) -> std::path::PathBuf {
         .join(relative)
 }
 
+#[test]
+fn scratch_files_and_directories_are_removed_when_their_owner_leaves_scope() {
+    let directory_path;
+    let file_path;
+    {
+        let directory = temp_dir("cleanup");
+        let file = temp_file("cleanup.graphql", "type Query { ok: Boolean }");
+        directory_path = directory.to_path_buf();
+        file_path = file.to_path_buf();
+        assert!(directory_path.is_dir());
+        assert!(file_path.is_file());
+    }
+    assert!(!directory_path.exists(), "scratch directory survived its owner: {directory_path:?}");
+    assert!(!file_path.exists(), "scratch file survived its owner: {file_path:?}");
+}
+
 fn temp_file(name: &str, content: &str) -> std::path::PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
