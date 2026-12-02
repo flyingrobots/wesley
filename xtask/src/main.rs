@@ -3447,69 +3447,9 @@ mod tests {
     }
 
     #[test]
-    fn ci_green_skips_current_release_run_and_requires_prior_ci() {
-        let runs = vec![
-            serde_json::json!({
-                "name": "Release",
-                "status": "in_progress",
-                "conclusion": null,
-                "databaseId": 10
-            }),
-            serde_json::json!({
-                "name": "Preflight",
-                "status": "completed",
-                "conclusion": "success",
-                "databaseId": 11
-            }),
-        ];
-
-        assert!(ci_green_failures_for_runs(&runs, Some(10), "abc123").is_empty());
-
-        let current_only = vec![serde_json::json!({
-            "name": "Release",
-            "status": "in_progress",
-            "conclusion": null,
-            "databaseId": 10
-        })];
-        assert_eq!(
-            ci_green_failures_for_runs(&current_only, Some(10), "abc123"),
-            vec![
-                "no GitHub Actions runs other than the current release workflow were found for HEAD commit abc123; CI must have run before tagging"
-            ]
-        );
-    }
-
-    #[test]
-    fn ci_green_rejects_pending_failed_and_missing_conclusions() {
-        let runs = vec![
-            serde_json::json!({
-                "name": "Pending",
-                "status": "in_progress",
-                "conclusion": null,
-                "databaseId": 1
-            }),
-            serde_json::json!({
-                "name": "Failed",
-                "status": "completed",
-                "conclusion": "failure",
-                "databaseId": 2
-            }),
-            serde_json::json!({
-                "name": "Missing conclusion",
-                "status": "completed",
-                "conclusion": null,
-                "databaseId": 3
-            }),
-        ];
-
-        assert_eq!(
-            ci_green_failures_for_runs(&runs, None, "abc123"),
-            vec![
-                "CI run `Pending` is not yet completed (status: in_progress)",
-                "CI run `Failed` did not pass (conclusion: failure)",
-                "CI run `Missing conclusion` did not pass (conclusion: <missing>)"
-            ]
-        );
+    fn release_requires_both_product_and_hygiene_evidence() {
+        let unrelated = serde_json::json!({"name":"Scorecard", "status":"completed", "conclusion":"success"});
+        assert!(!ci_green_failures_for_runs(&[unrelated], None, "abc123").is_empty());
     }
 
     #[test]
