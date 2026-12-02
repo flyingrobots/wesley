@@ -1,22 +1,26 @@
 //! Native Wesley CLI entry point.
 
+mod error;
 mod help;
+mod schema_sdl_input;
 
+use error::{at_input_path, CliError};
 use help::{
     print_config_help, print_doctor_help, print_emit_help, print_help, print_normalize_sdl_help,
     print_operation_help, print_schema_help, print_target_help,
 };
+use schema_sdl_input::SchemaSdlInput;
 
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use wesley_core::{
-    compute_content_hash, compute_registry_hash, diff_schema_sdl, extract_operation_directive_args,
+    compute_content_hash, compute_registry_hash, diff_schema_ir, extract_operation_directive_args,
     list_schema_operations_sdl, load_project_manifest, lower_schema_sdl, normalize_schema_sdl,
-    resolve_operation_selections, resolve_operation_selections_with_schema,
-    select_changed_schema_paths, DetailedSchemaPathConfig, ProjectManifest, ProjectManifestError,
-    ResolvedSchemaPath, SchemaDelta, SchemaPathConfig, SelectedSchemaPath, WesleyError, WesleyIR,
+    resolve_operation_selections, resolve_operation_selections_with_schema_input,
+    select_changed_schema_paths, DetailedSchemaPathConfig, ProjectManifest, ResolvedSchemaPath,
+    SchemaDelta, SchemaPathConfig, SelectedSchemaPath, SelectionInput, WesleyError, WesleyIR,
 };
 use wesley_emit_rust::{
     emit_le_binary_rust, emit_rust_with_operations, GENERATOR_NAME as RUST_GENERATOR_NAME,
@@ -31,7 +35,6 @@ use wesley_emit_typescript::{
 
 const EXIT_OK: u8 = 0;
 const EXIT_FAILURE: u8 = 1;
-const EXIT_USAGE: u8 = 2;
 const RUST_NATIVE_EXECUTION_MODE: &str = "rust-native";
 const TARGET_DESCRIPTOR_API_VERSION: &str = "wesley.target-descriptor/v1";
 const TARGET_PROCESS_PROTOCOL_VERSION: &str = "wesley.target-process/v1";
@@ -84,7 +87,8 @@ fn run_normalize_sdl_command(args: &[String]) -> Result<u8, CliError> {
     let options = parse_options(args, "normalize-sdl")?;
     let schema_path = options.required_schema("normalize-sdl")?;
     let sdl = read_file(&schema_path, "schema")?;
-    let normalized = normalize_schema_sdl(&sdl)?;
+    let normalized =
+        normalize_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
 
     if options.hash {
         println!("{}", compute_content_hash(&normalized));
@@ -276,7 +280,7 @@ fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
             let options = parse_options(&args[1..], "schema lower")?;
             let schema_path = schema_path_or_manifest_default(&options, "schema lower")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl)?;
+            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
             print_json(&ir)?;
             Ok(EXIT_OK)
         }
@@ -288,7 +292,7 @@ fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
             let options = parse_options(&args[1..], "schema hash")?;
             let schema_path = schema_path_or_manifest_default(&options, "schema hash")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl)?;
+            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
             let schema_hash = compute_registry_hash(&ir)?;
 
             if options.json {
@@ -307,7 +311,8 @@ fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
             let options = parse_options(&args[1..], "schema operations")?;
             let schema_path = schema_path_or_manifest_default(&options, "schema operations")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let operations = list_schema_operations_sdl(&sdl)?;
+            let operations = list_schema_operations_sdl(&sdl)
+                .map_err(|error| at_input_path(&schema_path, error))?;
 
             print_json(&operations)?;
             Ok(EXIT_OK)
@@ -318,8 +323,12 @@ fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
         }
         Some("diff") => {
             let options = parse_options(&args[1..], "schema diff")?;
-            let (old_sdl, new_sdl) = read_schema_diff_inputs(&options)?;
-            let delta = diff_schema_sdl(&old_sdl, &new_sdl)?;
+            let (old_input, new_input) = read_schema_diff_inputs(&options)?;
+            let old_ir = lower_schema_sdl(&old_input.sdl)
+                .map_err(|error| at_input_path(&old_input.path, error))?;
+            let new_ir = lower_schema_sdl(&new_input.sdl)
+                .map_err(|error| at_input_path(&new_input.path, error))?;
+            let delta = diff_schema_ir(&old_ir, &new_ir);
             let output_format = options.output_format()?;
 
             print_schema_delta(&delta, output_format, options.breaking_only)?;
@@ -351,8 +360,9 @@ fn run_emit_command(args: &[String]) -> Result<u8, CliError> {
             let schema_path = options.required_schema("emit rust")?;
             let out_path = options.required_out("emit rust")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl)?;
-            let operations = list_schema_operations_sdl(&sdl)?;
+            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+            let operations = list_schema_operations_sdl(&sdl)
+                .map_err(|error| at_input_path(&schema_path, error))?;
             let rust = emit_rust_with_operations(&ir, &operations);
 
             write_file(&out_path, &rust, "Rust output")?;
@@ -373,8 +383,9 @@ fn run_emit_command(args: &[String]) -> Result<u8, CliError> {
             let schema_path = options.required_schema("emit typescript")?;
             let out_path = options.required_out("emit typescript")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl)?;
-            let operations = list_schema_operations_sdl(&sdl)?;
+            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+            let operations = list_schema_operations_sdl(&sdl)
+                .map_err(|error| at_input_path(&schema_path, error))?;
             let typescript = emit_typescript_with_operations(&ir, &operations);
 
             write_file(&out_path, &typescript, "TypeScript output")?;
@@ -395,8 +406,9 @@ fn run_emit_command(args: &[String]) -> Result<u8, CliError> {
             let schema_path = options.required_schema("emit le-binary-typescript")?;
             let out_path = options.required_out("emit le-binary-typescript")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl)?;
-            let operations = list_schema_operations_sdl(&sdl)?;
+            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+            let operations = list_schema_operations_sdl(&sdl)
+                .map_err(|error| at_input_path(&schema_path, error))?;
             let codec_import = options
                 .codec_import
                 .as_deref()
@@ -421,8 +433,9 @@ fn run_emit_command(args: &[String]) -> Result<u8, CliError> {
             let schema_path = options.required_schema("emit le-binary-rust")?;
             let out_path = options.required_out("emit le-binary-rust")?;
             let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl)?;
-            let operations = list_schema_operations_sdl(&sdl)?;
+            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+            let operations = list_schema_operations_sdl(&sdl)
+                .map_err(|error| at_input_path(&schema_path, error))?;
             let codec_import = options
                 .codec_import
                 .as_deref()
@@ -456,11 +469,19 @@ fn run_operation_command(args: &[String]) -> Result<u8, CliError> {
             let options = parse_options(&args[1..], "operation selections")?;
             let operation_path = options.required_operation("operation selections")?;
             let operation_sdl = read_file(&operation_path, "operation")?;
-            let selections = if let Some(schema_path) = options.schema {
-                let schema_sdl = read_file(&schema_path, "schema")?;
-                resolve_operation_selections_with_schema(&schema_sdl, &operation_sdl)?
+            let selections = if let Some(schema_path) = options.schema.as_ref() {
+                let schema_sdl = read_file(schema_path, "schema")?;
+                resolve_operation_selections_with_schema_input(&schema_sdl, &operation_sdl)
+                    .map_err(|failure| {
+                        let path = match failure.input {
+                            SelectionInput::Schema => schema_path,
+                            SelectionInput::Operation => &operation_path,
+                        };
+                        at_input_path(path, failure.error)
+                    })?
             } else {
-                resolve_operation_selections(&operation_sdl)?
+                resolve_operation_selections(&operation_sdl)
+                    .map_err(|error| at_input_path(&operation_path, error))?
             };
 
             if options.json {
@@ -1317,7 +1338,9 @@ fn write_emit_metadata_if_requested(
     write_file(path, &json, "emit metadata")
 }
 
-fn read_schema_diff_inputs(options: &ParsedOptions) -> Result<(String, String), CliError> {
+fn read_schema_diff_inputs(
+    options: &ParsedOptions,
+) -> Result<(SchemaSdlInput, SchemaSdlInput), CliError> {
     let explicit_mode = options.old_schema.is_some() || options.new_schema.is_some();
     let git_mode = options.schema.is_some() || options.revision.is_some();
 
@@ -1336,8 +1359,14 @@ fn read_schema_diff_inputs(options: &ParsedOptions) -> Result<(String, String), 
                 .ok_or_else(|| CliError::usage("missing --new for `schema diff`"))?;
 
             Ok((
-                read_file(&old_schema_path, "old schema")?,
-                read_file(&new_schema_path, "new schema")?,
+                SchemaSdlInput {
+                    path: old_schema_path.clone(),
+                    sdl: read_file(&old_schema_path, "old schema")?,
+                },
+                SchemaSdlInput {
+                    path: new_schema_path.clone(),
+                    sdl: read_file(&new_schema_path, "new schema")?,
+                },
             ))
         }
         (false, true) => {
@@ -1350,9 +1379,18 @@ fn read_schema_diff_inputs(options: &ParsedOptions) -> Result<(String, String), 
                 .as_deref()
                 .ok_or_else(|| CliError::usage("missing --against or --base for `schema diff`"))?;
 
+            let (revision_spec, old_sdl) = read_git_file(revision, &schema_path)?;
             Ok((
-                read_git_file(revision, &schema_path)?,
-                read_file(&schema_path, "schema")?,
+                SchemaSdlInput {
+                    // The Git object expression that was read, so the label in a
+                    // diagnostic can be passed to `git show` as is.
+                    path: PathBuf::from(revision_spec),
+                    sdl: old_sdl,
+                },
+                SchemaSdlInput {
+                    path: schema_path.clone(),
+                    sdl: read_file(&schema_path, "schema")?,
+                },
             ))
         }
         (false, false) => Err(CliError::usage(
@@ -1361,7 +1399,9 @@ fn read_schema_diff_inputs(options: &ParsedOptions) -> Result<(String, String), 
     }
 }
 
-fn read_git_file(revision: &str, schema_path: &Path) -> Result<String, CliError> {
+/// Reads `schema_path` at `revision`. Returns the Git object expression that was
+/// read (`<revision>:<repository-relative path>`) and the file contents.
+fn read_git_file(revision: &str, schema_path: &Path) -> Result<(String, String), CliError> {
     let absolute_schema_path = absolute_path(schema_path)?;
     let search_dir = absolute_schema_path
         .parent()
@@ -1383,7 +1423,8 @@ fn read_git_file(revision: &str, schema_path: &Path) -> Result<String, CliError>
     let git_path = relative_path.to_string_lossy().replace('\\', "/");
     let revision_spec = format!("{revision}:{git_path}");
 
-    git_stdout(&repo_root, ["show", revision_spec.as_str()])
+    let contents = git_stdout(&repo_root, ["show", revision_spec.as_str()])?;
+    Ok((revision_spec, contents))
 }
 
 fn absolute_path(path: &Path) -> Result<PathBuf, CliError> {
@@ -1704,92 +1745,4 @@ fn format_delta_summary(changes: &[FlatChange]) -> String {
     }
 
     parts.join(", ")
-}
-
-#[derive(Debug)]
-enum CliError {
-    Usage(String),
-    Io {
-        label: String,
-        path: PathBuf,
-        source: String,
-    },
-    Core(WesleyError),
-    Config(ProjectManifestError),
-    Git(String),
-    Json(String),
-    JsonInput {
-        label: String,
-        path: PathBuf,
-        source: String,
-    },
-}
-
-impl CliError {
-    fn usage(message: impl Into<String>) -> Self {
-        Self::Usage(message.into())
-    }
-
-    fn exit_code(&self) -> u8 {
-        match self {
-            Self::Usage(_) => EXIT_USAGE,
-            Self::Io { .. }
-            | Self::Core(_)
-            | Self::Config(_)
-            | Self::Git(_)
-            | Self::Json(_)
-            | Self::JsonInput { .. } => EXIT_FAILURE,
-        }
-    }
-}
-
-impl std::fmt::Display for CliError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Usage(message) => {
-                writeln!(formatter, "{message}")?;
-                write!(formatter, "Run `wesley --help` for usage.")
-            }
-            Self::Io {
-                label,
-                path,
-                source,
-            } => write!(
-                formatter,
-                "failed to access {label} `{}`: {source}",
-                path.display()
-            ),
-            Self::Core(error) => write!(formatter, "{error}"),
-            Self::Config(error) => write!(formatter, "{error}"),
-            Self::Git(error) => write!(formatter, "git error: {error}"),
-            Self::Json(error) => write!(formatter, "failed to serialize JSON output: {error}"),
-            Self::JsonInput {
-                label,
-                path,
-                source,
-            } => write!(
-                formatter,
-                "failed to parse {label} `{}`: {source}",
-                path.display()
-            ),
-        }
-    }
-}
-
-impl From<WesleyError> for CliError {
-    fn from(error: WesleyError) -> Self {
-        Self::Core(error)
-    }
-}
-
-impl From<ProjectManifestError> for CliError {
-    fn from(error: ProjectManifestError) -> Self {
-        Self::Config(error)
-    }
-}
-
-impl From<serde_json::Error> for CliError {
-    fn from(error: serde_json::Error) -> Self {
-        Self::Json(error.to_string())
-    }
 }

@@ -5,49 +5,12 @@ permissions:
 
 on:
   pull_request:
-    paths:
-      - '.cargo/**'
-      - '.github/workflows/rust-native.yml'
-      - 'Cargo.lock'
-      - 'Cargo.toml'
-      - 'crates/**'
-      - 'docs/**'
-      - 'package.json'
-      - 'packages/**/package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'README.md'
-      - 'schemas/**'
-      - 'scripts/generate-cli-reference.mjs'
-      - 'scripts/json-duplicate-key.mjs'
-      - 'scripts/run-doc-examples.mjs'
-      - 'scripts/wesley-help.mjs'
-      - 'test/fixtures/extension-generation/**'
-      - 'test/fixtures/ir-parity/**'
-      - 'xtask/**'
   push:
-    branches:
-      - main
-    paths:
-      - '.cargo/**'
-      - '.github/workflows/rust-native.yml'
-      - 'Cargo.lock'
-      - 'Cargo.toml'
-      - 'crates/**'
-      - 'docs/**'
-      - 'package.json'
-      - 'packages/**/package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'README.md'
-      - 'schemas/**'
-      - 'scripts/generate-cli-reference.mjs'
-      - 'scripts/json-duplicate-key.mjs'
-      - 'scripts/run-doc-examples.mjs'
-      - 'scripts/wesley-help.mjs'
-      - 'test/fixtures/extension-generation/**'
-      - 'test/fixtures/ir-parity/**'
-      - 'xtask/**'
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   rust-product-preflight:
@@ -59,6 +22,8 @@ jobs:
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
       - name: Verify Rust toolchain
         run: |
           rustc --version
@@ -78,3 +43,25 @@ jobs:
         run: git diff --exit-code -- pnpm-lock.yaml
       - name: Run Rust-native preflight
         run: cargo xtask preflight
+      - name: Install Bats
+        uses: ./.github/actions/install-bats
+      - name: Repo Bats tests (every suite)
+        env:
+          BATS_LIB_PATH: test/vendor
+          TERM: xterm
+          BATS_NO_COLOR: '1'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ran=0
+          for f in test/*.bats; do
+            echo "Running Bats: $f"
+            timeout 3m bats -t "$f"
+            ran=$((ran + 1))
+          done
+          # A glob that matches nothing must not pass as success.
+          if [ "$ran" -eq 0 ]; then
+            echo "No Bats suites ran."
+            exit 1
+          fi
+          echo "Ran $ran Bats suites."

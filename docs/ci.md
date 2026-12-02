@@ -14,19 +14,15 @@ It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets 
 
 ## On a pull request
 
-| Workflow                      | What it runs                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------ |
-| `rust-native.yml`             | `cargo xtask preflight`                                                        |
-| `ci.yml`                      | `pnpm -w test`, a CLI smoke run, and every bats suite under `test/*.bats`      |
-| `preflight.yml`               | `pnpm run legacy-preflight`: the repository hygiene checks listed below        |
-| `architecture-boundaries.yml` | Import boundaries of the Node package, and that retired packages stay retired  |
-| `docs-link-check.yml`         | Relative links in Markdown resolve                                             |
-| `pkg-holmes.yml`              | `pnpm --filter @wesley/holmes test`                                            |
-| `wesley-holmes.yml`           | The Holmes assurance run over the schema sets a change touches                 |
-| `dependency-review.yml`       | Fails on a new dependency with a known vulnerability of high severity or worse |
-| `codeql.yml`                  | CodeQL static analysis                                                         |
+| Workflow                | What it runs                                                           |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `rust-native.yml`       | Native preflight and every Bats suite                                  |
+| `preflight.yml`         | Repository hygiene, retired import protection and Node workspace tests |
+| `dependency-review.yml` | Review of new dependencies                                             |
+| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                                |
 
-`ci.yml` discovers bats suites by glob, so a new `test/<name>.bats` runs without
+Both required validation workflows run for every PR and every push to main.
+The product job discovers Bats suites by glob, so a new suite runs without
 editing the workflow. A glob that matches nothing fails the step.
 
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
@@ -45,11 +41,9 @@ editing the workflow. A glob that matches nothing fails the step.
 
 ## On `main` only
 
-| Workflow              | What it does                                                                                               |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `cert-shipme.yml`     | Produces a SHIPME certificate, only for a push that touches `packages/`, `.github/`, or the fixture script |
-| `release-autotag.yml` | Tags the commit if it is the merge of a `release/vX.Y.Z` pull request                                      |
-| `scorecards.yml`      | OpenSSF Scorecard, also on a schedule                                                                      |
+The autotag workflow tags a merged release PR. Scorecard runs weekly or on
+manual dispatch. The release guard requires successful product and hygiene
+workflow runs from a push to main at the exact release commit.
 
 `release-crates.yml` runs from a release tag. [RELEASE.md](../RELEASE.md)
 describes it and the autotag workflow.

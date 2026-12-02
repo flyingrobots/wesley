@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/wesley-ir",
     "crates/wesley-core",
     "crates/wesley-emit-codec",
     "crates/wesley-emit-typescript",

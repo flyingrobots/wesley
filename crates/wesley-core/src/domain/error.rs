@@ -7,7 +7,12 @@ use thiserror::Error;
 #[derive(Error, Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub enum WesleyError {
     /// Error during parsing of GraphQL SDL.
-    #[error("Parse error: {message}")]
+    ///
+    /// When line and column are known, [`Display`](std::fmt::Display) is
+    /// `{line}:{column}: {message}` so a caller can prefix a path and get a
+    /// `path:line:column: message` diagnostic. Without a location it stays
+    /// `Parse error: {message}`.
+    #[error("{}", format_parse_error(.message, .line, .column))]
     ParseError {
         /// Human-readable error message.
         message: String,
@@ -27,6 +32,13 @@ pub enum WesleyError {
     /// Error from a resilience policy (e.g. timeout, max retries).
     #[error("Resilience error: {0}")]
     ResilienceError(String),
+}
+
+fn format_parse_error(message: &str, line: &Option<u32>, column: &Option<u32>) -> String {
+    match (line, column) {
+        (Some(line), Some(column)) => format!("{line}:{column}: {message}"),
+        _ => format!("Parse error: {message}"),
+    }
 }
 
 impl WesleyError {
@@ -75,4 +87,31 @@ pub struct WesleyDiagnostic {
     pub line: Option<u32>,
     /// Column number (if available).
     pub column: Option<u32>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WesleyError;
+
+    #[test]
+    fn parse_error_display_includes_line_and_column() {
+        let error = WesleyError::ParseError {
+            message: "expected a type".to_string(),
+            line: Some(7),
+            column: Some(5),
+        };
+
+        assert_eq!(error.to_string(), "7:5: expected a type");
+    }
+
+    #[test]
+    fn parse_error_display_without_location_keeps_prefix() {
+        let error = WesleyError::ParseError {
+            message: "expected a type".to_string(),
+            line: None,
+            column: None,
+        };
+
+        assert_eq!(error.to_string(), "Parse error: expected a type");
+    }
 }

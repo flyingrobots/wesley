@@ -24,6 +24,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 mod directive_definitions;
 mod directive_literal;
 mod directive_usage;
+mod selection_coordinates;
+
+pub use selection_coordinates::{
+    resolve_operation_selections_with_schema, resolve_operation_selections_with_schema_input,
+    SelectionInput, SelectionResolutionError,
+};
 
 use directive_definitions::directive_definitions_from_document;
 use directive_usage::check_directive_usages;
@@ -300,7 +306,7 @@ impl ApolloLoweringAdapter {
         check_directive_usages(&doc, &directive_definitions, &types)?;
 
         Ok(WesleyIR {
-            version: "1.0.0".to_string(),
+            version: IR_SCHEMA_VERSION.to_owned(),
             metadata: None,
             types,
             directive_definitions: directive_definitions.into_values().collect(),
@@ -1154,35 +1160,6 @@ pub fn resolve_operation_selections(operation_sdl: &str) -> Result<Vec<String>, 
     Ok(selections)
 }
 
-/// Resolves schema-coordinate field selections from a single GraphQL operation.
-pub fn resolve_operation_selections_with_schema(
-    schema_sdl: &str,
-    operation_sdl: &str,
-) -> Result<Vec<String>, WesleyError> {
-    let adapter = ApolloLoweringAdapter::new(0);
-    let ir = adapter.parse_and_lower(schema_sdl)?;
-    let root_types = extract_root_types(schema_sdl)?;
-
-    let parsed = parse_operation_document(operation_sdl)?;
-    let op = parsed.only_operation()?;
-    let mut selections = Vec::new();
-
-    if let Some(selection_set) = op.selection_set() {
-        let root_type = root_types.root_for_operation(op)?;
-        let schema = SchemaIndex::new(&ir);
-        collect_schema_coordinates(
-            &selection_set,
-            root_type,
-            &schema,
-            &parsed.fragments,
-            &mut Vec::new(),
-            &mut selections,
-        )?;
-    }
-
-    Ok(selections)
-}
-
 /// Compiles runtime-provided SDL plus one GraphQL operation into an operation artifact.
 ///
 /// This is a compiler-only entry point. It validates and inspects the declared
@@ -1504,94 +1481,6 @@ fn collect_selection_paths(
                     collect_selection_paths(
                         &inline_selection_set,
                         prefix,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
-
-fn collect_schema_coordinates(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    schema: &SchemaIndex<'_>,
-    fragments: &BTreeMap<String, cst::FragmentDefinition>,
-    active_fragments: &mut Vec<String>,
-    actual_selections: &mut Vec<String>,
-) -> Result<(), WesleyError> {
-    for selection in selection_set.selections() {
-        match selection {
-            cst::Selection::Field(field) => {
-                let field_name = required_name(field.name(), "Field selection missing name")?;
-                let schema_field = schema.field(parent_type, &field_name)?;
-                let coordinate = format!("{parent_type}.{field_name}");
-                push_unique(actual_selections, coordinate);
-
-                if let Some(nested_selection_set) = field.selection_set() {
-                    let nested_parent = schema_field.r#type.base.as_str();
-                    schema.require_type(nested_parent)?;
-                    collect_schema_coordinates(
-                        &nested_selection_set,
-                        nested_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-            }
-            cst::Selection::FragmentSpread(spread) => {
-                let name = spread
-                    .fragment_name()
-                    .and_then(|fragment_name| fragment_name.name())
-                    .map(|name| name.text().to_string())
-                    .ok_or_else(|| {
-                        operation_error_value("Fragment spread missing name".to_string())
-                    })?;
-
-                if active_fragments.contains(&name) {
-                    return operation_error(format!(
-                        "Cyclic fragment spread detected for fragment '{name}'"
-                    ));
-                }
-
-                let fragment = fragments.get(&name).ok_or_else(|| {
-                    operation_error_value(format!("Unknown fragment spread '{name}'"))
-                })?;
-                let fragment_parent = fragment_type_condition(fragment)?;
-                validate_fragment_type_condition(parent_type, &fragment_parent, schema, &name)?;
-
-                active_fragments.push(name);
-                if let Some(fragment_selection_set) = fragment.selection_set() {
-                    collect_schema_coordinates(
-                        &fragment_selection_set,
-                        &fragment_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-                active_fragments.pop();
-            }
-            cst::Selection::InlineFragment(fragment) => {
-                let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                    named_type_name(type_condition.named_type(), "Inline fragment missing type")?
-                } else {
-                    parent_type.to_string()
-                };
-                validate_fragment_type_condition(parent_type, &inline_parent, schema, "inline")?;
-
-                if let Some(inline_selection_set) = fragment.selection_set() {
-                    collect_schema_coordinates(
-                        &inline_selection_set,
-                        &inline_parent,
-                        schema,
                         fragments,
                         active_fragments,
                         actual_selections,
@@ -3249,6 +3138,8 @@ struct RootTypes {
     query: String,
     mutation: String,
     subscription: String,
+    /// Root type names named in a `schema { ... }` definition or extension.
+    declared: BTreeSet<String>,
 }
 
 impl Default for RootTypes {
@@ -3257,11 +3148,16 @@ impl Default for RootTypes {
             query: "Query".to_string(),
             mutation: "Mutation".to_string(),
             subscription: "Subscription".to_string(),
+            declared: BTreeSet::new(),
         }
     }
 }
 
 impl RootTypes {
+    fn is_declared(&self, type_name: &str) -> bool {
+        self.declared.contains(type_name)
+    }
+
     fn operation_types_for_type(&self, type_name: &str) -> Vec<OperationType> {
         let mut operation_types = Vec::new();
 
@@ -3440,6 +3336,7 @@ fn update_root_types(
             root_def.named_type(),
             "Schema root operation missing named type",
         )?;
+        root_types.declared.insert(named_type.clone());
 
         if operation_type.query_token().is_some() {
             root_types.query = named_type;
