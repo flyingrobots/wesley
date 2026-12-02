@@ -132,6 +132,7 @@ that failed: on `main`, synced with `origin/main`, at the release commit,
 cargo install cargo-audit --locked
 cargo xtask release-prep-guard --version X.Y.Z
 cargo xtask release-check
+cargo xtask wait-release-ci
 git tag -s vX.Y.Z -m "release: vX.Y.Z"
 cargo xtask release-guard --tag vX.Y.Z
 git push origin vX.Y.Z
