@@ -1,5 +1,15 @@
 //! Published crates in dependency order.
 
+/// Cargo verifies these two archives together before the dependent packages publish.
+pub(crate) const VERIFIED_PACKAGE_ARGS: &[&str] = &[
+    "package",
+    "-p",
+    "wesley-ir",
+    "-p",
+    "wesley-core",
+    "--allow-dirty",
+];
+
 pub(crate) struct PublishCrate {
     pub(crate) name: &'static str,
     pub(crate) path: &'static str,

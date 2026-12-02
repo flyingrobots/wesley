@@ -6,7 +6,7 @@ mod docs_replay;
 mod release_crates;
 
 use ninelives::{Backoff, Jitter, ResilienceError, RetryPolicy};
-use release_crates::{PublishCrate, PUBLISH_CRATES};
+use release_crates::{PublishCrate, PUBLISH_CRATES, VERIFIED_PACKAGE_ARGS};
 use semver::Version;
 use std::collections::BTreeMap;
 use std::env;
@@ -479,17 +479,7 @@ fn run_release_artifact_check() -> Result<(), Error> {
         "cargo",
         &["run", "--release", "--bin", "wesley", "--", "--help"],
     )?;
-    run_command(
-        "cargo",
-        &[
-            "package",
-            "-p",
-            "wesley-ir",
-            "-p",
-            "wesley-core",
-            "--allow-dirty",
-        ],
-    )
+    run_command("cargo", VERIFIED_PACKAGE_ARGS)
 }
 
 fn run_package_crates(args: &[OsString]) -> Result<(), Error> {
