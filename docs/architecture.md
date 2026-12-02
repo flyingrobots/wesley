@@ -137,7 +137,7 @@ workflow. It is marked `legacy-compatibility` in its `package.json`, and
 ## Repository layout
 
 ```text
-crates/       the five Rust crates
+crates/       the publishable Rust crates
 packages/     wesley-holmes, the remaining Node package
 schemas/      JSON Schemas for the artifacts Wesley reads and writes
 test/         bats suites and fixtures
