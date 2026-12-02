@@ -1,0 +1,18 @@
+prior root: exit 1 · HEAD:schemas/nested/probe.graphql:2:6: expected a type
+prior root Git lookup: exit 0
+prior nested: exit 1 · HEAD:probe.graphql:2:6: expected a type
+prior nested Git lookup: exit 128
+prior absolute: exit 1 · HEAD:<fixture>/schemas/nested/probe.graphql:2:6: expected a type
+prior absolute Git lookup: exit 128
+prior missing root: exit 1 · good-operation.graphql: Lowering error: Unknown selection parent type 'Missing' in operation
+prior malformed operation: exit 1 · bad-operation.graphql:2:1: expected at least one Selection in Selection Set
+prior valid selections: exit 0 · Query.ok
+renewed root: exit 1 · HEAD:schemas/nested/probe.graphql:2:6: expected a type
+renewed root Git lookup: exit 0
+renewed nested: exit 1 · HEAD:schemas/nested/probe.graphql:2:6: expected a type
+renewed nested Git lookup: exit 0
+renewed absolute: exit 1 · HEAD:schemas/nested/probe.graphql:2:6: expected a type
+renewed absolute Git lookup: exit 0
+renewed missing root: exit 1 · bad-root.graphql: Lowering error: Schema root operation type 'Missing' is not defined in schema
+renewed malformed operation: exit 1 · bad-operation.graphql:2:1: expected at least one Selection in Selection Set
+renewed valid selections: exit 0 · Query.ok
