@@ -850,7 +850,7 @@ pub struct UserFilter {
         assert!(actual.contains("pub struct ContractRecord {"));
         assert!(actual.contains("pub struct MutationPublishContractRequest {"));
         assert!(actual.contains("pub type QueryContractResponse = Option<ContractRecord>;"));
-        // The reviewed source is the complete set of text this schema can generate.
+        // Class 5 (change detection): reviewed output for this fixture from the emitter at de21fd89.
         assert_eq!(
             actual,
             include_str!("../../../test/fixtures/rust-emitter/domain-empty.generated.rs"),
