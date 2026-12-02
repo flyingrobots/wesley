@@ -1159,17 +1159,67 @@ pub fn resolve_operation_selections_with_schema(
     schema_sdl: &str,
     operation_sdl: &str,
 ) -> Result<Vec<String>, WesleyError> {
-    let adapter = ApolloLoweringAdapter::new(0);
-    let ir = adapter.parse_and_lower(schema_sdl)?;
-    let root_types = extract_root_types(schema_sdl)?;
+    resolve_operation_selections_with_schema_input(schema_sdl, operation_sdl)
+        .map_err(|failure| failure.error)
+}
 
-    let parsed = parse_operation_document(operation_sdl)?;
-    let op = parsed.only_operation()?;
+/// The input of [`resolve_operation_selections_with_schema_input`] that caused a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionInput {
+    /// The schema SDL.
+    Schema,
+    /// The operation document.
+    Operation,
+}
+
+/// A selection-resolution failure, with the input that caused it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SelectionResolutionError {
+    /// Which input caused the failure.
+    pub input: SelectionInput,
+    /// The underlying error.
+    pub error: WesleyError,
+}
+
+/// Like [`resolve_operation_selections_with_schema`], but also reports whether a
+/// failure comes from the schema or from the operation document.
+///
+/// Schema failures are parse and lowering errors in the schema, and an explicit
+/// `schema { ... }` root operation type that the schema does not define.
+pub fn resolve_operation_selections_with_schema_input(
+    schema_sdl: &str,
+    operation_sdl: &str,
+) -> Result<Vec<String>, SelectionResolutionError> {
+    let schema_failure = |error| SelectionResolutionError {
+        input: SelectionInput::Schema,
+        error,
+    };
+    let operation_failure = |error| SelectionResolutionError {
+        input: SelectionInput::Operation,
+        error,
+    };
+
+    let adapter = ApolloLoweringAdapter::new(0);
+    let ir = adapter
+        .parse_and_lower(schema_sdl)
+        .map_err(schema_failure)?;
+    let root_types = extract_root_types(schema_sdl).map_err(schema_failure)?;
+
+    let parsed = parse_operation_document(operation_sdl).map_err(operation_failure)?;
+    let op = parsed.only_operation().map_err(operation_failure)?;
     let mut selections = Vec::new();
 
     if let Some(selection_set) = op.selection_set() {
-        let root_type = root_types.root_for_operation(op)?;
+        let root_type = root_types
+            .root_for_operation(op)
+            .map_err(operation_failure)?;
         let schema = SchemaIndex::new(&ir);
+        if schema.type_kind(root_type).is_none() && root_types.is_declared(root_type) {
+            return Err(schema_failure(lowering_error_value(
+                "schema",
+                format!("Schema root operation type '{root_type}' is not defined"),
+            )));
+        }
         collect_schema_coordinates(
             &selection_set,
             root_type,
@@ -1177,7 +1227,8 @@ pub fn resolve_operation_selections_with_schema(
             &parsed.fragments,
             &mut Vec::new(),
             &mut selections,
-        )?;
+        )
+        .map_err(operation_failure)?;
     }
 
     Ok(selections)
@@ -3249,6 +3300,8 @@ struct RootTypes {
     query: String,
     mutation: String,
     subscription: String,
+    /// Root type names named in a `schema { ... }` definition or extension.
+    declared: BTreeSet<String>,
 }
 
 impl Default for RootTypes {
@@ -3257,11 +3310,16 @@ impl Default for RootTypes {
             query: "Query".to_string(),
             mutation: "Mutation".to_string(),
             subscription: "Subscription".to_string(),
+            declared: BTreeSet::new(),
         }
     }
 }
 
 impl RootTypes {
+    fn is_declared(&self, type_name: &str) -> bool {
+        self.declared.contains(type_name)
+    }
+
     fn operation_types_for_type(&self, type_name: &str) -> Vec<OperationType> {
         let mut operation_types = Vec::new();
 
@@ -3440,6 +3498,7 @@ fn update_root_types(
             root_def.named_type(),
             "Schema root operation missing named type",
         )?;
+        root_types.declared.insert(named_type.clone());
 
         if operation_type.query_token().is_some() {
             root_types.query = named_type;

@@ -78,11 +78,7 @@ impl std::fmt::Display for CliError {
                     message,
                     line: Some(line),
                     column: Some(column),
-                } => write!(
-                    formatter,
-                    "{}:{line}:{column}: {message}",
-                    path.display()
-                ),
+                } => write!(formatter, "{}:{line}:{column}: {message}", path.display()),
                 _ => write!(formatter, "{}: {error}", path.display()),
             },
             Self::Config(error) => write!(formatter, "{error}"),

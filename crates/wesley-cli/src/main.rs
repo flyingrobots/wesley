@@ -18,9 +18,9 @@ use std::process::{Command, ExitCode};
 use wesley_core::{
     compute_content_hash, compute_registry_hash, diff_schema_ir, extract_operation_directive_args,
     list_schema_operations_sdl, load_project_manifest, lower_schema_sdl, normalize_schema_sdl,
-    resolve_operation_selections, resolve_operation_selections_with_schema,
+    resolve_operation_selections, resolve_operation_selections_with_schema_input,
     select_changed_schema_paths, DetailedSchemaPathConfig, ProjectManifest, ResolvedSchemaPath,
-    SchemaDelta, SchemaPathConfig, SelectedSchemaPath, WesleyError, WesleyIR,
+    SchemaDelta, SchemaPathConfig, SelectedSchemaPath, SelectionInput, WesleyError, WesleyIR,
 };
 use wesley_emit_rust::{
     emit_le_binary_rust, emit_rust_with_operations, GENERATOR_NAME as RUST_GENERATOR_NAME,
@@ -471,12 +471,14 @@ fn run_operation_command(args: &[String]) -> Result<u8, CliError> {
             let operation_sdl = read_file(&operation_path, "operation")?;
             let selections = if let Some(schema_path) = options.schema.as_ref() {
                 let schema_sdl = read_file(schema_path, "schema")?;
-                // Attribute schema failures to the schema path; remaining failures
-                // (typically the operation document) to the operation path.
-                lower_schema_sdl(&schema_sdl)
-                    .map_err(|error| at_input_path(schema_path, error))?;
-                resolve_operation_selections_with_schema(&schema_sdl, &operation_sdl)
-                    .map_err(|error| at_input_path(&operation_path, error))?
+                resolve_operation_selections_with_schema_input(&schema_sdl, &operation_sdl)
+                    .map_err(|failure| {
+                        let path = match failure.input {
+                            SelectionInput::Schema => schema_path,
+                            SelectionInput::Operation => &operation_path,
+                        };
+                        at_input_path(path, failure.error)
+                    })?
             } else {
                 resolve_operation_selections(&operation_sdl)
                     .map_err(|error| at_input_path(&operation_path, error))?
@@ -1377,10 +1379,13 @@ fn read_schema_diff_inputs(
                 .as_deref()
                 .ok_or_else(|| CliError::usage("missing --against or --base for `schema diff`"))?;
 
+            let (revision_spec, old_sdl) = read_git_file(revision, &schema_path)?;
             Ok((
                 SchemaSdlInput {
-                    path: PathBuf::from(format!("{revision}:{}", schema_path.display())),
-                    sdl: read_git_file(revision, &schema_path)?,
+                    // The Git object expression that was read, so the label in a
+                    // diagnostic can be passed to `git show` as is.
+                    path: PathBuf::from(revision_spec),
+                    sdl: old_sdl,
                 },
                 SchemaSdlInput {
                     path: schema_path.clone(),
@@ -1394,7 +1399,9 @@ fn read_schema_diff_inputs(
     }
 }
 
-fn read_git_file(revision: &str, schema_path: &Path) -> Result<String, CliError> {
+/// Reads `schema_path` at `revision`. Returns the Git object expression that was
+/// read (`<revision>:<repository-relative path>`) and the file contents.
+fn read_git_file(revision: &str, schema_path: &Path) -> Result<(String, String), CliError> {
     let absolute_schema_path = absolute_path(schema_path)?;
     let search_dir = absolute_schema_path
         .parent()
@@ -1416,7 +1423,8 @@ fn read_git_file(revision: &str, schema_path: &Path) -> Result<String, CliError>
     let git_path = relative_path.to_string_lossy().replace('\\', "/");
     let revision_spec = format!("{revision}:{git_path}");
 
-    git_stdout(&repo_root, ["show", revision_spec.as_str()])
+    let contents = git_stdout(&repo_root, ["show", revision_spec.as_str()])?;
+    Ok((revision_spec, contents))
 }
 
 fn absolute_path(path: &Path) -> Result<PathBuf, CliError> {

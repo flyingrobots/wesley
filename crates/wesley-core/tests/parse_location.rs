@@ -61,3 +61,31 @@ fn parse_error_line_advances_past_blank_lines() {
         other => panic!("expected ParseError, got {other:?}"),
     }
 }
+
+#[test]
+fn selection_resolution_reports_which_input_failed() {
+    use wesley_core::{resolve_operation_selections_with_schema_input, SelectionInput};
+
+    let undefined_root = "schema { query: Missing }\n\ntype Query { ok: String }\n";
+    let failure = resolve_operation_selections_with_schema_input(undefined_root, "query Q { ok }")
+        .expect_err("an undefined schema root must fail");
+    assert_eq!(failure.input, SelectionInput::Schema);
+    assert!(
+        failure.error.to_string().contains("Missing"),
+        "error should name the undefined root: {}",
+        failure.error
+    );
+
+    let schema = "type Query { ok: String }\n";
+    let failure = resolve_operation_selections_with_schema_input(schema, "query Q { ok @@@ }")
+        .expect_err("a broken operation must fail");
+    assert_eq!(failure.input, SelectionInput::Operation);
+
+    let failure = resolve_operation_selections_with_schema_input(schema, "query Q { missing }")
+        .expect_err("an unknown field must fail");
+    assert_eq!(failure.input, SelectionInput::Operation);
+
+    let selections = resolve_operation_selections_with_schema_input(schema, "query Q { ok }")
+        .expect("a valid pair must resolve");
+    assert_eq!(selections, vec!["Query.ok".to_string()]);
+}
