@@ -13,14 +13,7 @@
     }
   ],
   "bundleDir": "test/fixtures/examples/.wesley-cache",
-  "rebuildOnGlobs": [
-    "wesley.config.json",
-    "Cargo.toml",
-    "Cargo.lock",
-    "crates/**",
-    "packages/wesley-holmes/**",
-    "scripts/prepare-shipme-cert-fixture.mjs"
-  ],
+  "rebuildOnGlobs": ["wesley.config.json", "Cargo.toml", "Cargo.lock", "crates/**"],
   "commentMode": "update",
   "targets": [
     {

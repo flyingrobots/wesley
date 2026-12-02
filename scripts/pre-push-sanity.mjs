@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -58,19 +58,11 @@ function main() {
 function buildCommands(changedFiles) {
   const commands = [];
   const seen = new Set();
-  const packages = loadPackageTests();
-  const touchedPackages = new Set();
-
   const addCommand = (key, label, cmd, args) => {
     if (seen.has(key)) return;
     seen.add(key);
     commands.push({ key, label, cmd, args });
   };
-
-  for (const file of changedFiles) {
-    const packageName = packageForFile(file, packages);
-    if (packageName) touchedPackages.add(packageName);
-  }
 
   if (needsPreflight(changedFiles)) {
     addCommand('preflight', 'Rust product preflight', 'cargo', ['xtask', 'preflight']);
@@ -89,40 +81,7 @@ function buildCommands(changedFiles) {
     ]);
   }
 
-  for (const packageName of [...touchedPackages].sort()) {
-    addCommand(`package:${packageName}`, `${packageName} tests`, 'pnpm', [
-      '--filter',
-      packageName,
-      'test'
-    ]);
-  }
-
   return commands;
-}
-
-function loadPackageTests() {
-  const packagesDir = join(ROOT_DIR, 'packages');
-  const entries = readdirSync(packagesDir, { withFileTypes: true });
-  const byDir = new Map();
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const packageJsonPath = join(packagesDir, entry.name, 'package.json');
-    if (!existsSync(packageJsonPath)) continue;
-    const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
-    if (packageJson?.scripts?.test) {
-      byDir.set(`packages/${entry.name}/`, packageJson.name);
-    }
-  }
-
-  return byDir;
-}
-
-function packageForFile(file, packages) {
-  for (const [prefix, packageName] of packages.entries()) {
-    if (file.startsWith(prefix)) return packageName;
-  }
-  return null;
 }
 
 function needsPreflight(changedFiles) {
@@ -147,10 +106,8 @@ function needsLegacyPreflight(changedFiles) {
     (file) =>
       file === 'package.json' ||
       file === 'pnpm-lock.yaml' ||
-      file === 'pnpm-workspace.yaml' ||
-      file.startsWith('.dependency-cruiser') ||
-      file.startsWith('packages/') ||
-      file === 'scripts/preflight.mjs'
+      file === 'eslint.config.js' ||
+      file.startsWith('scripts/')
   );
 }
 

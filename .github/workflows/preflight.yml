@@ -48,11 +48,12 @@ jobs:
       - name: Validate retained package imports
         run: |
           set -euo pipefail
-          if grep -RIl --include='*.mjs' --include='*.ts' \
-            -E "@wesley/(core|cli|runtime-node|host-browser|host-bun|host-deno)|wesley-host-(node|browser|bun|deno)|packages/wesley-(core|cli|host-node|runtime-node|host-browser|host-bun|host-deno)|host_contracts_(browser|bun|deno)" \
-            packages scripts | grep -v '^scripts/preflight.mjs$' | grep .; then
+          status=0
+          git grep -Il \
+            -E "@wesley/(holmes|core|cli|runtime-node|host-browser|host-bun|host-deno)|wesley-host-(node|browser|bun|deno)|packages/wesley-(holmes|core|cli|host-node|runtime-node|host-browser|host-bun|host-deno)|host_contracts_(browser|bun|deno)" \
+            -- 'scripts/*.mjs' 'scripts/*.ts' || status=$?
+          if [[ $status -eq 0 ]]; then
             echo "Retired legacy package import or executable reference found." >&2
             exit 1
           fi
-      - name: Test workspace packages
-        run: pnpm -w test
+          [[ $status -eq 1 ]]

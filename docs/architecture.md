@@ -1,6 +1,6 @@
 # Architecture
 
-Wesley has six publishable Rust crates, the `xtask` runner, and a Node package. This page
+Wesley has six publishable Rust crates, the `xtask` runner, and Node repository tooling. This page
 says what each part owns and how a schema moves through them. It describes the
 code as it is; for why a change was made, read the commit and the pull request.
 
@@ -126,18 +126,10 @@ Parses the command line, reads files, calls the libraries for the compiler
 work, and prints the result. `wesley doctor` reports whether the pieces it needs are
 present.
 
-### packages/wesley-holmes
-
-`packages/wesley-holmes` is the one remaining Node package. It provides the
-`holmes` and `moriarty` commands exercised by the Node workspace tests and the Holmes Bats suite. It is marked `legacy-compatibility` in its `package.json`, and
-`cargo xtask docs-check` enforces that marking through
-`xtask/node-retirement-ledger.json`.
-
 ## Repository layout
 
 ```text
 crates/       the publishable Rust crates
-packages/     wesley-holmes, the remaining Node package
 schemas/      JSON Schemas for the artifacts Wesley reads and writes
 test/         bats suites and fixtures
 xtask/        repository automation: cargo xtask <command>

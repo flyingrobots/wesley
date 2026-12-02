@@ -53,10 +53,6 @@ requireIgnorePatterns('.gitignore', [
     /^test\/fixtures\/examples\/\.wesley-cache\//m,
     'Missing test/fixtures/examples/.wesley-cache/ in .gitignore'
   ],
-  [
-    /^wesley\.holmes-policy\.local\.json$/m,
-    'Missing wesley.holmes-policy.local.json in .gitignore'
-  ],
   [/^out\//m, 'Missing out/ in .gitignore (covers generated outputs)']
 ]);
 requireIgnorePatterns('test/fixtures/examples/.gitignore', [
@@ -161,20 +157,6 @@ const packageManagerPolicyChk = spawnSync(
   { stdio: 'inherit' }
 );
 if (packageManagerPolicyChk.status !== 0) fail('Package manager policy check failed');
-
-// Architecture boundaries via dependency-cruiser.
-function runOrFail(cmd, args, msg) {
-  const res = spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' });
-  if (res.status !== 0) fail(msg);
-}
-
-// Enforce pnpm-only to match workspace policy (version already checked above)
-
-runOrFail(
-  'pnpm',
-  ['exec', 'depcruise', '--config', '.dependency-cruiser.mjs', 'packages/'],
-  'dependency-cruiser boundary check failed'
-);
 
 // License audit: ensure all packages use Apache-2.0 (dynamic discovery).
 try {

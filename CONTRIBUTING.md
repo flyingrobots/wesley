@@ -29,6 +29,8 @@ version `package.json` names.
 
 `pnpm clean` removes generated state: `out/`, `.wesley-cache/`, coverage, and the contents of `.wesley/`. It keeps `.wesley/config.json`, because `wesley` discovers a project manifest there. If `.wesley/` or its `config.json` is a symbolic link, clean leaves that directory alone, says why, and exits non-zero, because following the link could delete files outside the workspace.
 
+The development container installs Rust, Clippy, rustfmt, Node, pnpm and Bats. Open the checkout in the container and run `cargo xtask preflight`. The compiler requires no database credentials or environment file.
+
 ## Make the change
 
 Two standards bind every change: the [Rust standard](docs/rust-standard.md) and

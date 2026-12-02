@@ -1,6 +1,6 @@
 # Examples Fixture Set
 
-Canonical schemas used by documentation, HOLMES tests, and CLI walkthroughs.
+Canonical schemas used by documentation and CLI walkthroughs.
 
 Fixtures in this directory are split by whether they are current-path examples
 or experimental and historical coverage.
@@ -13,7 +13,7 @@ These fixtures use only wesley-postgres's eight database directives: `@wes_table
 more directives than these. It is a registry of names, not a statement of
 support, so a directive appearing there does not qualify a fixture as stable.
 
-- `schema.graphql` – Minimal schema used by HOLMES smoke tests.
+- `schema.graphql` – Minimal schema.
 - `schema-v2.graphql` – Evolution of the minimal schema.
 - `ecommerce.graphql` – Quick-start and example generation schema.
 
@@ -25,10 +25,3 @@ compiler support surface.
 - `schema-with-rls.graphql` – Historical broad RLS option example.
 - `multi-tenant.graphql` – Historical tenant/owner/policy example.
 - `rpc-example.graphql` – Historical RPC and ownership sketch.
-
-## Consuming Tests
-
-- `test/holmes-e2e.bats` copies `schema.graphql` when generating evidence bundles.
-
-When updating schemas, ensure docs, fixture docs, and any snapshot tests are
-updated accordingly.

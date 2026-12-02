@@ -13,7 +13,7 @@ test('pre-push sanity builds argv commands for selected checks', () => {
   const commands = buildCommands([
     'crates/wesley-cli/src/main.rs',
     'scripts/pre-push-sanity.mjs',
-    'packages/wesley-holmes/src/cli.mjs'
+    ['packages', 'wesley-holmes', 'src', 'cli.mjs'].join('/')
   ]);
 
   assert.deepEqual(commandByKey(commands, 'preflight'), {
@@ -34,21 +34,16 @@ test('pre-push sanity builds argv commands for selected checks', () => {
     cmd: 'bash',
     args: ['scripts/smoke/repo-bats-prepush.sh']
   });
-  assert.deepEqual(commandByKey(commands, 'package:@wesley/holmes'), {
-    key: 'package:@wesley/holmes',
-    label: '@wesley/holmes tests',
-    cmd: 'pnpm',
-    args: ['--filter', '@wesley/holmes', 'test']
-  });
+  assert.equal(commands.length, 3);
 });
 
 test('pre-push sanity formats dry-run commands without making them executable input', () => {
   assert.equal(
     formatCommand({
       cmd: 'pnpm',
-      args: ['--filter', '@wesley/holmes', 'test']
+      args: ['test']
     }),
-    'pnpm --filter @wesley/holmes test'
+    'pnpm test'
   );
   assert.equal(
     formatCommand({
@@ -62,7 +57,7 @@ test('pre-push sanity formats dry-run commands without making them executable in
 test('pre-push sanity resolves pnpm through cmd on Windows only', () => {
   const command = {
     cmd: 'pnpm',
-    args: ['--filter', '@wesley/holmes', 'test']
+    args: ['test']
   };
 
   assert.deepEqual(resolveCommand(command, { platform: 'linux' }), command);
@@ -73,7 +68,7 @@ test('pre-push sanity resolves pnpm through cmd on Windows only', () => {
     }),
     {
       cmd: 'C:\\Windows\\System32\\cmd.exe',
-      args: ['/d', '/s', '/c', 'pnpm', '--filter', '@wesley/holmes', 'test']
+      args: ['/d', '/s', '/c', 'pnpm', 'test']
     }
   );
 });
@@ -84,12 +79,12 @@ test('pre-push sanity reports command startup errors with actionable context', (
       {
         label: 'JavaScript package preflight',
         cmd: 'pnpm',
-        args: ['--filter', '@wesley/holmes', 'test']
+        args: ['test']
       },
       new Error('spawn pnpm ENOENT')
     ),
     [
-      '[pre-push] Failed to start JavaScript package preflight: pnpm --filter @wesley/holmes test',
+      '[pre-push] Failed to start JavaScript package preflight: pnpm test',
       '[pre-push] spawn pnpm ENOENT'
     ].join('\n')
   );

@@ -27,7 +27,7 @@ echo "✅ Bats is available"
 
 echo ""
 echo "🧪 Running workspace tests..."
-pnpm -w test
+pnpm test
 
 echo ""
 echo "🦀 Running Rust product preflight..."
