@@ -97,12 +97,12 @@ It runs `release-guard` again, creates a draft GitHub Release from the changelog
 section, publishes the six crates, and then finalizes the Release. It refuses
 to run from anything but a tag.
 
-The job needs the `CARGO_REGISTRY_TOKEN` secret: a crates.io token, owned by an
-owner of the crates, with the `publish-update` scope. If crates.io rejects the
-token the job stops at the rejected upload. The first publication of
-`wesley-ir` requires credentials authorized to create that crate. After correcting
-the credentials, re-run the failed job. The tag stays fixed, and versions
-already visible in crates.io are skipped.
+The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. The
+first run that publishes `wesley-ir` needs a token authorized to create
+`wesley-ir` and update the other crates. Subsequent releases need update
+permission for all six crates. If crates.io rejects an upload, correct the
+credential and re-run the failed job. The tag stays fixed, and the job skips
+versions already visible on crates.io.
 
 ```bash
 gh secret set CARGO_REGISTRY_TOKEN --repo flyingrobots/wesley

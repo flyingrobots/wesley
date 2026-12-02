@@ -33,14 +33,14 @@ it.
 
 ## The crates
 
-| Crate                    | Published | Owns                                               |
-| ------------------------ | --------- | -------------------------------------------------- |
-| `wesley-ir`              | yes       | Serializable L1 IR types and wire version          |
-| `wesley-core`            | yes       | Parsing, lowering, hashing, diffing, operations    |
-| `wesley-emit-codec`      | yes       | The language-neutral plan for the LE-binary codecs |
-| `wesley-emit-rust`       | yes       | Rust output                                        |
-| `wesley-emit-typescript` | yes       | TypeScript output                                  |
-| `wesley-cli`             | yes       | The `wesley` binary                                |
+| Crate                    | In release | Owns                                               |
+| ------------------------ | ---------- | -------------------------------------------------- |
+| `wesley-ir`              | yes        | Serializable L1 IR types and wire version          |
+| `wesley-core`            | yes        | Parsing, lowering, hashing, diffing, operations    |
+| `wesley-emit-codec`      | yes        | The language-neutral plan for the LE-binary codecs |
+| `wesley-emit-rust`       | yes        | Rust output                                        |
+| `wesley-emit-typescript` | yes        | TypeScript output                                  |
+| `wesley-cli`             | yes        | The `wesley` binary                                |
 
 The published crates are versioned in lockstep and pin each other exactly
 (`=X.Y.Z`), so a given `wesley-cli` always builds against the `wesley-core` it
@@ -63,9 +63,11 @@ Removing or renaming a field, making an optional field required, or changing
 a field's type or meaning requires a major version change. Corrections that
 leave the wire contract unchanged can keep the same version. The initial
 checked contract includes the optional `directiveDefinitions` already emitted
-by the compiler. The v1 schema retains its tolerance for extensions to
-historically open objects. CI checks real lowering with a stricter producer
-view of the same schema, so new typed fields must also be declared there.
+by the compiler. Historically open objects still accept undeclared extension
+fields. The schema now checks the types of fields that Wesley already emits,
+such as a field's argument list. Custom values at those field names can fail
+validation. CI checks real lowering with a stricter producer view of the same
+schema, so new typed fields must also be declared there.
 
 ### wesley-core
 
