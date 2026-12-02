@@ -1,0 +1,6 @@
+unknown return | exit 1 | schema.graphql: Lowering error: Field 'Query.viewer' refers to undefined return type 'Missing' in schema
+list return | exit 1 | schema.graphql: Lowering error: Field 'Query.viewer' refers to undefined return type 'Missing' in schema
+unknown field | exit 1 | query.graphql: Lowering error: Type 'Query' does not define selected field 'alien' in operation
+unknown fragment | exit 1 | query.graphql: Lowering error: Unknown fragment spread 'Missing' in operation
+scalar subselection | exit 1 | query.graphql: Lowering error: Unknown selection parent type 'ID' in operation
+valid selection | exit 0 | Query.id

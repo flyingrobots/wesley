@@ -1,0 +1,17 @@
+running 15 tests
+test le_binary_typescript_reports_schema_location ... ok
+test lower_reports_schema_location ... ok
+test normalize_reports_schema_location ... ok
+test operation_selections_resolve_a_valid_schema_and_operation ... ok
+test operation_selections_attribute_undefined_schema_root_to_schema_file ... ok
+test operation_selections_name_schema_for_undefined_field_return_type ... ok
+test operation_selections_attribute_parse_error_to_operation_file ... ok
+test hash_reports_schema_location ... ok
+test le_binary_rust_reports_schema_location ... ok
+test diff_reports_schema_location ... ok
+test typescript_reports_schema_location ... ok
+test rust_reports_schema_location ... ok
+test operations_reports_schema_location ... ok
+test selections_reports_schema_location ... ok
+test revision_diff_labels_parse_errors_with_the_git_object_expression ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
