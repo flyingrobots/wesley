@@ -1,0 +1,1 @@
+The reviewed lockfile at 551b3143 retained the packages/wesley-holmes importer and commander 15.1.0 as its only dependency, despite removal of the package manifest. The retirement ledger listed the private commands as retired but still described current ownership by Holmes in the previous transfers. Those present-tense descriptions send maintainers to deleted code.
