@@ -1,0 +1,62 @@
+   Compiling libc v0.2.186
+   Compiling serde_core v1.0.229
+   Compiling num-traits v0.2.19
+   Compiling getrandom v0.3.4
+   Compiling syn v2.0.119
+   Compiling tokio v1.54.1
+   Compiling tracing-attributes v0.1.31
+   Compiling rand_core v0.9.5
+   Compiling hashbrown v0.17.0
+   Compiling hdrhistogram v7.5.4
+   Compiling tracing v0.1.44
+   Compiling indexmap v2.14.2
+   Compiling tokio-util v0.7.18
+   Compiling rand_chacha v0.9.0
+   Compiling serde_json v1.0.154
+   Compiling winnow v1.0.5
+   Compiling toml_parser v1.1.6+spec-1.1.0
+   Compiling tower v0.5.3
+   Compiling rand v0.9.5
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling toml v1.2.2+spec-1.1.0
+   Compiling ninelives v0.2.1
+   Compiling semver v1.0.28
+   Compiling xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/xtask)
+warning: output of `xcrun` while finding MacOSX.sdk
+  |
+  = note: xcrun: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+
+warning: linker stderr: cc: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `xtask` (bin "xtask") generated 2 warnings
+    Finished `dev` profile [unoptimized] target(s) in 4.59s
+     Running `~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/pilot/target/debug/xtask preflight`
+xtask: cargo fmt --check
+Diff in ~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-cli/src/error.rs:78:
+                     message,
+                     line: Some(line),
+                     column: Some(column),
+-                } => write!(
+-                    formatter,
+-                    "{}:{line}:{column}: {message}",
+-                    path.display()
+-                ),
++                } => write!(formatter, "{}:{line}:{column}: {message}", path.display()),
+                 _ => write!(formatter, "{}: {error}", path.display()),
+             },
+             Self::Config(error) => write!(formatter, "{error}"),
+Diff in ~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-cli/src/main.rs:473:
+                 let schema_sdl = read_file(schema_path, "schema")?;
+                 // Attribute schema failures to the schema path; remaining failures
+                 // (typically the operation document) to the operation path.
+-                lower_schema_sdl(&schema_sdl)
+-                    .map_err(|error| at_input_path(schema_path, error))?;
++                lower_schema_sdl(&schema_sdl).map_err(|error| at_input_path(schema_path, error))?;
+                 resolve_operation_selections_with_schema(&schema_sdl, &operation_sdl)
+                     .map_err(|error| at_input_path(&operation_path, error))?
+             } else {
+xtask: `cargo fmt --check` failed with exit code 1

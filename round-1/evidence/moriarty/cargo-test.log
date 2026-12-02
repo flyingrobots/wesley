@@ -1,0 +1,175 @@
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.186
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling autocfg v1.5.0
+   Compiling cfg-if v1.0.4
+   Compiling num-traits v0.2.19
+   Compiling memchr v2.8.0
+   Compiling serde_core v1.0.229
+   Compiling allocator-api2 v0.2.21
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.2
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.48
+   Compiling hashbrown v0.17.0
+   Compiling parking_lot_core v0.9.12
+   Compiling pin-project-lite v0.2.17
+   Compiling smallvec v1.15.1
+   Compiling once_cell v1.21.4
+   Compiling serde v1.0.229
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling serde_derive v1.0.229
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling parking_lot v0.12.5
+   Compiling indexmap v2.14.2
+   Compiling zmij v1.0.23
+   Compiling futures-channel v0.3.34
+   Compiling futures-macro v0.3.34
+   Compiling errno v0.3.14
+   Compiling futures-task v0.3.34
+   Compiling typenum v1.20.0
+   Compiling serde_json v1.0.154
+   Compiling slab v0.4.12
+   Compiling futures-io v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling hybrid-array v0.4.15
+   Compiling signal-hook-registry v1.4.8
+   Compiling tokio-macros v2.7.2
+   Compiling mio v1.2.0
+   Compiling socket2 v0.6.3
+   Compiling itoa v1.0.18
+   Compiling bytes v1.11.1
+   Compiling tokio v1.54.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling tracing-core v0.1.36
+   Compiling rand_core v0.9.5
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror v2.0.18
+   Compiling byteorder v1.5.0
+   Compiling hdrhistogram v7.5.4
+   Compiling tokio-util v0.7.18
+   Compiling tracing v0.1.44
+   Compiling rand_chacha v0.9.0
+   Compiling futures-executor v0.3.34
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling thiserror-impl v2.0.18
+   Compiling text-size v1.1.1
+   Compiling hashbrown v0.14.5
+   Compiling tower-layer v0.3.3
+   Compiling sync_wrapper v1.0.2
+   Compiling rustc-hash v1.1.0
+   Compiling countme v3.0.1
+   Compiling const-oid v0.10.3
+   Compiling thiserror v1.0.69
+   Compiling tower-service v0.3.3
+   Compiling tower v0.5.3
+   Compiling digest v0.11.3
+   Compiling rowan v0.16.1
+   Compiling futures v0.3.34
+   Compiling rand v0.9.5
+   Compiling hashlink v0.12.2
+   Compiling num-integer v0.1.46
+   Compiling thiserror-impl v1.0.69
+   Compiling async-trait v0.1.92
+   Compiling cpufeatures v0.3.1
+   Compiling arraydeque v0.5.1
+   Compiling yaml-rust2 v0.13.2
+   Compiling sha2 v0.11.1
+   Compiling ninelives v0.2.1
+   Compiling apollo-parser v0.8.7
+   Compiling version_check v0.9.5
+   Compiling hex v0.4.3
+   Compiling ahash v0.8.12
+   Compiling wesley-core v0.3.0-alpha.4 (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-core)
+   Compiling num-bigint v0.4.8
+   Compiling ref-cast v1.0.25
+   Compiling regex-syntax v0.8.12
+   Compiling num-rational v0.4.2
+   Compiling num-iter v0.1.45
+   Compiling num-complex v0.4.6
+   Compiling ref-cast-impl v1.0.25
+   Compiling aho-corasick v1.1.4
+   Compiling regex-automata v0.4.19
+   Compiling num v0.4.3
+   Compiling wesley-emit-codec v0.3.0-alpha.4 (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-emit-codec)
+   Compiling bit-vec v0.8.0
+   Compiling heck v0.5.0
+   Compiling jsonschema-value v0.63.2
+   Compiling borrow-or-share v0.2.4
+   Compiling unicode-general-category v1.1.0
+   Compiling fluent-uri v0.4.1
+   Compiling strum_macros v0.28.0
+   Compiling bit-set v0.8.0
+   Compiling fraction v0.17.0
+   Compiling outref v0.5.2
+   Compiling num-cmp v0.1.0
+   Compiling micromap v0.3.0
+   Compiling bytecount v0.6.9
+   Compiling vsimd v0.8.0
+   Compiling percent-encoding v2.3.2
+   Compiling referencing v0.63.2
+   Compiling strum v0.28.0
+   Compiling uuid-simd v0.8.0
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling wesley-emit-typescript v0.3.0-alpha.4 (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-emit-typescript)
+   Compiling wesley-emit-rust v0.3.0-alpha.4 (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-emit-rust)
+   Compiling jsonschema-regex v0.63.2
+   Compiling email_address v0.2.9
+   Compiling data-encoding v2.11.0
+   Compiling diff v0.1.13
+   Compiling yansi v1.0.1
+   Compiling pretty_assertions v1.4.1
+   Compiling jsonschema v0.63.1
+   Compiling wesley-cli v0.3.0-alpha.4 (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/crates/wesley-cli)
+warning: output of `xcrun` while finding MacOSX.sdk
+  |
+  = note: xcrun: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+
+warning: linker stderr: cc: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `wesley-cli` (test "schema_parse_location") generated 2 warnings
+warning: output of `xcrun` while finding MacOSX.sdk
+  |
+  = note: xcrun: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+
+warning: linker stderr: cc: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `wesley-cli` (bin "wesley") generated 2 warnings
+warning: output of `xcrun` while finding MacOSX.sdk
+  |
+  = note: xcrun: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+
+warning: linker stderr: cc: error: couldn't create cache file '$TMPDIR/…' (errno=Operation not permitted)
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `wesley-core` (test "parse_location") generated 2 warnings
+    Finished `test` profile [unoptimized] target(s) in 22.29s
+     Running tests/schema_parse_location.rs (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/pilot/target/debug/build/wesley-cli/8f2395b98b199fd7/out/schema_parse_location-8f2395b98b199fd7)
+
+running 2 tests
+test operation_selections_attribute_parse_error_to_operation_file ... ok
+test schema_commands_report_parse_error_file_line_and_column ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/parse_location.rs (~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/pilot/target/debug/build/wesley-core/64c3712219db5c92/out/parse_location-64c3712219db5c92)
+
+running 3 tests
+test parse_error_column_counts_utf8_characters_not_bytes ... ok
+test parse_error_line_advances_past_blank_lines ... ok
+test missing_field_colon_parse_error_keeps_line_and_column ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

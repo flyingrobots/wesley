@@ -1,0 +1,33 @@
+
+A-1 directive-args (malformed operation)
+exit=1
+1:15: expected a Name
+
+A-2 operation selections (same operation, good schema)
+exit=1
+bad-operation.graphql:1:15: expected a Name
+
+A-3 explicit diff (bad --new side)
+exit=1
+bad-schema.graphql:7:5: expected a type
+
+A-4 revision diff from repository root
+exit=1
+938f89fdc1b965b97b831a9c01b728a1df5ebe53:test/fixtures/parser-diagnostics/parser-syntax-error.graphql:3:1: expected a Type
+
+A-5 revision diff from nested directory
+exit=1
+938f89fdc1b965b97b831a9c01b728a1df5ebe53:parser-syntax-error.graphql:3:1: expected a Type
+
+A-5 Git lookup of the label emitted by Wesley
+exit=128
+fatal: path 'test/fixtures/parser-diagnostics/parser-syntax-error.graphql' exists, but not 'parser-syntax-error.graphql'
+hint: Did you mean '938f89fdc1b965b97b831a9c01b728a1df5ebe53:test/fixtures/parser-diagnostics/parser-syntax-error.graphql' aka '938f89fdc1b965b97b831a9c01b728a1df5ebe53:./parser-syntax-error.graphql'?
+
+A-6 revision diff with absolute path
+exit=1
+938f89fdc1b965b97b831a9c01b728a1df5ebe53:~/.local/state/baker-street/cases/wesley-pr900-rerun.xfIvvv9j/subject/test/fixtures/parser-diagnostics/parser-syntax-error.graphql:3:1: expected a Type
+
+A-7 selections with a schema that names an undefined query root
+exit=1
+good-operation.graphql: Lowering error: Unknown selection parent type 'Missing' in operation

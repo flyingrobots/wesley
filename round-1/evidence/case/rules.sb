@@ -1,0 +1,8 @@
+(version 1)
+(allow default)
+(deny network*)
+(deny file-write*)
+(deny file-read* (subpath "/Users"))
+(allow file-read* (subpath (param "SUBJECT")) (subpath (param "PILOT")) (subpath "~/.cargo/registry"))
+(allow file-write* (subpath (param "PILOT")) (literal "/dev/null"))
+(allow file-read-metadata (subpath "/Users"))
