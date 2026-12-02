@@ -778,25 +778,25 @@ fn schema_operations_emit_root_operation_catalog_as_json() {
         .as_array()
         .expect("operations should be array")
         .iter()
-        .find(|operation| operation["fieldName"] == "createBufferWorldline")
-        .expect("createBufferWorldline should be present");
+        .find(|operation| operation["fieldName"] == "createCollection")
+        .expect("createCollection should be present");
     assert_eq!(create_buffer["operationType"], "MUTATION");
     assert_eq!(create_buffer["rootTypeName"], "Mutation");
     assert_eq!(
         create_buffer["arguments"][0]["type"]["base"],
-        "CreateBufferWorldlineInput"
+        "CreateCollectionInput"
     );
     assert_eq!(
         create_buffer["resultType"]["base"],
-        "CreateBufferWorldlineResult"
+        "CreateCollectionResult"
     );
     assert_eq!(
         create_buffer["directives"]["wes_op"]["name"],
-        "createBufferWorldline"
+        "createCollection"
     );
     assert_eq!(
         create_buffer["directives"]["wes_footprint"]["creates"][0],
-        "BufferWorldline"
+        "Collection"
     );
 
     let text_window = operations
