@@ -1,0 +1,17 @@
+[package]
+name = "wesley-ir"
+version = "0.3.0-alpha.4"
+edition = "2024"
+rust-version = "1.85"
+description = "Serializable types for Wesley's versioned GraphQL intermediate representation"
+license = "Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/flyingrobots/wesley"
+documentation = "https://docs.rs/wesley-ir"
+keywords = ["graphql", "schema", "ir"]
+categories = ["data-structures"]
+
+[dependencies]
+indexmap = { version = "2.0", default-features = false, features = ["std", "serde"] }
+serde = { version = "1.0", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1.0", default-features = false, features = ["preserve_order"] }

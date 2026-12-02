@@ -9,7 +9,8 @@ the next version, never by moving a tag.
 
 ## What gets released
 
-Five crates, published to crates.io in dependency order: `wesley-core`,
+Six crates are published to crates.io in dependency order. `wesley-ir` comes
+before `wesley-core`, followed by
 `wesley-emit-codec`, `wesley-emit-rust`, `wesley-emit-typescript`,
 `wesley-cli`. They share one version and pin each other exactly (`=X.Y.Z`).
 The root `package.json` carries the same version but is not published.
@@ -22,7 +23,7 @@ is marked as a pre-release and not as `latest`.
 
 On a branch named `release/vX.Y.Z`:
 
-1. Set the version in the seven crate manifests and in `package.json`. Set every
+1. Set the version in each workspace crate manifest and in `package.json`. Set every
    sibling requirement to `=X.Y.Z`. Then run `cargo check`, which rewrites the
    workspace entries in `Cargo.lock`.
 2. Refresh the pages that quote the version. `wesley doctor` prints it, and CI
@@ -49,19 +50,15 @@ On a branch named `release/vX.Y.Z`:
 
    `release-prep-guard` checks the versions, the sibling pins, the changelog
    section, that no open GitHub issue mentions the version, and, for each of the
-   five crates, that the package would include `Cargo.toml`, `README.md`, and
+   six published crates, that the package would include `Cargo.toml`, `README.md`, and
    `src/lib.rs` or `src/main.rs`. That is a minimum: it does not reject a file
    that should not be there, so read `cargo package --list` yourself if a crate's
    contents changed.
    `release-check` runs the full preflight, builds the optimized CLI and runs
-   it, and packages `wesley-core`.
-
-   Only `wesley-core` is packaged before the tag. The other four pin siblings at
-   the new version, which is not on crates.io yet, so `cargo package` cannot
-   resolve them until the publish job has uploaded the crates they depend on. A
-   packaging failure in an emitter or the CLI would therefore surface during
-   publishing, after the tag exists, and would be fixed by releasing the next
-   version.
+   it, and packages and builds `wesley-ir` and `wesley-core` together. Cargo
+   verifies the core package against the packaged IR from a temporary registry
+   before either crate is available on crates.io. The publish job packages the
+   emitters and CLI against their released dependencies.
 
 5. Open a pull request whose title names the tag, for example
    `chore(release): prepare vX.Y.Z`. The autotag workflow requires the branch
@@ -97,13 +94,15 @@ gh workflow run release-crates.yml --ref vX.Y.Z
 ```
 
 It runs `release-guard` again, creates a draft GitHub Release from the changelog
-section, publishes the five crates, and then finalizes the Release. It refuses
+section, publishes the six crates, and then finalizes the Release. It refuses
 to run from anything but a tag.
 
 The job needs the `CARGO_REGISTRY_TOKEN` secret: a crates.io token, owned by an
 owner of the crates, with the `publish-update` scope. If crates.io rejects the
-token the job stops at the first upload with nothing published. Replace the
-secret and re-run the failed job; the tag does not change.
+token the job stops at the rejected upload. The first publication of
+`wesley-ir` requires credentials authorized to create that crate. After correcting
+the credentials, re-run the failed job. The tag stays fixed, and versions
+already visible in crates.io are skipped.
 
 ```bash
 gh secret set CARGO_REGISTRY_TOKEN --repo flyingrobots/wesley
@@ -118,7 +117,7 @@ Ask the registry, not a checkout. Inside this repository `cargo info` reports
 the local crate unless told otherwise:
 
 ```bash
-for crate in wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
+for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
   cargo info "${crate}@X.Y.Z" --registry crates-io
 done
 gh release view vX.Y.Z

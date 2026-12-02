@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- External Rust targets can use the standalone `wesley-ir` crate to read the versioned L1 IR without depending on the compiler. The old `wesley-core` imports still work. CI validates the lowered SDL fixtures against the IR JSON Schema, which now declares the existing nested fields and rejects undeclared ones (#881).
+
 - The README links [wesley-brainfuck](https://github.com/flyingrobots/wesley-brainfuck), a worked example of a generator built outside this repository on `wesley-core`'s public extension-generation API. It began as #741 and moved to its own repository instead of landing here as a Cargo example.
 - The L1 IR records the directive definitions a schema declares, as an optional `directiveDefinitions` member of `WesleyIR` (`directive_definitions` in Rust): each definition's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. A consumer can now check directive usages from the IR without parsing the SDL a second time (#772). The member is absent when a schema declares no directives, so such a schema's IR and registry hash are unchanged; the committed L1 fixtures still match. A schema that declares directives now hashes differently, because its definitions are part of the IR. `schemas/ir.schema.json` describes the new member. `DirectiveDefinition` and `DirectiveLocation` are new public types in `wesley-core`.
 

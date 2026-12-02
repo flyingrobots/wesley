@@ -1,5 +1,4 @@
-//! The crates a release covers: the five that are published, in dependency
-//! order.
+//! Published crates in dependency order.
 
 pub(crate) struct PublishCrate {
     pub(crate) name: &'static str,
@@ -9,9 +8,14 @@ pub(crate) struct PublishCrate {
 
 pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
     PublishCrate {
+        name: "wesley-ir",
+        path: "crates/wesley-ir",
+        dependencies: &[],
+    },
+    PublishCrate {
         name: "wesley-core",
         path: "crates/wesley-core",
-        dependencies: &[],
+        dependencies: &["wesley-ir"],
     },
     PublishCrate {
         name: "wesley-emit-codec",

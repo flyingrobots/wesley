@@ -483,10 +483,11 @@ fn run_release_artifact_check() -> Result<(), Error> {
         "cargo",
         &[
             "package",
-            "--manifest-path",
-            "crates/wesley-core/Cargo.toml",
+            "--package",
+            "wesley-ir",
+            "--package",
+            "wesley-core",
             "--allow-dirty",
-            "--no-verify",
         ],
     )
 }

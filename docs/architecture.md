@@ -1,6 +1,6 @@
 # Architecture
 
-Wesley is a Cargo workspace of five crates plus one Node package. This page
+Wesley has six publishable Rust crates, the `xtask` runner, and a Node package. This page
 says what each part owns and how a schema moves through them. It describes the
 code as it is; for why a change was made, read the commit and the pull request.
 
@@ -35,7 +35,8 @@ it.
 
 | Crate                    | Published | Owns                                               |
 | ------------------------ | --------- | -------------------------------------------------- |
-| `wesley-core`            | yes       | Parsing, the L1 IR, hashing, diffing, operations   |
+| `wesley-ir`              | yes       | Serializable L1 IR types and wire version         |
+| `wesley-core`            | yes       | Parsing, lowering, hashing, diffing, operations   |
 | `wesley-emit-codec`      | yes       | The language-neutral plan for the LE-binary codecs |
 | `wesley-emit-rust`       | yes       | Rust output                                        |
 | `wesley-emit-typescript` | yes       | TypeScript output                                  |
@@ -45,16 +46,34 @@ The published crates are versioned in lockstep and pin each other exactly
 (`=X.Y.Z`), so a given `wesley-cli` always builds against the `wesley-core` it
 was released with.
 
+### wesley-ir
+
+Targets use `wesley-ir` to deserialize the L1 IR without the compiler.
+Other languages use [the IR JSON Schema](../schemas/ir.schema.json).
+
+The IR carries its own version, currently `1.0.0`, independently of the
+Cargo package version. A consumer checks the wire version before interpreting
+an IR document. In Rust, call `WesleyIR::ensure_supported_version`. Other
+consumers select a schema for a version they support and validate the
+document. Unsupported versions are errors.
+
+An optional field added with compatible meaning is a minor version change.
+Removing or renaming a field, making an optional field required, or changing
+a field's type or meaning requires a major version change. Corrections that
+leave the wire contract unchanged can keep the same version. The initial
+checked contract includes the optional `directiveDefinitions` already emitted
+by the compiler. CI validates real lowering output against the schema.
+
 ### wesley-core
 
-The compiler kernel. It depends on none of the other crates.
+The compiler kernel depends on `wesley-ir` for the serialized types.
 
 - `adapters::apollo` parses SDL with `apollo-parser` and lowers it. The entry
   points are re-exported at the crate root: `lower_schema_sdl`,
   `normalize_schema_sdl`, `diff_schema_sdl`, `list_schema_operations_sdl`,
   `resolve_operation_selections`, and `extract_operation_directive_args`.
-- `domain::ir` defines the L1 IR and the hashes: `compute_registry_hash` over an
-  IR, `compute_content_hash` over text.
+- `domain::ir` re-exports the L1 IR types and defines the hashes. Use
+  `compute_registry_hash` for an IR and `compute_content_hash` for text.
 - `domain::schema_delta` classifies each difference between two schemas as safe
   or breaking.
 - `domain::operation` and `domain::operation_artifact` describe root operations

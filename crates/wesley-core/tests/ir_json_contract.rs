@@ -13,27 +13,57 @@ fn validator() -> jsonschema::Validator {
     jsonschema::validator_for(&schema).expect("the IR JSON Schema compiles")
 }
 
+// These are diagnostic inputs, historical examples rejected by the current
+// lowerer, composition fragments used with a manifest, or an operation.
+const NON_STANDALONE_FIXTURES: &[&str] = &[
+    "composition/game.graphql",
+    "composition/protocol.graphql",
+    "examples/multi-tenant.graphql",
+    "examples/rpc-example.graphql",
+    "examples/schema-with-rls.graphql",
+    "freaky-rpc-schema.graphql",
+    "ir-parity-invalid/parser-syntax-error.graphql",
+    "normalized-sdl/directives-and-defaults.normalized.graphql",
+    "operation-artifacts/rename_symbol.graphql",
+    "parser-diagnostics/mixed-type-kind.graphql",
+    "parser-diagnostics/parser-syntax-error.graphql",
+    "reference/schema.graphql",
+    "rls-schema.graphql",
+];
+
+fn find_sdl_fixtures(directory: &Path, paths: &mut Vec<std::path::PathBuf>) {
+    for entry in fs::read_dir(directory).expect("fixture directory exists") {
+        let entry = entry.expect("fixture entry is readable");
+        let file_type = entry.file_type().expect("fixture type is readable");
+        let path = entry.path();
+        if file_type.is_dir() {
+            find_sdl_fixtures(&path, paths);
+        } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "graphql") {
+            paths.push(path);
+        }
+    }
+}
+
 #[test]
-fn every_parity_sdl_fixture_lowers_to_the_declared_ir_schema() {
-    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/ir-parity");
-    let mut paths = fs::read_dir(fixture_dir)
-        .expect("the parity fixture directory exists")
-        .map(|entry| entry.expect("parity fixture is readable").path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "graphql")
-        })
-        .collect::<Vec<_>>();
+fn every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema() {
+    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures");
+    let mut paths = Vec::new();
+    find_sdl_fixtures(&fixture_dir, &mut paths);
+    paths.retain(|path| {
+        !NON_STANDALONE_FIXTURES
+            .iter()
+            .any(|excluded| path == &fixture_dir.join(excluded))
+    });
     paths.sort();
 
     assert!(!paths.is_empty(), "no SDL fixtures were checked");
     let validator = validator();
     let count = paths.len();
     for path in paths {
-        let sdl = fs::read_to_string(&path).expect("parity fixture contains UTF-8 SDL");
-        let ir = lower_schema_sdl(&sdl)
+        let sdl = fs::read_to_string(&path).expect("schema fixture contains UTF-8 SDL");
+        let ir: wesley_ir::WesleyIR = lower_schema_sdl(&sdl)
             .unwrap_or_else(|error| panic!("{} did not lower: {error}", path.display()));
-        let artifact = serde_json::to_value(ir).expect("lowered IR serializes");
+        let artifact = serde_json::to_value(&ir).expect("lowered IR serializes");
         let errors = validator
             .iter_errors(&artifact)
             .map(|error| format!("{}: {error}", error.instance_path()))

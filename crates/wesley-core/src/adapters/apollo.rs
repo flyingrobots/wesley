@@ -300,7 +300,7 @@ impl ApolloLoweringAdapter {
         check_directive_usages(&doc, &directive_definitions, &types)?;
 
         Ok(WesleyIR {
-            version: "1.0.0".to_string(),
+            version: IR_SCHEMA_VERSION.to_owned(),
             metadata: None,
             types,
             directive_definitions: directive_definitions.into_values().collect(),
