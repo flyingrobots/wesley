@@ -1,0 +1,1 @@
+The function bounds and the regression receipts settle the original repair request. The tests belong to the established public contracts and did not require changes. The private refactor calls for no consumer migration.
