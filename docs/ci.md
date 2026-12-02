@@ -21,6 +21,8 @@ It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets 
 | `dependency-review.yml` | Review of new dependencies                                           |
 | `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
 
+`verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
+
 Both required validation workflows run for every PR and every push to main.
 The product job discovers Bats suites by glob, so a new suite runs without
 editing the workflow. A glob that matches nothing fails the step.
