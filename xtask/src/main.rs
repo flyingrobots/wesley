@@ -81,7 +81,8 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "publish-crates" => run_publish_crates(&args[1..], None, "publish-crates", false),
         "release-prep-guard" => run_release_prep_guard(&args[1..]),
         "release-guard" => run_release_guard(&args[1..]),
-        "wait-release-ci" => release_ci::require_checks(true),
+        "check-release-ci" => release_ci::require_checks(release_ci::PendingPolicy::Reject),
+        "wait-release-ci" => release_ci::require_checks(release_ci::PendingPolicy::Wait),
         "release-artifacts" => run_release_artifact_check(),
         "release-check" => {
             run_preflight()?;
@@ -800,7 +801,7 @@ fn run_release_guard_for_tag(tag: &str) -> Result<(), Error> {
     check_no_wip_fixup_commits(tag)?;
     check_breaking_change_version_bump(tag, &version)?;
     run_preflight()?;
-    release_ci::require_checks(false)?;
+    release_ci::require_checks(release_ci::PendingPolicy::Reject)?;
     check_cargo_audit_clean()?;
     check_cargo_doc_clean()?;
     println!("xtask: release guard passed for {tag}");
@@ -2652,6 +2653,7 @@ Commands:
   release-prep-guard Verify release prep before a tag exists
   release-guard     Verify that a release tag is eligible to publish
   release-autotag-plan Decide whether the checked-out main commit earns a release tag
+  check-release-ci  Require successful main push validation for HEAD
   wait-release-ci   Wait for the required main push workflows
   release-artifacts Build and check release artifacts after preflight
   release-check     Run strict preflight, then build and package release artifacts

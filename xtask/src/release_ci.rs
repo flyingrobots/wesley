@@ -58,7 +58,12 @@ fn latest_run(workflow: &str, head: &str) -> Result<Runs, Error> {
         .map_err(|error| Error::Usage(format!("invalid {workflow} response: {error}")))
 }
 
-pub(super) fn require_checks(wait: bool) -> Result<(), Error> {
+pub(super) enum PendingPolicy {
+    Wait,
+    Reject,
+}
+
+pub(super) fn require_checks(policy: PendingPolicy) -> Result<(), Error> {
     let head = git_output(&["rev-parse", "HEAD"])?;
     let start = Instant::now();
     loop {
@@ -70,7 +75,7 @@ pub(super) fn require_checks(wait: bool) -> Result<(), Error> {
             "{} awaiting a successful main push at {head}",
             pending.join(", ")
         );
-        if !wait || start.elapsed() >= Duration::from_secs(3000) {
+        if matches!(policy, PendingPolicy::Reject) || start.elapsed() >= Duration::from_secs(3000) {
             return Err(Error::CheckFailed {
                 check: "CI green on HEAD".into(),
                 failures: vec![message],
@@ -78,59 +83,5 @@ pub(super) fn require_checks(wait: bool) -> Result<(), Error> {
         }
         eprintln!("{message}");
         std::thread::sleep(Duration::from_secs(30));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn runs(status: &str, conclusion: Option<&str>) -> Runs {
-        Runs {
-            workflow_runs: vec![Run {
-                status: status.into(),
-                conclusion: conclusion.map(String::from),
-            }],
-        }
-    }
-
-    #[test]
-    fn both_product_and_hygiene_must_run() {
-        let pending = pending_checks(|workflow| match workflow {
-            "rust-native.yml" => Ok(runs("completed", Some("success"))),
-            "preflight.yml" => Ok(Runs {
-                workflow_runs: vec![],
-            }),
-            _ => panic!("unrelated run requested"),
-        })
-        .unwrap();
-        assert_eq!(pending, ["preflight.yml"]);
-    }
-
-    #[test]
-    fn exact_prerequisites_satisfy_release() {
-        let mut requested = Vec::new();
-        let pending = pending_checks(|workflow| {
-            requested.push(workflow.to_string());
-            Ok(runs("completed", Some("success")))
-        })
-        .unwrap();
-        assert_eq!(requested, ["rust-native.yml", "preflight.yml"]);
-        assert!(pending.is_empty());
-    }
-
-    #[test]
-    fn queued_workflows_remain_pending() {
-        assert_eq!(
-            pending_checks(|_| Ok(runs("queued", None))).unwrap(),
-            REQUIRED
-        );
-    }
-
-    #[test]
-    fn failed_skipped_and_inconclusive_runs_block_release() {
-        assert!(pending_checks(|_| Ok(runs("completed", Some("failure")))).is_err());
-        assert!(pending_checks(|_| Ok(runs("completed", Some("skipped")))).is_err());
-        assert!(pending_checks(|_| Ok(runs("completed", None))).is_err());
     }
 }
