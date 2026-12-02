@@ -936,10 +936,10 @@ fn root_argument_bindings_are_preserved_and_affect_operation_identity() {
         }
 
         type CombineResult {
-          receipt: RewriteReceipt!
+          receipt: ChangeReceipt!
         }
 
-        type RewriteReceipt {
+        type ChangeReceipt {
           witnessDigest: String!
         }
     "#;
@@ -1052,14 +1052,14 @@ fn operation_artifact_preserves_operation_nested_and_fragment_directives() {
         mutation RenameSymbol($input: RenameSymbolInput!)
           @audit(id: "operation.audit.v1") {
           renameSymbol(input: $input)
-            @audit(id: "bounded.rewrite.v1") {
+            @audit(id: "example.change.v1") {
             receipt {
               ...ReceiptWitness @audit(id: "fragment.spread.v1")
             }
           }
         }
 
-        fragment ReceiptWitness on RewriteReceipt
+        fragment ReceiptWitness on ChangeReceipt
           @audit(id: "fragment.definition.v1") {
           witnessDigest @audit(id: "payload.witness.v1")
         }
@@ -1088,7 +1088,7 @@ fn operation_artifact_preserves_operation_nested_and_fragment_directives() {
     );
     assert_contains_directive(
         &artifact.operation.directives,
-        "RewriteReceipt.witnessDigest",
+        "ChangeReceipt.witnessDigest",
         "audit",
         serde_json::json!({ "id": "payload.witness.v1" }),
     );
@@ -1202,10 +1202,10 @@ fn nested_payload_requiredness_respects_nullable_ancestors() {
         }
 
         type MaybeResult {
-          receipt: RewriteReceipt
+          receipt: ChangeReceipt
         }
 
-        type RewriteReceipt {
+        type ChangeReceipt {
           witnessDigest: String!
         }
     "#;
@@ -1256,7 +1256,7 @@ fn operation_artifact_preserves_variable_backed_executable_directives() {
 
     assert_contains_directive(
         &artifact.operation.directives,
-        "RewriteReceipt.witnessDigest",
+        "ChangeReceipt.witnessDigest",
         "include",
         serde_json::json!({ "if": { "$variable": "includeDigest" } }),
     );

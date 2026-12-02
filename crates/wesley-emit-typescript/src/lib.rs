@@ -726,100 +726,97 @@ export interface UserFilter {
     }
 
     #[test]
-    fn emits_jedit_shaped_hot_text_fixture() {
+    fn emits_collection_model_shapes() {
         let ir = lower_schema_sdl(include_str!(
-            "../../../test/fixtures/consumer-models/jedit-hot-text-core.graphql"
+            "../../../test/fixtures/consumer-models/collection-models.graphql"
         ))
-        .expect("jedit-shaped fixture should lower");
+        .expect("collection fixture should lower");
 
         let actual = emit_typescript(&ir);
 
-        assert!(actual.contains("export interface BufferWorldline {"));
-        assert!(actual.contains("export type AnchorKind = "));
-        assert!(actual.contains("checkpoints: Checkpoint[];"));
-        assert!(actual.contains("createdAtTickId: string | null;"));
-        assert!(actual.contains("createInitialCheckpoint?: boolean | null;"));
+        assert!(actual.contains("export interface Collection {"));
+        assert!(actual.contains("export type ItemKind = "));
+        assert!(actual.contains("items: Item[];"));
+        assert!(actual.contains("parentId: string | null;"));
+        assert!(actual.contains("includePreview?: boolean | null;"));
     }
 
     #[test]
-    fn emits_jedit_operation_bindings() {
-        let sdl = include_str!("../../../test/fixtures/consumer-models/jedit-rope.graphql");
-        let ir = lower_schema_sdl(sdl).expect("jedit runtime fixture should lower");
+    fn emits_collection_operation_bindings() {
+        let sdl = include_str!("../../../test/fixtures/consumer-models/collections.graphql");
+        let ir = lower_schema_sdl(sdl).expect("collection fixture should lower");
         let operations =
-            list_schema_operations_sdl(sdl).expect("jedit runtime operations should resolve");
+            list_schema_operations_sdl(sdl).expect("collection operations should resolve");
 
         let actual = emit_typescript_with_operations(&ir, &operations);
 
         assert!(!actual.contains("export interface Mutation {"));
-        assert!(actual.contains("export interface MutationCreateBufferWorldlineRequest {"));
-        assert!(actual.contains("  input: CreateBufferWorldlineInput;"));
-        assert!(actual.contains(
-            "export type MutationCreateBufferWorldlineResponse = CreateBufferWorldlineResult;"
-        ));
-        assert!(actual.contains("export const mutationCreateBufferWorldlineOperation = {"));
+        assert!(actual.contains("export interface MutationCreateCollectionRequest {"));
+        assert!(actual.contains("  input: CreateCollectionInput;"));
+        assert!(actual
+            .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;"));
+        assert!(actual.contains("export const mutationCreateCollectionOperation = {"));
         assert!(actual.contains("  operationType: \"MUTATION\","));
-        assert!(actual.contains("  fieldName: \"createBufferWorldline\","));
+        assert!(actual.contains("  fieldName: \"createCollection\","));
         assert!(actual.contains("\"wes_footprint\""));
-        assert!(actual.contains("export type MutationCreateBufferWorldlineOperation = {\n"));
-        assert!(actual.contains("  metadata: typeof mutationCreateBufferWorldlineOperation;"));
+        assert!(actual.contains("export type MutationCreateCollectionOperation = {\n"));
+        assert!(actual.contains("  metadata: typeof mutationCreateCollectionOperation;"));
     }
 
     #[test]
-    fn emits_stack_witness_0001_fixture_operation_bindings() {
-        let sdl = include_str!(
-            "../../../test/fixtures/consumer-models/stack-witness-0001-file-history.graphql"
-        );
-        let ir = lower_schema_sdl(sdl).expect("stack witness fixture should lower");
+    fn emits_catalog_service_fixture_operation_bindings() {
+        let sdl = include_str!("../../../test/fixtures/consumer-models/catalog-service.graphql");
+        let ir = lower_schema_sdl(sdl).expect("catalog service fixture should lower");
         let operations =
-            list_schema_operations_sdl(sdl).expect("stack witness operations should resolve");
+            list_schema_operations_sdl(sdl).expect("catalog service operations should resolve");
 
         let actual = emit_typescript_with_operations(&ir, &operations);
 
-        assert!(actual.contains("export interface MutationCreateBufferRequest {"));
-        assert!(actual.contains("  input: CreateBufferInput;"));
-        assert!(actual.contains("export type MutationCreateBufferResponse = MutationReceipt;"));
-        assert!(actual.contains("export const mutationCreateBufferOperation = {"));
-        assert!(actual.contains("export interface MutationReplaceRangeRequest {"));
-        assert!(actual.contains("export type MutationReplaceRangeResponse = MutationReceipt;"));
-        assert!(actual.contains("export const mutationReplaceRangeOperation = {"));
-        assert!(actual.contains("export interface QueryTextWindowRequest {"));
-        assert!(actual.contains("export type QueryTextWindowResponse = TextWindowReading;"));
-        assert!(actual.contains("export const queryTextWindowOperation = {"));
+        assert!(actual.contains("export interface MutationCreateItemRequest {"));
+        assert!(actual.contains("  input: CreateItemInput;"));
+        assert!(actual.contains("export type MutationCreateItemResponse = MutationReceipt;"));
+        assert!(actual.contains("export const mutationCreateItemOperation = {"));
+        assert!(actual.contains("export interface MutationRenameItemRequest {"));
+        assert!(actual.contains("export type MutationRenameItemResponse = MutationReceipt;"));
+        assert!(actual.contains("export const mutationRenameItemOperation = {"));
+        assert!(actual.contains("export interface QueryItemPageRequest {"));
+        assert!(actual.contains("export type QueryItemPageResponse = ItemPageResult;"));
+        assert!(actual.contains("export const queryItemPageOperation = {"));
         assert!(actual.contains("dataBase64: string;"));
 
-        let create_buffer = ts_operation_metadata_block(&actual, "mutationCreateBufferOperation");
-        assert!(create_buffer.contains("  fieldName: \"createBuffer\","));
-        assert!(create_buffer.contains("\"artifactId\":\"fixture-file-history-v0\""));
-        assert!(create_buffer.contains("\"opId\":\"0x53570001\""));
-        assert!(create_buffer.contains("\"helperKind\":\"EINT\""));
-        assert!(create_buffer.contains("\"targetCodec\":\"wesley-binary/v0\""));
-        assert!(create_buffer.contains(
-            "\"fixtureVarsBytes\":\"stack-witness-0001/createBuffer;name=demo.txt;artifact=fixture-file-history-v0\""
+        let create_item = ts_operation_metadata_block(&actual, "mutationCreateItemOperation");
+        assert!(create_item.contains("  fieldName: \"createItem\","));
+        assert!(create_item.contains("\"artifactId\":\"fixture-catalog-v0\""));
+        assert!(create_item.contains("\"opId\":\"0x43410001\""));
+        assert!(create_item.contains("\"helperKind\":\"Mutation\""));
+        assert!(create_item.contains("\"targetCodec\":\"wesley-binary/v0\""));
+        assert!(create_item.contains(
+            "\"fixtureVarsBytes\":\"catalog-service/createItem;name=sample;artifact=fixture-catalog-v0\""
         ));
 
-        let replace_range = ts_operation_metadata_block(&actual, "mutationReplaceRangeOperation");
-        assert!(replace_range.contains("  fieldName: \"replaceRange\","));
-        assert!(replace_range.contains("\"artifactId\":\"fixture-file-history-v0\""));
-        assert!(replace_range.contains("\"opId\":\"0x53570002\""));
-        assert!(replace_range.contains("\"helperKind\":\"EINT\""));
-        assert!(replace_range.contains("\"targetCodec\":\"wesley-binary/v0\""));
-        assert!(replace_range.contains(
-            "\"fixtureVarsBytes\":\"stack-witness-0001/replaceRange;bufferId=demo.txt;basis=B0;coord=utf8-bytes;start=0;end=0;text=hello;artifact=fixture-file-history-v0\""
+        let rename_item = ts_operation_metadata_block(&actual, "mutationRenameItemOperation");
+        assert!(rename_item.contains("  fieldName: \"renameItem\","));
+        assert!(rename_item.contains("\"artifactId\":\"fixture-catalog-v0\""));
+        assert!(rename_item.contains("\"opId\":\"0x43410002\""));
+        assert!(rename_item.contains("\"helperKind\":\"Mutation\""));
+        assert!(rename_item.contains("\"targetCodec\":\"wesley-binary/v0\""));
+        assert!(rename_item.contains(
+            "\"fixtureVarsBytes\":\"catalog-service/renameItem;itemId=sample;revision=0;name=hello;artifact=fixture-catalog-v0\""
         ));
 
-        let text_window = ts_operation_metadata_block(&actual, "queryTextWindowOperation");
-        assert!(text_window.contains("  fieldName: \"textWindow\","));
-        assert!(text_window.contains("\"artifactId\":\"fixture-file-history-v0\""));
-        assert!(text_window.contains("\"opId\":\"0x53571001\""));
-        assert!(text_window.contains("\"helperKind\":\"QueryView\""));
-        assert!(text_window.contains("\"targetCodec\":\"wesley-binary/v0\""));
-        assert!(text_window.contains(
-            "\"fixtureVarsBytes\":\"stack-witness-0001/textWindow;bufferId=demo.txt;basis=B1;coord=utf8-bytes;start=0;length=5;artifact=fixture-file-history-v0\""
+        let item_page = ts_operation_metadata_block(&actual, "queryItemPageOperation");
+        assert!(item_page.contains("  fieldName: \"itemPage\","));
+        assert!(item_page.contains("\"artifactId\":\"fixture-catalog-v0\""));
+        assert!(item_page.contains("\"opId\":\"0x43411001\""));
+        assert!(item_page.contains("\"helperKind\":\"Query\""));
+        assert!(item_page.contains("\"targetCodec\":\"wesley-binary/v0\""));
+        assert!(item_page.contains(
+            "\"fixtureVarsBytes\":\"catalog-service/itemPage;itemId=sample;revision=1;unit=rows;start=0;length=5;artifact=fixture-catalog-v0\""
         ));
-        assert!(text_window.contains("\"payloadCodec\":\"QueryBytes\""));
-        assert!(text_window.contains("\"envelope\":\"ReadingEnvelope\""));
-        assert!(actual.contains("export type QueryTextWindowOperation = {\n"));
-        assert!(actual.contains("  metadata: typeof queryTextWindowOperation;"));
+        assert!(item_page.contains("\"payloadCodec\":\"PageBytes\""));
+        assert!(item_page.contains("\"envelope\":\"PageInfo\""));
+        assert!(actual.contains("export type QueryItemPageOperation = {\n"));
+        assert!(actual.contains("  metadata: typeof queryItemPageOperation;"));
     }
 
     #[test]

@@ -2,7 +2,7 @@
   "apiVersion": "wesley.fixture-extension/v1",
   "name": "fixture-zoo-compiler-heavy",
   "description": "Descriptor-only fixture module for compiler and emitter capability metadata.",
-  "schemas": ["../../../consumer-models/stack-witness-0001-file-history.graphql"],
+  "schemas": ["../../../consumer-models/catalog-service.graphql"],
   "capabilities": {
     "wesley": {
       "targets": [

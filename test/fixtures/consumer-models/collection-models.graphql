@@ -1,0 +1,12 @@
+"""Standalone catalog models with no root operation types."""
+enum ItemKind { BOOK FILM RECORD }
+type Item { id: ID!, kind: ItemKind!, title: String! }
+type Collection {
+  id: ID!
+  parentId: ID
+  items: [Item!]!
+}
+input CreateCollectionInput {
+  title: String!
+  includePreview: Boolean
+}

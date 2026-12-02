@@ -238,93 +238,87 @@ fn lists_schema_operations_with_arguments_results_and_directives() {
 }
 
 #[test]
-fn lists_jedit_rope_fixture_schema_operations() {
+fn lists_collection_fixture_schema_operations() {
     let operations = list_schema_operations_sdl(include_str!(
-        "../../../test/fixtures/consumer-models/jedit-rope.graphql"
+        "../../../test/fixtures/consumer-models/collections.graphql"
     ))
-    .expect("jedit rope fixture operations should resolve");
+    .expect("collection fixture operations should resolve");
 
     assert_eq!(operations.len(), 5);
 
-    let create_buffer = operations
+    let create_collection = operations
         .iter()
-        .find(|operation| operation.field_name == "createBufferWorldline")
-        .expect("createBufferWorldline mutation should exist");
-    assert_eq!(create_buffer.operation_type, OperationType::Mutation);
-    assert_eq!(create_buffer.root_type_name, "Mutation");
-    assert_eq!(create_buffer.arguments.len(), 1);
-    assert_eq!(create_buffer.arguments[0].name, "input");
+        .find(|operation| operation.field_name == "createCollection")
+        .expect("createCollection mutation should exist");
+    assert_eq!(create_collection.operation_type, OperationType::Mutation);
+    assert_eq!(create_collection.root_type_name, "Mutation");
+    assert_eq!(create_collection.arguments.len(), 1);
+    assert_eq!(create_collection.arguments[0].name, "input");
     assert_eq!(
-        create_buffer.arguments[0].r#type.base,
-        "CreateBufferWorldlineInput"
+        create_collection.arguments[0].r#type.base,
+        "CreateCollectionInput"
     );
-    assert!(!create_buffer.arguments[0].r#type.nullable);
+    assert!(!create_collection.arguments[0].r#type.nullable);
+    assert_eq!(create_collection.result_type.base, "CreateCollectionResult");
+    assert!(!create_collection.result_type.nullable);
     assert_eq!(
-        create_buffer.result_type.base,
-        "CreateBufferWorldlineResult"
-    );
-    assert!(!create_buffer.result_type.nullable);
-    assert_eq!(
-        create_buffer.directives["wes_op"]["name"],
-        serde_json::json!("createBufferWorldline")
+        create_collection.directives["wes_op"]["name"],
+        serde_json::json!("createCollection")
     );
     assert_eq!(
-        create_buffer.directives["wes_footprint"]["creates"][0],
-        serde_json::json!("BufferWorldline")
+        create_collection.directives["wes_footprint"]["creates"][0],
+        serde_json::json!("Collection")
     );
 
-    let replace_range = operations
+    let add_item = operations
         .iter()
-        .find(|operation| operation.field_name == "replaceRangeAsTick")
-        .expect("replaceRangeAsTick mutation should exist");
-    assert_eq!(replace_range.operation_type, OperationType::Mutation);
+        .find(|operation| operation.field_name == "addItem")
+        .expect("addItem mutation should exist");
+    assert_eq!(add_item.operation_type, OperationType::Mutation);
+    assert_eq!(add_item.arguments[0].r#type.base, "AddItemInput");
+    assert_eq!(add_item.result_type.base, "AddItemResult");
     assert_eq!(
-        replace_range.arguments[0].r#type.base,
-        "ReplaceRangeAsTickInput"
-    );
-    assert_eq!(replace_range.result_type.base, "ReplaceRangeAsTickResult");
-    assert_eq!(
-        replace_range.directives["wes_footprint"]["slots"][0]["bindFromArg"],
-        serde_json::json!("input.worldlineId")
+        add_item.directives["wes_footprint"]["slots"][0]["bindFromArg"],
+        serde_json::json!("input.collectionId")
     );
 
-    let text_window = operations
+    let item_page = operations
         .iter()
-        .find(|operation| operation.field_name == "textWindow")
-        .expect("textWindow query should exist");
-    assert_eq!(text_window.operation_type, OperationType::Query);
-    assert_eq!(text_window.root_type_name, "Query");
-    assert_eq!(text_window.arguments[0].r#type.base, "TextWindowInput");
-    assert_eq!(text_window.result_type.base, "TextWindowReading");
+        .find(|operation| operation.field_name == "itemPage")
+        .expect("itemPage query should exist");
+    assert_eq!(item_page.operation_type, OperationType::Query);
+    assert_eq!(item_page.root_type_name, "Query");
+    assert_eq!(item_page.arguments[0].r#type.base, "ItemPageInput");
+    assert_eq!(item_page.result_type.base, "ItemPageResult");
     assert_eq!(
-        text_window.directives["wes_op"]["name"],
-        serde_json::json!("textWindow")
+        item_page.directives["wes_op"]["name"],
+        serde_json::json!("itemPage")
     );
 }
 
 #[test]
-fn lists_stack_witness_0001_fixture_artifact_shape() {
+fn lists_catalog_service_fixture_artifact_shape() {
     let operations = list_schema_operations_sdl(include_str!(
-        "../../../test/fixtures/consumer-models/stack-witness-0001-file-history.graphql"
+        "../../../test/fixtures/consumer-models/catalog-service.graphql"
     ))
-    .expect("stack witness fixture operations should resolve");
+    .expect("catalog service fixture operations should resolve");
     let vectors: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../test/fixtures/consumer-models/stack-witness-0001-vectors.json"
+        "../../../test/fixtures/consumer-models/catalog-service-vectors.json"
     ))
-    .expect("stack witness fixture vectors should parse");
+    .expect("catalog service fixture vectors should parse");
 
     assert_eq!(operations.len(), 3);
     assert_eq!(
         vectors["artifact"]["artifactId"],
-        serde_json::json!("fixture-file-history-v0")
+        serde_json::json!("fixture-catalog-v0")
     );
     assert_eq!(
         vectors["artifact"]["schemaId"],
-        serde_json::json!("stack-witness-0001.file-history.v0")
+        serde_json::json!("example.catalog.v0")
     );
     assert_eq!(
         vectors["artifact"]["familyId"],
-        serde_json::json!("stack-witness-0001.file-history")
+        serde_json::json!("example.catalog")
     );
     assert_eq!(vectors["artifact"]["version"], serde_json::json!("0"));
     assert_eq!(
@@ -336,53 +330,53 @@ fn lists_stack_witness_0001_fixture_artifact_shape() {
         serde_json::json!("wesley-binary/v0")
     );
 
-    let create_buffer = operations
+    let create_item = operations
         .iter()
-        .find(|operation| operation.field_name == "createBuffer")
-        .expect("createBuffer mutation should exist");
-    let create_buffer_vector = vector_for(&vectors, "createBuffer");
-    assert_eq!(create_buffer.operation_type, OperationType::Mutation);
-    assert_eq!(create_buffer.arguments[0].r#type.base, "CreateBufferInput");
-    assert_eq!(create_buffer.result_type.base, "MutationReceipt");
+        .find(|operation| operation.field_name == "createItem")
+        .expect("createItem mutation should exist");
+    let create_item_vector = vector_for(&vectors, "createItem");
+    assert_eq!(create_item.operation_type, OperationType::Mutation);
+    assert_eq!(create_item.arguments[0].r#type.base, "CreateItemInput");
+    assert_eq!(create_item.result_type.base, "MutationReceipt");
     assert_eq!(
-        create_buffer.directives["wes_artifact"]["artifactId"],
+        create_item.directives["wes_artifact"]["artifactId"],
         vectors["artifact"]["artifactId"]
     );
-    assert_artifact_identity_matches_vector(create_buffer, &vectors);
+    assert_artifact_identity_matches_vector(create_item, &vectors);
     assert_eq!(
-        create_buffer.directives["wes_stack_witness"]["opId"],
-        create_buffer_vector["opIdHex"]
+        create_item.directives["wes_fixture_vector"]["opId"],
+        create_item_vector["opIdHex"]
     );
-    assert_target_op_id_forms_agree(create_buffer_vector);
+    assert_target_op_id_forms_agree(create_item_vector);
     assert_eq!(
-        create_buffer.directives["wes_stack_witness"]["helperKind"],
-        serde_json::json!("EINT")
+        create_item.directives["wes_fixture_vector"]["helperKind"],
+        serde_json::json!("Mutation")
     );
     assert_eq!(
-        create_buffer.directives["wes_stack_witness"]["fixtureVarsEncoding"],
+        create_item.directives["wes_fixture_vector"]["fixtureVarsEncoding"],
         vectors["fixtureVarsEncoding"]
     );
     assert_eq!(
-        create_buffer.directives["wes_stack_witness"]["targetCodec"],
+        create_item.directives["wes_fixture_vector"]["targetCodec"],
         vectors["targetCodec"]
     );
     assert_eq!(
-        create_buffer_vector["helperShape"]["entrypoint"],
-        serde_json::json!("dispatch_intent")
+        create_item_vector["helperShape"]["entrypoint"],
+        serde_json::json!("apply")
     );
     assert_eq!(
-        create_buffer.directives["wes_stack_witness"]["fixtureVarsBytes"],
-        create_buffer_vector["fixtureVarsBytes"]
+        create_item.directives["wes_fixture_vector"]["fixtureVarsBytes"],
+        create_item_vector["fixtureVarsBytes"]
     );
     assert_eq!(
-        create_buffer.directives["wes_footprint"]["creates"],
-        create_buffer_vector["declaredFootprint"]["creates"]
+        create_item.directives["wes_footprint"]["creates"],
+        create_item_vector["declaredFootprint"]["creates"]
     );
-    assert_declared_footprint_matches_vector(create_buffer, create_buffer_vector);
+    assert_declared_footprint_matches_vector(create_item, create_item_vector);
     assert_helper_shape(
-        create_buffer_vector,
-        "EINT",
-        "dispatch_intent",
+        create_item_vector,
+        "Mutation",
+        "apply",
         &[
             "contract_artifact_id",
             "operation_id",
@@ -391,54 +385,54 @@ fn lists_stack_witness_0001_fixture_artifact_shape() {
         ],
     );
     assert_eq!(
-        create_buffer.directives["wes_stack_witness"]["fixtureVector"],
-        serde_json::json!("stack-witness-0001-vectors.json#createBuffer")
+        create_item.directives["wes_fixture_vector"]["fixtureVector"],
+        serde_json::json!("catalog-service-vectors.json#createItem")
     );
 
-    let replace_range = operations
+    let rename_item = operations
         .iter()
-        .find(|operation| operation.field_name == "replaceRange")
-        .expect("replaceRange mutation should exist");
-    let replace_range_vector = vector_for(&vectors, "replaceRange");
-    assert_eq!(replace_range.operation_type, OperationType::Mutation);
-    assert_eq!(replace_range.arguments[0].r#type.base, "ReplaceRangeInput");
+        .find(|operation| operation.field_name == "renameItem")
+        .expect("renameItem mutation should exist");
+    let rename_item_vector = vector_for(&vectors, "renameItem");
+    assert_eq!(rename_item.operation_type, OperationType::Mutation);
+    assert_eq!(rename_item.arguments[0].r#type.base, "RenameItemInput");
     assert_eq!(
-        replace_range.directives["wes_stack_witness"]["opId"],
-        replace_range_vector["opIdHex"]
+        rename_item.directives["wes_fixture_vector"]["opId"],
+        rename_item_vector["opIdHex"]
     );
-    assert_target_op_id_forms_agree(replace_range_vector);
-    assert_artifact_identity_matches_vector(replace_range, &vectors);
+    assert_target_op_id_forms_agree(rename_item_vector);
+    assert_artifact_identity_matches_vector(rename_item, &vectors);
     assert_eq!(
-        replace_range.directives["wes_stack_witness"]["fixtureVarsEncoding"],
+        rename_item.directives["wes_fixture_vector"]["fixtureVarsEncoding"],
         vectors["fixtureVarsEncoding"]
     );
     assert_eq!(
-        replace_range.directives["wes_stack_witness"]["targetCodec"],
+        rename_item.directives["wes_fixture_vector"]["targetCodec"],
         vectors["targetCodec"]
     );
     assert_eq!(
-        replace_range.directives["wes_stack_witness"]["fixtureVarsBytes"],
-        replace_range_vector["fixtureVarsBytes"]
+        rename_item.directives["wes_fixture_vector"]["fixtureVarsBytes"],
+        rename_item_vector["fixtureVarsBytes"]
     );
     assert_eq!(
-        replace_range.directives["wes_stack_witness"]["fixtureVarsBytes"],
+        rename_item.directives["wes_fixture_vector"]["fixtureVarsBytes"],
         serde_json::json!(
-            "stack-witness-0001/replaceRange;bufferId=demo.txt;basis=B0;coord=utf8-bytes;start=0;end=0;text=hello;artifact=fixture-file-history-v0"
+            "catalog-service/renameItem;itemId=sample;revision=0;name=hello;artifact=fixture-catalog-v0"
         )
     );
     assert_eq!(
-        replace_range.directives["wes_footprint"]["reads"],
-        replace_range_vector["declaredFootprint"]["reads"]
+        rename_item.directives["wes_footprint"]["reads"],
+        rename_item_vector["declaredFootprint"]["reads"]
     );
     assert_eq!(
-        replace_range.directives["wes_footprint"]["writes"],
-        replace_range_vector["declaredFootprint"]["writes"]
+        rename_item.directives["wes_footprint"]["writes"],
+        rename_item_vector["declaredFootprint"]["writes"]
     );
-    assert_declared_footprint_matches_vector(replace_range, replace_range_vector);
+    assert_declared_footprint_matches_vector(rename_item, rename_item_vector);
     assert_helper_shape(
-        replace_range_vector,
-        "EINT",
-        "dispatch_intent",
+        rename_item_vector,
+        "Mutation",
+        "apply",
         &[
             "contract_artifact_id",
             "operation_id",
@@ -447,77 +441,77 @@ fn lists_stack_witness_0001_fixture_artifact_shape() {
         ],
     );
     assert_eq!(
-        replace_range.directives["wes_stack_witness"]["fixtureVector"],
-        serde_json::json!("stack-witness-0001-vectors.json#replaceRange")
+        rename_item.directives["wes_fixture_vector"]["fixtureVector"],
+        serde_json::json!("catalog-service-vectors.json#renameItem")
     );
 
-    let text_window = operations
+    let item_page = operations
         .iter()
-        .find(|operation| operation.field_name == "textWindow")
-        .expect("textWindow query should exist");
-    let text_window_vector = vector_for(&vectors, "textWindow");
-    assert_eq!(text_window.operation_type, OperationType::Query);
-    assert_eq!(text_window.arguments[0].r#type.base, "TextWindowInput");
-    assert_eq!(text_window.result_type.base, "TextWindowReading");
+        .find(|operation| operation.field_name == "itemPage")
+        .expect("itemPage query should exist");
+    let item_page_vector = vector_for(&vectors, "itemPage");
+    assert_eq!(item_page.operation_type, OperationType::Query);
+    assert_eq!(item_page.arguments[0].r#type.base, "ItemPageInput");
+    assert_eq!(item_page.result_type.base, "ItemPageResult");
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["opId"],
-        text_window_vector["opIdHex"]
+        item_page.directives["wes_fixture_vector"]["opId"],
+        item_page_vector["opIdHex"]
     );
-    assert_target_op_id_forms_agree(text_window_vector);
-    assert_artifact_identity_matches_vector(text_window, &vectors);
+    assert_target_op_id_forms_agree(item_page_vector);
+    assert_artifact_identity_matches_vector(item_page, &vectors);
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["helperKind"],
-        serde_json::json!("QueryView")
+        item_page.directives["wes_fixture_vector"]["helperKind"],
+        serde_json::json!("Query")
     );
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["fixtureVarsEncoding"],
+        item_page.directives["wes_fixture_vector"]["fixtureVarsEncoding"],
         vectors["fixtureVarsEncoding"]
     );
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["targetCodec"],
+        item_page.directives["wes_fixture_vector"]["targetCodec"],
         vectors["targetCodec"]
     );
     assert_eq!(
-        text_window_vector["helperShape"]["entrypoint"],
+        item_page_vector["helperShape"]["entrypoint"],
         serde_json::json!("observe")
     );
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["fixtureVarsBytes"],
+        item_page.directives["wes_fixture_vector"]["fixtureVarsBytes"],
         serde_json::json!(
-            "stack-witness-0001/textWindow;bufferId=demo.txt;basis=B1;coord=utf8-bytes;start=0;length=5;artifact=fixture-file-history-v0"
+            "catalog-service/itemPage;itemId=sample;revision=1;unit=rows;start=0;length=5;artifact=fixture-catalog-v0"
         )
     );
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["payloadCodec"],
-        serde_json::json!("QueryBytes")
+        item_page.directives["wes_fixture_vector"]["payloadCodec"],
+        serde_json::json!("PageBytes")
     );
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["envelope"],
-        serde_json::json!("ReadingEnvelope")
+        item_page.directives["wes_fixture_vector"]["envelope"],
+        serde_json::json!("PageInfo")
     );
     assert_eq!(
-        text_window.directives["wes_footprint"]["reads"],
-        text_window_vector["declaredFootprint"]["reads"]
+        item_page.directives["wes_footprint"]["reads"],
+        item_page_vector["declaredFootprint"]["reads"]
     );
-    assert_declared_footprint_matches_vector(text_window, text_window_vector);
+    assert_declared_footprint_matches_vector(item_page, item_page_vector);
     assert_helper_shape(
-        text_window_vector,
-        "QueryView",
+        item_page_vector,
+        "Query",
         "observe",
         &[
             "contract_artifact_id",
             "query_id",
             "fixture_vars_bytes",
-            "reading_envelope",
-            "query_bytes",
+            "page_info",
+            "page_bytes",
         ],
     );
     assert_eq!(
-        text_window.directives["wes_stack_witness"]["fixtureVector"],
-        serde_json::json!("stack-witness-0001-vectors.json#textWindow")
+        item_page.directives["wes_fixture_vector"]["fixtureVector"],
+        serde_json::json!("catalog-service-vectors.json#itemPage")
     );
     assert_eq!(
-        text_window_vector["expectedQueryBytesHex"],
+        item_page_vector["expectedPageBytesHex"],
         serde_json::json!("68656c6c6f")
     );
 }
