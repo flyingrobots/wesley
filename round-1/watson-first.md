@@ -1,0 +1,1 @@
+The maintainer can now inspect fields and the two fragment forms separately. The public entry points, declared input errors and result types stay in place. This sequential reading was informed by the original finding.
