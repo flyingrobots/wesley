@@ -1,0 +1,3 @@
+The contributor instructions identify the frozen pnpm install and the container preflight. The changelog explains which private commands retired. The fixture index advertised a runnable Blade walkthrough without a corresponding script. Its adjacent notes describe the archived material and identify #832.
+
+On recall, Watson recommended verifying the root lockfile importer directly and observing a frozen installation on the repaired file. A frozen install passed even with the stale importer. The Blade fixture index could describe its historic disposition while the separate question of removal remains with #832.
