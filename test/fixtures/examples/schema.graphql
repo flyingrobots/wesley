@@ -2,7 +2,6 @@
 #
 # This fixture intentionally uses only wesley-postgres's database directives
 # (@wes_table, @wes_pk, ...), which wesley-postgres declares.
-# It is copied by HOLMES smoke tests and should stay boring.
 
 scalar DateTime
 

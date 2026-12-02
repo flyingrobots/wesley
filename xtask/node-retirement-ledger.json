@@ -6,13 +6,13 @@
       "path": "packages/wesley-core",
       "disposition": "deleted",
       "slice": "NR-076",
-      "replacement": "Rust crates own retained compiler authority; Holmes keeps only local assurance helpers copied out of the old package."
+      "replacement": "Rust crates own the compiler. The assurance helpers moved to Holmes and subsequently retired."
     },
     {
       "path": "packages/wesley-cli",
       "disposition": "deleted",
       "slice": "NR-077",
-      "replacement": "The native Rust CLI is the product front door; Holmes owns retained assurance commands."
+      "replacement": "The Rust CLI owns the product commands. The assurance commands moved to Holmes and subsequently retired."
     },
     {
       "path": "packages/wesley-host-node",
@@ -24,7 +24,7 @@
       "path": "packages/wesley-runtime-node",
       "disposition": "deleted",
       "slice": "NR-079",
-      "replacement": "Holmes-local support owns retained ledger and module capability helpers."
+      "replacement": "The ledger and module capability helpers retired with the private Holmes package."
     },
     {
       "path": "packages/wesley-generator-vue",
