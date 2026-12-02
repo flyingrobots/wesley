@@ -3,6 +3,7 @@
 mod autotag;
 mod built_cli;
 mod docs_replay;
+mod release_ci;
 mod release_crates;
 
 use ninelives::{Backoff, Jitter, ResilienceError, RetryPolicy};
@@ -80,6 +81,8 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "publish-crates" => run_publish_crates(&args[1..], None, "publish-crates", false),
         "release-prep-guard" => run_release_prep_guard(&args[1..]),
         "release-guard" => run_release_guard(&args[1..]),
+        "wait-release-ci" => release_ci::require_checks(true),
+        "release-artifacts" => run_release_artifact_check(),
         "release-check" => {
             run_preflight()?;
             run_release_artifact_check()
@@ -797,7 +800,7 @@ fn run_release_guard_for_tag(tag: &str) -> Result<(), Error> {
     check_no_wip_fixup_commits(tag)?;
     check_breaking_change_version_bump(tag, &version)?;
     run_preflight()?;
-    check_ci_green_on_head()?;
+    release_ci::require_checks(false)?;
     check_cargo_audit_clean()?;
     check_cargo_doc_clean()?;
     println!("xtask: release guard passed for {tag}");
@@ -1481,108 +1484,6 @@ fn check_breaking_change_version_bump(tag: &str, version: &str) -> Result<(), Er
             )],
         })
     }
-}
-
-fn check_ci_green_on_head() -> Result<(), Error> {
-    let head = git_output(&["rev-parse", "HEAD"])?;
-    let args = [
-        "run",
-        "list",
-        "--commit",
-        &head,
-        "--json",
-        "conclusion,status,name,databaseId",
-    ];
-    let label = format!("gh {}", args.join(" "));
-    let output = Command::new("gh")
-        .args(args)
-        .output()
-        .map_err(|source| Error::Usage(format!("failed to spawn `{label}`: {source}")))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(Error::CheckFailed {
-            check: "CI green on HEAD".to_string(),
-            failures: vec![format!("`{label}` failed: {}", stderr.trim())],
-        });
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let runs = serde_json::from_str::<serde_json::Value>(&stdout)
-        .map_err(|source| Error::Usage(format!("failed to parse `{label}` output: {source}")))?;
-    let Some(runs) = runs.as_array() else {
-        return Err(Error::Usage(format!("`{label}` returned non-array JSON")));
-    };
-
-    let current_run_id = env::var("GITHUB_RUN_ID")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok());
-    let failures = ci_green_failures_for_runs(runs, current_run_id, &head);
-
-    finish_check("CI green on HEAD", failures)
-}
-
-fn ci_green_failures_for_runs(
-    runs: &[serde_json::Value],
-    current_run_id: Option<u64>,
-    head: &str,
-) -> Vec<String> {
-    if runs.is_empty() {
-        return vec![format!(
-            "no GitHub Actions runs found for HEAD commit {head}; CI must have run before tagging"
-        )];
-    }
-
-    const PASSING_CONCLUSIONS: &[&str] = &["success", "skipped", "neutral"];
-    let mut failures = Vec::new();
-    let mut considered_runs = 0usize;
-
-    for run in runs {
-        if current_run_id.is_some()
-            && run.get("databaseId").and_then(serde_json::Value::as_u64) == current_run_id
-        {
-            continue;
-        }
-
-        considered_runs += 1;
-        let name = run
-            .get("name")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("<unknown>");
-        let status = run
-            .get("status")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("");
-        let conclusion = run.get("conclusion").and_then(serde_json::Value::as_str);
-
-        if status != "completed" {
-            failures.push(format!(
-                "CI run `{name}` is not yet completed (status: {status})"
-            ));
-            continue;
-        }
-        match conclusion {
-            Some(conclusion) if PASSING_CONCLUSIONS.contains(&conclusion) => {}
-            Some(conclusion) => {
-                failures.push(format!(
-                    "CI run `{name}` did not pass (conclusion: {conclusion})"
-                ));
-            }
-            None => {
-                failures.push(format!(
-                    "CI run `{name}` did not pass (conclusion: <missing>)"
-                ));
-            }
-        }
-    }
-
-    if considered_runs == 0 {
-        failures.push(format!(
-            "no GitHub Actions runs other than the current release workflow were found for HEAD commit {head}; CI must have run before tagging"
-        ));
-    }
-
-    failures
 }
 
 fn check_cargo_audit_clean() -> Result<(), Error> {
@@ -2751,6 +2652,8 @@ Commands:
   release-prep-guard Verify release prep before a tag exists
   release-guard     Verify that a release tag is eligible to publish
   release-autotag-plan Decide whether the checked-out main commit earns a release tag
+  wait-release-ci   Wait for the required main push workflows
+  release-artifacts Build and check release artifacts after preflight
   release-check     Run strict preflight, then build and package release artifacts
   legacy-preflight  Run the historical pnpm package preflight for legacy changes
   help              Show help
@@ -3444,12 +3347,6 @@ mod tests {
             changelog_release_heading_status("## [0.0.4] - 2026-05-21", "0.0.5"),
             ChangelogReleaseHeadingStatus::Missing
         );
-    }
-
-    #[test]
-    fn release_requires_both_product_and_hygiene_evidence() {
-        let unrelated = serde_json::json!({"name":"Scorecard", "status":"completed", "conclusion":"success"});
-        assert!(!ci_green_failures_for_runs(&[unrelated], None, "abc123").is_empty());
     }
 
     #[test]

@@ -106,30 +106,11 @@ jobs:
             exit 1
           fi
 
-      # release-guard requires every other run on HEAD to be complete and green,
-      # and those runs started at the same moment this one did.
-      - name: Wait for the other CI runs on this commit
+      - name: Wait for required product and hygiene validation
         if: steps.plan.outputs.decision == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          deadline=$((SECONDS + 3000))
-          # Give sibling workflows a moment to be created before the first look.
-          sleep 60
-          while :; do
-            pending="$(gh run list --commit "$GITHUB_SHA" --limit 100 --json databaseId,status \
-              --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID}) | select(.status != \"completed\")] | length")"
-            if [ "$pending" -eq 0 ]; then
-              break
-            fi
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "$pending CI run(s) on $GITHUB_SHA had not completed by the deadline; not tagging."
-              exit 1
-            fi
-            echo "Waiting for $pending other CI run(s) on $GITHUB_SHA."
-            sleep 30
-          done
+        run: cargo xtask wait-release-ci
 
       - name: Install cargo-audit
         if: steps.plan.outputs.decision == 'tag'
