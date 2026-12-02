@@ -418,9 +418,5 @@ fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&
 }
 
 fn bang_if_false(nullable: bool) -> &'static str {
-    if nullable {
-        ""
-    } else {
-        "!"
-    }
+    if nullable { "" } else { "!" }
 }

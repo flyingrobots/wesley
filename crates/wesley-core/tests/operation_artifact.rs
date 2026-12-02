@@ -1,9 +1,10 @@
 use sha2::{Digest, Sha256};
 use wesley_core::{
-    compile_operation_artifact, compile_operation_artifact_registration, compile_runtime_optic,
-    compile_runtime_optic_registration, CodecField, DirectiveRecord,
-    InMemoryOperationArtifactRegistry, OperationArtifactResolver, OperationKind, PermissionAction,
-    ResolveError, OPERATION_REQUIREMENTS_ARTIFACT_CODEC,
+    CodecField, DirectiveRecord, InMemoryOperationArtifactRegistry,
+    OPERATION_REQUIREMENTS_ARTIFACT_CODEC, OperationArtifactResolver, OperationKind,
+    PermissionAction, ResolveError, compile_operation_artifact,
+    compile_operation_artifact_registration, compile_runtime_optic,
+    compile_runtime_optic_registration,
 };
 
 #[test]

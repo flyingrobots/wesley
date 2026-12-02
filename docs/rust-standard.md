@@ -527,20 +527,20 @@ Measured on 2026-09-20. This standard binds all new and materially changed code
 from adoption. Existing code is not presumed compliant, and none of it is
 exempt: each line below is a debt with a direction.
 
-| Section | Requirement                         | State at adoption                                                    |
-| ------- | ----------------------------------- | -------------------------------------------------------------------- |
-| 2.1     | edition 2024, pinned toolchain      | all 7 manifests are edition 2021; no `rust-toolchain.toml`           |
-| 2.2     | `rust-version` declared, MSRV in CI | declared in 0 of 7 manifests; no MSRV job                            |
-| 2.3     | `rustfmt.toml`                      | absent; `cargo fmt --check` runs with defaults                       |
-| 3.1     | `[workspace.lints]` inherited       | absent; clippy runs with defaults and `-D warnings`                  |
-| 3.3     | clippy on the lean build            | only the default feature set is linted                               |
-| 6.1     | source files at most 500 lines      | 19 of 70 exceed it; the largest is `xtask/src/main.rs` at 4,115      |
-| 9.1     | no `expect`/`panic` in library code | 131 `.expect(`, 2 `panic!`, 1 `unreachable!`, 1 `.unwrap()` in `src` |
-| 10.2    | no `as` conversions                 | 4 in `src`                                                           |
-| 13      | generated output written atomically | `wesley-cli` writes every output with a truncating `fs::write`       |
-| 19.4    | `cargo deny` over the workspace     | no `deny.toml`; `cargo audit` runs at release only                   |
-| 24      | release-profile and doc tests in CI | not run                                                              |
-| 6, 24   | file, function, and filename limits | no check exists; enforced by review only                             |
+| Section | Requirement                         | State at adoption                                                      |
+| ------- | ----------------------------------- | ---------------------------------------------------------------------- |
+| 2.1     | edition 2024, pinned toolchain      | All workspace members use edition 2024 and the root pins Rust 1.100.1. |
+| 2.2     | `rust-version` declared, MSRV in CI | declared in 0 of 7 manifests; no MSRV job                              |
+| 2.3     | `rustfmt.toml`                      | absent; `cargo fmt --check` runs with defaults                         |
+| 3.1     | `[workspace.lints]` inherited       | absent; clippy runs with defaults and `-D warnings`                    |
+| 3.3     | clippy on the lean build            | only the default feature set is linted                                 |
+| 6.1     | source files at most 500 lines      | 19 of 70 exceed it; the largest is `xtask/src/main.rs` at 4,115        |
+| 9.1     | no `expect`/`panic` in library code | 131 `.expect(`, 2 `panic!`, 1 `unreachable!`, 1 `.unwrap()` in `src`   |
+| 10.2    | no `as` conversions                 | 4 in `src`                                                             |
+| 13      | generated output written atomically | `wesley-cli` writes every output with a truncating `fs::write`         |
+| 19.4    | `cargo deny` over the workspace     | no `deny.toml`; `cargo audit` runs at release only                     |
+| 24      | release-profile and doc tests in CI | not run                                                                |
+| 6, 24   | file, function, and filename limits | no check exists; enforced by review only                               |
 
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its

@@ -321,10 +321,12 @@ fn config_validate_and_changed_schemas_emit_domain_free_manifest_reports() {
         report["selectedSchemaPaths"][0]["bundleDir"],
         ".wesley-cache/core"
     );
-    assert!(report["selectedSchemaPaths"][0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("schemas/core/**"));
+    assert!(
+        report["selectedSchemaPaths"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("schemas/core/**")
+    );
 }
 
 #[test]
@@ -397,10 +399,12 @@ targets:
         report["selectedSchemaPaths"][0]["path"],
         "schemas/audit/schema.graphql"
     );
-    assert!(report["selectedSchemaPaths"][0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("schemas/audit/**"));
+    assert!(
+        report["selectedSchemaPaths"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("schemas/audit/**")
+    );
 }
 
 #[test]
@@ -453,10 +457,12 @@ fn config_changed_schemas_resolves_manifest_relative_paths_before_selection() {
         report["selectedSchemaPaths"][0]["bundleDir"],
         "project/.cache"
     );
-    assert!(report["selectedSchemaPaths"][0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("project/schema/**"));
+    assert!(
+        report["selectedSchemaPaths"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("project/schema/**")
+    );
 }
 
 #[test]
@@ -1263,16 +1269,20 @@ fn emit_commands_include_collection_operation_bindings() {
 
     assert!(generated_rust.contains("pub struct MutationCreateCollectionRequest {"));
     assert!(generated_rust.contains("pub input: CreateCollectionInput,"));
-    assert!(generated_rust
-        .contains("pub type MutationCreateCollectionResponse = CreateCollectionResult;"));
+    assert!(
+        generated_rust
+            .contains("pub type MutationCreateCollectionResponse = CreateCollectionResult;")
+    );
     assert!(generated_rust.contains("pub const OPERATION_TYPE: &'static str = \"MUTATION\";"));
     assert!(generated_rust.contains("pub const FIELD_NAME: &'static str = \"createCollection\";"));
     assert!(!generated_rust.contains("pub struct Mutation {"));
 
     assert!(generated_typescript.contains("export interface MutationCreateCollectionRequest {"));
     assert!(generated_typescript.contains("  input: CreateCollectionInput;"));
-    assert!(generated_typescript
-        .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;"));
+    assert!(
+        generated_typescript
+            .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;")
+    );
     assert!(generated_typescript.contains("export const mutationCreateCollectionOperation = {"));
     assert!(generated_typescript.contains("  operationType: \"MUTATION\","));
     assert!(generated_typescript.contains("  fieldName: \"createCollection\","));

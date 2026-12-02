@@ -2,20 +2,20 @@
 
 use crate::domain::error::WesleyError;
 use crate::domain::ir::*;
-use crate::domain::normalized_sdl::{render_normalized_sdl, DirectiveArgumentTypes};
+use crate::domain::normalized_sdl::{DirectiveArgumentTypes, render_normalized_sdl};
 use crate::domain::operation::{
     OperationArgument, OperationDirectiveArgs, OperationType, SchemaOperation,
 };
 use crate::domain::operation_artifact::{
     CodecField, CodecShape, CompiledOperation, DirectiveRecord, IdentityRequirement,
-    OperationArtifact, OperationKind, OperationRegistrationDescriptor, OperationRequirements,
-    OperationRequirementsArtifact, RootArgumentBinding, SelectionArgumentBinding,
-    OPERATION_REQUIREMENTS_ARTIFACT_CODEC,
+    OPERATION_REQUIREMENTS_ARTIFACT_CODEC, OperationArtifact, OperationKind,
+    OperationRegistrationDescriptor, OperationRequirements, OperationRequirementsArtifact,
+    RootArgumentBinding, SelectionArgumentBinding,
 };
-use crate::domain::schema_delta::{diff_schema_ir, SchemaDelta};
+use crate::domain::schema_delta::{SchemaDelta, diff_schema_ir};
 #[cfg(feature = "resilience")]
 use crate::ports::lowering::LoweringPort;
-use apollo_parser::{cst, Error as ApolloParserError, Parser};
+use apollo_parser::{Error as ApolloParserError, Parser, cst};
 #[cfg(feature = "resilience")]
 use async_trait::async_trait;
 use indexmap::IndexMap;
@@ -27,8 +27,8 @@ mod directive_usage;
 mod selection_coordinates;
 
 pub use selection_coordinates::{
-    resolve_operation_selections_with_schema, resolve_operation_selections_with_schema_input,
-    SelectionInput, SelectionResolutionError,
+    SelectionInput, SelectionResolutionError, resolve_operation_selections_with_schema,
+    resolve_operation_selections_with_schema_input,
 };
 
 use directive_definitions::directive_definitions_from_document;

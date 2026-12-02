@@ -1,7 +1,7 @@
 [package]
 name = "wesley-emit-rust"
 version = "0.3.0-alpha.4"
-edition = "2021"
+edition.workspace = true
 description = "Rust syntax-model emitter for Wesley IR"
 license = "Apache-2.0"
 readme = "README.md"

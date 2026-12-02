@@ -12,7 +12,7 @@ use wesley_core::{
 
 mod le_binary;
 
-pub use le_binary::{emit_le_binary_typescript, DEFAULT_CODEC_IMPORT};
+pub use le_binary::{DEFAULT_CODEC_IMPORT, emit_le_binary_typescript};
 
 /// Stable generator identifier recorded in native emit metadata.
 pub const GENERATOR_NAME: &str = "wesley-emit-typescript";
@@ -753,8 +753,10 @@ export interface UserFilter {
         assert!(!actual.contains("export interface Mutation {"));
         assert!(actual.contains("export interface MutationCreateCollectionRequest {"));
         assert!(actual.contains("  input: CreateCollectionInput;"));
-        assert!(actual
-            .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;"));
+        assert!(
+            actual
+                .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;")
+        );
         assert!(actual.contains("export const mutationCreateCollectionOperation = {"));
         assert!(actual.contains("  operationType: \"MUTATION\","));
         assert!(actual.contains("  fieldName: \"createCollection\","));

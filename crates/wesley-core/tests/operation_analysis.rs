@@ -1,7 +1,8 @@
 use indexmap::IndexMap;
 use wesley_core::{
-    extract_operation_directive_args, list_schema_operations_sdl, resolve_operation_selections,
-    resolve_operation_selections_with_schema, OperationDirectiveArgs, OperationType, WesleyError,
+    OperationDirectiveArgs, OperationType, WesleyError, extract_operation_directive_args,
+    list_schema_operations_sdl, resolve_operation_selections,
+    resolve_operation_selections_with_schema,
 };
 
 #[test]

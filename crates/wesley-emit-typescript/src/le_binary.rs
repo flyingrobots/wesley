@@ -20,7 +20,7 @@
 use std::fmt::Write;
 
 use wesley_core::{OperationType, SchemaOperation, WesleyIR};
-use wesley_emit_codec::{plan, CodecDef, CodecOp, FieldPlan, ScalarKind, StructKind};
+use wesley_emit_codec::{CodecDef, CodecOp, FieldPlan, ScalarKind, StructKind, plan};
 
 /// Default import path the emitted module uses to reach the TypeScript
 /// `Writer` / `Reader` / `CodecError` primitives. Suitable for files written
@@ -1119,7 +1119,7 @@ fn quote_string(value: &str) -> String {
 mod tests {
     use super::*;
     use wesley_core::{
-        list_schema_operations_sdl, lower_schema_sdl, TypeDefinition, TypeKind, TypeReference,
+        TypeDefinition, TypeKind, TypeReference, list_schema_operations_sdl, lower_schema_sdl,
     };
 
     const SDL: &str = "

@@ -15,6 +15,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- All workspace crates now use the Rust 2024 edition. Contributor builds use the toolchain pinned in `rust-toolchain.toml`.
+
 - Replaced downstream application examples with catalog fixtures for compiler, CLI and emitter tests. Removed tracked generated proofs.
 
 - Retired the private `holmes` and `moriarty` commands and their workflow fixtures. The contributor container now installs the Rust toolchain.

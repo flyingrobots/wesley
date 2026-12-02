@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 use wesley_core::{
-    compute_registry_hash, normalize_schema_sdl, to_canonical_json, ApolloLoweringAdapter,
-    LoweringPort, TypeDefinition, TypeKind,
+    ApolloLoweringAdapter, LoweringPort, TypeDefinition, TypeKind, compute_registry_hash,
+    normalize_schema_sdl, to_canonical_json,
 };
 
 fn get_fixture_path(name: &str) -> PathBuf {
