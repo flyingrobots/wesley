@@ -1,46 +1,32 @@
 # Releasing
 
-A release is a version bump merged through a pull request, a tag made by a
-workflow, and a publish job started by a maintainer. This page is the whole
-procedure.
+A release is a version bump merged through a pull request, a tag made by a workflow, and a publish job started by a maintainer. This page is the whole procedure.
 
-Tags are immutable. A release that turns out to be wrong is fixed by releasing
-the next version, never by moving a tag.
+Tags are immutable. A release that turns out to be wrong is fixed by releasing the next version, never by moving a tag.
 
 ## What gets released
 
-Six crates are published to crates.io in dependency order. `wesley-ir` comes
-before `wesley-core`, followed by
-`wesley-emit-codec`, `wesley-emit-rust`, `wesley-emit-typescript`,
-`wesley-cli`. They share one version and pin each other exactly (`=X.Y.Z`).
-The root `package.json` carries the same version but is not published.
+Six crates are published to crates.io in dependency order. `wesley-ir` comes before `wesley-core`, followed by `wesley-emit-codec`, `wesley-emit-rust`, `wesley-emit-typescript`, `wesley-cli`. They share one version and pin each other exactly (`=X.Y.Z`). The root `package.json` carries the same version but is not published.
 
-A version with a hyphen (`0.3.0-alpha.2`) is a pre-release. It is published to
-crates.io, where it must be asked for by exact version, and its GitHub Release
-is marked as a pre-release and not as `latest`.
+A version with a hyphen (`0.3.0-alpha.2`) is a pre-release. It is published to crates.io, where it must be asked for by exact version, and its GitHub Release is marked as a pre-release and not as `latest`.
 
 ## 1. Prepare
 
 On a branch named `release/vX.Y.Z`:
 
-1. Set the version in each workspace crate manifest and in `package.json`. Set every
-   sibling requirement to `=X.Y.Z`. Then run `cargo check`, which rewrites the
-   workspace entries in `Cargo.lock`.
-2. Refresh the pages that quote the version. `wesley doctor` prints it, and CI
-   replays the documented sessions, so a bump that skips this fails the build:
+1. Set the version in each workspace crate manifest and in `package.json`. Set every sibling requirement to `=X.Y.Z`. Then run `cargo check`, which rewrites the workspace entries in `Cargo.lock`.
+2. Refresh the pages that quote the version. `wesley doctor` prints it, and CI replays the documented sessions, so a bump that skips this fails the build:
 
    ```bash
    node scripts/generate-cli-reference.mjs --wesley "$(cargo xtask built-cli)"
    cargo xtask docs-replay
    ```
 
-   The last command reports each place `docs/getting-started.md` or the
-   README disagrees with the binary; correct the page to match. Update the
-   version in the install commands and in the crate READMEs too.
+   _Listing 1. Refresh the CLI reference for this release._
 
-3. In `CHANGELOG.md`, move the entries under `## [Unreleased]` into a new
-   `## [X.Y.Z] - YYYY-MM-DD` section. Use the UTC date. The publish workflow
-   copies this section into the GitHub Release, so it is the release notes.
+   The last command reports each place `docs/getting-started.md` or the README disagrees with the binary; correct the page to match. Update the version in the install commands and in the crate READMEs too.
+
+3. In `CHANGELOG.md`, move the entries under `## [Unreleased]` into a new `## [X.Y.Z] - YYYY-MM-DD` section. Use the UTC date. The publish workflow copies this section into the GitHub Release, so it is the release notes.
 4. Run the checks:
 
    ```bash
@@ -48,73 +34,50 @@ On a branch named `release/vX.Y.Z`:
    cargo xtask release-check
    ```
 
-   `release-prep-guard` checks the versions, the sibling pins, the changelog
-   section, that no open GitHub issue mentions the version, and, for each of the
-   six published crates, that the package would include `Cargo.toml`, `README.md`, and
-   `src/lib.rs` or `src/main.rs`. That is a minimum: it does not reject a file
-   that should not be there, so read `cargo package --list` yourself if a crate's
-   contents changed.
-   `release-check` runs the full preflight, builds the optimized CLI and runs
-   it, and packages and builds `wesley-ir` and `wesley-core` together. Cargo
-   verifies the core package against the packaged IR from a temporary registry
-   before either crate is available on crates.io. The publish job packages the
-   emitters and CLI against their released dependencies.
+   _Listing 2. Check the proposed release version against the workspace._
 
-5. Open a pull request whose title names the tag, for example
-   `chore(release): prepare vX.Y.Z`. The autotag workflow requires the branch
-   name, the title, and the manifest version to agree.
+   `release-prep-guard` checks the versions, the sibling pins, the changelog section, that no open GitHub issue mentions the version, and, for each of the six published crates, that the package would include `Cargo.toml`, `README.md`, and `src/lib.rs` or `src/main.rs`. That is a minimum: it does not reject a file that should not be there, so read `cargo package --list` yourself if a crate's contents changed. `release-check` runs the full preflight, builds the optimized CLI and runs it, and packages and builds `wesley-ir` and `wesley-core` together. Cargo verifies the core package against the packaged IR from a temporary registry before either crate is available on crates.io. The publish job packages the emitters and CLI against their released dependencies.
+
+5. Open a pull request whose title names the tag, for example `chore(release): prepare vX.Y.Z`. The autotag workflow requires the branch name, the title, and the manifest version to agree.
 
 ## 2. Merge
 
-Merging the pull request is the decision to release. It starts
-`release-autotag.yml` on the merge commit, which:
+Merging the pull request is the decision to release. It starts `release-autotag.yml` on the merge commit, which:
 
 1. requires successful main-push product and hygiene runs for the tagged commit,
 2. runs `release-prep-guard` and `release-check`,
-3. creates the annotated tag `vX.Y.Z` locally and runs
-   `cargo xtask release-guard --tag vX.Y.Z` against it,
+3. creates the annotated tag `vX.Y.Z` locally and runs `cargo xtask release-guard --tag vX.Y.Z` against it,
 4. pushes the tag, unless `main` had already moved past the release commit.
 
 The tag is unsigned. Its provenance is the workflow run that created it.
 
-If the run fails, check first whether the tag exists:
-`git ls-remote --tags origin vX.Y.Z`. A run that is cancelled after the push
-reports failure although the tag was made. If the tag exists and points at the
-release commit, continue. If it does not, nothing was released: fix the cause
-through a new pull request. If `main` moved before the push, do not tag either
-commit by hand; prepare the release again.
+If the run fails, check first whether the tag exists: `git ls-remote --tags origin vX.Y.Z`. A run that is cancelled after the push reports failure although the tag was made. If the tag exists and points at the release commit, continue. If it does not, nothing was released: fix the cause through a new pull request. If `main` moved before the push, do not tag either commit by hand; prepare the release again.
 
 ## 3. Publish
 
-A tag pushed by a workflow does not start other workflows, so start the publish
-job yourself:
+A tag pushed by a workflow does not start other workflows, so start the publish job yourself:
 
 ```bash
 gh workflow run release-crates.yml --ref vX.Y.Z
 ```
 
-It runs `release-guard` again, creates a draft GitHub Release from the changelog
-section, publishes the six crates, and then finalizes the Release. It refuses
-to run from anything but a tag.
+_Listing 3. Dispatch publication for an existing release tag._
 
-The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. The
-first run that publishes `wesley-ir` needs a token authorized to create
-`wesley-ir` and update the other crates. Subsequent releases need update
-permission for all six crates. If crates.io rejects an upload, correct the
-credential and re-run the failed job. The tag stays fixed, and the job skips
-versions already visible on crates.io.
+It runs `release-guard` again, creates a draft GitHub Release from the changelog section, publishes the six crates, and then finalizes the Release. It refuses to run from anything but a tag.
+
+The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. The first run that publishes `wesley-ir` needs a token authorized to create `wesley-ir` and update the other crates. Subsequent releases need update permission for all six crates. If crates.io rejects an upload, correct the credential and re-run the failed job. The tag stays fixed, and the job skips versions already visible on crates.io.
 
 ```bash
 gh secret set CARGO_REGISTRY_TOKEN --repo flyingrobots/wesley
 ```
 
-Run that in a terminal, where it prompts for the value. Without a terminal it
-reads standard input, and an empty standard input stores an empty secret.
+_Listing 4. Set the registry token for the publishing workflow._
+
+Run that in a terminal, where it prompts for the value. Without a terminal it reads standard input, and an empty standard input stores an empty secret.
 
 ## 4. Verify
 
-Ask the registry, not a checkout. Inside this repository `cargo info` reports
-the local crate unless told otherwise:
+Ask the registry, not a checkout. Inside this repository `cargo info` reports the local crate unless told otherwise:
 
 ```bash
 for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
@@ -123,10 +86,11 @@ done
 gh release view vX.Y.Z
 ```
 
+_Listing 5. Look up each published crate and the matching release._
+
 ## If autotag cannot run
 
-Only when the workflow itself is unavailable, and never to get around a check
-that failed: on `main`, synced with `origin/main`, at the release commit,
+Only when the workflow itself is unavailable, and never to get around a check that failed: on `main`, synced with `origin/main`, at the release commit,
 
 ```bash
 cargo install cargo-audit --locked
@@ -138,11 +102,8 @@ cargo xtask release-guard --tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-`release-guard` runs `cargo audit`, which is not part of a Rust installation;
-the workflow installs it, and by hand you must. Install it first, so that the
-guard cannot fail for that reason after the tag already exists. If the guard
-does fail, delete the local tag (`git tag -d vX.Y.Z`) before anything else: it
-has not been pushed.
+_Listing 6. Run the release guards before pushing a signed tag._
 
-A tag pushed by a person starts `release-crates.yml` by itself. Do not dispatch
-it as well.
+`release-guard` runs `cargo audit`, which is not part of a Rust installation; the workflow installs it, and by hand you must. Install it first, so that the guard cannot fail for that reason after the tag already exists. If the guard does fail, delete the local tag (`git tag -d vX.Y.Z`) before anything else: it has not been pushed.
+
+A tag pushed by a person starts `release-crates.yml` by itself. Do not dispatch it as well.

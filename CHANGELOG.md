@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
+
 - External Rust targets can use the standalone `wesley-ir` crate to read the versioned L1 IR without depending on the compiler. The old `wesley-core` imports still work. CI validates lowered SDL against the IR JSON Schema and catches undeclared fields in Wesley's output. Rust targets retain explicit null defaults and can read older metadata that omits a unit's package (#881).
 
 - The README links [wesley-brainfuck](https://github.com/flyingrobots/wesley-brainfuck), a worked example of a generator built outside this repository on `wesley-core`'s public extension-generation API. It began as #741 and moved to its own repository instead of landing here as a Cargo example.
