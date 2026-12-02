@@ -129,8 +129,7 @@ present.
 ### packages/wesley-holmes
 
 `packages/wesley-holmes` is the one remaining Node package. It provides the
-`holmes` and `moriarty` commands used by this repository's own assurance
-workflow. It is marked `legacy-compatibility` in its `package.json`, and
+`holmes` and `moriarty` commands exercised by the Node workspace tests and the Holmes Bats suite. It is marked `legacy-compatibility` in its `package.json`, and
 `cargo xtask docs-check` enforces that marking through
 `xtask/node-retirement-ledger.json`.
 
