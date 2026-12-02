@@ -97,3 +97,50 @@ fn the_schema_rejects_an_undeclared_nested_field_member() {
         "a serialized field member outside the contract must fail at the field object",
     );
 }
+
+#[test]
+fn rust_targets_preserve_explicit_null_defaults_in_lowered_ir() {
+    let ir = lower_schema_sdl(
+        "input Criteria { flag: Boolean = null }
+         type Query { search(flag: Boolean = null, criteria: Criteria): String }",
+    )
+    .expect("nullable input field and argument defaults lower");
+    let artifact = serde_json::to_value(&ir).expect("lowered IR serializes");
+    let decoded: wesley_ir::WesleyIR =
+        serde_json::from_value(artifact).expect("the Rust target can decode lowered IR");
+    assert_eq!(
+        decoded, ir,
+        "the Rust target must preserve defaultValue:null and distinguish it from omission",
+    );
+}
+
+#[test]
+fn rust_targets_admit_schema_valid_metadata_from_older_documents() {
+    let artifact = serde_json::json!({
+        "version": "1.0.0",
+        "types": [],
+        "metadata": {
+            "sourceHash": "source",
+            "generatedAt": "2026-01-01T00:00:00Z",
+            "units": [{"id": "catalog", "hash": "unit"}]
+        }
+    });
+    assert!(
+        validator().is_valid(&artifact),
+        "the v1 schema permits unit metadata without a package"
+    );
+    let decoded: wesley_ir::WesleyIR =
+        serde_json::from_value(artifact).expect("the Rust target can decode valid v1 metadata");
+    assert_eq!(
+        decoded.metadata,
+        Some(wesley_ir::Metadata {
+            source_hash: Some("source".to_owned()),
+            generated_at: Some("2026-01-01T00:00:00Z".to_owned()),
+            units: vec![wesley_ir::UnitMeta {
+                id: "catalog".to_owned(),
+                package: String::new(),
+                hash: "unit".to_owned(),
+            }],
+        })
+    );
+}
