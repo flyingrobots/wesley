@@ -1,10 +1,10 @@
 //! Read the spelled name and literal arguments of a directive application.
 
 use super::directive_value_to_json;
-use crate::WesleyError;
+use crate::{DirectiveApplication, WesleyError};
 use apollo_parser::cst;
 
-pub(super) fn parse(dir: cst::Directive) -> Result<(String, serde_json::Value), WesleyError> {
+pub(super) fn parse(dir: cst::Directive) -> Result<DirectiveApplication, WesleyError> {
     let name = dir
         .name()
         .ok_or(WesleyError::LoweringError {
@@ -24,11 +24,8 @@ pub(super) fn parse(dir: cst::Directive) -> Result<(String, serde_json::Value), 
         }
     }
 
-    let val = if args_map.is_empty() {
-        serde_json::Value::Bool(true)
-    } else {
-        serde_json::Value::Object(args_map)
-    };
-
-    Ok((name, val))
+    Ok(DirectiveApplication {
+        name,
+        arguments: args_map,
+    })
 }

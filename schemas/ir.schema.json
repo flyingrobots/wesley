@@ -17,7 +17,10 @@
       "type": "object",
       "additionalProperties": {
         "type": "object",
-        "additionalProperties": { "$ref": "#/definitions/DirectiveMap" }
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/DirectiveApplication" }
+        }
       }
     },
     "directiveDefinitions": {
@@ -30,6 +33,15 @@
   "then": { "not": { "required": ["enumValueDirectives"] } },
   "additionalProperties": false,
   "definitions": {
+    "DirectiveApplication": {
+      "type": "object",
+      "required": ["name", "arguments"],
+      "properties": {
+        "name": { "type": "string" },
+        "arguments": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
     "Metadata": {
       "type": "object",
       "properties": {

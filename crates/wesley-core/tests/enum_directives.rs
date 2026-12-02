@@ -5,8 +5,9 @@ use wesley_core::{compute_registry_hash, lower_schema_sdl, normalize_schema_sdl,
 
 const SDL: &str = r#"
 directive @table(text: String!) repeatable on ENUM_VALUE
+directive @marker on ENUM_VALUE
 enum Delivery { POST @table(text: "by-mail") PICKUP }
-extend enum Delivery { BIKE @table(text: "bike") @table(text: "cycle") }
+extend enum Delivery { BIKE @table(text: "bike") @marker @table(text: "cycle") }
 "#;
 
 #[test]
@@ -16,8 +17,12 @@ fn lower_preserves_each_members_opaque_applications() {
     assert_eq!(
         document.pointer("/enumValueDirectives/Delivery"),
         Some(&json!({
-            "POST": {"table": {"text": "by-mail"}},
-            "BIKE": {"table": [{"text":"bike"}, {"text":"cycle"}]}
+            "POST": [{"name":"table","arguments":{"text":"by-mail"}}],
+            "BIKE": [
+                {"name":"table","arguments":{"text":"bike"}},
+                {"name":"marker","arguments":{}},
+                {"name":"table","arguments":{"text":"cycle"}}
+            ]
         })),
         "only annotated members carry directives, with repeated applications in SDL order"
     );
@@ -61,7 +66,7 @@ fn an_unannotated_enum_keeps_its_original_registry_hash() {
 #[test]
 fn normalization_renders_the_directives_of_the_correct_enum_value() {
     let normalized = normalize_schema_sdl(SDL).expect("enum fixture normalizes");
-    assert_eq!(normalized, "enum Delivery {\n  BIKE @table(text: \"bike\") @table(text: \"cycle\")\n  PICKUP\n  POST @table(text: \"by-mail\")\n}");
+    assert_eq!(normalized, "enum Delivery {\n  BIKE @table(text: \"bike\") @marker @table(text: \"cycle\")\n  PICKUP\n  POST @table(text: \"by-mail\")\n}");
 }
 
 #[test]
@@ -95,4 +100,35 @@ fn legacy_type_extensions_remain_opaque_when_the_root_adds_a_new_field() {
         ir,
         lower_schema_sdl("enum Mode { FOO }").expect("enum lowers")
     );
+}
+
+fn reordered_applications() -> String {
+    SDL.replace(
+        r#"@marker @table(text: "cycle")"#,
+        r#"@table(text: "cycle") @marker"#,
+    )
+}
+
+#[test]
+fn moving_a_directive_across_a_repeat_changes_the_hash() {
+    let before = lower_schema_sdl(SDL).expect("interleaved applications lower");
+    let after = lower_schema_sdl(&reordered_applications()).expect("grouped applications lower");
+    assert_ne!(
+        compute_registry_hash(&before).expect("interleaved IR hashes"),
+        compute_registry_hash(&after).expect("grouped IR hashes"),
+        "the sequence of directive applications is part of the IR"
+    );
+}
+
+#[test]
+fn moving_a_directive_across_a_repeat_is_a_member_change() {
+    let delta = wesley_core::diff_schema_sdl(SDL, &reordered_applications())
+        .expect("both orders are valid GraphQL");
+    let changed = delta
+        .modified_types
+        .iter()
+        .flat_map(|ty| &ty.enum_value_changes)
+        .map(|entry| entry.name.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(changed, ["BIKE"]);
 }

@@ -55,7 +55,9 @@ The IR carries a wire version independently of the Cargo package version.
 Lowering emits `1.1.0` when an enum member has directive applications.
 `enumValues` lists member names in SDL order. The optional
 `enumValueDirectives` object maps enum names to their annotated members and the directive uses on each member.
-Arguments retain their JSON values and repeated uses retain their SDL order.
+Each member has an ordered array of applications. Each application carries its
+`name` and an `arguments` object, empty for a directive without arguments.
+Interleaved and repeated directive names retain their SDL order.
 Targets decide what the applications mean.
 
 Documents without enum-value applications retain version `1.0.0` and their

@@ -554,9 +554,14 @@ impl ApolloLoweringAdapter {
         repeatable_directives: &BTreeSet<String>,
     ) -> Result<(), WesleyError> {
         for dir in dirs.directives() {
-            let (canonical_name, val) = directive_application::parse(dir)?;
-            let repeatable = repeatable_directives.contains(&canonical_name);
-            insert_directive_value(map, canonical_name, val, repeatable)?;
+            let DirectiveApplication { name, arguments } = directive_application::parse(dir)?;
+            let repeatable = repeatable_directives.contains(&name);
+            let value = if arguments.is_empty() {
+                serde_json::Value::Bool(true)
+            } else {
+                serde_json::Value::Object(arguments)
+            };
+            insert_directive_value(map, name, value, repeatable)?;
         }
         Ok(())
     }
