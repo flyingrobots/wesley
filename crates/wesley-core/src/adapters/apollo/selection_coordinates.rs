@@ -61,30 +61,27 @@ pub fn resolve_operation_selections_with_schema_input(
 
     let parsed = parse_operation_document(operation_sdl).map_err(operation_failure)?;
     let op = parsed.only_operation().map_err(operation_failure)?;
-    let mut selections = Vec::new();
-
-    if let Some(selection_set) = op.selection_set() {
-        let root_type = root_types
-            .root_for_operation(op)
-            .map_err(operation_failure)?;
-        let schema = SchemaIndex::new(&ir);
-        if schema.type_kind(root_type).is_none() && root_types.is_declared(root_type) {
-            return Err(schema_failure(lowering_error_value(
-                "schema",
-                format!("Schema root operation type '{root_type}' is not defined"),
-            )));
-        }
-        collect_schema_coordinates(
-            &selection_set,
-            root_type,
-            &schema,
-            &parsed.fragments,
-            &mut Vec::new(),
-            &mut selections,
-        )?;
+    let Some(selection_set) = op.selection_set() else {
+        return Ok(Vec::new());
+    };
+    let root_type = root_types
+        .root_for_operation(op)
+        .map_err(operation_failure)?;
+    let schema = SchemaIndex::new(&ir);
+    if schema.type_kind(root_type).is_none() && root_types.is_declared(root_type) {
+        return Err(schema_failure(lowering_error_value(
+            "schema",
+            format!("Schema root operation type '{root_type}' is not defined"),
+        )));
     }
-
-    Ok(selections)
+    let mut walk = CoordinateWalk {
+        schema,
+        fragments: &parsed.fragments,
+        active_fragments: Vec::new(),
+        selections: Vec::new(),
+    };
+    walk.visit(selection_set, root_type)?;
+    Ok(walk.selections)
 }
 
 fn schema_failure(error: WesleyError) -> SelectionResolutionError {
@@ -101,109 +98,103 @@ fn operation_failure(error: WesleyError) -> SelectionResolutionError {
     }
 }
 
-fn collect_schema_coordinates(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    schema: &SchemaIndex<'_>,
-    fragments: &BTreeMap<String, cst::FragmentDefinition>,
-    active_fragments: &mut Vec<String>,
-    actual_selections: &mut Vec<String>,
-) -> Result<(), SelectionResolutionError> {
-    for selection in selection_set.selections() {
-        match selection {
-            cst::Selection::Field(field) => {
-                let field_name = required_name(field.name(), "Field selection missing name")
-                    .map_err(operation_failure)?;
-                let schema_field = schema
-                    .field(parent_type, &field_name)
-                    .map_err(operation_failure)?;
-                let coordinate = format!("{parent_type}.{field_name}");
-                push_unique(actual_selections, coordinate);
+struct CoordinateWalk<'a> {
+    schema: SchemaIndex<'a>,
+    fragments: &'a BTreeMap<String, cst::FragmentDefinition>,
+    active_fragments: Vec<String>,
+    selections: Vec<String>,
+}
 
-                if let Some(nested_selection_set) = field.selection_set() {
-                    let nested_parent = schema_field.r#type.base.as_str();
-                    if schema.type_kind(nested_parent).is_none()
-                        && !is_builtin_scalar(nested_parent)
-                    {
-                        return Err(schema_failure(lowering_error_value("schema",
-                            format!("Field '{parent_type}.{field_name}' refers to undefined return type '{nested_parent}'"))));
-                    }
-                    schema
-                        .require_type(nested_parent)
-                        .map_err(operation_failure)?;
-                    collect_schema_coordinates(
-                        &nested_selection_set,
-                        nested_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-            }
-            cst::Selection::FragmentSpread(spread) => {
-                let name = spread
-                    .fragment_name()
-                    .and_then(|fragment_name| fragment_name.name())
-                    .map(|name| name.text().to_string())
-                    .ok_or_else(|| {
-                        operation_error_value("Fragment spread missing name".to_string())
-                    })
-                    .map_err(operation_failure)?;
-
-                if active_fragments.contains(&name) {
-                    return Err(operation_failure(operation_error_value(format!(
-                        "Cyclic fragment spread detected for fragment '{name}'"
-                    ))));
-                }
-
-                let fragment = fragments
-                    .get(&name)
-                    .ok_or_else(|| {
-                        operation_error_value(format!("Unknown fragment spread '{name}'"))
-                    })
-                    .map_err(operation_failure)?;
-                let fragment_parent =
-                    fragment_type_condition(fragment).map_err(operation_failure)?;
-                validate_fragment_type_condition(parent_type, &fragment_parent, schema, &name)
-                    .map_err(operation_failure)?;
-
-                active_fragments.push(name);
-                if let Some(fragment_selection_set) = fragment.selection_set() {
-                    collect_schema_coordinates(
-                        &fragment_selection_set,
-                        &fragment_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
-                active_fragments.pop();
-            }
-            cst::Selection::InlineFragment(fragment) => {
-                let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                    named_type_name(type_condition.named_type(), "Inline fragment missing type")
-                        .map_err(operation_failure)?
-                } else {
-                    parent_type.to_string()
-                };
-                validate_fragment_type_condition(parent_type, &inline_parent, schema, "inline")
-                    .map_err(operation_failure)?;
-
-                if let Some(inline_selection_set) = fragment.selection_set() {
-                    collect_schema_coordinates(
-                        &inline_selection_set,
-                        &inline_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        actual_selections,
-                    )?;
-                }
+impl CoordinateWalk<'_> {
+    fn visit(
+        &mut self,
+        set: cst::SelectionSet,
+        parent: &str,
+    ) -> Result<(), SelectionResolutionError> {
+        for selection in set.selections() {
+            match selection {
+                cst::Selection::Field(field) => self.field(field, parent)?,
+                cst::Selection::FragmentSpread(spread) => self.spread(spread, parent)?,
+                cst::Selection::InlineFragment(fragment) => self.inline(fragment, parent)?,
             }
         }
+        Ok(())
     }
 
-    Ok(())
+    fn field(&mut self, field: cst::Field, parent: &str) -> Result<(), SelectionResolutionError> {
+        let name = required_name(field.name(), "Field selection missing name")
+            .map_err(operation_failure)?;
+        let definition = self
+            .schema
+            .field(parent, &name)
+            .map_err(operation_failure)?;
+        push_unique(&mut self.selections, format!("{parent}.{name}"));
+        let Some(set) = field.selection_set() else {
+            return Ok(());
+        };
+        let output = definition.r#type.base.as_str();
+        if self.schema.type_kind(output).is_none() && !is_builtin_scalar(output) {
+            let message =
+                format!("Field '{parent}.{name}' refers to undefined return type '{output}'");
+            return Err(schema_failure(lowering_error_value("schema", message)));
+        }
+        self.schema
+            .require_type(output)
+            .map_err(operation_failure)?;
+        self.visit(set, output)
+    }
+
+    fn spread(
+        &mut self,
+        spread: cst::FragmentSpread,
+        parent: &str,
+    ) -> Result<(), SelectionResolutionError> {
+        let name = spread
+            .fragment_name()
+            .and_then(|fragment| fragment.name())
+            .map(|name| name.text().to_string())
+            .ok_or_else(|| {
+                operation_failure(operation_error_value(
+                    "Fragment spread missing name".to_string(),
+                ))
+            })?;
+        if self.active_fragments.contains(&name) {
+            return Err(operation_failure(operation_error_value(format!(
+                "Cyclic fragment spread detected for fragment '{name}'"
+            ))));
+        }
+        let fragment = self.fragments.get(&name).ok_or_else(|| {
+            operation_failure(operation_error_value(format!(
+                "Unknown fragment spread '{name}'"
+            )))
+        })?;
+        let condition = fragment_type_condition(fragment).map_err(operation_failure)?;
+        validate_fragment_type_condition(parent, &condition, &self.schema, &name)
+            .map_err(operation_failure)?;
+        self.active_fragments.push(name);
+        if let Some(set) = fragment.selection_set() {
+            self.visit(set, &condition)?;
+        }
+        self.active_fragments.pop();
+        Ok(())
+    }
+
+    fn inline(
+        &mut self,
+        fragment: cst::InlineFragment,
+        parent: &str,
+    ) -> Result<(), SelectionResolutionError> {
+        let condition = if let Some(condition) = fragment.type_condition() {
+            named_type_name(condition.named_type(), "Inline fragment missing type")
+                .map_err(operation_failure)?
+        } else {
+            parent.to_owned()
+        };
+        validate_fragment_type_condition(parent, &condition, &self.schema, "inline")
+            .map_err(operation_failure)?;
+        if let Some(set) = fragment.selection_set() {
+            self.visit(set, &condition)?;
+        }
+        Ok(())
+    }
 }
