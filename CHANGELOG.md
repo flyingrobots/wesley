@@ -17,6 +17,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Replaced downstream application examples with catalog fixtures for compiler, CLI and emitter tests. Removed tracked generated proofs.
+
 - Retired the private `holmes` and `moriarty` commands and their workflow fixtures. The contributor container now installs the Rust toolchain.
 
 - Consolidated Rust, Bats, Node and hygiene validation. Releases require both main-push validation workflows at the tagged commit.

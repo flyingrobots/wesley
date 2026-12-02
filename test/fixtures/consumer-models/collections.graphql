@@ -1,0 +1,59 @@
+"""A catalog with five operations and nested, optional and list-valued model fields."""
+enum ItemKind { BOOK RECORD MAP }
+enum Access { PRIVATE SHARED PUBLIC }
+enum ItemState { REQUESTED AVAILABLE ON_LOAN }
+enum SortOrder { TITLE DATE }
+enum Format { PRINT DIGITAL }
+enum MemberRole { OWNER EDITOR READER }
+
+type Author { id: ID!, name: String! }
+type Category { id: ID!, label: String!, parentId: ID }
+type Tag { label: String! }
+type Edition { format: Format!, year: Int }
+type Item {
+  id: ID!
+  title: String!
+  kind: ItemKind!
+  state: ItemState!
+  authors: [Author!]!
+  category: Category
+  tags: [Tag!]!
+  editions: [Edition!]!
+}
+type Member { id: ID!, displayName: String!, role: MemberRole! }
+type Collection {
+  id: ID!
+  title: String!
+  parentId: ID
+  access: Access!
+  items: [Item!]!
+  members: [Member!]!
+}
+type ItemPageResult { items: [Item!]!, nextCursor: String }
+type CollectionCount { collectionId: ID!, count: Int! }
+type CreateCollectionResult { collection: Collection!, created: Boolean! }
+type AddItemResult { collection: Collection!, item: Item! }
+type RemoveItemResult { collection: Collection!, removedId: ID! }
+
+input CreateCollectionInput { title: String!, parentId: ID, includePreview: Boolean }
+input AddItemInput { collectionId: ID!, itemId: ID! }
+input RemoveItemInput { collectionId: ID!, itemId: ID! }
+input ItemPageInput { collectionId: ID!, cursor: String, limit: Int!, order: SortOrder }
+input CountInput { collectionId: ID! }
+
+type Mutation {
+  createCollection(input: CreateCollectionInput!): CreateCollectionResult!
+    @wes_op(name: "createCollection")
+    @wes_footprint(creates: ["Collection"])
+  addItem(input: AddItemInput!): AddItemResult!
+    @wes_op(name: "addItem")
+    @wes_footprint(slots: [{slot: "collection", kind: "Collection", bindFromArg: "input.collectionId", access: [READ, WRITE]}])
+  removeItem(input: RemoveItemInput!): RemoveItemResult!
+    @wes_op(name: "removeItem")
+}
+type Query {
+  itemPage(input: ItemPageInput!): ItemPageResult!
+    @wes_op(name: "itemPage")
+  collectionCount(input: CountInput!): CollectionCount!
+    @wes_op(name: "collectionCount")
+}

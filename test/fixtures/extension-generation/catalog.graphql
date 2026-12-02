@@ -1,147 +1,28 @@
-"""
-Domain-empty schema used by the extension-generation contract tests.
+"""A small catalog for testing canonical ordering and generation-input digests."""
+directive @wes_op(name: String, readonly: Boolean) on FIELD_DEFINITION
 
-It is not a product schema. It has several root operations, input objects,
-enums, custom scalars, and directives, so that canonical ordering and every
-digest input class are exercised.
-"""
+scalar ItemCode
+scalar Revision
 
-directive @wes_op(name: String, readonly: Boolean, idempotent: Boolean) on FIELD_DEFINITION
-directive @wes_footprint(
-  reads: [String!]
-  writes: [String!]
-  creates: [String!]
-  forbids: [String!]
-) on FIELD_DEFINITION
+enum Visibility { PUBLIC PRIVATE }
 
-scalar Hash
-scalar PositiveInt
-scalar WorldlineTick
-
-enum SeekThen {
-  PAUSE
-  PLAY
+type Entry {
+  code: ItemCode!
+  title: String!
+  visibility: Visibility!
+  revision: Revision!
 }
 
-enum PlaybackModeKind {
-  PAUSED
-  PLAY
-  STEP_FORWARD
-  STEP_BACK
-  SEEK
-}
-
-input PlaybackModeInput {
-  kind: PlaybackModeKind!
-  target: WorldlineTick
-  then: SeekThen
-}
-
-type BufferWorldline {
-  worldlineId: ID!
-  canonicalHeadId: ID!
-}
-
-type RopeHead {
-  headId: ID!
-  worldlineId: ID!
-}
-
-type RopeBranch {
-  branchId: ID!
-}
-
-type RopeLeaf {
-  leafId: ID!
-}
-
-type TextBlob {
-  blobId: ID!
-}
-
-type Anchor {
-  anchorId: ID!
-}
-
-type Tick {
-  tickId: ID!
-}
-
-type TickReceipt {
-  receiptId: ID!
-}
-
-input ReplaceRangeAsTickInput {
-  worldlineId: ID!
-  baseHeadId: ID!
-  startByte: Int!
-  endByte: Int!
-  insertText: String!
-}
-
-type ReplaceRangeAsTickResult {
-  worldline: BufferWorldline!
-  nextHead: RopeHead!
-  tick: Tick!
-  receipt: TickReceipt!
-}
-
-type TranslatedSubstrateEvidence {
-  evidenceId: ID!
-  nativeContinuumWitness: Boolean!
-  evidenceDigest: Hash!
-}
-
-type HostHello {
-  hostVersion: String!
-}
-
-type LaneCatalog {
-  laneCount: Int!
-}
-
-type PlaybackHeadSnapshot {
-  headId: String!
-}
-
-type PlaybackFrame {
-  frameIndex: Int!
-}
-
-type ReceiptSummary {
-  receiptId: String!
-}
-
-type EffectEmissionSummary {
-  emissionId: String!
-}
-
-type DeliveryObservationSummary {
-  observationId: String!
-  emissionId: String!
-}
-
-type ExecutionContext {
-  mode: String!
-}
-
-type TtdProtocolChannel {
-  hostHello: HostHello!
-  laneCatalog: LaneCatalog!
-  playbackHeadSnapshot: PlaybackHeadSnapshot!
-  playbackFrame: PlaybackFrame!
-  receiptSummary: ReceiptSummary!
-  effectEmissionSummary: EffectEmissionSummary!
-  deliveryObservationSummary: DeliveryObservationSummary!
-  executionContext: ExecutionContext!
+input AddEntryInput {
+  code: ItemCode!
+  title: String!
+  visibility: Visibility!
 }
 
 type Query {
-  playbackHead(headId: String!): PlaybackHeadSnapshot!
-    @wes_op(name: "playbackHead", readonly: true)
+  entry(code: ItemCode!): Entry @wes_op(name: "entry", readonly: true)
 }
 
 type Mutation {
-  replaceRangeAsTick(input: ReplaceRangeAsTickInput!): ReplaceRangeAsTickResult!
-    @wes_op(name: "replaceRangeAsTick")
+  addEntry(input: AddEntryInput!): Entry! @wes_op(name: "addEntry")
 }

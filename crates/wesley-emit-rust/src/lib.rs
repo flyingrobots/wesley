@@ -735,40 +735,40 @@ pub struct UserFilter {
     }
 
     #[test]
-    fn emits_jedit_shaped_hot_text_fixture() {
+    fn emits_collection_model_shapes() {
         let ir = lower_schema_sdl(include_str!(
-            "../../../test/fixtures/consumer-models/jedit-hot-text-core.graphql"
+            "../../../test/fixtures/consumer-models/collection-models.graphql"
         ))
-        .expect("jedit-shaped fixture should lower");
+        .expect("collection fixture should lower");
 
         let actual = emit_rust(&ir);
 
         syn::parse_file(&actual).expect("generated Rust should parse");
-        assert!(actual.contains("pub struct BufferWorldline {"));
-        assert!(actual.contains("pub enum AnchorKind {"));
-        assert!(actual.contains("pub checkpoints: Vec<Checkpoint>,"));
-        assert!(actual.contains("pub created_at_tick_id: Option<String>,"));
-        assert!(actual.contains("pub create_initial_checkpoint: Option<bool>,"));
+        assert!(actual.contains("pub struct Collection {"));
+        assert!(actual.contains("pub enum ItemKind {"));
+        assert!(actual.contains("pub items: Vec<Item>,"));
+        assert!(actual.contains("pub parent_id: Option<String>,"));
+        assert!(actual.contains("pub include_preview: Option<bool>,"));
     }
 
     #[test]
-    fn emits_jedit_operation_bindings() {
-        let sdl = include_str!("../../../test/fixtures/consumer-models/jedit-rope.graphql");
-        let ir = lower_schema_sdl(sdl).expect("jedit runtime fixture should lower");
+    fn emits_collection_operation_bindings() {
+        let sdl = include_str!("../../../test/fixtures/consumer-models/collections.graphql");
+        let ir = lower_schema_sdl(sdl).expect("collection fixture should lower");
         let operations =
-            list_schema_operations_sdl(sdl).expect("jedit runtime operations should resolve");
+            list_schema_operations_sdl(sdl).expect("collection operations should resolve");
 
         let actual = emit_rust_with_operations(&ir, &operations);
 
         syn::parse_file(&actual).expect("generated Rust should parse");
         assert!(!actual.contains("pub struct Mutation {"));
-        assert!(actual.contains("pub struct MutationCreateBufferWorldlineRequest {"));
-        assert!(actual.contains("pub input: CreateBufferWorldlineInput,"));
-        assert!(actual.contains(
-            "pub type MutationCreateBufferWorldlineResponse = CreateBufferWorldlineResult;"
-        ));
+        assert!(actual.contains("pub struct MutationCreateCollectionRequest {"));
+        assert!(actual.contains("pub input: CreateCollectionInput,"));
+        assert!(
+            actual.contains("pub type MutationCreateCollectionResponse = CreateCollectionResult;")
+        );
         assert!(actual.contains("pub const OPERATION_TYPE: &'static str = \"MUTATION\";"));
-        assert!(actual.contains("pub const FIELD_NAME: &'static str = \"createBufferWorldline\";"));
+        assert!(actual.contains("pub const FIELD_NAME: &'static str = \"createCollection\";"));
         assert!(actual.contains("pub const DIRECTIVES_JSON: &'static str = "));
         assert!(actual.contains("\\\"wes_footprint\\\""));
     }
@@ -786,57 +786,55 @@ pub struct UserFilter {
     }
 
     #[test]
-    fn emits_stack_witness_0001_fixture_operation_bindings() {
-        let sdl = include_str!(
-            "../../../test/fixtures/consumer-models/stack-witness-0001-file-history.graphql"
-        );
-        let ir = lower_schema_sdl(sdl).expect("stack witness fixture should lower");
+    fn emits_catalog_service_fixture_operation_bindings() {
+        let sdl = include_str!("../../../test/fixtures/consumer-models/catalog-service.graphql");
+        let ir = lower_schema_sdl(sdl).expect("catalog service fixture should lower");
         let operations =
-            list_schema_operations_sdl(sdl).expect("stack witness operations should resolve");
+            list_schema_operations_sdl(sdl).expect("catalog service operations should resolve");
 
         let actual = emit_rust_with_operations(&ir, &operations);
 
         syn::parse_file(&actual).expect("generated Rust should parse");
-        assert!(actual.contains("pub struct MutationCreateBufferRequest {"));
-        assert!(actual.contains("pub input: CreateBufferInput,"));
-        assert!(actual.contains("pub type MutationCreateBufferResponse = MutationReceipt;"));
-        assert!(actual.contains("pub struct MutationReplaceRangeRequest {"));
-        assert!(actual.contains("pub type MutationReplaceRangeResponse = MutationReceipt;"));
-        assert!(actual.contains("pub struct QueryTextWindowRequest {"));
-        assert!(actual.contains("pub type QueryTextWindowResponse = TextWindowReading;"));
+        assert!(actual.contains("pub struct MutationCreateItemRequest {"));
+        assert!(actual.contains("pub input: CreateItemInput,"));
+        assert!(actual.contains("pub type MutationCreateItemResponse = MutationReceipt;"));
+        assert!(actual.contains("pub struct MutationRenameItemRequest {"));
+        assert!(actual.contains("pub type MutationRenameItemResponse = MutationReceipt;"));
+        assert!(actual.contains("pub struct QueryItemPageRequest {"));
+        assert!(actual.contains("pub type QueryItemPageResponse = ItemPageResult;"));
         assert!(actual.contains("pub data_base64: String,"));
 
-        let create_buffer = rust_operation_impl_block(&actual, "MutationCreateBufferRequest");
-        assert!(create_buffer.contains("pub const FIELD_NAME: &'static str = \"createBuffer\";"));
-        assert!(create_buffer.contains("\\\"artifactId\\\":\\\"fixture-file-history-v0\\\""));
-        assert!(create_buffer.contains("\\\"opId\\\":\\\"0x53570001\\\""));
-        assert!(create_buffer.contains("\\\"helperKind\\\":\\\"EINT\\\""));
-        assert!(create_buffer.contains("\\\"targetCodec\\\":\\\"wesley-binary/v0\\\""));
-        assert!(create_buffer.contains(
-            "\\\"fixtureVarsBytes\\\":\\\"stack-witness-0001/createBuffer;name=demo.txt;artifact=fixture-file-history-v0\\\""
+        let create_item = rust_operation_impl_block(&actual, "MutationCreateItemRequest");
+        assert!(create_item.contains("pub const FIELD_NAME: &'static str = \"createItem\";"));
+        assert!(create_item.contains("\\\"artifactId\\\":\\\"fixture-catalog-v0\\\""));
+        assert!(create_item.contains("\\\"opId\\\":\\\"0x43410001\\\""));
+        assert!(create_item.contains("\\\"helperKind\\\":\\\"Mutation\\\""));
+        assert!(create_item.contains("\\\"targetCodec\\\":\\\"wesley-binary/v0\\\""));
+        assert!(create_item.contains(
+            "\\\"fixtureVarsBytes\\\":\\\"catalog-service/createItem;name=sample;artifact=fixture-catalog-v0\\\""
         ));
 
-        let replace_range = rust_operation_impl_block(&actual, "MutationReplaceRangeRequest");
-        assert!(replace_range.contains("pub const FIELD_NAME: &'static str = \"replaceRange\";"));
-        assert!(replace_range.contains("\\\"artifactId\\\":\\\"fixture-file-history-v0\\\""));
-        assert!(replace_range.contains("\\\"opId\\\":\\\"0x53570002\\\""));
-        assert!(replace_range.contains("\\\"helperKind\\\":\\\"EINT\\\""));
-        assert!(replace_range.contains("\\\"targetCodec\\\":\\\"wesley-binary/v0\\\""));
-        assert!(replace_range.contains(
-            "\\\"fixtureVarsBytes\\\":\\\"stack-witness-0001/replaceRange;bufferId=demo.txt;basis=B0;coord=utf8-bytes;start=0;end=0;text=hello;artifact=fixture-file-history-v0\\\""
+        let rename_item = rust_operation_impl_block(&actual, "MutationRenameItemRequest");
+        assert!(rename_item.contains("pub const FIELD_NAME: &'static str = \"renameItem\";"));
+        assert!(rename_item.contains("\\\"artifactId\\\":\\\"fixture-catalog-v0\\\""));
+        assert!(rename_item.contains("\\\"opId\\\":\\\"0x43410002\\\""));
+        assert!(rename_item.contains("\\\"helperKind\\\":\\\"Mutation\\\""));
+        assert!(rename_item.contains("\\\"targetCodec\\\":\\\"wesley-binary/v0\\\""));
+        assert!(rename_item.contains(
+            "\\\"fixtureVarsBytes\\\":\\\"catalog-service/renameItem;itemId=sample;revision=0;name=hello;artifact=fixture-catalog-v0\\\""
         ));
 
-        let text_window = rust_operation_impl_block(&actual, "QueryTextWindowRequest");
-        assert!(text_window.contains("pub const FIELD_NAME: &'static str = \"textWindow\";"));
-        assert!(text_window.contains("\\\"artifactId\\\":\\\"fixture-file-history-v0\\\""));
-        assert!(text_window.contains("\\\"opId\\\":\\\"0x53571001\\\""));
-        assert!(text_window.contains("\\\"helperKind\\\":\\\"QueryView\\\""));
-        assert!(text_window.contains("\\\"targetCodec\\\":\\\"wesley-binary/v0\\\""));
-        assert!(text_window.contains(
-            "\\\"fixtureVarsBytes\\\":\\\"stack-witness-0001/textWindow;bufferId=demo.txt;basis=B1;coord=utf8-bytes;start=0;length=5;artifact=fixture-file-history-v0\\\""
+        let item_page = rust_operation_impl_block(&actual, "QueryItemPageRequest");
+        assert!(item_page.contains("pub const FIELD_NAME: &'static str = \"itemPage\";"));
+        assert!(item_page.contains("\\\"artifactId\\\":\\\"fixture-catalog-v0\\\""));
+        assert!(item_page.contains("\\\"opId\\\":\\\"0x43411001\\\""));
+        assert!(item_page.contains("\\\"helperKind\\\":\\\"Query\\\""));
+        assert!(item_page.contains("\\\"targetCodec\\\":\\\"wesley-binary/v0\\\""));
+        assert!(item_page.contains(
+            "\\\"fixtureVarsBytes\\\":\\\"catalog-service/itemPage;itemId=sample;revision=1;unit=rows;start=0;length=5;artifact=fixture-catalog-v0\\\""
         ));
-        assert!(text_window.contains("\\\"payloadCodec\\\":\\\"QueryBytes\\\""));
-        assert!(text_window.contains("\\\"envelope\\\":\\\"ReadingEnvelope\\\""));
+        assert!(item_page.contains("\\\"payloadCodec\\\":\\\"PageBytes\\\""));
+        assert!(item_page.contains("\\\"envelope\\\":\\\"PageInfo\\\""));
     }
 
     #[test]
@@ -852,12 +850,12 @@ pub struct UserFilter {
         assert!(actual.contains("pub struct ContractRecord {"));
         assert!(actual.contains("pub struct MutationPublishContractRequest {"));
         assert!(actual.contains("pub type QueryContractResponse = Option<ContractRecord>;"));
-        for forbidden in ["Postgres", "Supabase", "Echo", "jedit", "Jedit"] {
-            assert!(
-                !actual.contains(forbidden),
-                "generic Rust output leaked product noun `{forbidden}`"
-            );
-        }
+        // Class 5 (change detection): reviewed output for this fixture from the emitter at de21fd89.
+        assert_eq!(
+            actual,
+            include_str!("../../../test/fixtures/rust-emitter/domain-empty.generated.rs"),
+            "unexpected text in generic Rust output"
+        );
     }
 
     #[test]

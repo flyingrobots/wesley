@@ -16,15 +16,12 @@ The table lists selected fixture sets and where they are used.
 
 Always treat fixtures as immutable inputs. If you need to regenerate outputs, do so in a temporary workspace and update the fixture intentionally with accompanying tests/docs.
 
-## Stack Witness 0001 Codec Note
+## Catalog service vectors
 
-`consumer-models/stack-witness-0001-*` uses `fixtureVarsEncoding:
-utf8-semicolon-kv/v0` and `fixtureVarsBytes` only as temporary,
-human-readable fixture metadata. Those strings are not Wesley's runtime
-canonical variable codec. The durable target is `targetCodec:
-wesley-binary/v0`: Wesley-generated deterministic binary codecs shared by Rust
-and TypeScript. The fixture names the target now, but does not implement that
-codec yet.
+The catalog service fixture pairs three operations with byte vectors in
+`consumer-models/catalog-service-vectors.json`. The example serializes its
+arguments as UTF-8 key-value pairs. The tests preserve those bytes and the
+declared target codec as metadata.
 
 ## Fixture Extension Boundary
 
