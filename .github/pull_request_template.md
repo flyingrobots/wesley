@@ -27,7 +27,7 @@ Closes #
 
 ## Tests added
 
-<!-- For each new load-bearing assertion: how was it shown able to fail? What is its oracle? -->
+<!-- Name the assertion, the revision where it failed, and the passing revision. Distinguish author-time observations from a later replay. -->
 
 ## Format and API compatibility
 
