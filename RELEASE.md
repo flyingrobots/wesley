@@ -69,7 +69,7 @@ On a branch named `release/vX.Y.Z`:
 Merging the pull request is the decision to release. It starts
 `release-autotag.yml` on the merge commit, which:
 
-1. waits for the commit's other CI runs to finish,
+1. requires successful main-push product and hygiene runs for the tagged commit,
 2. runs `release-prep-guard` and `release-check`,
 3. creates the annotated tag `vX.Y.Z` locally and runs
    `cargo xtask release-guard --tag vX.Y.Z` against it,
@@ -132,6 +132,7 @@ that failed: on `main`, synced with `origin/main`, at the release commit,
 cargo install cargo-audit --locked
 cargo xtask release-prep-guard --version X.Y.Z
 cargo xtask release-check
+cargo xtask wait-release-ci
 git tag -s vX.Y.Z -m "release: vX.Y.Z"
 cargo xtask release-guard --tag vX.Y.Z
 git push origin vX.Y.Z

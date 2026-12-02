@@ -1425,6 +1425,7 @@ version = "0.1.0"
 dependencies = [
  "ninelives",
  "semver",
+ "serde",
  "serde_json",
  "tokio",
  "toml",
