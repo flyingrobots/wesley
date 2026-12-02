@@ -1,0 +1,7 @@
+## What this revision addressed
+
+The original contributor, @Beehtrix, supplied the historical Git locator and explicit-root fixes in #900. This follow-up completes the maintainer’s share. A missing field return type now points to the schema. An unknown field, unknown fragment or invalid scalar subselection still points to the operation. The review replayed all four distinctions, a list-wrapped missing type and a valid selection. [CLI transcript](https://github.com/flyingrobots/wesley/blob/baker-street/pr-905/round-1/evidence/case/replay.log)
+
+The change moves selection resolution out of the oversized adapter, preserves its public exports, documents the error contract, and separates the command matrix into individually named tests. The Git fixture ignores inherited signing and compares the contents of the blob identified by the diagnostic. All 15 CLI diagnostic tests passed under the signing control. Four core attribution tests passed. [CLI tests](https://github.com/flyingrobots/wesley/blob/baker-street/pr-905/round-1/evidence/case/cli-tests.log) · [Core tests](https://github.com/flyingrobots/wesley/blob/baker-street/pr-905/round-1/evidence/case/core-tests.log)
+
+**Contributor response:** complete. The prior PR author has no further assignment. **Maintainer repairs:** the requested filename regression, documentation and fixture cleanup are present. **Scope limits:** the review exercised macOS and the listed GraphQL inputs. Other platforms and unrelated schema validation remain outside the decision.
