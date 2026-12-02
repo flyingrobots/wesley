@@ -1,0 +1,1 @@
+The tree removes the private package, its two command implementations and its CLI alias. The configured workflow runs each tooling test once during repository hygiene. The root package appears in the executed pnpm package enumeration. Source identity for crates, schemas, and the release workflow is unchanged. The hosted contributor build remained outstanding at first examination.
