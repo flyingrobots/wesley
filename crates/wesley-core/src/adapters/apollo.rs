@@ -3516,3 +3516,49 @@ fn operation_error_value(message: String) -> WesleyError {
         area: "operation".to_string(),
     }
 }
+
+#[cfg(test)]
+mod parse_location_tests {
+    use super::{lower_schema_sdl, source_location_for_byte_index};
+    use crate::domain::error::WesleyError;
+
+    #[test]
+    fn source_location_counts_lines_and_columns_from_byte_index() {
+        let source = "ab\ncé\nxy";
+        // Byte index of 'x' after "ab\n" (3) + "cé" (c + two UTF-8 bytes) + "\n" = 7.
+        assert_eq!(source_location_for_byte_index(source, 7), (3, 1));
+        assert_eq!(source_location_for_byte_index(source, 0), (1, 1));
+        assert_eq!(source_location_for_byte_index(source, 2), (1, 3));
+    }
+
+    #[test]
+    fn missing_field_colon_parse_error_display_keeps_computed_location() {
+        let sdl = "\
+type A {
+  a: String!
+}
+
+type B {
+  b: String!
+  c String!
+}
+";
+        let error = lower_schema_sdl(sdl).expect_err("missing colon must fail parse");
+        match &error {
+            WesleyError::ParseError {
+                message,
+                line,
+                column,
+            } => {
+                assert!(
+                    message.to_ascii_lowercase().contains("type"),
+                    "message should mention the missing type: {message}"
+                );
+                assert_eq!(*line, Some(7));
+                assert_eq!(*column, Some(5));
+                assert_eq!(error.to_string(), format!("7:5: {message}"));
+            }
+            other => panic!("expected ParseError, got {other:?}"),
+        }
+    }
+}
