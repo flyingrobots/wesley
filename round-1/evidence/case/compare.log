@@ -1,0 +1,8 @@
+repeated-field | 0 | Query.id
+inline-fragment | 0 | Query.child
+Child.id
+named-fragment | 0 | Query.id
+cyclic-spread | 1 | query.graphql: Lowering error: Cyclic fragment spread detected for fragment 'Q' in operation
+unknown-fragment | 1 | query.graphql: Lowering error: Unknown fragment spread 'Q' in operation
+missing-output | 1 | input.graphql: Lowering error: Field 'Query.child' refers to undefined return type 'Missing' in schema
+scalar-subselection | 1 | query.graphql: Lowering error: Unknown selection parent type 'ID' in operation
