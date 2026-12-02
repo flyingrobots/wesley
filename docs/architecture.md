@@ -35,8 +35,8 @@ it.
 
 | Crate                    | Published | Owns                                               |
 | ------------------------ | --------- | -------------------------------------------------- |
-| `wesley-ir`              | yes       | Serializable L1 IR types and wire version         |
-| `wesley-core`            | yes       | Parsing, lowering, hashing, diffing, operations   |
+| `wesley-ir`              | yes       | Serializable L1 IR types and wire version          |
+| `wesley-core`            | yes       | Parsing, lowering, hashing, diffing, operations    |
 | `wesley-emit-codec`      | yes       | The language-neutral plan for the LE-binary codecs |
 | `wesley-emit-rust`       | yes       | Rust output                                        |
 | `wesley-emit-typescript` | yes       | TypeScript output                                  |
@@ -55,14 +55,17 @@ The IR carries its own version, currently `1.0.0`, independently of the
 Cargo package version. A consumer checks the wire version before interpreting
 an IR document. In Rust, call `WesleyIR::ensure_supported_version`. Other
 consumers select a schema for a version they support and validate the
-document. Unsupported versions are errors.
+document. This reader supports exactly the version it declares. It rejects
+an unrecognized version even when that version is a newer minor.
 
 An optional field added with compatible meaning is a minor version change.
 Removing or renaming a field, making an optional field required, or changing
 a field's type or meaning requires a major version change. Corrections that
 leave the wire contract unchanged can keep the same version. The initial
 checked contract includes the optional `directiveDefinitions` already emitted
-by the compiler. CI validates real lowering output against the schema.
+by the compiler. The v1 schema retains its tolerance for extensions to
+historically open objects. CI checks real lowering with a stricter producer
+view of the same schema, so new typed fields must also be declared there.
 
 ### wesley-core
 

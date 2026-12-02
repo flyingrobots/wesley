@@ -6,11 +6,30 @@ use std::path::Path;
 use serde_json::Value;
 use wesley_core::lower_schema_sdl;
 
-fn validator() -> jsonschema::Validator {
+fn ir_schema() -> Value {
     // The checked-in draft-07 document is the wire contract.
-    let schema: Value = serde_json::from_str(include_str!("../../../schemas/ir.schema.json"))
-        .expect("the IR JSON Schema is valid JSON");
-    jsonschema::validator_for(&schema).expect("the IR JSON Schema compiles")
+    serde_json::from_str(include_str!("../../../schemas/ir.schema.json"))
+        .expect("the IR JSON Schema is valid JSON")
+}
+
+fn validator() -> jsonschema::Validator {
+    jsonschema::validator_for(&ir_schema()).expect("the IR JSON Schema compiles")
+}
+
+fn producer_validator() -> jsonschema::Validator {
+    let mut schema = ir_schema();
+    let definitions = schema
+        .get_mut("definitions")
+        .and_then(Value::as_object_mut)
+        .expect("the IR schema declares definitions");
+    // Older v1 readers accept extensions to open objects. Wesley itself must
+    // declare all the fixed members it emits. Directive maps remain dynamic.
+    for definition in definitions.values_mut().filter_map(Value::as_object_mut) {
+        if definition.contains_key("properties") {
+            definition.insert("additionalProperties".to_owned(), Value::Bool(false));
+        }
+    }
+    jsonschema::validator_for(&schema).expect("the producer schema compiles")
 }
 
 // These are diagnostic inputs, historical examples rejected by the current
@@ -57,7 +76,7 @@ fn every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema() {
     paths.sort();
 
     assert!(!paths.is_empty(), "no SDL fixtures were checked");
-    let validator = validator();
+    let validator = producer_validator();
     let count = paths.len();
     for path in paths {
         let sdl = fs::read_to_string(&path).expect("schema fixture contains UTF-8 SDL");
@@ -77,7 +96,7 @@ fn every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema() {
 }
 
 #[test]
-fn the_schema_rejects_an_undeclared_nested_field_member() {
+fn the_producer_contract_rejects_an_undeclared_nested_field_member() {
     let ir = lower_schema_sdl("type Query { greeting: String }").expect("fixture lowers");
     let mut artifact = serde_json::to_value(ir).expect("lowered IR serializes");
     artifact
@@ -86,7 +105,11 @@ fn the_schema_rejects_an_undeclared_nested_field_member() {
         .expect("the Query fixture contains a field object")
         .insert("unknownMember".to_owned(), Value::Bool(true));
 
-    let validator = validator();
+    assert!(
+        validator().is_valid(&artifact),
+        "the v1 reader schema retains its tolerance of extra field members"
+    );
+    let validator = producer_validator();
     let violations = validator
         .iter_errors(&artifact)
         .map(|error| error.instance_path().to_string())
@@ -131,6 +154,11 @@ fn rust_targets_admit_schema_valid_metadata_from_older_documents() {
     );
     let decoded: wesley_ir::WesleyIR =
         serde_json::from_value(artifact).expect("the Rust target can decode valid v1 metadata");
+    let encoded = serde_json::to_value(&decoded).expect("IR metadata serializes");
+    assert!(
+        producer_validator().is_valid(&encoded),
+        "metadata serialized by Rust must stay within the producer contract: {encoded}"
+    );
     assert_eq!(
         decoded.metadata,
         Some(wesley_ir::Metadata {

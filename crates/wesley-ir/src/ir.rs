@@ -168,7 +168,8 @@ pub struct Metadata {
 pub struct UnitMeta {
     /// Unit ID (usually path).
     pub id: String,
-    /// Package name.
+    /// Package name. Empty when a document omits the package.
+    #[serde(default)]
     pub package: String,
     /// Unit hash.
     pub hash: String,
@@ -234,7 +235,11 @@ pub struct Field {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arguments: Vec<FieldArgument>,
     /// Default value, if an input object field declares one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub default_value: Option<serde_json::Value>,
     /// Generic map of directives.
     pub directives: IndexMap<String, serde_json::Value>,
@@ -252,7 +257,11 @@ pub struct FieldArgument {
     /// Argument type reference.
     pub r#type: TypeReference,
     /// Default value, if the schema declares one.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub default_value: Option<serde_json::Value>,
     /// Generic map of directives attached to the argument.
     pub directives: IndexMap<String, serde_json::Value>,
@@ -285,4 +294,15 @@ pub struct TypeReference {
 pub struct TypeListWrapper {
     /// Whether this list wrapper is nullable.
     pub nullable: bool,
+}
+
+// Serde's Option decoder folds explicit JSON null into None. Only a missing
+// member means that the GraphQL field or argument declares no default.
+fn deserialize_present_default<'de, D>(
+    deserializer: D,
+) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
 }

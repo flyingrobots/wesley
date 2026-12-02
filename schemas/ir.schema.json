@@ -36,8 +36,7 @@
         "id": { "type": "string" },
         "package": { "type": "string" },
         "hash": { "type": "string" }
-      },
-      "additionalProperties": false
+      }
     },
     "TypeDefinition": {
       "type": "object",
@@ -51,8 +50,7 @@
         "enumValues": { "type": "array", "items": { "type": "string" } },
         "implements": { "type": "array", "items": { "type": "string" } },
         "unionMembers": { "type": "array", "items": { "type": "string" } }
-      },
-      "additionalProperties": false
+      }
     },
     "Field": {
       "type": "object",
@@ -66,8 +64,7 @@
           "description": "The declared default for an input field, in the same JSON form as directive argument values."
         },
         "directives": { "$ref": "#/definitions/DirectiveMap" }
-      },
-      "additionalProperties": false
+      }
     },
     "TypeReference": {
       "type": "object",
@@ -79,8 +76,7 @@
         "listItemNullable": { "type": "boolean" },
         "listWrappers": { "type": "array", "items": { "$ref": "#/definitions/TypeListWrapper" } },
         "leafNullable": { "type": "boolean" }
-      },
-      "additionalProperties": false
+      }
     },
     "TypeListWrapper": {
       "type": "object",

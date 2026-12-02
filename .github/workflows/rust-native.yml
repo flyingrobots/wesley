@@ -24,6 +24,7 @@ on:
       - 'scripts/wesley-help.mjs'
       - 'test/fixtures/extension-generation/**'
       - 'test/fixtures/ir-parity/**'
+      - 'test/fixtures/**/*.graphql'
       - 'xtask/**'
   push:
     branches:
@@ -47,6 +48,7 @@ on:
       - 'scripts/wesley-help.mjs'
       - 'test/fixtures/extension-generation/**'
       - 'test/fixtures/ir-parity/**'
+      - 'test/fixtures/**/*.graphql'
       - 'xtask/**'
 
 jobs:
