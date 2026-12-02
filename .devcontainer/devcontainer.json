@@ -2,13 +2,16 @@
   "name": "Wesley Dev",
   "build": {
     "dockerfile": "Dockerfile",
-    "context": ".."
+    "context": "."
   },
   "remoteUser": "node",
   "updateRemoteUserUID": true,
   "features": {
     "ghcr.io/devcontainers/features/git:1": {},
-    "ghcr.io/devcontainers/features/github-cli:1": {}
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/rust:1": {
+      "components": "rustfmt,clippy"
+    }
   },
   "containerEnv": {
     "PNPM_HOME": "/home/node/.local/share/pnpm"
@@ -16,7 +19,7 @@
   "remoteEnv": {
     "PATH": "${containerEnv:PATH}:/home/node/.local/share/pnpm"
   },
-  "postCreateCommand": "corepack enable && pnpm install && pnpm run setup:bats-plugins",
+  "postCreateCommand": "pnpm install --frozen-lockfile && pnpm run setup:bats-plugins",
   "customizations": {
     "vscode": {
       "settings": {
@@ -30,11 +33,6 @@
         "esbenp.prettier-vscode",
         "editorconfig.editorconfig"
       ]
-    }
-  },
-  "portsAttributes": {
-    "5432": {
-      "label": "PostgreSQL"
     }
   },
   "runArgs": ["--init"]

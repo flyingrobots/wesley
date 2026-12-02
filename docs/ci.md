@@ -14,12 +14,12 @@ It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets 
 
 ## On a pull request
 
-| Workflow                | What it runs                                                           |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `rust-native.yml`       | Native preflight and every Bats suite                                  |
-| `preflight.yml`         | Repository hygiene, retired import protection and Node workspace tests |
-| `dependency-review.yml` | Review of new dependencies                                             |
-| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                                |
+| Workflow                | What it runs                                                         |
+| ----------------------- | -------------------------------------------------------------------- |
+| `rust-native.yml`       | Native preflight and every Bats suite                                |
+| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests |
+| `dependency-review.yml` | Review of new dependencies                                           |
+| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
 
 Both required validation workflows run for every PR and every push to main.
 The product job discovers Bats suites by glob, so a new suite runs without
@@ -36,8 +36,7 @@ editing the workflow. A glob that matches nothing fails the step.
 - Prettier, over every tracked file that `.prettierignore` does not name. The
   file list comes from Git, so a tracked file under a git-ignored path is
   checked too; each exclusion in `.prettierignore` says why it is there;
-- dependency-cruiser's import boundaries, and the Apache-2.0 license audit of
-  the workspace packages.
+- the Apache-2.0 license audit.
 
 ## On `main` only
 
@@ -54,7 +53,7 @@ A test executes something and checks what happened. Tests do not search
 documentation, workflow files, or source code for strings.
 
 - Rust: `cargo test --workspace`. `cargo xtask preflight` runs it.
-- Node: `pnpm -w test`.
+- Node: `pnpm test`.
 - bats: the suites under `test/` run the CLI, the fixture generators, and the
   static file server, and check their output. To run them all:
 
@@ -135,8 +134,7 @@ the lockfile in step with manifest changes.
 
 The pre-push hook chooses what to run from the paths a push changes
 (`scripts/pre-push-sanity.mjs`). Rust, workflow, hook, and documentation paths
-select `cargo xtask preflight`. `packages/`, the lockfile, and the package
-manifests select the legacy preflight. `.github/`, `.githooks/`, `scripts/`,
+select `cargo xtask preflight`. `scripts/`, ESLint configuration, the lockfile, and the root manifest select the legacy preflight. `.github/`, `.githooks/`, `scripts/`,
 `test/`, `docs/`, and `README.md` select the bats suites. A push that touches none of a group's paths
 skips that group, so the hook is a shortcut, not the gate: CI runs everything.
 

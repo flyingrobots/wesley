@@ -2180,21 +2180,15 @@ fn check_legacy_package_metadata(
 
 fn node_package_dirs(root: &Path) -> Result<Vec<String>, Error> {
     let packages_dir = root.join("packages");
-    let entries = fs::read_dir(&packages_dir).map_err(|source| {
-        Error::Usage(format!(
-            "failed to read `{}`: {source}",
-            display_path(root, &packages_dir)
-        ))
-    })?;
+    let read_error = |source| Error::Usage(format!("failed to read `packages`: {source}"));
+    let entries = match fs::read_dir(packages_dir) {
+        Ok(entries) => entries,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(source) => return Err(read_error(source)),
+    };
     let mut dirs = Vec::new();
-
     for entry in entries {
-        let entry = entry.map_err(|source| {
-            Error::Usage(format!(
-                "failed to read entry in `{}`: {source}",
-                display_path(root, &packages_dir)
-            ))
-        })?;
+        let entry = entry.map_err(read_error)?;
         let path = entry.path();
         if path.join("package.json").is_file() {
             dirs.push(display_path(root, &path));

@@ -1,11 +1,6 @@
 {
   "version": 1,
-  "packages": [
-    {
-      "path": "packages/wesley-holmes",
-      "disposition": "extract-or-rebuild-later"
-    }
-  ],
+  "packages": [],
   "retiredPackages": [
     {
       "path": "packages/wesley-core",
@@ -78,6 +73,11 @@
       "disposition": "deleted",
       "slice": "GH-629",
       "replacement": "Deno execution is not a supported Wesley release surface; host-specific behavior belongs to an explicit downstream owner."
+    },
+    {
+      "path": "packages/wesley-holmes",
+      "disposition": "deleted",
+      "replacement": "Private assurance commands retired."
     }
   ],
   "deletionBlockers": [],

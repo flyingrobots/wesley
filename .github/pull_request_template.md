@@ -41,7 +41,7 @@ Closes #
 
 - [ ] One purpose, and small enough to review rigorously
 - [ ] `cargo xtask preflight` passes
-- [ ] `cargo xtask legacy-preflight` passes, if `packages/` or the lockfile changed
+- [ ] `cargo xtask legacy-preflight` passes, if Node tooling or the lockfile changed
 - [ ] No file over a limit in `docs/rust-standard.md` grew, and no ledger count rose
 - [ ] The page that describes changed behavior is updated, and `CHANGELOG.md` has an entry
 - [ ] No widened permissions or secrets in workflows

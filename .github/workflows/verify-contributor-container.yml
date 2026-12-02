@@ -1,0 +1,17 @@
+name: Verify contributor container
+on:
+  pull_request:
+    paths:
+      - '.devcontainer/**'
+permissions:
+  contents: read
+jobs:
+  contributor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Start the contributor environment
+        run: npx --yes --package=@devcontainers/cli@0.80.1 devcontainer up --workspace-folder .
+      - name: Run contributor preflight
+        run: npx --yes --package=@devcontainers/cli@0.80.1 devcontainer exec --workspace-folder . cargo xtask preflight
