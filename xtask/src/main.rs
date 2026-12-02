@@ -483,9 +483,9 @@ fn run_release_artifact_check() -> Result<(), Error> {
         "cargo",
         &[
             "package",
-            "--package",
+            "-p",
             "wesley-ir",
-            "--package",
+            "-p",
             "wesley-core",
             "--allow-dirty",
         ],
