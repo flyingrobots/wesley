@@ -1,5 +1,14 @@
-//! The crates a release covers: the five that are published, in dependency
-//! order.
+//! Published crates in dependency order.
+
+/// Cargo verifies these two archives together before the dependent packages publish.
+pub(crate) const VERIFIED_PACKAGE_ARGS: &[&str] = &[
+    "package",
+    "-p",
+    "wesley-ir",
+    "-p",
+    "wesley-core",
+    "--allow-dirty",
+];
 
 pub(crate) struct PublishCrate {
     pub(crate) name: &'static str,
@@ -9,9 +18,14 @@ pub(crate) struct PublishCrate {
 
 pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
     PublishCrate {
+        name: "wesley-ir",
+        path: "crates/wesley-ir",
+        dependencies: &[],
+    },
+    PublishCrate {
         name: "wesley-core",
         path: "crates/wesley-core",
-        dependencies: &[],
+        dependencies: &["wesley-ir"],
     },
     PublishCrate {
         name: "wesley-emit-codec",
