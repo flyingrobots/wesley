@@ -6,11 +6,19 @@
   "type": "object",
   "required": ["version", "types"],
   "properties": {
-    "version": { "type": "string", "const": "1.0.0" },
+    "version": { "type": "string", "enum": ["1.0.0", "1.1.0"] },
     "metadata": { "$ref": "#/definitions/Metadata" },
     "types": {
       "type": "array",
       "items": { "$ref": "#/definitions/TypeDefinition" }
+    },
+    "enumValueDirectives": {
+      "description": "In IR 1.1.0, directive applications keyed by enum, then member name.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/definitions/DirectiveMap" }
+      }
     },
     "directiveDefinitions": {
       "type": "array",
@@ -18,6 +26,8 @@
       "items": { "$ref": "#/definitions/DirectiveDefinition" }
     }
   },
+  "if": { "properties": { "version": { "const": "1.0.0" } } },
+  "then": { "not": { "required": ["enumValueDirectives"] } },
   "additionalProperties": false,
   "definitions": {
     "Metadata": {

@@ -3,6 +3,9 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
+/// Applications on the members of one enum, keyed by member, then directive name.
+pub type EnumMemberDirectives = IndexMap<String, IndexMap<String, serde_json::Value>>;
+
 /// The root Wesley IR structure.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub struct WesleyIR {
@@ -26,6 +29,14 @@ pub struct WesleyIR {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub directive_definitions: Vec<DirectiveDefinition>,
+    /// Enum names mapped to their annotated members in IR 1.1.0.
+    /// Unannotated members and enums are omitted. Repeated uses retain SDL order.
+    #[serde(
+        rename = "enumValueDirectives",
+        default,
+        skip_serializing_if = "IndexMap::is_empty"
+    )]
+    pub enum_value_directives: IndexMap<String, EnumMemberDirectives>,
 }
 
 /// A directive definition: the declaration that says which arguments a

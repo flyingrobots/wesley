@@ -1,4 +1,6 @@
-use crate::domain::ir::{Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR};
+use crate::domain::ir::{
+    EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR,
+};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,7 +22,12 @@ pub(crate) fn render_normalized_sdl(
     types
         .into_iter()
         .map(|definition| {
-            render_type_definition(definition, directive_argument_types, &enum_type_names)
+            render_type_definition(
+                definition,
+                ir.enum_value_directives.get(&definition.name),
+                directive_argument_types,
+                &enum_type_names,
+            )
         })
         .collect::<Vec<_>>()
         .join("\n\n")
@@ -28,6 +35,7 @@ pub(crate) fn render_normalized_sdl(
 
 fn render_type_definition(
     definition: &TypeDefinition,
+    enum_member_directives: Option<&EnumMemberDirectives>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
 ) -> String {
@@ -59,7 +67,11 @@ fn render_type_definition(
             let mut values = definition.enum_values.clone();
             values.sort();
             for value in values {
-                lines.push(format!("  {value}"));
+                let directives = enum_member_directives
+                    .and_then(|members| members.get(&value))
+                    .map(|uses| render_directives(uses, directive_argument_types, enum_type_names))
+                    .unwrap_or_default();
+                lines.push(format!("  {value}{directives}"));
             }
             lines.push("}".to_string());
         }

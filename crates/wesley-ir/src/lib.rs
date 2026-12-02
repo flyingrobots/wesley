@@ -7,7 +7,7 @@ mod ir;
 mod version;
 
 pub use ir::{
-    DirectiveDefinition, DirectiveLocation, Field, FieldArgument, Metadata, TypeDefinition,
-    TypeKind, TypeListWrapper, TypeReference, UnitMeta, WesleyIR,
+    DirectiveDefinition, DirectiveLocation, EnumMemberDirectives, Field, FieldArgument, Metadata,
+    TypeDefinition, TypeKind, TypeListWrapper, TypeReference, UnitMeta, WesleyIR,
 };
-pub use version::{IR_SCHEMA_VERSION, UnsupportedIrVersion};
+pub use version::{IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, UnsupportedIrVersion};
