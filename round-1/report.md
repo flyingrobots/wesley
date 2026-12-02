@@ -1,0 +1,9 @@
+## Review result
+
+**READY** at `b5d861cb5b82c76166489f4fb179ddad3c2cc791` against `bf7a6dec5974a7aa78b6c71f6f3a6ecfe67f3518`. The private `holmes` and `moriarty` commands, including the `wesley-holmes` alias, have retired. Their implementation, package tests, fixture generator and policy templates are gone. The repository still runs the Node checks used by the Rust compiler’s documentation and tooling.
+
+The first frozen install passed with a stale `packages/wesley-holmes` importer in the lockfile. On the repaired head, the only importer is the repository root. The private package’s `commander@15.1.0` entry is gone and a surviving tooling dependency still resolves `commander@8.3.0`. The retirement ledger now records what became of the helpers. The fixture inventory identifies the former Blade walkthrough as historical.
+
+The first hosted image built and printed `Container started`, but the old verification client stalled before setup finished. With `@devcontainers/cli@0.91.0`, GitHub completed the frozen installation and ran `cargo xtask preflight` inside the Linux development container. The product, hygiene, dependency review and CodeQL workflows also passed on this head. [Contributor environment](https://github.com/flyingrobots/wesley/actions/runs/46975228974) · [Product preflight and Bats](https://github.com/flyingrobots/wesley/actions/runs/46975229005) · [Repository hygiene](https://github.com/flyingrobots/wesley/actions/runs/46975228926)
+
+The examined diff changes no Rust product crate, public schema or crate-release workflow. Release compatibility here rests on source identity and the tested compiler paths. A registry publication, third-party consumers and deployment of the existing Pages site were outside the examination. The maintainer retains those separate audit questions in [#910](https://github.com/flyingrobots/wesley/issues/910). No further contributor repair is requested.
