@@ -23,8 +23,8 @@
     "Metadata": {
       "type": "object",
       "properties": {
-        "sourceHash": { "type": "string" },
-        "generatedAt": { "type": "string", "format": "date-time" },
+        "sourceHash": { "type": ["string", "null"] },
+        "generatedAt": { "type": ["string", "null"], "format": "date-time" },
         "units": { "type": "array", "items": { "$ref": "#/definitions/UnitMeta" } }
       },
       "additionalProperties": false
@@ -36,7 +36,8 @@
         "id": { "type": "string" },
         "package": { "type": "string" },
         "hash": { "type": "string" }
-      }
+      },
+      "additionalProperties": false
     },
     "TypeDefinition": {
       "type": "object",
@@ -47,8 +48,11 @@
         "description": { "type": "string" },
         "directives": { "$ref": "#/definitions/DirectiveMap" },
         "fields": { "type": "array", "items": { "$ref": "#/definitions/Field" } },
-        "enumValues": { "type": "array", "items": { "type": "string" } }
-      }
+        "enumValues": { "type": "array", "items": { "type": "string" } },
+        "implements": { "type": "array", "items": { "type": "string" } },
+        "unionMembers": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
     },
     "Field": {
       "type": "object",
@@ -57,8 +61,13 @@
         "name": { "type": "string" },
         "description": { "type": "string" },
         "type": { "$ref": "#/definitions/TypeReference" },
+        "arguments": { "type": "array", "items": { "$ref": "#/definitions/InputValueDefinition" } },
+        "defaultValue": {
+          "description": "The declared default for an input field, in the same JSON form as directive argument values."
+        },
         "directives": { "$ref": "#/definitions/DirectiveMap" }
-      }
+      },
+      "additionalProperties": false
     },
     "TypeReference": {
       "type": "object",
@@ -67,8 +76,19 @@
         "base": { "type": "string" },
         "nullable": { "type": "boolean" },
         "isList": { "type": "boolean" },
-        "listItemNullable": { "type": "boolean" }
-      }
+        "listItemNullable": { "type": "boolean" },
+        "listWrappers": { "type": "array", "items": { "$ref": "#/definitions/TypeListWrapper" } },
+        "leafNullable": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "TypeListWrapper": {
+      "type": "object",
+      "required": ["nullable"],
+      "properties": {
+        "nullable": { "type": "boolean" }
+      },
+      "additionalProperties": false
     },
     "DirectiveDefinition": {
       "type": "object",
