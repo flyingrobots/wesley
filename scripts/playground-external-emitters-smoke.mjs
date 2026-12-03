@@ -29,3 +29,27 @@ test('the Pages TypeScript module generates a model from the browser compiler IR
   assert.match(model, /export (interface|type) Product/);
   assert.match(model, /sku: string;/);
 });
+
+test('the Pages emitter artifact includes upstream licensing and attribution', async () => {
+  const noticeFiles = [
+    'rust/LICENSE',
+    'rust/NOTICE',
+    'rust-dependencies/wasm-bindgen-0.2.130/LICENSE-APACHE',
+    'rust-dependencies/wesley-ir-0.4.0-alpha.2/NOTICE',
+    'rust-dependencies/yaml-rust2-0.13.2/NOTICE',
+    'typescript/LICENSE',
+    'typescript/NOTICE',
+    'npm/typescript/LICENSE.txt',
+    'npm/typescript/ThirdPartyNoticeText.txt',
+    'npm/ajv/LICENSE',
+    'npm/ajv-formats/LICENSE',
+    'npm/fast-deep-equal/LICENSE',
+    'npm/fast-uri/LICENSE',
+    'npm/json-schema-traverse/LICENSE'
+  ];
+  const licenses = new URL('emitters/licenses/', pages);
+  const texts = await Promise.all(noticeFiles.map((file) => readFile(new URL(file, licenses))));
+  for (const [index, text] of texts.entries()) {
+    assert.ok(text.length > 0, `${noticeFiles[index]} is empty`);
+  }
+});

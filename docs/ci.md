@@ -27,7 +27,7 @@ The two required validation workflows cover the product and repository tooling. 
 
 _Table 1. Checks that run when a change is proposed._
 
-The Pages workflow builds the compiler WebAssembly and packages the Rust and TypeScript browser emitters from the immutable repository revisions named in `pages.yml`. It runs both generated emitter modules against IR produced by the browser compiler before uploading the site. The browser cutover is tracked in [#882](https://github.com/flyingrobots/wesley/issues/882).
+The Pages workflow builds the compiler WebAssembly and packages the Rust and TypeScript browser emitters from the immutable repository revisions named in `pages.yml`. It runs both generated emitter modules against IR produced by the browser compiler before uploading the site. The artifact includes emitter and dependency license files at `emitters/licenses/`. The browser cutover is tracked in [#882](https://github.com/flyingrobots/wesley/issues/882).
 
 The native product job also runs on pushes to `main`. It verifies the SHA-256 digests of the pinned cargo-deny and cargo-audit release archives before extracting their executables. To reproduce the dependency checks locally with cargo-deny 0.22.2 and cargo-audit 0.23.0 installed, run:
 

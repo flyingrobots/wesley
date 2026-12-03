@@ -20,6 +20,7 @@ on:
       - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-smoke-cleanup*.mjs'
       - 'scripts/playground-external-emitters-smoke.mjs'
+      - 'scripts/stage-browser-rust-licenses.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -36,6 +37,7 @@ on:
       - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-smoke-cleanup*.mjs'
       - 'scripts/playground-external-emitters-smoke.mjs'
+      - 'scripts/stage-browser-rust-licenses.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -107,6 +109,24 @@ jobs:
         run: |
           bun build .external-emitters/typescript/typescript/src/models.ts \
             --target browser --minify --outfile site/emitters/typescript.mjs
+      - name: Stage external emitter licenses and notices
+        run: |
+          licenses=site/emitters/licenses
+          rust=.external-emitters/rust
+          typescript=.external-emitters/typescript
+          mkdir -p "$licenses/rust" "$licenses/typescript" "$licenses/npm/typescript"
+          cp "$rust/LICENSE" "$rust/NOTICE" "$licenses/rust/"
+          cp "$typescript/LICENSE" "$typescript/NOTICE" "$licenses/typescript/"
+          cp "$typescript/node_modules/typescript/LICENSE.txt" \
+            "$typescript/node_modules/typescript/ThirdPartyNoticeText.txt" "$licenses/npm/typescript/"
+          for dependency in ajv ajv-formats fast-deep-equal fast-uri json-schema-traverse; do
+            mkdir -p "$licenses/npm/$dependency"
+            cp "$typescript/node_modules/$dependency/LICENSE" "$licenses/npm/$dependency/"
+          done
+          metadata="$RUNNER_TEMP/wesley-rust-browser-metadata.json"
+          cargo metadata --locked --filter-platform wasm32-unknown-unknown --format-version 1 \
+            --manifest-path "$rust/Cargo.toml" > "$metadata"
+          node scripts/stage-browser-rust-licenses.mjs "$metadata" "$licenses/rust-dependencies"
       - name: Exercise the external emitters from JavaScript
         run: node scripts/playground-external-emitters-smoke.mjs site
       - name: Upload Pages artifact
