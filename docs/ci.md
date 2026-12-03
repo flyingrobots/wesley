@@ -1,18 +1,22 @@
 # CI
 
-What runs on a pull request, what runs on `main`, and how to run the same things
-locally. The workflows are in `.github/workflows/`; this page names them by
-their file.
+What runs on a pull request, what runs on `main`, and how to run the same things locally. The workflows are in `.github/workflows/`; this page names them by their file.
 
 ## The one command
+
+Run the product preflight from the repository root to check the compiler locally.
 
 ```bash
 cargo xtask preflight
 ```
 
+_Listing 1. Run the native checks used by the product job._
+
 It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request.
 
 ## On a pull request
+
+The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.
 
 | Workflow                | What it runs                                                         |
 | ----------------------- | -------------------------------------------------------------------- |
@@ -21,11 +25,11 @@ It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets 
 | `dependency-review.yml` | Review of new dependencies                                           |
 | `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
 
+_Table 1. Checks that run when a change is proposed._
+
 `verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
 
-Both required validation workflows run for every PR and every push to main.
-The product job discovers Bats suites by glob, so a new suite runs without
-editing the workflow. A glob that matches nothing fails the step.
+Both required validation workflows run for every PR and every push to main. The product job discovers Bats suites by glob, so a new suite runs without editing the workflow. A glob that matches nothing fails the step.
 
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
 
@@ -35,53 +39,36 @@ editing the workflow. A glob that matches nothing fails the step.
 - the Markdown link check;
 - markdownlint over every tracked Markdown file except the vendored bats plugins under `test/vendor/`, which `.markdownlint-cli2.jsonc` excludes with its reason;
 - the forbidden machine-local path check and the package manager policy;
-- Prettier, over every tracked file that `.prettierignore` does not name. The
-  file list comes from Git, so a tracked file under a git-ignored path is
-  checked too; each exclusion in `.prettierignore` says why it is there;
+- Prettier, over every tracked file that `.prettierignore` does not name. The file list comes from Git, so a tracked file under a git-ignored path is checked too; each exclusion in `.prettierignore` says why it is there;
 - the Apache-2.0 license audit.
 
 ## On `main` only
 
-The autotag workflow tags a merged release PR. Scorecard runs weekly or on
-manual dispatch. The release guard requires successful product and hygiene
-workflow runs from a push to main at the exact release commit.
+The autotag workflow tags a merged release PR. Scorecard runs weekly or on manual dispatch. The release guard requires successful product and hygiene workflow runs from a push to main at the exact release commit.
 
-`release-crates.yml` runs from a release tag. [RELEASE.md](../RELEASE.md)
-describes it and the autotag workflow.
+`release-crates.yml` runs from a release tag. [RELEASE.md](../RELEASE.md) describes it and the autotag workflow.
 
 ## Tests
 
-A test executes something and checks what happened. Tests do not search
-documentation, workflow files, or source code for strings.
+A test executes something and checks what happened. Tests do not search documentation, workflow files, or source code for strings.
 
 - Rust: `cargo test --workspace`. `cargo xtask preflight` runs it.
 - Node: `pnpm test`.
-- bats: the suites under `test/` run the CLI, the fixture generators, and the
-  static file server, and check their output. To run them all:
+- bats: the suites under `test/` run the CLI, the fixture generators, and the static file server, and check their output. To run them all:
 
   ```bash
-  pnpm run setup:bats-plugins
-  for f in test/*.bats; do BATS_LIB_PATH=test/vendor bats "$f"; done
+  pnpm run setup:bats-plugins && BATS_LIB_PATH=test/vendor bats test/*.bats
   ```
 
-  `bats` itself is a prerequisite: `brew install bats-core`, or
-  `apt install bats`. `setup:bats-plugins` only verifies the assertion plugins
-  vendored under `test/vendor`; it does not install the runner.
+  _Listing 2. Run the checked-in shell suites against the current workspace._
+
+  `bats` itself is a prerequisite: `brew install bats-core`, or `apt install bats`. `setup:bats-plugins` only verifies the assertion plugins vendored under `test/vendor`; it does not install the runner.
 
 The documentation is checked only by executing things:
 
 - Links are followed and must resolve: `cargo xtask docs-check`.
-- The sessions in `README.md` and `docs/getting-started.md` are replayed in a
-  scratch directory against the built CLI: `cargo xtask docs-replay`, which
-  preflight runs, and `test/docs-examples.bats` in CI. What the
-  CLI prints, and the files it writes, are compared with what the page shows.
-  Every `wesley` command a page names, and every option written directly after
-  `wesley`, must be one that `wesley --help` lists: in a block that is run, in
-  one that is not, and in an inline code span in the prose. Each page must
-  contribute: a page with nothing run or nothing compared fails, and the replay
-  prints how many commands it ran, outputs it compared, and names it checked.
-- `docs/cli.md` must equal what the binary's help prints today, for every
-  command family the root help lists; the same suite checks it.
+- The sessions in `README.md` and `docs/getting-started.md` are replayed in a scratch directory against the built CLI: `cargo xtask docs-replay`, which preflight runs, and `test/docs-examples.bats` in CI. What the CLI prints, and the files it writes, are compared with what the page shows. Every `wesley` command a page names, and every option written directly after `wesley`, must be one that `wesley --help` lists: in a block that is run, in one that is not, and in an inline code span in the prose. Each page must contribute: a page with nothing run or nothing compared fails, and the replay prints how many commands it ran, outputs it compared, and names it checked.
+- `docs/cli.md` must equal what the binary's help prints today, for every command family the root help lists; the same suite checks it.
 
 The replay reads these annotations from the Markdown:
 
@@ -93,67 +80,37 @@ The replay reads these annotations from the Markdown:
 | `<!-- shows: NAME -->`         | a block not `bash` | a contiguous excerpt of `NAME`, which a command wrote |
 | `<!-- stdout: json-subset -->` | a `json` block     | every key and value shown is in the real output       |
 
-A block takes one annotation, so none can switch another's check off. `shows`
-accepts only a file that a replayed command created or changed: a fixture the
-page wrote itself with `file` proves nothing about a command. A `file` block is
-only a fixture: whatever its language, it is never run and never compared.
+_Table 2. Replay annotations attach expected inputs and outputs to a command._
 
-A `text` block directly after a `bash` block is that block's exact output. A
-stream the page does not show must be empty: a command that prints a warning the
-page omits fails the replay.
+A block takes one annotation, so none can switch another's check off. `shows` accepts only a file that a replayed command created or changed: a fixture the page wrote itself with `file` proves nothing about a command. A `file` block is only a fixture: whatever its language, it is never run and never compared.
+
+A `text` block directly after a `bash` block is that block's exact output. A stream the page does not show must be empty: a command that prints a warning the page omits fails the replay.
 
 The replay fails closed. Each of these is a failure, not something it skips:
 
-- an annotation it does not know, one written without its colon, one given
-  twice, one not directly before a block, two on one block, or `norun` or `exit`
-  on a block with no `wesley` command;
-- a fence left open, or a `wesley` line that would not run: indented, behind a
-  wrapper such as `env` or `FOO=1`, or in an `sh`, `shell` or `console` fence,
-  since only `bash` fences are replayed;
-- in a command that is run: a pipe, redirect, quote or other shell syntax, since
-  no shell interprets it, and an argument that is an absolute path or climbs
-  out with `..`;
-- an output block with no command before it, a comparison that compares nothing,
-  and a JSON block that repeats a key, since only the last would be compared;
+- an annotation it does not know, one written without its colon, one given twice, one not directly before a block, two on one block, or `norun` or `exit` on a block with no `wesley` command;
+- a fence left open, or a `wesley` line that would not run: indented, behind a wrapper such as `env` or `FOO=1`, or in an `sh`, `shell` or `console` fence, since only `bash` fences are replayed;
+- in a command that is run: a pipe, redirect, quote or other shell syntax, since no shell interprets it, and an argument that is an absolute path or climbs out with `..`;
+- an output block with no command before it, a comparison that compares nothing, and a JSON block that repeats a key, since only the last would be compared;
 - a `file` or `shows` path outside the scratch directory;
-- a command that does not finish within ten seconds (`--timeout-ms` changes the
-  wait).
+- a command that does not finish within ten seconds (`--timeout-ms` changes the wait).
 
-`test/docs-replay-refusals.bats` gives it one broken page per rule and requires
-each to be refused with a message that names the problem.
+`test/docs-replay-refusals.bats` gives it one broken page per rule and requires each to be refused with a message that names the problem.
 
-The scratch directory is a working directory, not a sandbox. Refusing path
-arguments that leave it stops a documented command from writing into the
-checkout; it does not contain a command that finds a path some other way.
+The scratch directory is a working directory, not a sandbox. Refusing path arguments that leave it stops a documented command from writing into the checkout; it does not contain a command that finds a path some other way.
 
-Prettier does not reformat code inside Markdown here, because an excerpt has to
-stay byte for byte what the tool printed.
+Prettier does not reformat code inside Markdown here, because an excerpt has to stay byte for byte what the tool printed.
 
 ## Git hooks
 
-`scripts/install-hooks.sh` points Git at `.githooks/`. The pre-commit hook keeps
-the lockfile in step with manifest changes.
+`scripts/install-hooks.sh` points Git at `.githooks/`. The pre-commit hook keeps the lockfile in step with manifest changes.
 
-The pre-push hook chooses what to run from the paths a push changes
-(`scripts/pre-push-sanity.mjs`). Rust, workflow, hook, and documentation paths
-select `cargo xtask preflight`. `scripts/`, ESLint configuration, the lockfile, and the root manifest select the legacy preflight. `.github/`, `.githooks/`, `scripts/`,
-`test/`, `docs/`, and `README.md` select the bats suites. A push that touches none of a group's paths
-skips that group, so the hook is a shortcut, not the gate: CI runs everything.
+The pre-push hook chooses what to run from the paths a push changes (`scripts/pre-push-sanity.mjs`). Rust, workflow, hook, and documentation paths select `cargo xtask preflight`. `scripts/`, ESLint configuration, the lockfile, and the root manifest select the legacy preflight. `.github/`, `.githooks/`, `scripts/`, `test/`, `docs/`, and `README.md` select the bats suites. A push that touches none of a group's paths skips that group, so the hook is a shortcut, not the gate: CI runs everything.
 
 ## Toolchain
 
-Rust 1.100.1 is pinned in `rust-toolchain.toml`. Node `^22.13`, `^24`, or
-`>=26`, with `pnpm` at the version `package.json` names in `packageManager`.
-Corepack provides it: `corepack enable`.
+The checkout pins Rust 1.100.1 in `rust-toolchain.toml`. Use Node `^22.13`, `^24`, or `>=26` and the pnpm version named in `package.json`. Follow the [contributor setup](../CONTRIBUTING.md) to install Corepack if necessary and activate pnpm.
 
-`actionlint` is optional locally (`brew install actionlint`, or
-`go install github.com/rhysd/actionlint/cmd/actionlint@latest`). Without it,
-`legacy-preflight` says the workflows were not linted and carries on. In CI
-(`CI=true`) a missing `actionlint` fails the run, so a workflow is never merged
-unlinted.
+`actionlint` is optional locally (`brew install actionlint`, or `go install github.com/rhysd/actionlint/cmd/actionlint@latest`). Without it, `legacy-preflight` says the workflows were not linted and carries on. In CI (`CI=true`) a missing `actionlint` fails the run, so a workflow is never merged unlinted.
 
-The gate runs `actionlint -shellcheck= -pyflakes=`. Left alone, actionlint runs
-whatever `shellcheck` and `pyflakes` are on the machine, so the same workflow
-could pass on a laptop and fail on a runner, or start failing when the runner
-image upgrades. With them off the verdict is the same everywhere. The cost is
-that the shell inside `run:` blocks is not linted by this gate.
+The gate runs `actionlint -shellcheck= -pyflakes=`. Left alone, actionlint runs whatever `shellcheck` and `pyflakes` are on the machine, so the same workflow could pass on a laptop and fail on a runner, or start failing when the runner image upgrades. With them off the verdict is the same everywhere. The cost is that the shell inside `run:` blocks is not linted by this gate.

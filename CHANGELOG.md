@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
+
 ### Changed
 
 - All workspace crates now use the Rust 2024 edition. Contributor builds use the toolchain pinned in `rust-toolchain.toml`.
