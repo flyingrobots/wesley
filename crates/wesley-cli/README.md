@@ -1,13 +1,13 @@
 # wesley-cli
 
-The `wesley-cli` package installs `wesley`, the command-line compiler for GraphQL schema definition language (SDL). To use the behavior described here, start in the root of a [Wesley checkout](https://github.com/flyingrobots/wesley) with Rust 1.88 or newer.
+The `wesley-cli` package installs `wesley`, the command-line compiler for GraphQL schema definition language (SDL). Use Rust 1.88 or newer to install the released prerelease.
 
 ```bash
-cargo install --locked --path crates/wesley-cli
+cargo install --locked wesley-cli --version 0.4.0-alpha.2
 wesley doctor --human
 ```
 
-_Listing 1. Install the locked checkout and print its diagnostic report in human-readable form._
+_Listing 1. Install the pinned prerelease and print its diagnostic report in human-readable form._
 
 In a writable working directory, create a schema, then hash it and generate models with the built-in emitters.
 
@@ -26,7 +26,7 @@ To compare schema revisions, save the revised SDL as `shop-v2.graphql` and run `
 
 ## Command output and receipts
 
-This source version emits machine-readable output by default, including for help and version. Wesley writes Parley-vous v0.3 JSON Lines. Use `--human` or `--humanize` for an interactive account. The older `--json` option selects a command payload where supported. In the default mode that payload is still inside a result record.
+Wesley 0.4.0-alpha.2 emits machine-readable output by default, including for help and version. Wesley writes Parley-vous v0.3 JSON Lines. Use `--human` or `--humanize` for an interactive account. The older `--json` option selects a command payload where supported. In the default mode that payload is still inside a result record.
 
 Run `wesley --schema` to discover commands, side effects and versioned message schemas. Run `wesley schema lower --help` to discover that individual route. `--schema FILE` on compiler commands still selects the SDL file.
 
