@@ -54,11 +54,9 @@ pub(super) fn route(args: &[String]) -> (String, bool, bool) {
         "config" | "target" | "schema" | "operation" | "emit"
     );
     let mut known = COMMANDS.iter().any(|(n, _)| *n == name);
-    if group {
-        if let Some(sub) = args.get(1).filter(|s| !s.starts_with('-')) {
-            name = format!("{name} {sub}");
-            known = COMMANDS.iter().any(|(n, _)| *n == name);
-        }
+    if group && let Some(sub) = args.get(1).filter(|s| !s.starts_with('-')) {
+        name = format!("{name} {sub}");
+        known = COMMANDS.iter().any(|(n, _)| *n == name);
     }
     let help = known
         && (args.is_empty()
@@ -81,10 +79,10 @@ pub(super) fn declared_inputs(cmd: &str, args: &[String], cwd: &Path) -> Vec<Val
         };
         inputs.push(json!({"role":role,"path":cwd.join(&pair[1])}));
     }
-    if cmd == "target verify" {
-        if let Some(path) = args.iter().skip(2).find(|s| !s.starts_with('-')) {
-            inputs.push(json!({"role":"target descriptor","path":cwd.join(path)}));
-        }
+    if cmd == "target verify"
+        && let Some(path) = args.iter().skip(2).find(|s| !s.starts_with('-'))
+    {
+        inputs.push(json!({"role":"target descriptor","path":cwd.join(path)}));
     }
     inputs
 }
