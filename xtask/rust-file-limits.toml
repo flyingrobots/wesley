@@ -1,6 +1,6 @@
 # Historical ceilings. Lower a ceiling when its source shrinks; remove it at the standard limit.
 "crates/wesley-cli/src/main.rs" = 1481
-"crates/wesley-cli/tests/cli.rs" = 1354
+"crates/wesley-cli/tests/cli.rs" = 1351
 "crates/wesley-core/src/adapters/apollo.rs" = 3068
 "crates/wesley-core/src/domain/capability.rs" = 537
 "crates/wesley-core/src/domain/extension_generation.rs" = 736

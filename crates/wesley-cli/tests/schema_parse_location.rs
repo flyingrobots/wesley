@@ -1,5 +1,8 @@
 //! Schema and operation parse errors report path, line, and column on stderr.
 
+#[path = "support/receipt_paths.rs"]
+mod receipt_paths;
+
 use std::process::Command;
 use tempfile::TempDir;
 
@@ -13,7 +16,7 @@ fn assert_schema_location(args: &[&str]) {
     .unwrap();
     std::fs::write(cwd.join("good.graphql"), "type Query { ok: String }").unwrap();
     std::fs::write(cwd.join("op.graphql"), "{ ok }").unwrap();
-    let output = wesley().current_dir(cwd).args(args).output().unwrap();
+    let output = wesley(cwd).args(args).output().unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(
@@ -117,7 +120,7 @@ fn operation_selections_attribute_parse_error_to_operation_file() {
     std::fs::write(&schema, "type Query { ok: String }\n").expect("schema should write");
     std::fs::write(&operation, "query Q { ok @@@ }\n").expect("broken operation should write");
 
-    let output = wesley()
+    let output = wesley(dir)
         .args(["operation", "selections", "--schema"])
         .arg(&schema)
         .arg("--operation")
@@ -164,7 +167,7 @@ fn assert_missing_schema_type(schema_text: &str, query: &str) {
     std::fs::write(&schema, schema_text).expect("schema should write");
     std::fs::write(&operation, query).expect("operation should write");
 
-    let output = wesley()
+    let output = wesley(dir)
         .args(["operation", "selections", "--schema"])
         .arg(&schema)
         .arg("--operation")
@@ -206,7 +209,7 @@ fn operation_selections_resolve_a_valid_schema_and_operation() {
     .expect("schema should write");
     std::fs::write(&operation, "query Q { ok }\n").expect("operation should write");
 
-    let output = wesley()
+    let output = wesley(dir)
         .args(["operation", "selections", "--schema"])
         .arg(&schema)
         .arg("--operation")
@@ -256,8 +259,7 @@ fn revision_diff_labels_parse_errors_with_the_git_object_expression() {
 }
 
 fn check_locator(cwd: &std::path::Path, schema_arg: &std::path::Path, expected: &str) {
-    let output = wesley()
-        .current_dir(cwd)
+    let output = wesley(cwd)
         .args(["schema", "diff", "--schema"])
         .arg(schema_arg)
         .args(["--against", "HEAD"])
@@ -306,8 +308,9 @@ fn git(dir: &std::path::Path, args: &[&str]) {
     );
 }
 
-fn wesley() -> Command {
+fn wesley(directory: &std::path::Path) -> Command {
     let mut command = isolated_command(env!("CARGO_BIN_EXE_wesley"));
+    receipt_paths::use_fixture(&mut command, directory);
     command.arg("--human");
     command
 }

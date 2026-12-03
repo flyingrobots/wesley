@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The CLI command, schema diagnostic and Windows artifact tests now keep receipts in their temporary fixtures, including when a local receipt directory is unavailable (#916).
+
 - Native preflight now runs `cargo xtask rust-file-limits`. It rejects forbidden filenames and Rust files over 500 counted lines (750 for integration tests). Each existing oversized file has its own allowance, which must shrink with the file and retire when the file meets its limit.
 
 - The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. A symbolic link to a regular file stays in place and its target receives the new content. Other hard links to the previous file retain its previous content. A dangling output link is rejected. Each file is committed separately. Changes made concurrently to an existing destination’s identity or metadata are outside this guarantee.
