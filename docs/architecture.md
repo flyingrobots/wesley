@@ -48,7 +48,19 @@ The published crates are versioned in lockstep and pin each other exactly (`=X.Y
 
 Targets use `wesley-ir` to deserialize the L1 IR without the compiler. Other languages use [the IR JSON Schema](../schemas/ir.schema.json).
 
-The IR carries its own version, currently `1.0.0`, independently of the Cargo package version. A consumer checks the wire version before interpreting an IR document. In Rust, call `WesleyIR::ensure_supported_version`. Other consumers select a schema for a version they support and validate the document. This reader supports exactly the version it declares. It rejects an unrecognized version even when that version is a newer minor.
+The IR carries a wire version independently of the Cargo package version.
+Lowering emits `1.1.0` when an enum member has directive applications.
+`enumValues` lists member names in SDL order. The optional
+`enumValueDirectives` object maps enum names to their annotated members and the directive uses on each member.
+Each member has an ordered array of applications. Each application carries its
+`name` and an `arguments` object, empty for a directive without arguments.
+Interleaved and repeated directive names retain their SDL order.
+Targets decide what the applications mean.
+
+Documents without enum-value applications retain version `1.0.0` and their
+existing hashes. The Rust reader accepts both versions through
+`WesleyIR::ensure_supported_version`. An older reader that supports only
+`1.0.0` rejects the newer version before using its fields.
 
 An optional field added with compatible meaning is a minor version change. Removing or renaming a field, making an optional field required, or changing a field's type or meaning requires a major version change. Corrections that leave the wire contract unchanged can keep the same version. The initial checked contract includes the optional `directiveDefinitions` already emitted by the compiler. Historically open objects still accept undeclared extension fields. The schema now checks the types of fields that Wesley already emits, such as a field's argument list. Custom values at those field names can fail validation. CI checks real lowering with a stricter producer view of the same schema, so new typed fields must also be declared there.
 

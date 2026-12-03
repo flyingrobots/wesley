@@ -5,7 +5,9 @@ use std::fmt;
 use crate::WesleyIR;
 
 /// Version of the JSON IR that this crate implements, independent of its package version.
-pub const IR_SCHEMA_VERSION: &str = "1.0.0";
+pub const IR_SCHEMA_VERSION: &str = "1.1.0";
+/// Original wire version, sufficient for documents without enum-value directives.
+pub const IR_SCHEMA_VERSION_1_0: &str = "1.0.0";
 
 /// A target received IR whose version it does not support.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +20,7 @@ impl fmt::Display for UnsupportedIrVersion<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "unsupported IR version {:?}, expected {IR_SCHEMA_VERSION}",
+            "unsupported IR version {:?}, expected {IR_SCHEMA_VERSION_1_0} or {IR_SCHEMA_VERSION}",
             self.received
         )
     }
@@ -31,9 +33,12 @@ impl WesleyIR {
     ///
     /// # Errors
     ///
-    /// Returns the received version if it differs from [`IR_SCHEMA_VERSION`].
+    /// Returns the received version if the reader does not implement that version.
     pub fn ensure_supported_version(&self) -> Result<(), UnsupportedIrVersion<'_>> {
-        if self.version == IR_SCHEMA_VERSION {
+        if matches!(
+            self.version.as_str(),
+            IR_SCHEMA_VERSION_1_0 | IR_SCHEMA_VERSION
+        ) {
             Ok(())
         } else {
             Err(UnsupportedIrVersion {
