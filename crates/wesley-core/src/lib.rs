@@ -34,6 +34,7 @@ pub use domain::operation::*;
 pub use domain::operation_artifact::*;
 pub use domain::project_manifest::*;
 pub use domain::schema_delta::*;
+pub use domain::schema_directive::{SchemaDirectiveApplication, SchemaDirectiveArgument};
 #[cfg(feature = "resilience")]
 pub use ports::lowering::*;
 #[cfg(feature = "resilience")]
