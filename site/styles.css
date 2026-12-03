@@ -593,6 +593,20 @@ body {
   resize: none;
 }
 
+.jim-host {
+  position: relative;
+  overflow: hidden;
+  background: #070a12;
+  outline: none;
+}
+
+.jim-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
 .workbench-right {
   display: flex;
   flex-direction: column;

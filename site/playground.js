@@ -157,6 +157,7 @@ function renderTableResult(container, result) {
 }
 
 function initPlayground() {
+  const jimHostEl = document.getElementById('pg-jim-host');
   const editorEl = document.getElementById('pg-sdl-editor');
   const readonlyEl = document.getElementById('pg-readonly-view');
   const hashEl = document.getElementById('pg-hash-badge');
@@ -189,6 +190,7 @@ function initPlayground() {
 
   editorEl.value = DEFAULT_SDL;
   let compileWasm = null;
+  let jimHandle = null;
   let activeFile = 'schema';
   let lastCompiled = null;
   let db = null;
@@ -212,9 +214,16 @@ function initPlayground() {
     }
 
     if (activeFile === 'schema') {
-      editorEl.hidden = false;
+      if (jimHandle && jimHostEl) {
+        jimHostEl.hidden = false;
+        editorEl.hidden = true;
+      } else {
+        if (jimHostEl) jimHostEl.hidden = true;
+        editorEl.hidden = false;
+      }
       readonlyEl.hidden = true;
     } else {
+      if (jimHostEl) jimHostEl.hidden = true;
       editorEl.hidden = true;
       readonlyEl.hidden = false;
       if (!lastCompiled) {
@@ -259,6 +268,13 @@ function initPlayground() {
       sql: irToPostgresSql(irObj),
       zod: irToZod(irObj)
     };
+    if (jimHandle) {
+      jimHandle.setFile('/workspace/build/wesley.ir.json', lastCompiled.irJson, { readOnly: true });
+      jimHandle.setFile('/workspace/build/schema.sql', lastCompiled.sql, { readOnly: true });
+      jimHandle.setFile('/workspace/build/types.ts', lastCompiled.typescript, { readOnly: true });
+      jimHandle.setFile('/workspace/build/models.rs', lastCompiled.rust, { readOnly: true });
+      jimHandle.setFile('/workspace/build/schemas.zod.ts', lastCompiled.zod, { readOnly: true });
+    }
     renderWorkbench();
   }
 
@@ -428,6 +444,67 @@ function initPlayground() {
   });
 
   appendTerm('Wesley browser workbench ready. Type "help" or click a command above.');
+
+  if (jimHostEl) {
+    let jimCompileTimer = null;
+    import('./jim-web.js')
+      .then(({ mountJimBrowser }) => {
+        jimHandle = mountJimBrowser(jimHostEl, {
+          workingDirectory: '/workspace',
+          initialFile: '/workspace/schema.graphql',
+          storage: window.localStorage,
+          files: {
+            '/workspace/schema.graphql': { content: editorEl.value, readOnly: false },
+            '/workspace/build/wesley.ir.json': {
+              content: '// Compile to generate IR',
+              readOnly: true
+            },
+            '/workspace/build/schema.sql': {
+              content: '-- Compile to generate SQL',
+              readOnly: true
+            },
+            '/workspace/build/types.ts': {
+              content: '// Compile to generate TypeScript',
+              readOnly: true
+            },
+            '/workspace/build/models.rs': {
+              content: '// Compile to generate Rust',
+              readOnly: true
+            },
+            '/workspace/build/schemas.zod.ts': {
+              content: '// Compile to generate Zod',
+              readOnly: true
+            }
+          },
+          onChange: (filePath, content) => {
+            if (filePath === '/workspace/schema.graphql') {
+              editorEl.value = content;
+              window.clearTimeout(jimCompileTimer);
+              jimCompileTimer = window.setTimeout(runCompile, 220);
+            }
+          },
+          onSave: (filePath, content) => {
+            if (filePath === '/workspace/schema.graphql') {
+              editorEl.value = content;
+              runCompile();
+            }
+          }
+        });
+        const persisted = jimHandle.getFile('/workspace/schema.graphql');
+        if (typeof persisted === 'string' && persisted.length > 0) {
+          editorEl.value = persisted;
+        }
+        renderWorkbench();
+        appendTerm('jim-web canvas editor mounted (localStorage-backed).', 'term-line--ok');
+        return jimHandle;
+      })
+      .catch((err) => {
+        jimHandle = null;
+        if (jimHostEl) jimHostEl.hidden = true;
+        editorEl.hidden = false;
+        appendTerm(`jim-web fallback to textarea: ${err.message}`, 'term-line--err');
+      });
+  }
 
   loadWesleyWasm()
     .then((fn) => {

@@ -22,6 +22,7 @@ coverage/
 # Misc
 *.min.js
 *.min.css
+site/jim-web.js
 test-results/
 junit.xml
 *.tap
