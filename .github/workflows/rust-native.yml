@@ -65,3 +65,21 @@ jobs:
             exit 1
           fi
           echo "Ran $ran Bats suites."
+
+  minimum-rust:
+    name: Minimum supported Rust
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check workspace and standalone IR on their declared compilers
+        run: |
+          workspace_msrv=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["rust-version"])')
+          ir_msrv=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/wesley-ir/Cargo.toml", "rb"))["package"]["rust-version"])')
+          rustup toolchain install "${workspace_msrv}.0" --profile minimal
+          cargo "+${workspace_msrv}.0" check --workspace --all-targets --all-features --locked
+          rustup toolchain install "${ir_msrv}.0" --profile minimal
+          cargo "+${ir_msrv}.0" check -p wesley-ir --lib --locked

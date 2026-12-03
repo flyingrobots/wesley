@@ -2,6 +2,7 @@
 name = "wesley-emit-codec"
 version = "0.3.0-alpha.5"
 edition.workspace = true
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "Language-neutral LE-binary codec plan lowered from Wesley L1 IR, shared by the Rust and TypeScript codec emitters."
 readme = "README.md"
