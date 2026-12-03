@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { initPlayground } from '../site/playground.js';
 
-function createDocument() {
+function createDocument({ withJim = false } = {}) {
   const elements = new Map();
   const document = {
     createElement() {
@@ -46,6 +46,7 @@ function createDocument() {
       };
     },
     getElementById(id) {
+      if (id === 'pg-jim-host' && !withJim) return null;
       if (!elements.has(id)) elements.set(id, document.createElement());
       return elements.get(id);
     },
@@ -110,6 +111,50 @@ test('the arrow keys select and focus the next workspace file', async () => {
   assert.equal(element('pg-panel-schema').hidden, true);
   assert.equal(element('pg-panel-ir').hidden, false);
   assert.match(element('pg-panel-ir').textContent, /"types"/);
+});
+
+test('Jim restores the persisted schema and updates its read-only previews after a save', async () => {
+  const document = createDocument({ withJim: true });
+  const compiled = Promise.withResolvers();
+  const buffers = new Map();
+  let save;
+  const schema = '/workspace/schema.graphql';
+  const sql = '/workspace/build/schema.sql';
+
+  await initPlayground({
+    document,
+    loadCompiler: async () => (source) => {
+      compiled.resolve();
+      if (source === 'broken') throw new Error('invalid SDL');
+      return compileFixture(source);
+    },
+    loadEditor: async () => {
+      await compiled.promise;
+      return {
+        mountJimBrowser(host, { files, onSave }) {
+          assert.equal(host, document.getElementById('pg-jim-host'));
+          for (const [path, file] of Object.entries(files)) buffers.set(path, file);
+          save = onSave;
+          return {
+            getFile: () => 'Persisted',
+            setFile(path, content, { readOnly }) {
+              buffers.set(path, { content, readOnly });
+            }
+          };
+        }
+      };
+    }
+  });
+
+  assert.equal(document.getElementById('pg-sdl-editor').hidden, true);
+  assert.equal(document.getElementById('pg-jim-host').hidden, false);
+  assert.equal(buffers.get(schema).readOnly, false);
+  assert.equal(buffers.get(sql).readOnly, true);
+  assert.match(buffers.get(sql).content, /CREATE TABLE IF NOT EXISTS "Persisted"/);
+  save(schema, 'Updated');
+  assert.match(buffers.get(sql).content, /CREATE TABLE IF NOT EXISTS "Updated"/);
+  save(schema, 'broken');
+  assert.match(buffers.get(sql).content, /invalid SDL/);
 });
 
 test('the database announces a row count without copying table contents', async () => {

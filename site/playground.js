@@ -6,6 +6,15 @@ const LEGACY_PLAYGROUND_COMMANDS = new Map([
   ['wesley emit postgres', 'preview sql']
 ]);
 
+const WORKSPACE_SCHEMA = '/workspace/schema.graphql';
+const WORKSPACE_ARTIFACTS = {
+  ir: { key: 'irJson', path: '/workspace/build/wesley.ir.json' },
+  sql: { key: 'sql', path: '/workspace/build/schema.sql' },
+  ts: { key: 'typescript', path: '/workspace/build/types.ts' },
+  rs: { key: 'rust', path: '/workspace/build/models.rs' },
+  zod: { key: 'zod', path: '/workspace/build/schemas.zod.ts' }
+};
+
 const DEFAULT_SDL = `scalar DateTime
 
 type User @wes_table {
@@ -110,9 +119,11 @@ async function openPGlite() {
 export function initPlayground({
   document = globalThis.document,
   loadCompiler = loadWesleyWasm,
+  loadEditor = () => import('./jim-web.js'),
   openDatabase = openPGlite
 } = {}) {
   const editorEl = document.getElementById('pg-sdl-editor');
+  const jimHostEl = document.getElementById('pg-jim-host');
   const hashEl = document.getElementById('pg-hash-badge');
   const statusEl = document.getElementById('pg-status');
   const fileTabs = Array.from(document.querySelectorAll('[data-wb-file]'));
@@ -147,6 +158,8 @@ export function initPlayground({
 
   editorEl.value = DEFAULT_SDL;
   let compileWasm = null;
+  let jimHandle = null;
+  let debounceTimer = null;
   let activeFile = 0;
   let lastCompiled = null;
   let db = null;
@@ -172,15 +185,23 @@ export function initPlayground({
 
     const file = fileTabs[activeFile]?.dataset.wbFile;
     if (!file || file === 'schema') return;
-    const panel = filePanels[activeFile];
-    if (!lastCompiled) {
-      panel.textContent = '// Waiting for wesley_wasm.wasm...';
-    } else if (!lastCompiled.ok) {
-      panel.textContent = `// Compilation failed:\n// ${lastCompiled.error}`;
-    } else {
-      const artifact = { ir: 'irJson', sql: 'sql', ts: 'typescript', rs: 'rust', zod: 'zod' };
-      panel.textContent = lastCompiled[artifact[file]];
+    filePanels[activeFile].textContent = artifactText(WORKSPACE_ARTIFACTS[file].key);
+  }
+
+  function artifactText(key) {
+    if (!lastCompiled) return '// Waiting for wesley_wasm.wasm...';
+    if (!lastCompiled.ok) return `// Compilation failed:\n// ${lastCompiled.error}`;
+    return lastCompiled[key];
+  }
+
+  function refreshCompilation() {
+    if (jimHandle) {
+      for (const { key, path } of Object.values(WORKSPACE_ARTIFACTS)) {
+        jimHandle.setFile(path, artifactText(key), { readOnly: true });
+      }
     }
+    renderWorkbench();
+    renderCompilerStatus();
   }
 
   function renderCompilerStatus() {
@@ -197,6 +218,7 @@ export function initPlayground({
   }
 
   function runCompile() {
+    clearTimeout(debounceTimer);
     if (!compileWasm) return;
     const sdl = editorEl.value;
     try {
@@ -214,8 +236,7 @@ export function initPlayground({
         error: error instanceof Error ? error.message : String(error)
       };
     }
-    renderWorkbench();
-    renderCompilerStatus();
+    refreshCompilation();
   }
 
   async function replaceDatabase(compiled) {
@@ -360,11 +381,51 @@ export function initPlayground({
     }
   }
 
-  let debounceTimer = null;
-  editorEl.addEventListener('input', () => {
+  function scheduleCompile() {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(runCompile, 180);
-  });
+  }
+
+  editorEl.addEventListener('input', scheduleCompile);
+
+  async function mountEditor() {
+    if (!jimHostEl) return;
+    try {
+      const { mountJimBrowser } = await loadEditor();
+      const files = { [WORKSPACE_SCHEMA]: { content: editorEl.value, readOnly: false } };
+      for (const { key, path } of Object.values(WORKSPACE_ARTIFACTS)) {
+        files[path] = { content: artifactText(key), readOnly: true };
+      }
+      jimHostEl.hidden = false;
+      editorEl.hidden = true;
+      jimHandle = mountJimBrowser(jimHostEl, {
+        workingDirectory: '/workspace',
+        initialFile: WORKSPACE_SCHEMA,
+        storage: document.defaultView?.localStorage,
+        files,
+        onChange(file, content) {
+          if (file !== WORKSPACE_SCHEMA) return;
+          editorEl.value = content;
+          scheduleCompile();
+        },
+        onSave(file, content) {
+          if (file !== WORKSPACE_SCHEMA) return;
+          editorEl.value = content;
+          runCompile();
+        }
+      });
+      const persisted = jimHandle.getFile(WORKSPACE_SCHEMA);
+      if (typeof persisted === 'string' && persisted !== editorEl.value) {
+        editorEl.value = persisted;
+        runCompile();
+      }
+    } catch (error) {
+      jimHandle = null;
+      jimHostEl.hidden = true;
+      editorEl.hidden = false;
+      appendTerm(`Jim editor unavailable: ${error}`, 'term-line--err');
+    }
+  }
 
   fileTabs.forEach((tab, index) => {
     tab.addEventListener('click', () => {
@@ -433,7 +494,7 @@ export function initPlayground({
 
   appendTerm('Wesley browser workbench ready. Type "help" or click a command above.');
 
-  return loadCompiler()
+  const initializeCompiler = loadCompiler()
     .then((fn) => {
       compileWasm = fn;
       runCompile();
@@ -442,10 +503,10 @@ export function initPlayground({
     })
     .catch((err) => {
       lastCompiled = { ok: false, error: `WASM load failed: ${err.message}` };
-      renderWorkbench();
-      renderCompilerStatus();
+      refreshCompilation();
       appendTerm(lastCompiled.error, 'term-line--err');
     });
+  return Promise.all([initializeCompiler, mountEditor()]);
 }
 
 if (globalThis.document) void initPlayground();

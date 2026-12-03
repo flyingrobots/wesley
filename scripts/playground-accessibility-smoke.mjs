@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const assets = new URL('../site/', import.meta.url);
@@ -11,7 +11,10 @@ const directory = await mkdtemp(join(tmpdir(), 'wesley-playground-a11y-'));
 
 try {
   const fixture = join(directory, 'site');
-  await cp(assets, fixture, { recursive: true });
+  await cp(assets, fixture, {
+    recursive: true,
+    filter: (source) => basename(source) !== 'jim-web.js'
+  });
   const page = join(fixture, 'index.html');
   const html = (await readFile(page, 'utf8'))
     .replaceAll(/<script\b[^>]*src="(?!\.\/playground\.js)[^"]+"[^>]*><\/script>/g, '')
