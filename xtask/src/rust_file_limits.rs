@@ -1,7 +1,8 @@
+#![deny(clippy::indexing_slicing)]
 //! Check repository Rust sources against the file-size and naming rules.
 use crate::{Error, finish_check};
 use proc_macro2::{Span, TokenStream, TokenTree};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -162,54 +163,55 @@ fn integration_test(path: &str) -> bool {
     )
 }
 
-fn source_lines(source: &str) -> Result<usize, proc_macro2::LexError> {
+fn source_lines(source: &str) -> Result<usize, String> {
     // Rust accepts a BOM and an executable-script shebang before the first token.
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let source = if source.starts_with("#!") && !source[2..].trim_start().starts_with('[') {
+    let source = if source
+        .strip_prefix("#!")
+        .is_some_and(|rest| !rest.trim_start().starts_with('['))
+    {
         source.split_once('\n').map_or("", |(_, tail)| tail)
     } else {
         source
     };
-    let tokens: TokenStream = source.parse()?;
-    let lines: Vec<_> = source.lines().collect();
-    let mut occupied = vec![false; lines.len()];
-    let mut mark = |span: Span| {
-        let range = span.byte_range();
-        let text = &source[range];
-        // The token API synthesizes #[doc] attributes from documentation comments.
-        if text.is_empty() || text.starts_with("//") || text.starts_with("/*") {
-            return;
+    let tokens = source.parse::<TokenStream>().map_err(|e| e.to_string())?;
+    let mut occupied = BTreeSet::new();
+    let span_text = |span: Span| {
+        source
+            .get(span.byte_range())
+            .ok_or_else(|| "token span outside Rust source".to_owned())
+    };
+    let mut mark = |span: Span| -> Result<(), String> {
+        let text = span_text(span)?;
+        // Rust tokenizes documentation comments as synthesized #[doc] attributes.
+        if !text.starts_with("//") && !text.starts_with("/*") {
+            for (offset, line) in text.lines().enumerate() {
+                if !line.trim().is_empty() {
+                    occupied.insert(span.start().line + offset);
+                }
+            }
         }
-        let start = span.start().line - 1;
-        let end = span.end();
-        let stop = if end.column == 0 {
-            end.line - 1
-        } else {
-            end.line
-        };
-        for i in start..stop {
-            occupied[i] |= !lines[i].trim().is_empty();
-        }
+        Ok(())
     };
     let mut streams = vec![tokens.into_iter()];
     while let Some(stream) = streams.last_mut() {
         match stream.next() {
             Some(TokenTree::Group(group)) => {
                 // Delimiters of a synthesized #[doc] group point inside the comment.
-                if source[group.span().byte_range()].starts_with('/') {
+                if span_text(group.span())?.starts_with('/') {
                     continue;
                 }
-                mark(group.span_open());
-                mark(group.span_close());
+                mark(group.span_open())?;
+                mark(group.span_close())?;
                 streams.push(group.stream().into_iter());
             }
-            Some(token) => mark(token.span()),
+            Some(token) => mark(token.span())?,
             None => {
                 streams.pop();
             }
         }
     }
-    Ok(occupied.into_iter().filter(|v| *v).count())
+    Ok(occupied.len())
 }
 
 #[cfg(test)]
