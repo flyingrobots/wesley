@@ -2,19 +2,21 @@
 //! `--config` are omitted.
 
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+#[path = "support/scratch.rs"]
+mod scratch;
+use scratch::temp_dir;
 
 #[test]
 fn schema_commands_discover_single_schema_manifest_when_schema_flag_is_omitted() {
     let dir = temp_dir("config-discovery");
-    std::fs::create_dir_all(dir.join("schema")).expect("schema dir should create");
+    std::fs::create_dir_all(dir.path().join("schema")).expect("schema dir should create");
     std::fs::write(
-        dir.join("schema/schema.graphql"),
+        dir.path().join("schema/schema.graphql"),
         "type Query { health: Boolean }\n",
     )
     .expect("schema should write");
     std::fs::write(
-        dir.join("wesley.config.json"),
+        dir.path().join("wesley.config.json"),
         r#"
         {
           "apiVersion": "wesley.project-manifest/v1",
@@ -40,15 +42,15 @@ fn schema_commands_discover_single_schema_manifest_when_schema_flag_is_omitted()
 fn schema_commands_discover_manifest_inside_dot_wesley() {
     // `pnpm clean` keeps `.wesley/config.json` because this discovery accepts it.
     let dir = temp_dir("dot-wesley-config-discovery");
-    std::fs::create_dir_all(dir.join(".wesley")).expect(".wesley dir should create");
-    std::fs::create_dir_all(dir.join("schema")).expect("schema dir should create");
+    std::fs::create_dir_all(dir.path().join(".wesley")).expect(".wesley dir should create");
+    std::fs::create_dir_all(dir.path().join("schema")).expect("schema dir should create");
     std::fs::write(
-        dir.join("schema/schema.graphql"),
+        dir.path().join("schema/schema.graphql"),
         "type Query { health: Boolean }\n",
     )
     .expect("schema should write");
     std::fs::write(
-        dir.join(".wesley/config.json"),
+        dir.path().join(".wesley/config.json"),
         r#"
         {
           "apiVersion": "wesley.project-manifest/v1",
@@ -98,48 +100,11 @@ fn assert_success(output: &std::process::Output) {
     );
 }
 
-/// A directory under the system temp dir that the test owns.
-struct Sandbox(std::path::PathBuf);
-
-impl std::ops::Deref for Sandbox {
-    type Target = std::path::Path;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl Drop for Sandbox {
-    // Runs on success and while unwinding from a failed assertion alike.
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-impl AsRef<std::path::Path> for Sandbox {
-    fn as_ref(&self) -> &std::path::Path {
-        &self.0
-    }
-}
-
-fn temp_dir(name: &str) -> Sandbox {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "wesley-manifest-discovery-{}-{nanos}-{name}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("temp directory should create");
-    Sandbox(path)
-}
-
 #[test]
 fn sandbox_is_removed_when_dropped() {
     let sandbox = temp_dir("sandbox-cleanup");
-    std::fs::write(sandbox.join("file"), "x").expect("file should write");
-    let path = sandbox.to_path_buf();
+    std::fs::write(sandbox.path().join("file"), "x").expect("file should write");
+    let path = sandbox.path().to_path_buf();
 
     drop(sandbox);
 

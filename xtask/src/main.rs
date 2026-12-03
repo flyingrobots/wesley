@@ -6,6 +6,7 @@ mod autotag;
 mod built_cli;
 mod docs_replay;
 mod lean_core;
+mod package_readme;
 mod release_ci;
 mod release_crates;
 
@@ -513,7 +514,14 @@ fn check_package_file_sets() -> Result<(), Error> {
 }
 
 fn cargo_package_file_list(crate_name: &str) -> Result<Vec<String>, Error> {
-    let args = ["package", "--allow-dirty", "--list", "-p", crate_name];
+    let args = [
+        "package",
+        "--offline",
+        "--allow-dirty",
+        "--list",
+        "-p",
+        crate_name,
+    ];
     let label = command_label("cargo", &args);
     println!("xtask: {label}");
     let output = Command::new("cargo")
@@ -1979,6 +1987,7 @@ fn finish_check(check: &str, failures: Vec<String>) -> Result<(), Error> {
 
 fn run_docs_check() -> Result<(), Error> {
     check_doc_links()?;
+    package_readme::check()?;
     check_forbidden_literals()?;
     check_node_retirement_ledger()?;
     Ok(())
@@ -2416,29 +2425,19 @@ fn collect_markdown_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Erro
 }
 
 fn markdown_links(content: &str) -> Vec<String> {
-    let mut links = Vec::new();
-    let mut offset = 0;
+    use pulldown_cmark::{Event, LinkType, Parser, Tag};
 
-    while let Some(open_rel) = content[offset..].find('[') {
-        let open = offset + open_rel;
-        if open > 0 && content.as_bytes()[open - 1] == b'!' {
-            offset = open + 1;
-            continue;
-        }
-
-        let Some(close_rel) = content[open..].find("](") else {
-            break;
-        };
-        let link_start = open + close_rel + 2;
-        let Some(end_rel) = content[link_start..].find(')') else {
-            break;
-        };
-        let link_end = link_start + end_rel;
-        links.push(content[link_start..link_end].to_string());
-        offset = link_end + 1;
-    }
-
-    links
+    Parser::new(content)
+        .filter_map(|event| match event {
+            Event::Start(Tag::Link {
+                link_type: LinkType::Email,
+                dest_url,
+                ..
+            }) => Some(format!("mailto:{dest_url}")),
+            Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url.into_string()),
+            _ => None,
+        })
+        .collect()
 }
 
 fn check_forbidden_literals() -> Result<(), Error> {
@@ -3352,38 +3351,9 @@ mod tests {
     }
 
     #[test]
-    fn crate_readmes_do_not_use_repo_relative_links() {
-        for (name, content) in [
-            (
-                "wesley-core",
-                include_str!("../../crates/wesley-core/README.md"),
-            ),
-            (
-                "wesley-cli",
-                include_str!("../../crates/wesley-cli/README.md"),
-            ),
-            (
-                "wesley-emit-rust",
-                include_str!("../../crates/wesley-emit-rust/README.md"),
-            ),
-            (
-                "wesley-emit-typescript",
-                include_str!("../../crates/wesley-emit-typescript/README.md"),
-            ),
-        ] {
-            assert!(
-                !content.contains("../../"),
-                "{name} README must use package-safe links"
-            );
-        }
-    }
-
-    #[test]
     fn node_retirement_package_metadata_requires_private_compatibility_warning() {
-        let root = env::temp_dir().join(format!(
-            "wesley-xtask-package-metadata-{}",
-            std::process::id()
-        ));
+        let scratch = tempfile::tempdir().expect("create an owned test directory");
+        let root = scratch.path();
         let package_dir = root.join("packages/wesley-cli");
         fs::create_dir_all(&package_dir).expect("temp package dir should be created");
         fs::write(
@@ -3406,7 +3376,7 @@ mod tests {
         });
         let mut failures = Vec::new();
 
-        check_legacy_package_metadata(&root, &ledger, &mut failures)
+        check_legacy_package_metadata(root, &ledger, &mut failures)
             .expect("metadata check should complete");
 
         assert_eq!(
@@ -3418,15 +3388,12 @@ mod tests {
                 "packages/wesley-cli/package.json must include `wesley.retirement.disposition`",
             ]
         );
-        fs::remove_dir_all(root).expect("temp root should be removed");
     }
 
     #[test]
     fn node_retirement_retired_packages_must_stay_absent() {
-        let root = env::temp_dir().join(format!(
-            "wesley-xtask-retired-package-{}",
-            std::process::id()
-        ));
+        let scratch = tempfile::tempdir().expect("create an owned test directory");
+        let root = scratch.path();
         let package_dir = root.join("packages/wesley-cli");
         fs::create_dir_all(&package_dir).expect("temp package dir should be created");
         fs::write(
@@ -3449,7 +3416,7 @@ mod tests {
         });
         let mut failures = Vec::new();
 
-        check_retired_node_packages_absent(&root, &ledger, &mut failures);
+        check_retired_node_packages_absent(root, &ledger, &mut failures);
 
         assert_eq!(
             failures,
@@ -3457,7 +3424,6 @@ mod tests {
                 "packages/wesley-cli is listed in retiredPackages but package.json exists; restore requires a new ledger disposition and explicit review",
             ]
         );
-        fs::remove_dir_all(root).expect("temp root should be removed");
     }
 
     #[test]
@@ -3524,14 +3490,8 @@ mod tests {
 
     #[test]
     fn root_package_json_version_mismatch_blocks_release_manifest_check() {
-        let root = env::temp_dir().join(format!(
-            "wesley-xtask-release-version-root-{}",
-            std::process::id()
-        ));
-        if root.exists() {
-            fs::remove_dir_all(&root).expect("stale temp root should be removed");
-        }
-        fs::create_dir_all(&root).expect("temp root should be created");
+        let scratch = tempfile::tempdir().expect("create an owned test directory");
+        let root = scratch.path();
         fs::write(
             root.join("package.json"),
             serde_json::json!({
@@ -3566,7 +3526,7 @@ mod tests {
             .expect("crate manifest should be written");
         }
 
-        let result = check_publish_manifest_versions_at(&root, "1.2.3");
+        let result = check_publish_manifest_versions_at(root, "1.2.3");
 
         match result {
             Err(Error::CheckFailed { check, failures }) => {
@@ -3578,8 +3538,6 @@ mod tests {
             }
             other => panic!("expected root package version failure, got {other:?}"),
         }
-
-        fs::remove_dir_all(root).expect("temp root should be removed");
     }
 
     // --- sibling requirements ---

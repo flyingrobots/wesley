@@ -70,9 +70,9 @@ planner's unit tests.
 **Tools.** Rust tests run under `cargo test --workspace`. Node tests run under
 `node --test`. Shell-level tests of the CLI, the fixture generators, and the
 static server are bats suites under `test/`. `cargo xtask preflight` is the
-gate. Property testing, fuzzing, mutation analysis, and interleaving exploration
-have no tooling in the workspace yet; the ledger says so, and rules 4, 5, 13,
-and 14 say what is owed.
+gate. The core integration tests generate bounded cases and replay checked-in
+parser inputs with and without the default features. The current inventory
+below records the remaining obligations.
 
 ## 1. Test at the narrowest boundary that is a contract
 
@@ -416,15 +416,15 @@ reports success just as confidently.
 
 ## Wesley risk map
 
-| Risk                                            | Boundary           | Oracle                          | Blind spot today                      |
-| ----------------------------------------------- | ------------------ | ------------------------------- | ------------------------------------- |
-| The hash changes for an unchanged schema        | registry hash      | specified; metamorphic          | no generated inputs                   |
-| Two machines lower the same SDL differently     | L1 IR              | differential across platforms   | CI runs one platform                  |
-| A breaking change is classified as safe         | `schema diff`      | specified from the GraphQL spec | examples only                         |
-| Emitted code does not compile                   | emitted source     | the compiler                    | TypeScript output is not type-checked |
-| Rust and TypeScript codecs disagree on the wire | LE-binary codecs   | differential between the two    | no cross-language round-trip test     |
-| Malformed SDL crashes or hangs the parser       | `lower_schema_sdl` | no crash; then differential     | no fuzz target                        |
-| A release publishes the wrong or partial set    | `cargo xtask`      | the registry, asked directly    | the publish path runs only for real   |
+| Risk                                            | Boundary           | Oracle                          | Blind spot today                            |
+| ----------------------------------------------- | ------------------ | ------------------------------- | ------------------------------------------- |
+| The hash changes for an unchanged schema        | registry hash      | specified; metamorphic          | only the generated scalar and list families |
+| Two machines lower the same SDL differently     | L1 IR              | differential across platforms   | CI runs one platform                        |
+| A breaking change is classified as safe         | `schema diff`      | specified from the GraphQL spec | examples only                               |
+| Emitted code does not compile                   | emitted source     | the compiler                    | TypeScript output is not type-checked       |
+| Rust and TypeScript codecs disagree on the wire | LE-binary codecs   | differential between the two    | no cross-language round-trip test           |
+| Malformed SDL crashes or hangs the parser       | `lower_schema_sdl` | no crash; then differential     | no fuzz target                              |
+| A release publishes the wrong or partial set    | `cargo xtask`      | the registry, asked directly    | the publish path runs only for real         |
 
 ## Compliance ledger at adoption
 
@@ -443,6 +443,42 @@ Recorded on 2026-09-20. Each line is a debt, not an excuse.
   timers.
 - **Rule 17.** Fixture goldens under `test/fixtures/` have no re-baseline
   procedure beyond review.
+
+## Current verification inventory
+
+Issue [#916](https://github.com/flyingrobots/wesley/issues/916) tracks the remaining audit. The adoption ledger above is a historical record. Table 1 identifies the contracts examined in December 2026 and the evidence still needed before the issue can close.
+
+| Rule                            | Evidence examined                                                                                                                                                                                                                                                                                                                               | Remaining coverage                                                                                              |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 1. Boundary                     | Core properties call the public crate API. CLI cases launch the executable. The README file-list check runs through `cargo xtask docs-check`.                                                                                                                                                                                                   | Review the remaining release and repository-tool tests at their consumer boundaries.                            |
+| 2. Outcomes                     | Generated cases check field counts, registry hashes, response paths and parsed manifest paths. The IR contract sweep discovers SDL fixtures.                                                                                                                                                                                                    | Audit other universal assertions for empty witness sets.                                                        |
+| 3. Behavior                     | The added tests name the observed promises. Issue #916 records the test-harness behavior changes.                                                                                                                                                                                                                                               | Review names and change-kind declarations for inherited tests as they change.                                   |
+| 4. Calibration                  | Separate negative controls distinguished field count from trivia, hash stability from field identity, and JSON path preservation from YAML equivalence. Each of the eight parser examples detected an altered input. Each scratch owner detected both premature removal and retention; each of the six parity fixtures compares both artifacts. | Most inherited assertions still lack calibration records.                                                       |
+| 5. Generated evidence           | `generated_contracts` enumerates 64 small schema seeds and 16 operation and manifest seeds each. The runner tries every seed in descending order. On failure, proptest shrinks the case and reports the initial seed, reduced seed and failing input.                                                                                           | These finite families cover specific claims. Codec parity and cross-platform differential evidence remain open. |
+| 6. Oracles                      | Generated and corpus tests identify their specified or relational oracle. The IR parity hash and JSON checks identify their class-5 baseline.                                                                                                                                                                                                   | Label and audit remaining inherited goldens.                                                                    |
+| 7. Determinism                  | CLI scratch allocation uses exclusive filesystem creation. The resilience suite advances Tokio time while a synchronous poll waits for a release signal.                                                                                                                                                                                        | Audit ambient process configuration in other command-level suites.                                              |
+| 8. Hermeticity                  | Dropping the CLI scratch owner removes its files. The xtask collision control preserves an unrelated marker. Parity tests read their fixtures without rewriting them.                                                                                                                                                                           | Exercise other release and shell suites under isolated environment and scratch settings.                        |
+| 9. Size                         | `test/docs-replay-refusals.bats` declares its class. The Rust workflow bounds each Bats file's runtime.                                                                                                                                                                                                                                         | Per-class declarations, latency budgets and enforcement remain incomplete.                                      |
+| 10. Flakes                      | The Rust workflow runs its test commands directly.                                                                                                                                                                                                                                                                                              | Suite-wide flake history and quarantine evidence require CI history.                                            |
+| 11. Coverage                    | The generated cases exercise both the presence and absence of changes in registry hashes.                                                                                                                                                                                                                                                       | Diff-coverage instrumentation and unexercised paths still require review.                                       |
+| 12. Red evidence                | The CLI cleanup test failed on the original helper. The original xtask collision test removed the marker. Both behaviors were checked after repair.                                                                                                                                                                                             | Verify red evidence when examining other bug-fix cases.                                                         |
+| 13. Parsers and transformations | `parser_corpus` checks SDL, operation paths and JSON/YAML manifests. `generated_contracts` checks lowering, normalization and hashing over bounded families.                                                                                                                                                                                    | Coverage-guided parser targets, corpus minimization and codec round trips remain open.                          |
+| 14. Interleavings               | The resilience suite controls when the synchronous poll starts, when its deadline passes and when it completes. The pending case exercises the yielding outcome.                                                                                                                                                                                | This covers those two schedules. Broader schedule exploration remains open for asynchronous workflow code.      |
+| 15. Recovery                    | The compiler's pure transformation tests own no durable state. File-writing commands and release tooling have observable recovery obligations.                                                                                                                                                                                                  | Audit partial-write and retry behavior for those commands.                                                      |
+| 16. Performance                 | `cargo xtask bench-ir` remains advisory. The new assertions make no throughput or latency claim.                                                                                                                                                                                                                                                | Revisit baseline and harness calibration before using a performance figure in a gate.                           |
+| 17. Goldens                     | The parity tests compare the committed JSON and hash independently. The contributor procedure below explains how to inspect a proposed baseline.                                                                                                                                                                                                | Apply the same provenance check to other artifact families.                                                     |
+| 18. Retention                   | A real Markdown link and package-inventory check replaces the four-README substring test. CLI and emitter contract assertions remain in place.                                                                                                                                                                                                  | Review inherited tests against the deletion criteria before retiring any assertion.                             |
+| 19. CI                          | The Rust preflight runs workspace tests followed by lean-core tests. Both include the generated and corpus integration binaries.                                                                                                                                                                                                                | The Linux workflow and local macOS results cover only the exercised configurations.                             |
+
+_Table 1. Test-standard coverage by rule. An open entry requires further evidence or a maintainer decision._
+
+### Replay a parser or generated case
+
+Run `cargo test --locked -p wesley-core --test generated_contracts --test parser_corpus`. Add `--no-default-features` to exercise the synchronous kernel without the resilience feature. Every generated case runs on every invocation. Run the failing test by name with `-- --exact --show-output` to replay the same starting case and shrink sequence. A successful run logs the complete seed range. A failure reports the original case seed and the reduced case as `minimal failing input`, alongside its generated input. Each parser example lives in `crates/wesley-core/tests/corpus/parser-cases.json` with its expected acceptance, response paths or manifest path. A new regression belongs with its smallest recorded input and expected result.
+
+### Review a parity baseline
+
+For an intentional change to one SDL fixture, run `cargo run --locked --bin wesley -- schema lower --schema <fixture.graphql> --json` and `cargo run --locked --bin wesley -- schema hash --schema <fixture.graphql>`. Compare both outputs with the fixture's `.l1.json` and `.l1.hash`. Explain the changed semantics in the pull request, then edit just those reviewed artifacts. Run `cargo test --locked -p wesley-core --test lowering_validation` and inspect their Git diff. A missing expected artifact stops the corresponding parity test.
 
 ## Reviewer checklist, ordered by kill rate
 
