@@ -18,7 +18,7 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 
 ### Added
 
-- The Wesley site includes an experimental browser playground that uses WebAssembly to lower SDL and generate Rust and TypeScript. It includes a PostgreSQL preview and an in-browser PGLite database (#963).
+- The Wesley site includes an experimental browser playground that uses WebAssembly to lower SDL and generate Rust and TypeScript. It includes a PostgreSQL preview and an in-browser PGLite database (#963). The browser editor stores schema edits locally and displays generated artifacts as read-only files (#965).
 
 - The documentation gate resolves local README links against the files Cargo would package for each published crate. Core tests replay checked-in parser examples and generated lowering and hashing cases. CLI and release tests allocate owned scratch directories (#916).
 
