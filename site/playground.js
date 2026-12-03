@@ -74,6 +74,7 @@ async function loadWesleyWasm() {
 }
 
 function renderTableResult(container, result) {
+  const document = container.ownerDocument;
   container.replaceChildren();
   const rows = result?.rows || [];
   const fields = result?.fields || [];
@@ -112,7 +113,17 @@ function renderTableResult(container, result) {
   container.appendChild(table);
 }
 
-function initPlayground() {
+async function openPGlite() {
+  const { PGlite } =
+    await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.15/dist/index.js');
+  return new PGlite();
+}
+
+export function initPlayground({
+  document = globalThis.document,
+  loadCompiler = loadWesleyWasm,
+  openDatabase = openPGlite
+} = {}) {
   const editorEl = document.getElementById('pg-sdl-editor');
   const readonlyEl = document.getElementById('pg-readonly-view');
   const hashEl = document.getElementById('pg-hash-badge');
@@ -222,9 +233,7 @@ function initPlayground() {
   }
 
   async function replaceDatabase(compiled) {
-    const { PGlite } =
-      await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.15/dist/index.js');
-    const next = new PGlite();
+    const next = await openDatabase();
     try {
       await next.exec(compiled.sql);
       if (compiled.sdl === DEFAULT_SDL) {
@@ -369,7 +378,7 @@ function initPlayground() {
     event.preventDefault();
     const val = termInput.value;
     termInput.value = '';
-    execCommand(val);
+    return execCommand(val);
   });
 
   termInput.addEventListener('keydown', (event) => {
@@ -410,7 +419,7 @@ function initPlayground() {
 
   appendTerm('Wesley browser workbench ready. Type "help" or click a command above.');
 
-  loadWesleyWasm()
+  return loadCompiler()
     .then((fn) => {
       compileWasm = fn;
       runCompile();
@@ -424,4 +433,4 @@ function initPlayground() {
     });
 }
 
-initPlayground();
+if (globalThis.document) void initPlayground();
