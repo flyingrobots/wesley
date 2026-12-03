@@ -20,7 +20,7 @@ type Query {
 
 _Listing 1. A shop exposes a product with a required identifier through a nullable query field._
 
-Ask Wesley to lower the schema and print the IR as JSON.
+Wesley writes a stream of JSON Lines by default, with separate records for the start of the run, its result, and its end. To inspect just the IR, use `--json` to select its JSON representation and `--human` to print it without the surrounding records.
 
 ```bash
 wesley schema lower --schema shop.graphql --json --human

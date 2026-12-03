@@ -6,7 +6,7 @@ This walkthrough selects human output to show the command results directly. For 
 
 ## 1. Install
 
-From the root of this repository, install the CLI with Cargo. For the published 0.3.0-alpha.4 CLI, use `cargo install wesley-cli --version 0.3.0-alpha.4` instead. Its version lines differ from those shown below.
+Install the CLI from this checkout to run the examples below. They use `--human` to show the command output without the surrounding JSON Lines records.
 
 ```bash
 cargo install --locked --path crates/wesley-cli
