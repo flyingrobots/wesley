@@ -18,12 +18,12 @@ It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets 
 
 The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.
 
-| Workflow                | What it runs                                                         |
-| ----------------------- | -------------------------------------------------------------------- |
-| `rust-native.yml`       | Dependency policy, native preflight, Bats, release tests and doctests       |
-| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests |
-| `dependency-review.yml` | Review of new dependencies                                           |
-| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
+| Workflow                | What it runs                                                          |
+| ----------------------- | --------------------------------------------------------------------- |
+| `rust-native.yml`       | Dependency policy, native preflight, Bats, release tests and doctests |
+| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests  |
+| `dependency-review.yml` | Review of new dependencies                                            |
+| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                               |
 
 _Table 1. Checks that run when a change is proposed._
 
