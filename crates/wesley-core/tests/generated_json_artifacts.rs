@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use jsonschema::Draft;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -59,33 +60,25 @@ fn repo_relative_path(path: &Path) -> String {
         .replace('\\', "/")
 }
 
-fn schema_draft(schema_path: &str, schema: &serde_json::Value) -> String {
-    schema
-        .get("$schema")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_else(|| panic!("{schema_path} must declare $schema"))
-        .to_string()
+fn schema_draft(schema_path: &str, schema: &serde_json::Value) -> Draft {
+    match schema.get("$schema").and_then(serde_json::Value::as_str) {
+        Some(JSON_SCHEMA_DRAFT_07) => Draft::Draft7,
+        Some(JSON_SCHEMA_DRAFT_2020_12) => Draft::Draft202012,
+        Some(other) => panic!("{schema_path} uses unsupported JSON Schema draft {other}"),
+        None => panic!("{schema_path} must declare $schema"),
+    }
 }
 
-fn collect_refs(value: &serde_json::Value, refs: &mut Vec<String>) {
-    match value {
-        serde_json::Value::Object(object) => {
-            if let Some(serde_json::Value::String(reference)) = object.get("$ref") {
-                refs.push(reference.clone());
-            }
-            for child in object.values() {
-                collect_refs(child, refs);
-            }
+fn collect_refs(schema: &serde_json::Value, draft: Draft, refs: &mut Vec<String>) {
+    if let Some(reference) = schema.get("$ref").and_then(serde_json::Value::as_str) {
+        refs.push(reference.to_owned());
+        if draft == Draft::Draft7 {
+            // Draft 7 ignores siblings of a reference.
+            return;
         }
-        serde_json::Value::Array(items) => {
-            for child in items {
-                collect_refs(child, refs);
-            }
-        }
-        serde_json::Value::Null
-        | serde_json::Value::Bool(_)
-        | serde_json::Value::Number(_)
-        | serde_json::Value::String(_) => {}
+    }
+    for subschema in draft.subresources_of(schema) {
+        collect_refs(subschema, draft, refs);
     }
 }
 
@@ -180,19 +173,35 @@ fn assert_schema_invalid(schema_path: &str, artifact_name: &str, artifact: &serd
 }
 
 #[test]
+fn schema_references_follow_only_subschemas_of_the_declared_draft() {
+    for (dialect, nested) in [
+        (
+            JSON_SCHEMA_DRAFT_07,
+            json!({"items": [{"$ref": "target.schema.json#"}]}),
+        ),
+        (
+            JSON_SCHEMA_DRAFT_2020_12,
+            json!({"prefixItems": [{"$ref": "target.schema.json#"}]}),
+        ),
+    ] {
+        let data = json!({"$ref": "data.schema.json#"});
+        let schema = json!({
+            "$schema": dialect, "examples": [data], "const": data, "default": data,
+            "enum": [data], "properties": {"nested": nested},
+        });
+        let mut refs = Vec::new();
+        collect_refs(&schema, schema_draft("fixture", &schema), &mut refs);
+        assert_eq!(refs, ["target.schema.json#"], "{dialect}");
+    }
+}
+
+#[test]
 fn schema_family_declares_supported_draft_boundary() {
     let mut drafts = BTreeMap::new();
     for schema_path in schema_file_paths() {
         let repo_path = repo_relative_path(&schema_path);
         let schema = read_json(&repo_path);
         let draft = schema_draft(&repo_path, &schema);
-        assert!(
-            matches!(
-                draft.as_str(),
-                JSON_SCHEMA_DRAFT_07 | JSON_SCHEMA_DRAFT_2020_12
-            ),
-            "{repo_path} uses unsupported JSON Schema draft {draft}"
-        );
         drafts.insert(repo_path, draft);
     }
 
@@ -201,7 +210,7 @@ fn schema_family_declares_supported_draft_boundary() {
     for (schema_path, source_draft) in &drafts {
         let schema = read_json(schema_path);
         let mut refs = Vec::new();
-        collect_refs(&schema, &mut refs);
+        collect_refs(&schema, *source_draft, &mut refs);
         for reference in refs {
             let Some(target_path) = local_schema_reference_target(&reference) else {
                 continue;
