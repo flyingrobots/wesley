@@ -234,3 +234,137 @@ fn emit_commands_include_collection_operation_bindings() {
     assert!(generated_typescript.contains("  fieldName: \"createCollection\","));
     assert!(!generated_typescript.contains("export interface Mutation {"));
 }
+
+fn emit_with_metadata(
+    dir: &std::path::Path,
+    emitter: &str,
+    artifact: &std::path::Path,
+    metadata: &std::path::Path,
+) -> std::process::Output {
+    std::fs::write(
+        dir.join("schema.graphql"),
+        "type Query { greeting: String }\n",
+    )
+    .expect("schema should write");
+    wesley()
+        .current_dir(dir)
+        .args(["emit", emitter, "--schema", "schema.graphql", "--out"])
+        .arg(artifact)
+        .arg("--metadata-out")
+        .arg(metadata)
+        .output()
+        .expect("wesley should run")
+}
+
+fn assert_destination_collision(
+    dir: &std::path::Path,
+    emitter: &str,
+    artifact: &std::path::Path,
+    metadata: &std::path::Path,
+) {
+    let before = std::fs::read(dir.join(artifact)).expect("existing artifact should read");
+    let output = emit_with_metadata(dir, emitter, artifact, metadata);
+    let after = std::fs::read(dir.join(artifact)).expect("artifact should still read");
+    let contains_json = serde_json::from_slice::<serde_json::Value>(&after).is_ok();
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "{emitter} must refuse colliding destinations (artifact now parses as JSON: {contains_json}): {stderr}"
+    );
+    assert!(
+        stderr.contains("--out") && stderr.contains("--metadata-out"),
+        "the collision diagnostic should identify both flags: {stderr}"
+    );
+    assert_eq!(
+        after, before,
+        "a known collision must retain the prior artifact"
+    );
+}
+
+fn emit_destination_collision_for(emitter: &str) {
+    let dir = temp_dir("emit-collision");
+    let artifact = std::path::Path::new("generated.out");
+    std::fs::write(dir.path().join(artifact), "prior generated output\n")
+        .expect("existing artifact should write");
+    assert_destination_collision(dir.path(), emitter, artifact, artifact);
+}
+
+#[test]
+fn emit_destination_collision_is_refused_for_rust() {
+    emit_destination_collision_for("rust");
+}
+
+#[test]
+fn emit_destination_collision_is_refused_for_typescript() {
+    emit_destination_collision_for("typescript");
+}
+
+#[test]
+fn emit_destination_collision_is_refused_for_le_binary_rust() {
+    emit_destination_collision_for("le-binary-rust");
+}
+
+#[test]
+fn emit_destination_collision_is_refused_for_le_binary_typescript() {
+    emit_destination_collision_for("le-binary-typescript");
+}
+
+#[test]
+fn emit_destination_collision_is_refused_for_relative_dot_segments() {
+    let dir = temp_dir("emit-collision-dot-segments");
+    std::fs::create_dir(dir.path().join("generated")).expect("output directory should exist");
+    let artifact = std::path::Path::new("generated/model.rs");
+    std::fs::write(dir.path().join(artifact), "prior generated output\n")
+        .expect("existing artifact should write");
+    let metadata = dir.path().join("generated/../generated/model.rs");
+    assert_destination_collision(dir.path(), "rust", artifact, &metadata);
+}
+
+#[cfg(unix)]
+#[test]
+fn emit_destination_collision_is_refused_for_a_symbolic_link() {
+    let dir = temp_dir("emit-collision-symlink");
+    let artifact = std::path::Path::new("model.rs");
+    let metadata = std::path::Path::new("metadata.json");
+    std::fs::write(dir.path().join(artifact), "prior generated output\n")
+        .expect("existing artifact should write");
+    std::os::unix::fs::symlink(artifact, dir.path().join(metadata))
+        .expect("metadata link should be created");
+    assert_destination_collision(dir.path(), "rust", artifact, metadata);
+}
+
+#[cfg(unix)]
+#[test]
+fn emit_destination_collision_is_refused_for_a_symbolic_parent() {
+    let dir = temp_dir("emit-collision-symlink-parent");
+    std::fs::create_dir(dir.path().join("generated")).expect("output directory should exist");
+    std::os::unix::fs::symlink("generated", dir.path().join("linked"))
+        .expect("directory link should be created");
+    let artifact = std::path::Path::new("generated/model.rs");
+    let metadata = std::path::Path::new("linked/model.rs");
+    std::fs::write(dir.path().join(artifact), "prior generated output\n")
+        .expect("existing artifact should write");
+    assert_destination_collision(dir.path(), "rust", artifact, metadata);
+}
+
+#[test]
+fn emit_destination_allows_distinct_hard_link_names() {
+    let dir = temp_dir("emit-hardlink-destinations");
+    let artifact = std::path::Path::new("model.rs");
+    let metadata = std::path::Path::new("metadata.json");
+    std::fs::write(dir.path().join(artifact), "prior generated output\n")
+        .expect("existing artifact should write");
+    std::fs::hard_link(dir.path().join(artifact), dir.path().join(metadata))
+        .expect("metadata hard link should be created");
+    assert_success(&emit_with_metadata(dir.path(), "rust", artifact, metadata));
+
+    let generated =
+        std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
+    assert!(generated.contains("pub struct Query"), "{generated}");
+    let sidecar: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(dir.path().join(metadata)).expect("metadata should read"),
+    )
+    .expect("metadata should be JSON");
+    assert_eq!(sidecar["generator"], "wesley-emit-rust");
+}
