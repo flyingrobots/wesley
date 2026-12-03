@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The directive-definition integration tests now report hashing, serialization, and fixture discovery errors before comparing successful outputs (#916).
+
 - The normalized SDL CLI tests now verify the digest against the reviewed text and require the exact hash output line, including its trailing newline (#916).
 
 - The advisory IR benchmark now rejects iteration or warmup counts greater than 1,000 per fixture before it builds the CLI.
