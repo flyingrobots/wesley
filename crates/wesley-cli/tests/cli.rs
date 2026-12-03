@@ -1,6 +1,8 @@
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const VALID_TARGET_DESCRIPTOR: &str = include_str!("fixtures/valid_target_descriptor.json");
+
 #[test]
 fn help_exits_zero_without_footprint_command() {
     let output = wesley().arg("--help").output().expect("wesley should run");
@@ -27,11 +29,7 @@ fn help_exits_zero_without_footprint_command() {
 fn target_verify_accepts_descriptor_without_execution() {
     let dir = temp_dir("target-verify-valid");
     let descriptor = dir.join("target-descriptor.json");
-    std::fs::write(
-        &descriptor,
-        include_str!("fixtures/valid_target_descriptor.json"),
-    )
-    .expect("descriptor should write");
+    std::fs::write(&descriptor, VALID_TARGET_DESCRIPTOR).expect("descriptor should write");
 
     let output = wesley()
         .current_dir(&dir)
@@ -75,11 +73,7 @@ fn target_verify_does_not_execute_descriptor_program() {
         std::fs::set_permissions(&program, permissions).expect("program mode should update");
     }
     let descriptor = dir.join("target-descriptor.json");
-    std::fs::write(
-        &descriptor,
-        include_str!("fixtures/valid_target_descriptor.json"),
-    )
-    .expect("descriptor should write");
+    std::fs::write(&descriptor, VALID_TARGET_DESCRIPTOR).expect("descriptor should write");
 
     let output = wesley()
         .current_dir(&dir)
