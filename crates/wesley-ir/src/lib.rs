@@ -15,11 +15,16 @@
 //! ```
 
 mod ir;
+mod semantic_ir;
 mod version;
 
 pub use ir::{
     DirectiveApplication, DirectiveDefinition, DirectiveLocation, EnumMemberDirectives, Field,
     FieldArgument, Metadata, TypeDefinition, TypeKind, TypeListWrapper, TypeReference, UnitMeta,
     WesleyIR,
+};
+pub use semantic_ir::{
+    InvalidSemanticProfileId, SemanticIrV1, SemanticProfileId, SemanticProfileMismatch,
+    SemanticShapeError,
 };
 pub use version::{IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, UnsupportedIrVersion};

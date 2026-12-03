@@ -74,6 +74,12 @@ The compatibility boundary for existing IR consumers: `directiveDefinitions` is 
 
 The core knows no directive families of its own. Every directive is recorded under the name it was written with, so `@table`, `@wesley_table`, and `@wes_table` are three different directives with three different IRs. Database directives such as `@wes_table`, `@wes_pk`, and `@wes_rls`, and any spellings of them, belong to wesley-postgres, which declares them and gives them meaning. The core attaches no database, runtime, or product behavior to any directive.
 
+#### Semantic profiles
+
+Call `lower_schema_sdl_with_profile` from a Rust application to apply a consumer-owned `SemanticProfile`. Wesley lowers the SDL through its usual GraphQL path, checks named shape references, and passes the resulting shape to the profile once. The profile defines which annotations it supports, how to validate their arguments, and what diagnostics it supplies. The sample profile rejects unsupported annotations and invalid values with field coordinates. Wesley returns an envelope only when both stages succeed.
+
+Targets read a [versioned semantic IR envelope](../schemas/wesley-semantic-ir-v1.schema.json) through `wesley-ir`. The envelope contains the original shape IR, a versioned profile identity, and the normalized model. A target calls `model_for` with the identity it implements. Envelope and shape versions are checked independently. Each profile defines and versions its own model and controls deterministic encoding of that model. JSON object member order has no meaning on the wire. Existing shape-only lowering, CLI output, and registry hashing continue to use the L1 IR contract.
+
 ### wesley-emit-codec
 
 Lowers the IR to a plan for the little-endian binary codecs: which values are scalars, enums, nested structs, options, or lists, and in what order. The Rust and TypeScript emitters both consume this plan, so they share one decision about structure and field order. That is not a guarantee that the bytes agree: each emitter still renders its own implementation against its own `Writer` and `Reader`, and no test yet round-trips a value between the two languages. The [testing standard](testing-standard.md) records that gap.

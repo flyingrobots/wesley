@@ -11,6 +11,7 @@ pub mod domain;
 pub mod ports;
 #[cfg(feature = "resilience")]
 pub mod resilience;
+mod semantic_profile;
 
 #[deprecated(since = "0.1.1", note = "use compile_operation_artifact")]
 #[doc = "Deprecated compatibility alias for [`compile_operation_artifact`]."]
@@ -37,3 +38,4 @@ pub use domain::schema_delta::*;
 pub use ports::lowering::*;
 #[cfg(feature = "resilience")]
 pub use resilience::*;
+pub use semantic_profile::{SemanticLoweringError, SemanticProfile, lower_schema_sdl_with_profile};

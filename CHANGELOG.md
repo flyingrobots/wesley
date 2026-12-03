@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- The Rust compiler exposes opt-in semantic profile lowering. A consumer validates its annotations once and shares a versioned `SemanticIrV1` model with targets. Plain GraphQL lowering and its IR and registry hash keep their existing format (#987).
+
 ### Changed
 
 - Packages that inherit workspace lints now check cast families, unreachable code macros, documented exceptions, and public errors and panics. Rust also checks public documentation and visibility across their targets (#837).

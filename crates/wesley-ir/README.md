@@ -26,3 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 _Listing 2. Read an empty schema and check its version before using its list of types._
 
 Run `cargo run`. The reader accepts wire versions `1.0.0` and `1.1.0`. Version `1.1.0` records directive applications on enum members in `enumValueDirectives`. Cargo package versions follow a separate release sequence. The [JSON Schema](https://github.com/flyingrobots/wesley/blob/main/schemas/ir.schema.json) describes the wire contract for targets in other languages.
+
+## Read profiled semantics
+
+A compiler application can wrap its existing shape IR and one consumer-owned model in `SemanticIrV1<M>`. The envelope checks its own wire version and the embedded shape version as it decodes. A Rust target deserializes it with the semantic model type it implements, then calls `model_for` with the corresponding versioned profile identity. [Semantic IR JSON Schema](https://github.com/flyingrobots/wesley/blob/main/schemas/wesley-semantic-ir-v1.schema.json)
