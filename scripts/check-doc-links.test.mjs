@@ -79,3 +79,22 @@ test('YAML metadata does not create headings, while a leading rule can precede a
   const thematic = check(t, '---\n\nReal section\n---\n\n[good](#real-section)');
   assert.equal(thematic.status, 0, thematic.stderr);
 });
+
+test('YAML metadata uses the same line endings as Markdown headings', (t) => {
+  const result = check(
+    t,
+    [
+      '---',
+      'status: Accepted',
+      '---',
+      '',
+      '# Guide',
+      '',
+      '[bad](#status-accepted)',
+      '[good](#guide)'
+    ].join('\r')
+  );
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /README\.md: #status-accepted/);
+  assert.doesNotMatch(result.stderr, /README\.md: #guide/);
+});

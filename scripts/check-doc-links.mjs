@@ -18,12 +18,13 @@ function textContent(node) {
 // GitHub renders a leading YAML mapping as metadata, outside the heading tree.
 // A thematic break followed by an ordinary Setext heading remains Markdown.
 function markdownBody(source) {
-  const block = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
+  const normalized = source.replace(/\r\n?/g, '\n');
+  const block = /^\uFEFF?---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(normalized);
   if (!block) return source;
   try {
     const metadata = load(block[1], { schema: FAILSAFE_SCHEMA });
     if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
-      return source.slice(block[0].length);
+      return normalized.slice(block[0].length);
     }
   } catch (error) {
     if (!(error instanceof YAMLException)) throw error;
