@@ -277,16 +277,21 @@ async function observeExternalModels() {
   const terminal = document.getElementById('pg-term-output');
   const input = document.getElementById('pg-term-input');
   const form = document.getElementById('pg-term-form');
-  for (const [key, language, model] of [
-    ['rs', 'rust', 'pub struct User'],
-    ['ts', 'typescript', 'export interface User']
+  for (const [key, language, model, printer] of [
+    ['rs', 'rust', 'pub struct User', 'pub type DateTime = String;\n#[derive('],
+    ['ts', 'typescript', 'export interface User', '\n    id: string;']
   ]) {
     document.getElementById(`pg-tab-${key}`).click();
     const panel = document.getElementById(`pg-panel-${key}`);
     await wait(() => panel.textContent.includes(model));
+    if (!panel.textContent.includes(printer))
+      throw new Error(`Unexpected ${language} preview printer`);
     input.value = `wesley emit ${language}`;
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await wait(() => terminal.textContent.includes(model));
+    await wait(() => terminal.lastElementChild?.textContent.includes(model));
+    if (!terminal.lastElementChild.textContent.includes(printer)) {
+      throw new Error(`Unexpected ${language} terminal printer`);
+    }
   }
 }
 

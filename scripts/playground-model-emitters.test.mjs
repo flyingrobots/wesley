@@ -98,9 +98,12 @@ test('earlier model generation does not overwrite the latest model preview', asy
 });
 
 test('a failed emitter can recover on the next compile while other models remain available', async () => {
-  let rustAttempts = 0;
-  const workbench = await startWorkbench(async (key) => {
-    if (key === 'rust' && ++rustAttempts === 1) throw new Error('Rust emitter unavailable');
+  const rustAttempts = [];
+  const workbench = await startWorkbench(async (key, attempt) => {
+    if (key === 'rust') {
+      rustAttempts.push(attempt);
+      if (attempt === 1) throw new Error('Rust emitter unavailable');
+    }
     return (_json, ir) => `External ${key} model ${ir.types[0].name}`;
   });
 
@@ -113,4 +116,16 @@ test('a failed emitter can recover on the next compile while other models remain
   workbench.saveNewSchema();
   await workbench.command('wesley emit rust');
   assert.equal(workbench.artifacts.get(rustPath), 'External rust model Latest');
+  assert.deepEqual(rustAttempts, [1, 2]);
+});
+
+test('clearing the terminal discards a pending model command', async () => {
+  const model = Promise.withResolvers();
+  const workbench = await startWorkbench(async () => () => model.promise);
+  const pending = workbench.command('wesley emit rust');
+  await workbench.command('clear');
+  model.resolve('External Rust model');
+  await pending;
+
+  assert.equal(workbench.element('pg-term-output').textContent, '');
 });
