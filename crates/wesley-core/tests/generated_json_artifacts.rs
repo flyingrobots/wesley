@@ -196,6 +196,8 @@ fn schema_family_declares_supported_draft_boundary() {
         drafts.insert(repo_path, draft);
     }
 
+    assert!(!drafts.is_empty(), "no schema documents were discovered");
+    let mut cross_file_refs = 0_usize;
     for (schema_path, source_draft) in &drafts {
         let schema = read_json(schema_path);
         let mut refs = Vec::new();
@@ -211,8 +213,19 @@ fn schema_family_declares_supported_draft_boundary() {
                 source_draft, target_draft,
                 "{schema_path} must not $ref {target_path} across JSON Schema drafts"
             );
+            if schema_path != &target_path {
+                cross_file_refs += 1;
+            }
         }
     }
+    assert!(
+        cross_file_refs > 0,
+        "no cross-file schema references were checked"
+    );
+    eprintln!(
+        "checked {} schemas and {cross_file_refs} cross-file references",
+        drafts.len()
+    );
 }
 
 #[test]

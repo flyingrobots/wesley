@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The schema draft-boundary check now fails if it finds no schema documents or no cross-file references, and reports both counts on success (#916).
+
 - **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
 
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
