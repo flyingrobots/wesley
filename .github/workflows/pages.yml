@@ -2,8 +2,6 @@ name: Deploy GitHub Pages
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 on:
   push:
@@ -12,19 +10,35 @@ on:
     paths:
       - 'site/**'
       - 'crates/wesley-wasm/**'
+      - 'crates/wesley-core/**'
+      - 'crates/wesley-ir/**'
+      - 'crates/wesley-emit-*/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'crates/wesley-wasm/**'
+      - 'crates/wesley-core/**'
+      - 'crates/wesley-ir/**'
+      - 'crates/wesley-emit-*/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy hero site
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    name: Build the browser compiler
     runs-on: ubuntu-latest
     steps:
       - name: Harden runner
@@ -38,12 +52,31 @@ jobs:
         run: |
           cargo build --target wasm32-unknown-unknown --release -p wesley-wasm --locked
           cp target/wasm32-unknown-unknown/release/wesley_wasm.wasm site/wesley_wasm.wasm
-      - name: Configure Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
           path: site
+
+  deploy:
+    name: Deploy hero site
+    if: github.event_name != 'pull_request'
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e76564a1ed4c
+        with:
+          egress-policy: audit
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
