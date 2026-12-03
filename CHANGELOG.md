@@ -12,6 +12,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The Wasm browser bridge uses the workspace’s general Rust and Clippy rules, with unsafe code confined to the linear-memory ABI. Pages CI lints the wasm32 build and checks its buffer lifecycle and invalid UTF-8 diagnostics.
+
 - Packages that inherit workspace lints now check cast families, unreachable code macros, documented exceptions, and public errors and panics. Rust also checks public documentation and visibility across their targets (#837).
 
 - Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
