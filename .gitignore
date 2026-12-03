@@ -42,3 +42,6 @@ EDITORS-REPORT.md
 
 # Local architecture scratch notes
 docs/architecture/continuum-stack.tex
+
+# Generated WASM binary for local/CI GitHub Pages builds
+site/wesley_wasm.wasm

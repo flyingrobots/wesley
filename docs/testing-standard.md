@@ -473,6 +473,8 @@ Issue [#916](https://github.com/flyingrobots/wesley/issues/916) tracks the remai
 
 _Table 1. Test-standard coverage by rule. An open entry requires further evidence or a maintainer decision._
 
+The `directive_definitions` integration tests require successful hashes before comparing directive order or changed defaults. The parity sweep also requires both canonical JSON encodings to succeed. During calibration the old comparisons passed when both hashes failed, one changed-default hash failed, or both JSON encodings failed while registry hashing still succeeded. Each corresponding revised test reported the injected error.
+
 ### Replay a parser or generated case
 
 Run `cargo test --locked -p wesley-core --test generated_contracts --test parser_corpus`. Add `--no-default-features` to exercise the synchronous kernel without the resilience feature. Every generated case runs on every invocation. Run the failing test by name with `-- --exact --show-output` to replay the same starting case and shrink sequence. A successful run logs the complete seed range. A failure reports the original case seed and the reduced case as `minimal failing input`, alongside its generated input. Each parser example lives in `crates/wesley-core/tests/corpus/parser-cases.json` with its expected acceptance, response paths or manifest path. A new regression belongs with its smallest recorded input and expected result.
