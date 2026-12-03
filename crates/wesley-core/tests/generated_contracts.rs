@@ -1,7 +1,7 @@
 //! Small generated cases with stable seeds. Each failure includes its replay input.
 
 use proptest::num::usize::BinarySearch;
-use proptest::test_runner::{Config, TestCaseResult, TestRunner};
+use proptest::test_runner::{Config, RngSeed, TestCaseResult, TestRunner};
 use wesley_core::{
     compute_registry_hash, load_project_manifest, lower_schema_sdl, normalize_schema_sdl,
     resolve_operation_selections,
@@ -13,6 +13,8 @@ fn check_seeds(case_count: usize, property: impl Fn(usize) -> TestCaseResult) {
     let mut runner = TestRunner::new(Config {
         failure_persistence: None,
         max_shrink_iters: 128,
+        max_shrink_time: 0,
+        rng_seed: RngSeed::Fixed(0),
         ..Config::default()
     });
     for seed in (0..case_count).rev() {

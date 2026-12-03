@@ -69,11 +69,19 @@ mod tests {
         let content = "Contact <someone@example.test>. The example is `[ignored](../../)`. [Guide][guide] [Missing](absent.md) [Escapes](../README.md)\n\n[guide]: ./docs/guide.md#intro";
         let files = vec!["docs/guide.md".to_owned(), "README.md".to_owned()];
         let local = local_links(content);
-        assert_eq!(local, ["./docs/guide.md", "absent.md", "../README.md"]);
+        assert_eq!(
+            local,
+            ["./docs/guide.md", "absent.md", "../README.md"],
+            "local Markdown link destinations"
+        );
         let missing: Vec<_> = local
             .into_iter()
             .filter(|path| !resolves_in_package(path, &files))
             .collect();
-        assert_eq!(missing, ["absent.md", "../README.md"]);
+        assert_eq!(
+            missing,
+            ["absent.md", "../README.md"],
+            "unavailable package link destinations"
+        );
     }
 }

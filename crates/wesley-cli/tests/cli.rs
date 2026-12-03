@@ -1435,25 +1435,31 @@ fn fixture(relative: impl AsRef<std::path::Path>) -> std::path::PathBuf {
 }
 
 #[test]
-fn scratch_files_and_directories_are_removed_when_their_owner_leaves_scope() {
-    let directory_path;
-    let file_path;
-    {
+fn scratch_directory_is_removed_when_its_owner_leaves_scope() {
+    let path = {
         let directory = temp_dir("cleanup");
+        let path = directory.path().to_owned();
+        assert!(
+            path.is_dir(),
+            "scratch directory missing while owned: {path:?}"
+        );
+        path
+    };
+    assert!(
+        !path.exists(),
+        "scratch directory survived its owner: {path:?}"
+    );
+}
+
+#[test]
+fn scratch_file_is_removed_when_its_owner_leaves_scope() {
+    let path = {
         let file = temp_file("cleanup.graphql", "type Query { ok: Boolean }");
-        directory_path = directory.path().to_path_buf();
-        file_path = file.to_path_buf();
-        assert!(directory_path.is_dir());
-        assert!(file_path.is_file());
-    }
-    assert!(
-        !directory_path.exists(),
-        "scratch directory survived its owner: {directory_path:?}"
-    );
-    assert!(
-        !file_path.exists(),
-        "scratch file survived its owner: {file_path:?}"
-    );
+        let path = file.to_path_buf();
+        assert!(path.is_file(), "scratch file missing while owned: {path:?}");
+        path
+    };
+    assert!(!path.exists(), "scratch file survived its owner: {path:?}");
 }
 
 fn temp_file(name: &str, content: &str) -> tempfile::TempPath {

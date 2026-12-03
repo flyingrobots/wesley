@@ -36,7 +36,7 @@ fn corpus() -> Corpus {
 fn schema_parser_replays_the_recorded_acceptance_cases() {
     // Class 1: GraphQL names use ASCII; comments admit Unicode and lists can nest.
     let cases = corpus().schemas;
-    assert!(!cases.is_empty());
+    assert!(!cases.is_empty(), "no schemas in the parser replay corpus");
     for case in cases {
         assert_eq!(
             lower_schema_sdl(&case.source).is_ok(),
@@ -51,7 +51,10 @@ fn schema_parser_replays_the_recorded_acceptance_cases() {
 fn operation_parser_replays_the_recorded_selection_paths() {
     // Class 1: the valid document selects the named fields; the unfinished one is invalid.
     let cases = corpus().operations;
-    assert!(!cases.is_empty());
+    assert!(
+        !cases.is_empty(),
+        "no operations in the parser replay corpus"
+    );
     for case in cases {
         assert_eq!(
             resolve_operation_selections(&case.source).ok(),
@@ -66,7 +69,10 @@ fn operation_parser_replays_the_recorded_selection_paths() {
 fn manifest_parser_replays_the_recorded_project_paths() {
     // Class 1: supported manifests retain their path; an unsupported version is rejected.
     let cases = corpus().manifests;
-    assert!(!cases.is_empty());
+    assert!(
+        !cases.is_empty(),
+        "no manifests in the parser replay corpus"
+    );
     for case in cases {
         let paths = load_project_manifest(&case.source).ok().map(|manifest| {
             manifest
