@@ -51,7 +51,7 @@ Merging the pull request is the decision to release. It starts `release-autotag.
 
 The tag is unsigned. Its provenance is the workflow run that created it.
 
-If the run fails, check first whether the tag exists: `git ls-remote --tags origin vX.Y.Z`. A run that is cancelled after the push reports failure although the tag was made. If the tag exists and points at the release commit, continue. If it does not, nothing was released: fix the cause through a new pull request. If `main` moved before the push, do not tag either commit by hand; prepare the release again.
+If the run fails, inspect the annotated tag and the commit it identifies with `git ls-remote --tags origin refs/tags/vX.Y.Z 'refs/tags/vX.Y.Z^{}'`. Compare the SHA on the `^{}` line with the merged release-preparation commit. A run that is cancelled after the push reports failure although the tag was made. If the tag exists and points at the release commit, continue. If it does not, nothing was released: fix the cause through a new pull request. If `main` moved before the push, do not tag either commit by hand; prepare the release again.
 
 ## 3. Publish
 
