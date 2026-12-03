@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+
+- Repository hygiene now checks local Markdown heading and explicit-anchor links, including repository-root paths. YAML metadata does not contribute headings.
+
 ## [0.4.0-alpha.2] - 2026-12-03
 
 This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alpha.4. The attempted 0.3.0-alpha.5 release stopped before tagging or publication because the changes below break compatibility.
@@ -32,8 +36,6 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 - The L1 IR records the directive definitions a schema declares, as an optional `directiveDefinitions` member of `WesleyIR` (`directive_definitions` in Rust): each definition's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. A consumer can now check directive usages from the IR without parsing the SDL a second time (#772). The member is absent when a schema declares no directives, so such a schema's IR and registry hash are unchanged; the committed L1 fixtures still match. A schema that declares directives now hashes differently, because its definitions are part of the IR. `schemas/ir.schema.json` describes the new member. `DirectiveDefinition` and `DirectiveLocation` are new public types in `wesley-core`.
 
 ### Changed
-
-- Repository hygiene now checks local Markdown heading and explicit-anchor links, including repository-root paths. YAML metadata does not contribute headings.
 
 - The directive-definition integration tests now report hashing, serialization, and fixture discovery errors before comparing successful outputs (#916).
 
