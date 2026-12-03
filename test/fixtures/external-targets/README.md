@@ -1,8 +1,3 @@
-# External Target Fixtures
+# External target fixtures
 
-External target fixtures are conformance examples for Wesley's
-external-process target protocol.
-
-They are not executable target loaders. Each fixture keeps the boundary
-domain-empty by showing only protocol envelopes, deterministic artifacts, and
-schema validation evidence.
+Start with the [Hello Wesley target](hello-wesley-target/README.md) for a complete protocol example. It contains the descriptor, input request, expected response and the generated file named in the response. Use these files to check a target integration without installing an executable.
