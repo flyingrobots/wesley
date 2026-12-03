@@ -14,13 +14,19 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
-- Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
+- The directive-definition integration tests now report hashing, serialization, and fixture discovery errors before comparing successful outputs (#916).
+
+- The normalized SDL CLI tests now verify the digest against the reviewed text and require the exact hash output line, including its trailing newline (#916).
 
 - The advisory IR benchmark now rejects iteration or warmup counts greater than 1,000 per fixture before it builds the CLI.
 
 - The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.
 
 - The core API reference documents when public operations return errors. Core Clippy checks now require an Errors section on public functions returning `Result`.
+
+- Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
+
+- The xtask dispatcher now meets the 500-line source limit. Repository checks, crate publication, and the release guards retain their existing command names.
 
 - The IR benchmark creates its own temporary directory for each run, preserving existing directories and reports saved with `--output`.
 
