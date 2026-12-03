@@ -89,83 +89,96 @@ impl SelectionValidator<'_> {
         for selection in selection_set.selections() {
             match selection {
                 cst::Selection::Field(field) => {
-                    let (response_name, signature) =
-                        operation_artifact_field_signature(&field, parent_type, self.schema)?;
-                    if let Some(existing) = response_signatures.get(&response_name) {
-                        if existing != &signature {
-                            return operation_error(format!(
-                                "Operation artifact response name '{response_name}' has conflicting field selections"
-                            ));
-                        }
-                    } else {
-                        response_signatures.insert(response_name, signature);
-                    }
-
-                    self.field(&field, parent_type)?;
+                    self.merge_field(&field, parent_type, response_signatures)?;
                 }
                 cst::Selection::FragmentSpread(spread) => {
-                    let name = spread
-                        .fragment_name()
-                        .and_then(|fragment_name| fragment_name.name())
-                        .map(|name| name.text().to_string())
-                        .ok_or_else(|| {
-                            operation_error_value("Fragment spread missing name".to_string())
-                        })?;
-
-                    if self.active_fragments.contains(&name) {
-                        return operation_error(format!(
-                            "Cyclic fragment spread detected for fragment '{name}'"
-                        ));
-                    }
-
-                    let fragment = self.fragments.get(&name).ok_or_else(|| {
-                        operation_error_value(format!("Unknown fragment spread '{name}'"))
-                    })?;
-                    let fragment_parent = fragment_type_condition(fragment)?;
-                    validate_fragment_type_condition(
-                        parent_type,
-                        &fragment_parent,
-                        self.schema,
-                        &name,
-                    )?;
-
-                    self.active_fragments.push(name);
-                    if let Some(fragment_selection_set) = fragment.selection_set() {
-                        self.merge_selections(
-                            &fragment_selection_set,
-                            &fragment_parent,
-                            response_signatures,
-                        )?;
-                    }
-                    self.active_fragments.pop();
+                    self.spread(&spread, parent_type, response_signatures)?;
                 }
                 cst::Selection::InlineFragment(fragment) => {
-                    let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                        named_type_name(
-                            type_condition.named_type(),
-                            "Inline fragment missing type",
-                        )?
-                    } else {
-                        parent_type.to_string()
-                    };
-                    validate_fragment_type_condition(
-                        parent_type,
-                        &inline_parent,
-                        self.schema,
-                        "inline",
-                    )?;
-
-                    if let Some(inline_selection_set) = fragment.selection_set() {
-                        self.merge_selections(
-                            &inline_selection_set,
-                            &inline_parent,
-                            response_signatures,
-                        )?;
-                    }
+                    self.inline_fragment(&fragment, parent_type, response_signatures)?;
                 }
             }
         }
 
+        Ok(())
+    }
+
+    fn merge_field(
+        &mut self,
+        field: &cst::Field,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        let (response_name, signature) =
+            operation_artifact_field_signature(field, parent_type, self.schema)?;
+        match response_signatures.get(&response_name) {
+            Some(existing) if existing != &signature => {
+                return operation_error(format!(
+                    "Operation artifact response name '{response_name}' has conflicting field selections"
+                ));
+            }
+            Some(_) => {}
+            None => {
+                response_signatures.insert(response_name, signature);
+            }
+        }
+
+        self.field(field, parent_type)
+    }
+
+    fn spread(
+        &mut self,
+        spread: &cst::FragmentSpread,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        let name = spread
+            .fragment_name()
+            .and_then(|fragment_name| fragment_name.name())
+            .map(|name| name.text().to_string())
+            .ok_or_else(|| operation_error_value("Fragment spread missing name".to_string()))?;
+
+        if self.active_fragments.contains(&name) {
+            return operation_error(format!(
+                "Cyclic fragment spread detected for fragment '{name}'"
+            ));
+        }
+
+        let fragment = self
+            .fragments
+            .get(&name)
+            .ok_or_else(|| operation_error_value(format!("Unknown fragment spread '{name}'")))?;
+        let fragment_parent = fragment_type_condition(fragment)?;
+        validate_fragment_type_condition(parent_type, &fragment_parent, self.schema, &name)?;
+
+        self.active_fragments.push(name);
+        if let Some(fragment_selection_set) = fragment.selection_set() {
+            self.merge_selections(
+                &fragment_selection_set,
+                &fragment_parent,
+                response_signatures,
+            )?;
+        }
+        self.active_fragments.pop();
+        Ok(())
+    }
+
+    fn inline_fragment(
+        &mut self,
+        fragment: &cst::InlineFragment,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        let inline_parent = if let Some(type_condition) = fragment.type_condition() {
+            named_type_name(type_condition.named_type(), "Inline fragment missing type")?
+        } else {
+            parent_type.to_string()
+        };
+        validate_fragment_type_condition(parent_type, &inline_parent, self.schema, "inline")?;
+
+        if let Some(inline_selection_set) = fragment.selection_set() {
+            self.merge_selections(&inline_selection_set, &inline_parent, response_signatures)?;
+        }
         Ok(())
     }
 

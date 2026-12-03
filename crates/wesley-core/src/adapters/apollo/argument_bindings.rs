@@ -146,78 +146,94 @@ impl SelectionArgumentCollector<'_> {
         for selection in selection_set.selections() {
             match selection {
                 cst::Selection::Field(field) => {
-                    let field_name = required_name(field.name(), "Field selection missing name")?;
-                    let response_name = response_field_name(&field)?;
-                    let schema_field = self.schema.field(parent_type, &field_name)?;
-                    let path = if prefix.is_empty() {
-                        response_name
-                    } else {
-                        format!("{prefix}.{response_name}")
-                    };
-
-                    self.append_field(&field, &path, schema_field)?;
-
-                    if let Some(nested_selection_set) = field.selection_set() {
-                        let nested_parent = schema_field.r#type.base.as_str();
-                        self.schema.require_type(nested_parent)?;
-                        self.collect(&nested_selection_set, nested_parent, &path)?;
-                    }
+                    self.field(&field, parent_type, prefix)?;
                 }
                 cst::Selection::FragmentSpread(spread) => {
-                    let name = spread
-                        .fragment_name()
-                        .and_then(|fragment_name| fragment_name.name())
-                        .map(|name| name.text().to_string())
-                        .ok_or_else(|| {
-                            operation_error_value("Fragment spread missing name".to_string())
-                        })?;
-
-                    if self.active_fragments.contains(&name) {
-                        return operation_error(format!(
-                            "Cyclic fragment spread detected for fragment '{name}'"
-                        ));
-                    }
-
-                    let fragment = self.fragments.get(&name).ok_or_else(|| {
-                        operation_error_value(format!("Unknown fragment spread '{name}'"))
-                    })?;
-                    let fragment_parent = fragment_type_condition(fragment)?;
-                    validate_fragment_type_condition(
-                        parent_type,
-                        &fragment_parent,
-                        self.schema,
-                        &name,
-                    )?;
-
-                    self.active_fragments.push(name);
-                    if let Some(fragment_selection_set) = fragment.selection_set() {
-                        self.collect(&fragment_selection_set, &fragment_parent, prefix)?;
-                    }
-                    self.active_fragments.pop();
+                    self.spread(&spread, parent_type, prefix)?;
                 }
                 cst::Selection::InlineFragment(fragment) => {
-                    let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                        named_type_name(
-                            type_condition.named_type(),
-                            "Inline fragment missing type",
-                        )?
-                    } else {
-                        parent_type.to_string()
-                    };
-                    validate_fragment_type_condition(
-                        parent_type,
-                        &inline_parent,
-                        self.schema,
-                        "inline",
-                    )?;
-
-                    if let Some(inline_selection_set) = fragment.selection_set() {
-                        self.collect(&inline_selection_set, &inline_parent, prefix)?;
-                    }
+                    self.inline_fragment(&fragment, parent_type, prefix)?;
                 }
             }
         }
 
+        Ok(())
+    }
+
+    fn field(
+        &mut self,
+        field: &cst::Field,
+        parent_type: &str,
+        prefix: &str,
+    ) -> Result<(), WesleyError> {
+        let field_name = required_name(field.name(), "Field selection missing name")?;
+        let response_name = response_field_name(field)?;
+        let schema_field = self.schema.field(parent_type, &field_name)?;
+        let path = if prefix.is_empty() {
+            response_name
+        } else {
+            format!("{prefix}.{response_name}")
+        };
+
+        self.append_field(field, &path, schema_field)?;
+
+        if let Some(nested_selection_set) = field.selection_set() {
+            let nested_parent = schema_field.r#type.base.as_str();
+            self.schema.require_type(nested_parent)?;
+            self.collect(&nested_selection_set, nested_parent, &path)?;
+        }
+        Ok(())
+    }
+
+    fn spread(
+        &mut self,
+        spread: &cst::FragmentSpread,
+        parent_type: &str,
+        prefix: &str,
+    ) -> Result<(), WesleyError> {
+        let name = spread
+            .fragment_name()
+            .and_then(|fragment_name| fragment_name.name())
+            .map(|name| name.text().to_string())
+            .ok_or_else(|| operation_error_value("Fragment spread missing name".to_string()))?;
+
+        if self.active_fragments.contains(&name) {
+            return operation_error(format!(
+                "Cyclic fragment spread detected for fragment '{name}'"
+            ));
+        }
+
+        let fragment = self
+            .fragments
+            .get(&name)
+            .ok_or_else(|| operation_error_value(format!("Unknown fragment spread '{name}'")))?;
+        let fragment_parent = fragment_type_condition(fragment)?;
+        validate_fragment_type_condition(parent_type, &fragment_parent, self.schema, &name)?;
+
+        self.active_fragments.push(name);
+        if let Some(fragment_selection_set) = fragment.selection_set() {
+            self.collect(&fragment_selection_set, &fragment_parent, prefix)?;
+        }
+        self.active_fragments.pop();
+        Ok(())
+    }
+
+    fn inline_fragment(
+        &mut self,
+        fragment: &cst::InlineFragment,
+        parent_type: &str,
+        prefix: &str,
+    ) -> Result<(), WesleyError> {
+        let inline_parent = if let Some(type_condition) = fragment.type_condition() {
+            named_type_name(type_condition.named_type(), "Inline fragment missing type")?
+        } else {
+            parent_type.to_string()
+        };
+        validate_fragment_type_condition(parent_type, &inline_parent, self.schema, "inline")?;
+
+        if let Some(inline_selection_set) = fragment.selection_set() {
+            self.collect(&inline_selection_set, &inline_parent, prefix)?;
+        }
         Ok(())
     }
 

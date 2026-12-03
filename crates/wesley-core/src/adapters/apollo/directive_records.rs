@@ -72,95 +72,89 @@ impl DirectiveCollector<'_> {
                     self.collect_field(&field, parent_type)?;
                 }
                 cst::Selection::FragmentSpread(spread) => {
-                    let name = spread
-                        .fragment_name()
-                        .and_then(|fragment_name| fragment_name.name())
-                        .map(|name| name.text().to_string())
-                        .ok_or_else(|| {
-                            operation_error_value("Fragment spread missing name".to_string())
-                        })?;
-
-                    if self.active_fragments.contains(&name) {
-                        return operation_error(format!(
-                            "Cyclic fragment spread detected for fragment '{name}'"
-                        ));
-                    }
-
-                    let fragment = self.fragments.get(&name).ok_or_else(|| {
-                        operation_error_value(format!("Unknown fragment spread '{name}'"))
-                    })?;
-                    let fragment_parent = fragment_type_condition(fragment)?;
-                    validate_fragment_type_condition(
-                        parent_type,
-                        &fragment_parent,
-                        self.schema,
-                        &name,
-                    )?;
-
-                    let spread_coordinate = if context_coordinate.is_empty() {
-                        format!("{parent_type}...{name}")
-                    } else {
-                        format!("{context_coordinate}...{name}")
-                    };
-                    push_directive_records(
-                        &spread_coordinate,
-                        spread.directives(),
-                        &mut self.records,
-                    )?;
-                    push_directive_records(
-                        &format!("Fragment.{name}"),
-                        fragment.directives(),
-                        &mut self.records,
-                    )?;
-
-                    self.active_fragments.push(name);
-                    if let Some(fragment_selection_set) = fragment.selection_set() {
-                        self.collect_set(
-                            &fragment_selection_set,
-                            &fragment_parent,
-                            context_coordinate,
-                        )?;
-                    }
-                    self.active_fragments.pop();
+                    self.spread(&spread, parent_type, context_coordinate)?;
                 }
                 cst::Selection::InlineFragment(fragment) => {
-                    let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                        named_type_name(
-                            type_condition.named_type(),
-                            "Inline fragment missing type",
-                        )?
-                    } else {
-                        parent_type.to_string()
-                    };
-                    validate_fragment_type_condition(
-                        parent_type,
-                        &inline_parent,
-                        self.schema,
-                        "inline",
-                    )?;
-
-                    let inline_coordinate = if context_coordinate.is_empty() {
-                        format!("{parent_type}...on {inline_parent}")
-                    } else {
-                        format!("{context_coordinate}...on {inline_parent}")
-                    };
-                    push_directive_records(
-                        &inline_coordinate,
-                        fragment.directives(),
-                        &mut self.records,
-                    )?;
-
-                    if let Some(inline_selection_set) = fragment.selection_set() {
-                        self.collect_set(
-                            &inline_selection_set,
-                            &inline_parent,
-                            &inline_coordinate,
-                        )?;
-                    }
+                    self.inline_fragment(&fragment, parent_type, context_coordinate)?;
                 }
             }
         }
 
+        Ok(())
+    }
+
+    fn spread(
+        &mut self,
+        spread: &cst::FragmentSpread,
+        parent_type: &str,
+        context_coordinate: &str,
+    ) -> Result<(), WesleyError> {
+        let name = spread
+            .fragment_name()
+            .and_then(|fragment_name| fragment_name.name())
+            .map(|name| name.text().to_string())
+            .ok_or_else(|| operation_error_value("Fragment spread missing name".to_string()))?;
+
+        if self.active_fragments.contains(&name) {
+            return operation_error(format!(
+                "Cyclic fragment spread detected for fragment '{name}'"
+            ));
+        }
+
+        let fragment = self
+            .fragments
+            .get(&name)
+            .ok_or_else(|| operation_error_value(format!("Unknown fragment spread '{name}'")))?;
+        let fragment_parent = fragment_type_condition(fragment)?;
+        validate_fragment_type_condition(parent_type, &fragment_parent, self.schema, &name)?;
+
+        let spread_coordinate = if context_coordinate.is_empty() {
+            format!("{parent_type}...{name}")
+        } else {
+            format!("{context_coordinate}...{name}")
+        };
+        push_directive_records(&spread_coordinate, spread.directives(), &mut self.records)?;
+        push_directive_records(
+            &format!("Fragment.{name}"),
+            fragment.directives(),
+            &mut self.records,
+        )?;
+
+        self.active_fragments.push(name);
+        if let Some(fragment_selection_set) = fragment.selection_set() {
+            self.collect_set(
+                &fragment_selection_set,
+                &fragment_parent,
+                context_coordinate,
+            )?;
+        }
+        self.active_fragments.pop();
+        Ok(())
+    }
+
+    fn inline_fragment(
+        &mut self,
+        fragment: &cst::InlineFragment,
+        parent_type: &str,
+        context_coordinate: &str,
+    ) -> Result<(), WesleyError> {
+        let inline_parent = if let Some(type_condition) = fragment.type_condition() {
+            named_type_name(type_condition.named_type(), "Inline fragment missing type")?
+        } else {
+            parent_type.to_string()
+        };
+        validate_fragment_type_condition(parent_type, &inline_parent, self.schema, "inline")?;
+
+        let inline_coordinate = if context_coordinate.is_empty() {
+            format!("{parent_type}...on {inline_parent}")
+        } else {
+            format!("{context_coordinate}...on {inline_parent}")
+        };
+        push_directive_records(&inline_coordinate, fragment.directives(), &mut self.records)?;
+
+        if let Some(inline_selection_set) = fragment.selection_set() {
+            self.collect_set(&inline_selection_set, &inline_parent, &inline_coordinate)?;
+        }
         Ok(())
     }
 }
