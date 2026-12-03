@@ -92,6 +92,11 @@ pub type OperationArtifactRef = OperationRegistrationDescriptor;
 pub trait OperationArtifactResolver {
     /// Resolves a registration descriptor to its full compiled artifact and
     /// verifies the descriptor still matches artifact identity and requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResolveError`] when the artifact cannot be found by ID, or its artifact
+    /// hash, schema ID, operation ID or requirements digest differs from the registration.
     fn resolve_operation_artifact(
         &self,
         registration: &OperationRegistrationDescriptor,

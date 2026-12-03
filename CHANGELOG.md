@@ -31,6 +31,20 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 
 ### Changed
 
+- The directive-definition integration tests now report hashing, serialization, and fixture discovery errors before comparing successful outputs (#916).
+
+- The normalized SDL CLI tests now verify the digest against the reviewed text and require the exact hash output line, including its trailing newline (#916).
+
+- The advisory IR benchmark now rejects iteration or warmup counts greater than 1,000 per fixture before it builds the CLI.
+
+- The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.
+
+- The core API reference documents when public operations return errors. Core Clippy checks now require an Errors section on public functions returning `Result`.
+
+- The xtask dispatcher now meets the 500-line source limit. Repository checks, crate publication, and the release guards retain their existing command names.
+
+- The IR benchmark creates its own temporary directory for each run, preserving existing directories and reports saved with `--output`.
+
 - The CLI command, schema diagnostic and Windows artifact tests now keep receipts in their temporary fixtures, including when a local receipt directory is unavailable (#916).
 
 - Native preflight now runs `cargo xtask rust-file-limits`. It rejects forbidden filenames and Rust files over 500 counted lines (750 for integration tests). Each existing oversized file has its own allowance, which must shrink with the file and retire when the file meets its limit.
@@ -46,6 +60,8 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 
 - The schema draft-boundary check now fails if it finds no schema documents or no cross-file references, and reports both counts on success (#916).
+
+- All workspace members now deny `as` conversions, debug and unfinished-code macros, forgotten values with destructors, and undocumented unsafe blocks in Clippy. Cargo also rejects unexpected conditional compilation settings and discarded must-use results.
 
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
 

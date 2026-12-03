@@ -216,6 +216,12 @@ impl std::fmt::Display for ProjectManifestError {
 impl std::error::Error for ProjectManifestError {}
 
 /// Parse and validate a Wesley project manifest from JSON or YAML.
+///
+/// # Errors
+///
+/// Returns a parse error for malformed input, empty or multi-document YAML streams,
+/// or values that do not deserialize to the manifest shape. Propagates errors from
+/// [`validate_project_manifest`] after deserialization.
 pub fn load_project_manifest(source: &str) -> Result<ProjectManifest, ProjectManifestError> {
     let value = parse_manifest_value(source)?;
     let manifest = serde_json::from_value::<ProjectManifest>(value)
@@ -225,6 +231,13 @@ pub fn load_project_manifest(source: &str) -> Result<ProjectManifest, ProjectMan
 }
 
 /// Validate a parsed Wesley project manifest.
+///
+/// # Errors
+///
+/// Returns [`ProjectManifestError::UnsupportedApiVersion`] for an unrecognized version.
+/// Validation collects invalid or duplicate schema IDs and paths, a blank bundle
+/// directory, and invalid target names, defaults, exclusive groups or conflicts into one
+/// diagnostic list.
 pub fn validate_project_manifest(manifest: &ProjectManifest) -> Result<(), ProjectManifestError> {
     if manifest.api_version != PROJECT_MANIFEST_API_VERSION {
         return Err(ProjectManifestError::UnsupportedApiVersion(

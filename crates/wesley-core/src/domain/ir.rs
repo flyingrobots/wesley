@@ -10,6 +10,11 @@ pub use wesley_ir::{
 };
 
 /// Computes the canonical registry hash for the given IR.
+///
+/// # Errors
+///
+/// Propagates a JSON serialization error if the IR with its metadata removed cannot be
+/// encoded for hashing.
 pub fn compute_registry_hash(ir: &WesleyIR) -> Result<String, serde_json::Error> {
     let mut parity_ir = ir.clone();
     parity_ir.metadata = None;
@@ -33,6 +38,11 @@ pub fn compute_content_hash_bytes(content: &[u8]) -> String {
 }
 
 /// Serializes a value to a canonical JSON string (sorted keys, no whitespace).
+///
+/// # Errors
+///
+/// Returns the serializer’s error when the input cannot be represented as JSON, for
+/// example when a map has a compound key, or when encoding the sorted JSON value fails.
 pub fn to_canonical_json<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
     let val = serde_json::to_value(value)?;
     let sorted_val = sort_json_value(val);

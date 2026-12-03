@@ -1,11 +1,10 @@
 # CLI reference
 
-This page is the output of `wesley --help` and of each command group's
-`--help`, captured from version 0.4.0-alpha.1. It is generated, not written:
-if it disagrees with the binary, the binary is right. Regenerate it with
-`node scripts/generate-cli-reference.mjs --wesley "$(cargo xtask built-cli)"`.
+Wesley 0.4.0-alpha.1 writes a sequence of JSON Lines records by default. Use `--human` to read command output in a terminal. The listings below show the human help for this version. See the [CLI output guide](../crates/wesley-cli/README.md) for machine-readable results and diagnostics.
 
 ## wesley
+
+Use the root help to find a command and the options shared by all commands.
 
 ```text
 Wesley native CLI
@@ -39,7 +38,11 @@ Options:
   --human        Print prose (alias --humanize)
 ```
 
+_Listing 1. Available commands and global options._
+
 ## normalize-sdl
+
+Run `wesley --human normalize-sdl --help` to display this help in your terminal.
 
 ```text
 Wesley SDL normalizer
@@ -52,7 +55,11 @@ Options:
   --hash               Print the SHA-256 of the normalized SDL
 ```
 
+_Listing 2. Usage and options for `normalize-sdl`._
+
 ## doctor
+
+Run `wesley --human doctor --help` to display this help in your terminal.
 
 ```text
 Wesley native doctor
@@ -69,7 +76,11 @@ Options:
   --format text|json     Output format
 ```
 
+_Listing 3. Usage and options for `doctor`._
+
 ## config
+
+Run `wesley --human config validate --help` to display this help in your terminal.
 
 ```text
 Wesley project manifest commands
@@ -91,7 +102,11 @@ Options:
   --json                 Emit JSON output
 ```
 
+_Listing 4. Usage and options for `config`._
+
 ## target
+
+Run `wesley --human target verify --help` to display this help in your terminal.
 
 ```text
 Wesley target commands
@@ -106,7 +121,11 @@ Options:
   --json  Emit JSON output
 ```
 
+_Listing 5. Usage and options for `target`._
+
 ## schema
+
+Run `wesley --human schema lower --help` to display this help in your terminal.
 
 ```text
 Wesley schema commands
@@ -139,7 +158,11 @@ Options:
   --json               Emit JSON output
 ```
 
+_Listing 6. Usage and options for `schema`._
+
 ## emit
+
+Run `wesley --human emit rust --help` to display this help in your terminal.
 
 ```text
 Wesley emit commands
@@ -160,7 +183,11 @@ Options:
   --codec-import <path>  Module specifier for Writer/Reader/CodecError (le-binary-* only)
 ```
 
+_Listing 7. Usage and options for `emit`._
+
 ## operation
+
+Run `wesley --human operation selections --help` to display this help in your terminal.
 
 ```text
 Wesley operation commands
@@ -176,7 +203,10 @@ Options:
   --json                  Emit JSON output
 ```
 
+_Listing 8. Usage and options for `operation`._
+
 ## Exit status
 
-Commands exit 0 on success and non-zero on failure. `wesley schema diff
---exit-code` exits 1 when the change is breaking.
+Commands exit 0 on success. A nonzero status signals failure or a command-specific outcome. For example, `wesley schema diff --exit-code` exits 1 when it detects a breaking change.
+
+To refresh this page from a local build, run `node scripts/generate-cli-reference.mjs --wesley "$(cargo xtask built-cli)"` at the repository root.

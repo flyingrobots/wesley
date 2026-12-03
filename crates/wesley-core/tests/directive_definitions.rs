@@ -280,7 +280,8 @@ fn an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_d
 }
 
 #[test]
-fn directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order() {
+fn directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order()
+-> Result<(), serde_json::Error> {
     let first = "\"Retries the type\"\n\
          directive @retry(max: Int = 3) repeatable on OBJECT | FIELD_DEFINITION\n\
          directive @audit on FIELD_DEFINITION | INTERFACE | OBJECT\n\
@@ -295,8 +296,8 @@ fn directive_definitions_are_recorded_in_canonical_order_whatever_the_source_ord
 
     assert_eq!(first_ir, second_ir);
     assert_eq!(
-        compute_registry_hash(&first_ir).ok(),
-        compute_registry_hash(&second_ir).ok()
+        compute_registry_hash(&first_ir)?,
+        compute_registry_hash(&second_ir)?
     );
     let summary = first_ir
         .directive_definitions
@@ -334,6 +335,7 @@ fn directive_definitions_are_recorded_in_canonical_order_whatever_the_source_ord
             ),
         ]
     );
+    Ok(())
 }
 
 #[test]
@@ -380,7 +382,8 @@ fn a_declared_wes_table_follows_its_definition_on_repetition() {
 }
 
 #[test]
-fn directive_definitions_are_serialized_as_directive_definitions_and_hashed() {
+fn directive_definitions_are_serialized_as_directive_definitions_and_hashed()
+-> Result<(), serde_json::Error> {
     let three = lower("directive @retry(max: Int = 3) on OBJECT\ntype A @retry { id: ID }");
     let four = lower("directive @retry(max: Int = 4) on OBJECT\ntype A @retry { id: ID }");
 
@@ -403,26 +406,27 @@ fn directive_definitions_are_serialized_as_directive_definitions_and_hashed() {
         }])
     );
     assert_ne!(
-        compute_registry_hash(&three).ok(),
-        compute_registry_hash(&four).ok()
+        compute_registry_hash(&three)?,
+        compute_registry_hash(&four)?
     );
+    Ok(())
 }
 
 #[test]
-fn schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures() {
+fn schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures()
+-> Result<(), Box<dyn std::error::Error>> {
     let fixture_dir =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/ir-parity");
-    let mut schemas = match fs::read_dir(&fixture_dir) {
-        Ok(entries) => entries
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .filter(|path| {
-                path.extension()
-                    .is_some_and(|extension| extension == "graphql")
-            })
-            .collect::<Vec<_>>(),
-        Err(error) => panic!("fixture directory should be readable: {error}"),
-    };
+    let mut schemas = Vec::new();
+    for entry in fs::read_dir(&fixture_dir)? {
+        let path = entry?.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "graphql")
+        {
+            schemas.push(path);
+        }
+    }
     schemas.sort();
 
     let mut checked = 0_usize;
@@ -440,14 +444,19 @@ fn schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures() {
                 Err(error) => panic!("{} fixture JSON should parse: {error}", schema.display()),
             };
         assert_eq!(
-            to_canonical_json(&ir).ok(),
-            to_canonical_json(&expected_json).ok(),
+            to_canonical_json(&ir)
+                .map_err(|error| format!("{}: serialize lowered IR: {error}", schema.display()))?,
+            to_canonical_json(&expected_json).map_err(|error| format!(
+                "{}: serialize expected fixture: {error}",
+                schema.display()
+            ))?,
             "{}",
             schema.display()
         );
         assert_eq!(
-            compute_registry_hash(&ir).ok(),
-            Some(read(schema.with_extension("l1.hash")).trim().to_string()),
+            compute_registry_hash(&ir)
+                .map_err(|error| format!("{}: compute registry hash: {error}", schema.display()))?,
+            read(schema.with_extension("l1.hash")).trim(),
             "{}",
             schema.display()
         );
@@ -456,4 +465,5 @@ fn schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures() {
 
     assert_eq!(checked, schemas.len());
     assert!(checked >= 6, "checked {checked} fixtures");
+    Ok(())
 }

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wesley — GraphQL Schema Compiler</title>
+    <meta
+      name="description"
+      content="Wesley lowers GraphQL SDL into a versioned L1 Intermediate Representation and emits Rust, TypeScript, and little-endian binary codecs."
+    />
+    <meta name="theme-color" content="#040508" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="stage" aria-label="Wesley GraphQL compiler hero">
+      <canvas id="hero-canvas" class="hero-canvas" aria-hidden="true"></canvas>
+
+      <div class="vignette" aria-hidden="true"></div>
+
+      <div class="launch-gate" id="launch-gate">
+        <button type="button" class="launch-btn" id="launch-btn">
+          <span class="launch-dot" aria-hidden="true"></span>
+          <span>Initialize Wesley</span>
+        </button>
+        <p class="launch-hint">Click or press Enter &middot; Audio enabled</p>
+      </div>
+
+      <div class="hero-overlay" id="hero-overlay" data-visible="false">
+        <p class="hero-tagline">
+          Anti-drift. Declare once. Compile to
+          <span class="compile-target" id="compile-target">Postgres</span>
+        </p>
+        <p class="hero-sub">
+          Turn one GraphQL schema into Rust, TypeScript, SQL, and more through extensible
+          generators.
+        </p>
+        <nav class="hero-actions" aria-label="Primary links">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/flyingrobots/wesley/blob/main/docs/getting-started.md"
+          >
+            Get Started
+          </a>
+          <a
+            class="btn btn-ghost"
+            href="https://github.com/flyingrobots/wesley/blob/main/docs/architecture.md"
+          >
+            Architecture
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/flyingrobots/wesley">GitHub</a>
+          <button
+            type="button"
+            class="btn btn-ghost btn-replay"
+            id="replay-btn"
+            title="Replay animation (R)"
+          >
+            Replay
+          </button>
+        </nav>
+        <a class="scroll-cue" href="#explore">Scroll to explore &darr;</a>
+      </div>
+
+      <div class="controls-corner">
+        <button
+          type="button"
+          class="corner-btn"
+          id="sound-btn"
+          aria-pressed="false"
+          title="Toggle sound effects (M)"
+        >
+          Sound: Off
+        </button>
+        <button type="button" class="corner-btn" id="skip-btn" aria-label="Skip intro animation">
+          Skip
+        </button>
+      </div>
+
+      <h1 class="sr-only">Wesley — GraphQL Schema Compiler</h1>
+    </main>
+
+    <section class="explore" id="explore" aria-label="How Wesley works">
+      <div class="container">
+        <header class="section-head">
+          <h2>One declaration. Zero drift across targets.</h2>
+          <p class="section-lead">
+            Click any field in the GraphQL schema—like
+            <code id="tracked-field-badge">Post.published</code>—to trace how Wesley preserves its
+            exact shape through the shared L1 IR into SQL, TypeScript, and Rust.
+          </p>
+        </header>
+
+        <div class="inspector-grid inspector-grid--three">
+          <div class="code-card">
+            <div class="code-card-bar">
+              <span>schema.graphql</span>
+              <span class="code-badge">1. GRAPHQL SDL</span>
+            </div>
+            <div class="code-body" id="inspector-sdl"></div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-bar">
+              <span>wesley.ir.json</span>
+              <span class="code-badge code-badge--ir">2. L1 IR</span>
+            </div>
+            <div class="code-body" id="inspector-ir"></div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-bar">
+              <span id="inspector-output-name">schema.sql</span>
+              <div class="tab-group" role="tablist" aria-label="Generated destination target">
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-output-tab="sql"
+                  aria-selected="true"
+                >
+                  Postgres
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-output-tab="ts"
+                  aria-selected="false"
+                >
+                  TypeScript
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-output-tab="rs"
+                  aria-selected="false"
+                >
+                  Rust
+                </button>
+              </div>
+            </div>
+            <div class="code-body" id="inspector-output"></div>
+          </div>
+        </div>
+
+        <div class="stages-grid">
+          <article class="stage-card">
+            <span class="stage-num">01</span>
+            <h3>Declare your schema</h3>
+            <p>Maintain one GraphQL SDL source of truth with typed fields and target directives.</p>
+          </article>
+          <article class="stage-card">
+            <span class="stage-num">02</span>
+            <h3>Compile to shared IR</h3>
+            <p>
+              Wesley validates and lowers SDL into a deterministic, versioned L1 Intermediate
+              Representation.
+            </p>
+          </article>
+          <article class="stage-card">
+            <span class="stage-num">03</span>
+            <h3>Generate through extensions</h3>
+            <p>
+              Targets consume the shared IR—never re-parsing SDL—so generated code and SQL stay in
+              lockstep.
+            </p>
+          </article>
+        </div>
+
+        <div class="cli-strip">
+          <code>wesley schema lower --schema schema.graphql</code>
+          <a
+            class="btn btn-primary"
+            href="https://github.com/flyingrobots/wesley/blob/main/docs/getting-started.md"
+          >
+            Read the Quickstart
+          </a>
+        </div>
+
+        <footer class="site-footer">
+          <p>
+            Copyright 2026 &middot;
+            <a href="https://github.com/flyingrobots">FlyingRobots</a>
+          </p>
+        </footer>
+      </div>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+    <script type="module" src="./hero.js"></script>
+    <script type="module" src="./inspector.js"></script>
+  </body>
+</html>

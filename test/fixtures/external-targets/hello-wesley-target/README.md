@@ -1,16 +1,7 @@
-# Hello Wesley Target
+# Hello Wesley target
 
-This fixture is a minimal external-process target conformance template.
+Use this example to inspect the files an external target exchanges with Wesley. From the repository root, run `wesley --human target verify test/fixtures/external-targets/hello-wesley-target/target-descriptor.json` to validate the [descriptor](target-descriptor.json). This command reads the metadata without running the program named in it.
 
-It demonstrates:
+The [request](request.json) contains the intermediate representation of the [source schema](schema.graphql) and its root operations. To prepare that representation from another schema, follow the [raw IR extraction instructions](../../../../crates/wesley-cli/README.md#raw-ir-for-external-targets).
 
-- a generic GraphQL schema
-- a target descriptor that can be validated without execution
-- a request envelope containing L1 IR and schema operation metadata
-- a response envelope containing diagnostics and an artifact manifest
-- a deterministic emitted artifact with a checked SHA-256 digest
-
-The fixture does not execute target code. It exists so target authors can copy
-one complete, domain-empty envelope set before `wesley target run` exists.
-
-When producing IR from SDL, [extract the CLI result](../../../../crates/wesley-cli/README.md#raw-ir-for-external-targets) before handing the document to the target.
+The [response](response.json) includes a diagnostic and an artifact manifest. Compare them with the [standalone diagnostic](diagnostic.json) and [manifest](artifact-manifest.json). The manifest identifies the [output file](artifacts/generated/hello/model.txt) by its relative path and SHA-256 digest. The [fixture conformance tests](../../../../crates/wesley-core/tests/generated_json_artifacts.rs) check the recorded example.
