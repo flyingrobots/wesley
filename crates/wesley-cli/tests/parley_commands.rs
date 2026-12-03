@@ -451,3 +451,34 @@ fn invalid_utf8_in_human_mode_reports_prose() {
     assert_eq!(out.status.code(), Some(3));
     assert_eq!(out.stderr, b"argument is not UTF-8\n");
 }
+#[test]
+fn short_aliases_declare_the_same_schema_and_operation_as_their_digests() {
+    let work = fixture();
+    let stdout = check(
+        invoke(
+            work.path(),
+            &[
+                "operation",
+                "selections",
+                "-s",
+                "s.graphql",
+                "-o",
+                "q.graphql",
+            ],
+        ),
+        0,
+    );
+    let receipt = records(&fs::read(stdout[0]["paths"]["receipt"].as_str().unwrap()).unwrap());
+    let declarations = receipt[0]["inputs"].as_array().unwrap();
+    assert_eq!(declarations.len(), 2);
+    let hashes = receipt
+        .iter()
+        .find(|r| r["event"] == "receipt.inputs")
+        .unwrap()["inputs"]
+        .as_array()
+        .unwrap();
+    for input in declarations {
+        assert!(hashes.iter().any(|r| r["role"] == input["role"]
+            && Path::new(input["path"].as_str().unwrap()).ends_with(r["path"].as_str().unwrap())));
+    }
+}

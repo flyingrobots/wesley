@@ -1,11 +1,12 @@
 //! Resolve protocol options without consuming a command option's value.
 use super::catalog::COMMANDS;
+use crate::canonical_option;
 use serde_json::{json, Value};
 use std::path::Path;
 
 fn takes_value(flag: &str) -> bool {
     matches!(
-        flag,
+        canonical_option(flag),
         "--schema"
             | "--operation"
             | "--config"
@@ -69,7 +70,7 @@ pub(super) fn route(args: &[String]) -> (String, bool, bool) {
 pub(super) fn declared_inputs(cmd: &str, args: &[String], cwd: &Path) -> Vec<Value> {
     let mut inputs = Vec::new();
     for pair in args.windows(2) {
-        let role = match pair[0].as_str() {
+        let role = match canonical_option(&pair[0]) {
             "--schema" => "schema",
             "--old" => "old schema",
             "--new" => "new schema",

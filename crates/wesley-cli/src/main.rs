@@ -645,13 +645,23 @@ impl ParsedOptions {
     }
 }
 
+/// Normalize value-taking aliases before either parsing a command or declaring its inputs.
+fn canonical_option(option: &str) -> &str {
+    match option {
+        "-s" => "--schema",
+        "-o" => "--operation",
+        "-d" => "--directive",
+        other => other,
+    }
+}
+
 fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliError> {
     let mut options = ParsedOptions::default();
     let mut index = 0;
 
     while index < args.len() {
-        match args[index].as_str() {
-            "--schema" | "-s" => {
+        match canonical_option(&args[index]) {
+            "--schema" => {
                 index += 1;
                 options.schema = Some(PathBuf::from(required_value(args, index, "--schema")?));
             }
@@ -706,7 +716,7 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
                     ));
                 }
             }
-            "--operation" | "-o" => {
+            "--operation" => {
                 index += 1;
                 options.operation =
                     Some(PathBuf::from(required_value(args, index, "--operation")?));
@@ -739,7 +749,7 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
                     "unknown option '--codec-import' for `{command}`"
                 )));
             }
-            "--directive" | "-d" => {
+            "--directive" => {
                 index += 1;
                 let name = required_value(args, index, "--directive")?;
                 let name = name.trim_start_matches('@').to_string();
