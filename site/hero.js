@@ -158,6 +158,8 @@ const TEX_W = 1024;
 const TEX_H = 680;
 const HIT_U = 0.56;
 const HIT_V = 0.44;
+const HUD_SDL_TEXT = 'Declare your shapes once, in GraphQL SDL.';
+const HUD_IR_TEXT = 'WESLEY compiles your GraphQL SDL into JSON-IR.';
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -179,7 +181,6 @@ function createCodeTexture(title, badge, lines, accentColor) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, TEX_W, TEX_H);
 
-  // Subtle terminal-grid lines
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= TEX_W; x += TEX_W / COLS) {
@@ -287,7 +288,6 @@ function projectPoint(px, py, pz, cx, cy, focal) {
 }
 
 function planePoint(u, v, planeW, planeH, centerY, centerZ, pitch) {
-  // v = 0 is the far (top) edge, v = 1 is the near (bottom) edge
   const lx = (u - 0.5) * planeW;
   const ly = (v - 0.5) * planeH;
   const cosP = Math.cos(pitch);
@@ -300,7 +300,6 @@ function planePoint(u, v, planeW, planeH, centerY, centerZ, pitch) {
 }
 
 function drawHorizontalStrip(ctx, img, sx, sy, sw, sh, pLeftTop, pRightTop, pRightBot, pLeftBot, alpha) {
-  // Horizontal trapezoid slice: maps a horizontal row slice cleanly with zero diagonal seam
   const h = Math.max(1, pLeftBot.y - pLeftTop.y);
   const stripSteps = Math.max(1, Math.min(8, Math.ceil(h / 4)));
   ctx.save();
@@ -348,6 +347,7 @@ function initHero() {
   const stars = createStars(125);
   const cells = createCells();
   const sparks = [];
+  const wesleySmoke = [];
 
   let width = 0;
   let height = 0;
@@ -358,7 +358,6 @@ function initHero() {
   const seekTime = Number.isFinite(tParam) ? Math.max(0, tParam) : null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // GSAP-animated scene state
   const state = {
     starTime: 0,
     planeAlpha: 0,
@@ -368,6 +367,17 @@ function initHero() {
     beamIn: 0,
     beamPower: 0,
     waveRadius: 0,
+    // HUD 1 (GraphQL SDL)
+    hud1Line: 0,
+    hud1Expand: 0,
+    hud1Arm: 0,
+    hud1Type: 0,
+    // HUD 2 (JSON-IR)
+    hud2Line: 0,
+    hud2Expand: 0,
+    hud2Arm: 0,
+    hud2Type: 0,
+    // Final wordmark
     wordmarkAlpha: 0,
     wordmarkZ: 70,
     wordmarkSettle: 0
@@ -397,6 +407,32 @@ function initHero() {
         size: 1.4 + Math.random() * 2.2
       });
     }
+  }
+
+  function spawnWesleySmoke(cx, cy, focal, planeW, planeH) {
+    if (wesleySmoke.length > 48) return;
+    const angle = Math.random() * Math.PI * 2;
+    const r = state.waveRadius;
+    const u = HIT_U + (Math.cos(angle) * r) / 1.25;
+    const v = HIT_V + Math.sin(angle) * r;
+    if (u < 0.02 || u > 0.98 || v < 0.02 || v > 0.98) return;
+
+    const p3d = planePoint(u, v, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const pt = projectPoint(p3d.x, p3d.y, p3d.z, cx, cy, focal);
+    if (!pt) return;
+
+    const outSpeed = 28 + Math.random() * 68;
+    wesleySmoke.push({
+      x: pt.x,
+      y: pt.y,
+      vx: Math.cos(angle) * outSpeed + (Math.random() - 0.5) * 24,
+      vy: Math.sin(angle) * outSpeed * 0.65 - (22 + Math.random() * 38),
+      rot: (Math.random() - 0.5) * 0.8,
+      spin: (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 2.4),
+      scale: 0.65 + Math.random() * 0.55,
+      life: 0,
+      maxLife: 0.85 + Math.random() * 0.75
+    });
   }
 
   function renderStars(t) {
@@ -437,6 +473,120 @@ function initHero() {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  function renderHudBox(lineP, expandP, armP, typeP, text, accentRgb, targetU, targetV, planeW, planeH) {
+    if (lineP <= 0.01) return;
+
+    const cx = width * 0.5;
+    const cy = height * 0.48;
+    const focal = Math.min(width, height) * 0.9;
+    const target3d = planePoint(targetU, targetV, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const targetPt = projectPoint(target3d.x, target3d.y, target3d.z, cx, cy, focal);
+    if (!targetPt) return;
+
+    const boxW = clamp(width * 0.44, 280, 500);
+    const boxH = 74;
+    const boxCx = cx;
+    const boxCy = clamp(height * 0.19, 76, 175);
+
+    const curW = boxW * lineP;
+    const curH = Math.max(2, boxH * expandP);
+    const left = boxCx - curW * 0.5;
+    const top = boxCy - curH * 0.5;
+
+    ctx.save();
+
+    // Leader arm from bottom edge of HUD box down to the plane surface
+    if (armP > 0.01) {
+      const startX = boxCx;
+      const startY = boxCy + curH * 0.5;
+      const elbowY = lerp(startY, targetPt.y, 0.42);
+      const endX = targetPt.x;
+      const endY = targetPt.y;
+
+      const totalLen = Math.abs(elbowY - startY) + Math.hypot(endX - startX, endY - elbowY);
+      const drawLen = totalLen * armP;
+      const seg1Len = Math.abs(elbowY - startY);
+
+      ctx.strokeStyle = `rgba(${accentRgb}, 0.88)`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      if (drawLen <= seg1Len) {
+        ctx.lineTo(startX, startY + drawLen);
+      } else {
+        ctx.lineTo(startX, elbowY);
+        const seg2Frac = clamp((drawLen - seg1Len) / Math.max(1, totalLen - seg1Len), 0, 1);
+        ctx.lineTo(lerp(startX, endX, seg2Frac), lerp(elbowY, endY, seg2Frac));
+      }
+      ctx.stroke();
+
+      if (armP > 0.92) {
+        const dotAlpha = (armP - 0.92) / 0.08;
+        ctx.fillStyle = `rgba(${accentRgb}, ${dotAlpha})`;
+        ctx.beginPath();
+        ctx.arc(endX, endY, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(${accentRgb}, ${0.45 * dotAlpha})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(endX, endY, 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // HUD box (collapses cleanly to a horizontal line when expandP == 0)
+    if (expandP > 0.03) {
+      ctx.fillStyle = `rgba(8, 12, 20, ${0.88 * expandP})`;
+      ctx.fillRect(left, top, curW, curH);
+
+      ctx.strokeStyle = `rgba(${accentRgb}, ${0.72 * expandP})`;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(left, top, curW, curH);
+
+      // Corner brackets
+      const br = 8;
+      ctx.strokeStyle = `rgba(${accentRgb}, ${expandP})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(left, top + br);
+      ctx.lineTo(left, top);
+      ctx.lineTo(left + br, top);
+      ctx.moveTo(left + curW - br, top);
+      ctx.lineTo(left + curW, top);
+      ctx.lineTo(left + curW, top + br);
+      ctx.moveTo(left, top + curH - br);
+      ctx.lineTo(left, top + curH);
+      ctx.lineTo(left + br, top + curH);
+      ctx.moveTo(left + curW - br, top + curH);
+      ctx.lineTo(left + curW, top + curH);
+      ctx.lineTo(left + curW, top + curH - br);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = `rgba(${accentRgb}, 0.95)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(left, boxCy);
+      ctx.lineTo(left + curW, boxCy);
+      ctx.stroke();
+    }
+
+    // Typewriter text
+    if (expandP > 0.75 && typeP > 0.01) {
+      const visibleChars = Math.floor(text.length * typeP);
+      const shown = text.slice(0, visibleChars);
+      const cursorOn = typeP < 1 || Math.floor(state.starTime * 3.5) % 2 === 0;
+      const fontSize = width < 600 ? 12 : 14;
+      ctx.font = `500 ${fontSize}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
+      ctx.fillStyle = '#f1f5f9';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cursorOn ? `${shown}_` : shown, boxCx, boxCy);
+    }
+
+    ctx.restore();
   }
 
   function renderCodePlane(dt) {
@@ -500,7 +650,8 @@ function initHero() {
               x: lerp(lerp(p0.x, p1.x, tx), lerp(p3.x, p2.x, tx), ty1),
               y: lerp(lerp(p0.y, p1.y, tx), lerp(p3.y, p2.y, tx), ty1)
             };
-            const hash = Math.abs(Math.sin((cell.col * 2 + px) * 12.9898 + (cell.row * 2 + py) * 78.233) * 43758.5453) % 1;
+            const hash =
+              Math.abs(Math.sin((cell.col * 2 + px) * 12.9898 + (cell.row * 2 + py) * 78.233) * 43758.5453) % 1;
             ctx.globalAlpha = state.planeAlpha * 0.94;
             const voxelColor =
               hash > 0.62
@@ -520,6 +671,13 @@ function initHero() {
         ctx.globalAlpha = 1;
       } else {
         drawHorizontalStrip(ctx, irTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
+      }
+    }
+
+    // Spawn "WESLEY" smoke particles along outer circumference of expanding pixelation wave
+    if (state.waveRadius > 0.08 && state.waveRadius < 1.18 && state.beamPower > 0.15) {
+      if (Math.random() < 0.65) {
+        spawnWesleySmoke(cx, cy, focal, planeW, planeH);
       }
     }
 
@@ -571,6 +729,41 @@ function initHero() {
       }
     }
 
+    // Update & render "WESLEY" smoke particles
+    if (wesleySmoke.length > 0) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = wesleySmoke.length - 1; i >= 0; i -= 1) {
+        const ws = wesleySmoke[i];
+        ws.life += dt;
+        if (ws.life >= ws.maxLife) {
+          wesleySmoke.splice(i, 1);
+          continue;
+        }
+        const p = ws.life / ws.maxLife;
+        ws.x += ws.vx * dt;
+        ws.y += ws.vy * dt;
+        ws.vx *= 0.985;
+        ws.vy -= 14 * dt;
+        ws.rot += ws.spin * dt;
+        const alpha = (1 - p) * (1 - p) * 0.78;
+        const size = (11 + p * 8) * ws.scale;
+
+        ctx.save();
+        ctx.translate(ws.x, ws.y);
+        ctx.rotate(ws.rot);
+        ctx.globalAlpha = alpha;
+        ctx.font = `700 ${size.toFixed(1)}px "Inter", system-ui, sans-serif`;
+        ctx.fillStyle = p < 0.35 ? '#ffd280' : '#ff8a24';
+        ctx.shadowColor = 'rgba(255, 122, 26, 0.5)';
+        ctx.shadowBlur = 10;
+        ctx.fillText('WESLEY', 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     if (sparks.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -593,6 +786,32 @@ function initHero() {
       }
       ctx.restore();
     }
+
+    // HUD 1 (GraphQL SDL pause) & HUD 2 (JSON-IR pause)
+    renderHudBox(
+      state.hud1Line,
+      state.hud1Expand,
+      state.hud1Arm,
+      state.hud1Type,
+      HUD_SDL_TEXT,
+      '125, 211, 252',
+      0.34,
+      0.36,
+      planeW,
+      planeH
+    );
+    renderHudBox(
+      state.hud2Line,
+      state.hud2Expand,
+      state.hud2Arm,
+      state.hud2Type,
+      HUD_IR_TEXT,
+      '255, 138, 36',
+      0.52,
+      0.42,
+      planeW,
+      planeH
+    );
   }
 
   function renderWordmark() {
@@ -665,20 +884,20 @@ function initHero() {
     skipBtn.hidden = false;
   }
 
-  // Master GSAP Timeline
+  // Master GSAP Timeline with HUD pauses
   const tl = gsap.timeline({ paused: true });
 
-  // 1. Twinkle in empty dark space (0s -> 1.5s)
+  // 1. Twinkle in empty dark space (0.0s -> 1.4s)
   tl.addLabel('stars', 0);
 
-  // 2. Plane of GraphQL emerges from behind, tilting forward into the Star Wars crawl (1.5s -> 3.6s)
-  tl.addLabel('graphql-enter', 1.5);
+  // 2. GraphQL slab emerges from behind and tilts forward (1.4s -> 3.5s)
+  tl.addLabel('graphql-enter', 1.4);
   tl.to(state, { planeAlpha: 1, duration: 0.45, ease: 'power2.out' }, 'graphql-enter')
     .to(
       state,
       {
         planeZ: 460,
-        planeY: 40,
+        planeY: 58,
         planePitch: 0.92,
         duration: 2.1,
         ease: 'power3.out'
@@ -686,13 +905,24 @@ function initHero() {
       'graphql-enter'
     );
 
-  // 3. Slides into the distance while orange beam shoots in & intersects (3.5s -> 6.8s)
-  tl.addLabel('beam-hit', 3.5);
+  // 3. FIRST PAUSE — GraphQL SDL HUD (3.5s -> 7.2s)
+  tl.addLabel('hud-sdl', 3.5);
+  tl.to(state, { hud1Line: 1, duration: 0.24, ease: 'power2.out' }, 'hud-sdl')
+    .to(state, { hud1Expand: 1, duration: 0.28, ease: 'power2.out' }, 'hud-sdl+=0.2')
+    .to(state, { hud1Arm: 1, duration: 0.34, ease: 'power2.out' }, 'hud-sdl+=0.36')
+    .to(state, { hud1Type: 1, duration: 1.35, ease: 'none' }, 'hud-sdl+=0.55')
+    .to(state, { hud1Arm: 0, duration: 0.26, ease: 'power2.in' }, 'hud-sdl+=2.95')
+    .to(state, { hud1Type: 0, duration: 0.12, ease: 'none' }, 'hud-sdl+=2.95')
+    .to(state, { hud1Expand: 0, duration: 0.24, ease: 'power2.in' }, 'hud-sdl+=3.18')
+    .to(state, { hud1Line: 0, duration: 0.22, ease: 'power2.in' }, 'hud-sdl+=3.42');
+
+  // 4. UNPAUSE — Slides into the distance while orange beam shoots in & compiles (7.25s -> 10.55s)
+  tl.addLabel('beam-hit', 7.25);
   tl.to(
     state,
     {
-      planeZ: 740,
-      planeY: 20,
+      planeZ: 710,
+      planeY: 42,
       duration: 3.3,
       ease: 'none'
     },
@@ -702,22 +932,33 @@ function initHero() {
     .to(state, { waveRadius: 1.25, duration: 2.85, ease: 'power1.inOut' }, 'beam-hit+=0.15')
     .to(state, { beamPower: 0, duration: 0.35, ease: 'power2.in' }, 'beam-hit+=2.95');
 
-  // 4. Crystallized JSON IR slides into the vanishing point (6.8s -> 8.6s)
-  tl.addLabel('vanish', 6.8);
+  // 5. SECOND PAUSE — JSON-IR HUD (10.55s -> 14.35s)
+  tl.addLabel('hud-ir', 10.55);
+  tl.to(state, { hud2Line: 1, duration: 0.24, ease: 'power2.out' }, 'hud-ir')
+    .to(state, { hud2Expand: 1, duration: 0.28, ease: 'power2.out' }, 'hud-ir+=0.2')
+    .to(state, { hud2Arm: 1, duration: 0.34, ease: 'power2.out' }, 'hud-ir+=0.36')
+    .to(state, { hud2Type: 1, duration: 1.45, ease: 'none' }, 'hud-ir+=0.55')
+    .to(state, { hud2Arm: 0, duration: 0.26, ease: 'power2.in' }, 'hud-ir+=3.05')
+    .to(state, { hud2Type: 0, duration: 0.12, ease: 'none' }, 'hud-ir+=3.05')
+    .to(state, { hud2Expand: 0, duration: 0.24, ease: 'power2.in' }, 'hud-ir+=3.28')
+    .to(state, { hud2Line: 0, duration: 0.22, ease: 'power2.in' }, 'hud-ir+=3.52');
+
+  // 6. UNPAUSE — Crystallized JSON-IR slides into the vanishing point (14.4s -> 16.1s)
+  tl.addLabel('vanish', 14.4);
   tl.to(
     state,
     {
       planeZ: 2800,
       planeY: -10,
       planeAlpha: 0,
-      duration: 1.8,
+      duration: 1.7,
       ease: 'power2.in'
     },
     'vanish'
   );
 
-  // 5. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (8.3s -> 11.2s)
-  tl.addLabel('wesley-enter', 8.3);
+  // 7. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (15.8s -> 18.6s)
+  tl.addLabel('wesley-enter', 15.8);
   tl.to(state, { wordmarkAlpha: 1, duration: 0.55, ease: 'power2.out' }, 'wesley-enter')
     .to(
       state,
@@ -731,7 +972,6 @@ function initHero() {
     .to(state, { wordmarkSettle: 1, duration: 0.9, ease: 'power2.out' }, 'wesley-enter+=1.9')
     .call(showOverlay, [], 'wesley-enter+=2.55');
 
-  // Continuous star twinkle & render loop via gsap.ticker
   gsap.ticker.add((_time, deltaMs) => {
     const dt = Math.min(deltaMs / 1000, 0.05);
     if (seekTime === null) {
@@ -742,12 +982,14 @@ function initHero() {
 
   function replay() {
     sparks.length = 0;
+    wesleySmoke.length = 0;
     hideOverlay();
     tl.restart();
   }
 
   function skip() {
     sparks.length = 0;
+    wesleySmoke.length = 0;
     tl.progress(1);
     showOverlay();
     render(0.016);
@@ -771,7 +1013,7 @@ function initHero() {
   } else if (seekTime !== null) {
     state.starTime = seekTime;
     tl.seek(seekTime);
-    if (seekTime >= 10.85) {
+    if (seekTime >= 18.35) {
       showOverlay();
     }
     render(0.016);
