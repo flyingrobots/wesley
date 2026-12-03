@@ -465,11 +465,11 @@ Issue [#916](https://github.com/flyingrobots/wesley/issues/916) tracks the remai
 | 12. Red evidence                | The CLI cleanup test failed on the original helper. The original xtask collision test removed the marker. Both behaviors were checked after repair.                                                                                                                                                                                             | Verify red evidence when examining other bug-fix cases.                                                         |
 | 13. Parsers and transformations | `parser_corpus` checks SDL, operation paths and JSON/YAML manifests. `generated_contracts` checks lowering, normalization and hashing over bounded families.                                                                                                                                                                                    | Coverage-guided parser targets, corpus minimization and codec round trips remain open.                          |
 | 14. Interleavings               | The resilience suite controls when the synchronous poll starts, when its deadline passes and when it completes. The pending case exercises the yielding outcome.                                                                                                                                                                                | This covers those two schedules. Broader schedule exploration remains open for asynchronous workflow code.      |
-| 15. Recovery                    | The compiler's pure transformation tests own no durable state. File-writing commands and release tooling have observable recovery obligations.                                                                                                                                                                                                  | Audit partial-write and retry behavior for those commands.                                                      |
+| 15. Recovery | A staged-write unit test injects an error after partial output. The Unix CLI test limits file size and checks the prior artifact survives. The Windows CLI test holds a destination handle, verifies the prior bytes and named stream, releases the handle, and retries successfully. | These checks cover individual files. Release publication recovery and interruption between an artifact and its sidecar remain separate obligations. |
 | 16. Performance                 | `cargo xtask bench-ir` remains advisory. The new assertions make no throughput or latency claim.                                                                                                                                                                                                                                                | Revisit baseline and harness calibration before using a performance figure in a gate.                           |
-| 17. Goldens                     | The parity tests compare the committed JSON and hash independently. The contributor procedure below explains how to inspect a proposed baseline.                                                                                                                                                                                                | Apply the same provenance check to other artifact families.                                                     |
+| 17. Goldens | Each parity SDL checks its own reviewed JSON and hash. The normalized SDL tests compare both CLI renderings with reviewed text. For the directives/defaults example, a second calculation ties the digest golden to those text bytes. | Calibrate other artifact families against their own contracts. |
 | 18. Retention                   | A real Markdown link and package-inventory check replaces the four-README substring test. CLI and emitter contract assertions remain in place.                                                                                                                                                                                                  | Review inherited tests against the deletion criteria before retiring any assertion.                             |
-| 19. CI                          | The Rust preflight runs workspace tests followed by lean-core tests. Both include the generated and corpus integration binaries.                                                                                                                                                                                                                | The Linux workflow and local macOS results cover only the exercised configurations.                             |
+| 19. CI | Linux preflight runs workspace tests and lean-core tests. The Windows artifact job executes the NTFS replacement suite. macOS Unix emitter tests also run locally. | Windows coverage here is specific to artifact replacement. Cross-platform compiler parity remains open. |
 
 _Table 1. Test-standard coverage by rule. An open entry requires further evidence or a maintainer decision._
 
@@ -479,7 +479,39 @@ Run `cargo test --locked -p wesley-core --test generated_contracts --test parser
 
 ### Review a parity baseline
 
-For an intentional change to one SDL fixture, run `cargo run --locked --bin wesley -- schema lower --schema <fixture.graphql> --json` and `cargo run --locked --bin wesley -- schema hash --schema <fixture.graphql>`. Compare both outputs with the fixture's `.l1.json` and `.l1.hash`. Explain the changed semantics in the pull request, then edit just those reviewed artifacts. Run `cargo test --locked -p wesley-core --test lowering_validation` and inspect their Git diff. A missing expected artifact stops the corresponding parity test.
+For an intentional change to one SDL fixture, run `cargo run --locked --bin wesley -- schema lower --schema <fixture.graphql> --json --human` and `cargo run --locked --bin wesley -- schema hash --schema <fixture.graphql> --human`. Compare both outputs with the fixture's `.l1.json` and `.l1.hash`. Explain the changed semantics in the pull request, then edit just those reviewed artifacts. Run `cargo test --locked -p wesley-core --test lowering_validation` and inspect their Git diff. A missing expected artifact stops the corresponding parity test.
+
+### Review normalized SDL and its hash
+
+The two `.normalized.graphql` files under `test/fixtures/normalized-sdl/` are
+reviewed change-detection baselines for human CLI output. In `extension-folded`,
+the `User` extension contributes its field to the original type, and enum, union
+and argument names appear in sorted order. In `directives-and-defaults`, inspect
+the repeated directive order, descriptions and default values against the input.
+The hash covers normalized UTF-8 text before the human output writer appends its
+one line feed. To check the committed digest without using the normalizer, run
+this from the repository root:
+
+```bash
+python3 - <<'PYTHON'
+from hashlib import sha256
+from pathlib import Path
+
+fixtures = Path("test/fixtures/normalized-sdl")
+rendered = (fixtures / "directives-and-defaults.normalized.graphql").read_bytes()
+assert rendered.endswith(b"\n")
+digest = sha256(rendered[:-1]).hexdigest().encode("ascii") + b"\n"
+assert digest == (fixtures / "directives-and-defaults.normalized.sha256").read_bytes()
+PYTHON
+```
+
+Run `cargo test --locked -p wesley-cli --test cli normalize_sdl` for both text
+cases and the digest line. During calibration, reversing enum member order
+failed the extension golden. Changing the reviewed string default from
+`"light"` to `"dark"` failed both the text comparison and the independent
+digest check. An extra LF from the hash command failed its stdout comparison.
+For an intentional change, review the text against the source SDL first,
+then verify the hash over the reviewed bytes.
 
 ## Reviewer checklist, ordered by kill rate
 
