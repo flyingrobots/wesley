@@ -29,6 +29,24 @@ fn failed_install_retains_original_path_and_every_stream() -> io::Result<()> {
         "{}",
         String::from_utf8_lossy(&first.stderr)
     );
+    let bootstrap: serde_json::Value = serde_json::from_slice(
+        first
+            .stdout
+            .split(|byte| *byte == b'\n')
+            .next()
+            .expect("bootstrap record"),
+    )?;
+    let receipt = Path::new(
+        bootstrap["paths"]["receipt"]
+            .as_str()
+            .expect("receipt path"),
+    );
+    assert!(
+        receipt
+            .canonicalize()?
+            .starts_with(dir.path().canonicalize()?),
+        "emitter wrote a receipt outside the test fixture: {receipt:?}"
+    );
     let generated = fs::read(&path)?;
     assert!(!generated.is_empty());
     fs::write(&path, b"old generation")?;
