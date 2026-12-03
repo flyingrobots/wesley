@@ -1,7 +1,11 @@
 //! Native Wesley CLI entry point.
 
+mod emit;
+use emit::run_emit_command;
 mod error;
 mod help;
+mod parley;
+use parley::Output;
 mod schema_sdl_input;
 
 use error::{CliError, at_input_path};
@@ -45,69 +49,62 @@ const REQUIRED_TARGET_OUTPUT_MANIFEST: &str = "wesley.target-artifact-manifest/v
 const TARGET_VERIFY_MAX_TIMEOUT_MS: u64 = 300_000;
 
 fn main() -> ExitCode {
-    let args = env::args().skip(1).collect::<Vec<_>>();
-
-    match run(args) {
-        Ok(code) => ExitCode::from(code),
-        Err(error) => {
-            eprintln!("{error}");
-            ExitCode::from(error.exit_code())
-        }
-    }
+    ExitCode::from(parley::execute(env::args_os().skip(1)))
 }
 
-fn run(args: Vec<String>) -> Result<u8, CliError> {
+fn run(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") => {
-            print_help();
+            output.text(print_help());
             Ok(EXIT_OK)
         }
         Some("normalize-sdl") if wants_help(&args[1..]) => {
-            print_normalize_sdl_help();
+            output.text(print_normalize_sdl_help());
             Ok(EXIT_OK)
         }
-        Some("normalize-sdl") => run_normalize_sdl_command(&args[1..]),
+        Some("normalize-sdl") => run_normalize_sdl_command(&args[1..], output),
         Some("doctor") if wants_help(&args[1..]) => {
-            print_doctor_help();
+            output.text(print_doctor_help());
             Ok(EXIT_OK)
         }
-        Some("doctor") => run_doctor_command(&args[1..]),
-        Some("config") => run_config_command(&args[1..]),
-        Some("target") => run_target_command(&args[1..]),
-        Some("schema") => run_schema_command(&args[1..]),
-        Some("emit") => run_emit_command(&args[1..]),
-        Some("operation") => run_operation_command(&args[1..]),
+        Some("doctor") => run_doctor_command(&args[1..], output),
+        Some("config") => run_config_command(&args[1..], output),
+        Some("target") => run_target_command(&args[1..], output),
+        Some("schema") => run_schema_command(&args[1..], output),
+        Some("emit") => run_emit_command(&args[1..], output),
+        Some("operation") => run_operation_command(&args[1..], output),
         Some("version") | Some("--version") | Some("-V") => {
-            println!("{}", env!("CARGO_PKG_VERSION"));
+            output.text(env!("CARGO_PKG_VERSION"));
             Ok(EXIT_OK)
         }
         Some(command) => Err(CliError::usage(format!("unknown command '{command}'"))),
     }
 }
 
-fn run_normalize_sdl_command(args: &[String]) -> Result<u8, CliError> {
+fn run_normalize_sdl_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "normalize-sdl")?;
     let schema_path = options.required_schema("normalize-sdl")?;
-    let sdl = read_file(&schema_path, "schema")?;
+    let sdl = read_file(output, &schema_path, "schema")?;
     let normalized =
         normalize_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
 
     if options.hash {
-        println!("{}", compute_content_hash(&normalized));
+        output.text(compute_content_hash(&normalized));
     } else {
-        println!("{normalized}");
+        output.text(normalized);
     }
 
     Ok(EXIT_OK)
 }
 
-fn run_doctor_command(args: &[String]) -> Result<u8, CliError> {
+fn run_doctor_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let output_format = parse_doctor_options(args)?;
     let report = build_doctor_report();
 
     match output_format {
-        DoctorOutputFormat::Text => print_doctor_text(&report),
-        DoctorOutputFormat::Json => print_json(&report)?,
+        _ if output.machine => output.json(&report)?,
+        DoctorOutputFormat::Text => print_doctor_text(output, &report),
+        DoctorOutputFormat::Json => output.json(&report)?,
     }
 
     if report.ok {
@@ -117,19 +114,19 @@ fn run_doctor_command(args: &[String]) -> Result<u8, CliError> {
     }
 }
 
-fn run_config_command(args: &[String]) -> Result<u8, CliError> {
+fn run_config_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") => {
-            print_config_help();
+            output.text(print_config_help());
             Ok(EXIT_OK)
         }
         Some("validate") if wants_help(&args[1..]) => {
-            print_config_help();
+            output.text(print_config_help());
             Ok(EXIT_OK)
         }
         Some("validate") => {
             let options = parse_options(&args[1..], "config validate")?;
-            let (manifest_path, manifest) = load_manifest_from_options(&options)?;
+            let (manifest_path, manifest) = load_manifest_from_options(output, &options)?;
             let report = ConfigInspectReport {
                 valid: true,
                 manifest_path: manifest_path.display().to_string(),
@@ -137,20 +134,20 @@ fn run_config_command(args: &[String]) -> Result<u8, CliError> {
                 manifest,
             };
 
-            if options.json {
-                print_json(&report)?;
+            if options.json || output.machine {
+                output.json(&report)?;
             } else {
-                println!("Manifest valid: {}", report.manifest_path);
+                output.text(format!("Manifest valid: {}", report.manifest_path));
             }
             Ok(EXIT_OK)
         }
         Some("inspect") if wants_help(&args[1..]) => {
-            print_config_help();
+            output.text(print_config_help());
             Ok(EXIT_OK)
         }
         Some("inspect") => {
             let options = parse_options(&args[1..], "config inspect")?;
-            let (manifest_path, manifest) = load_manifest_from_options(&options)?;
+            let (manifest_path, manifest) = load_manifest_from_options(output, &options)?;
             let report = ConfigInspectReport {
                 valid: true,
                 manifest_path: manifest_path.display().to_string(),
@@ -158,28 +155,28 @@ fn run_config_command(args: &[String]) -> Result<u8, CliError> {
                 manifest,
             };
 
-            if options.json {
-                print_json(&report)?;
+            if options.json || output.machine {
+                output.json(&report)?;
             } else {
-                println!("Manifest: {}", report.manifest_path);
-                println!("Bundle dir: {}", report.manifest.bundle_dir);
+                output.text(format!("Manifest: {}", report.manifest_path));
+                output.text(format!("Bundle dir: {}", report.manifest.bundle_dir));
                 for schema in &report.resolved_schema_paths {
-                    println!("Schema {}: {}", schema.id, schema.path);
+                    output.text(format!("Schema {}: {}", schema.id, schema.path));
                 }
                 for target in &report.manifest.targets {
-                    println!("Target: {}", target.name);
+                    output.text(format!("Target: {}", target.name));
                 }
             }
             Ok(EXIT_OK)
         }
         Some("changed-schemas") if wants_help(&args[1..]) => {
-            print_config_help();
+            output.text(print_config_help());
             Ok(EXIT_OK)
         }
         Some("changed-schemas") => {
             let options = parse_options(&args[1..], "config changed-schemas")?;
-            let (manifest_path, manifest) = load_manifest_from_options(&options)?;
-            let changed_files = changed_files_from_options(&options)?;
+            let (manifest_path, manifest) = load_manifest_from_options(output, &options)?;
+            let changed_files = changed_files_from_options(output, &options)?;
             let selection_manifest =
                 manifest_with_paths_relative_to_cwd(&manifest_path, &manifest)?;
             let selected_schema_paths =
@@ -190,11 +187,11 @@ fn run_config_command(args: &[String]) -> Result<u8, CliError> {
                 selected_schema_paths,
             };
 
-            if options.json {
-                print_json(&report)?;
+            if options.json || output.machine {
+                output.json(&report)?;
             } else {
                 for schema in &report.selected_schema_paths {
-                    println!("{} {} ({})", schema.id, schema.path, schema.reason);
+                    output.text(format!("{} {} ({})", schema.id, schema.path, schema.reason));
                 }
             }
             Ok(EXIT_OK)
@@ -205,26 +202,26 @@ fn run_config_command(args: &[String]) -> Result<u8, CliError> {
     }
 }
 
-fn run_target_command(args: &[String]) -> Result<u8, CliError> {
+fn run_target_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") => {
-            print_target_help();
+            output.text(print_target_help());
             Ok(EXIT_OK)
         }
         Some("verify") if wants_help(&args[1..]) => {
-            print_target_help();
+            output.text(print_target_help());
             Ok(EXIT_OK)
         }
-        Some("verify") => run_target_verify_command(&args[1..]),
+        Some("verify") => run_target_verify_command(&args[1..], output),
         Some(command) => Err(CliError::usage(format!(
             "unknown target command '{command}'"
         ))),
     }
 }
 
-fn run_target_verify_command(args: &[String]) -> Result<u8, CliError> {
+fn run_target_verify_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let (descriptor_path, json) = parse_target_verify_args(args)?;
-    let descriptor_source = read_file(&descriptor_path, "target descriptor")?;
+    let descriptor_source = read_file(output, &descriptor_path, "target descriptor")?;
     let descriptor =
         serde_json::from_str::<ExternalTargetDescriptor>(&descriptor_source).map_err(|source| {
             CliError::JsonInput {
@@ -246,82 +243,84 @@ fn run_target_verify_command(args: &[String]) -> Result<u8, CliError> {
         diagnostics,
     };
 
-    if json {
-        print_json(&report)?;
+    if json || output.machine {
+        output.json(&report)?;
     } else if valid {
-        println!("Target descriptor valid: {}", report.descriptor.name);
-    } else {
-        eprintln!("Target descriptor invalid: {}", descriptor_path.display());
-        for diagnostic in &report.diagnostics {
-            if let Some(subject) = diagnostic.subject.as_deref() {
-                eprintln!("{}: {} ({subject})", diagnostic.code, diagnostic.message);
-            } else {
-                eprintln!("{}: {}", diagnostic.code, diagnostic.message);
-            }
-        }
+        output.text(format!(
+            "Target descriptor valid: {}",
+            report.descriptor.name
+        ));
+    }
+    for diagnostic in &report.diagnostics {
+        let message = match &diagnostic.subject {
+            Some(subject) => format!("{}: {} ({subject})", diagnostic.code, diagnostic.message),
+            None => format!("{}: {}", diagnostic.code, diagnostic.message),
+        };
+        output.diagnostic(&diagnostic.code, message);
     }
 
     if valid { Ok(EXIT_OK) } else { Ok(EXIT_FAILURE) }
 }
 
-fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
+fn run_schema_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") => {
-            print_schema_help();
+            output.text(print_schema_help());
             Ok(EXIT_OK)
         }
         Some("lower") if wants_help(&args[1..]) => {
-            print_schema_help();
+            output.text(print_schema_help());
             Ok(EXIT_OK)
         }
         Some("lower") => {
             let options = parse_options(&args[1..], "schema lower")?;
-            let schema_path = schema_path_or_manifest_default(&options, "schema lower")?;
-            let sdl = read_file(&schema_path, "schema")?;
+            let schema_path = schema_path_or_manifest_default(output, &options, "schema lower")?;
+            let sdl = read_file(output, &schema_path, "schema")?;
             let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-            print_json(&ir)?;
+            output.json(&ir)?;
             Ok(EXIT_OK)
         }
         Some("hash") if wants_help(&args[1..]) => {
-            print_schema_help();
+            output.text(print_schema_help());
             Ok(EXIT_OK)
         }
         Some("hash") => {
             let options = parse_options(&args[1..], "schema hash")?;
-            let schema_path = schema_path_or_manifest_default(&options, "schema hash")?;
-            let sdl = read_file(&schema_path, "schema")?;
+            let schema_path = schema_path_or_manifest_default(output, &options, "schema hash")?;
+            let sdl = read_file(output, &schema_path, "schema")?;
             let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
             let schema_hash = compute_registry_hash(&ir)?;
 
-            if options.json {
-                print_json(&serde_json::json!({ "schemaHash": schema_hash }))?;
+            if options.json || output.machine {
+                output.json(&serde_json::json!({ "schemaHash": schema_hash }))?;
             } else {
-                println!("{schema_hash}");
+                output.text(schema_hash);
             }
 
             Ok(EXIT_OK)
         }
         Some("operations") if wants_help(&args[1..]) => {
-            print_schema_help();
+            output.text(print_schema_help());
             Ok(EXIT_OK)
         }
         Some("operations") => {
             let options = parse_options(&args[1..], "schema operations")?;
-            let schema_path = schema_path_or_manifest_default(&options, "schema operations")?;
-            let sdl = read_file(&schema_path, "schema")?;
+            let schema_path =
+                schema_path_or_manifest_default(output, &options, "schema operations")?;
+            let sdl = read_file(output, &schema_path, "schema")?;
             let operations = list_schema_operations_sdl(&sdl)
                 .map_err(|error| at_input_path(&schema_path, error))?;
 
-            print_json(&operations)?;
+            output.json(&operations)?;
             Ok(EXIT_OK)
         }
         Some("diff") if wants_help(&args[1..]) => {
-            print_schema_help();
+            output.text(print_schema_help());
             Ok(EXIT_OK)
         }
         Some("diff") => {
             let options = parse_options(&args[1..], "schema diff")?;
-            let (old_input, new_input) = read_schema_diff_inputs(&options)?;
+            let (old_input, new_input) = read_schema_diff_inputs(output, &options)?;
             let old_ir = lower_schema_sdl(&old_input.sdl)
                 .map_err(|error| at_input_path(&old_input.path, error))?;
             let new_ir = lower_schema_sdl(&new_input.sdl)
@@ -329,7 +328,7 @@ fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
             let delta = diff_schema_ir(&old_ir, &new_ir);
             let output_format = options.output_format()?;
 
-            print_schema_delta(&delta, output_format, options.breaking_only)?;
+            print_schema_delta(output, &delta, output_format, options.breaking_only)?;
 
             if options.exit_code && delta.has_breaking_changes() {
                 Ok(EXIT_FAILURE)
@@ -343,132 +342,22 @@ fn run_schema_command(args: &[String]) -> Result<u8, CliError> {
     }
 }
 
-fn run_emit_command(args: &[String]) -> Result<u8, CliError> {
+fn run_operation_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") => {
-            print_emit_help();
-            Ok(EXIT_OK)
-        }
-        Some("rust") if wants_help(&args[1..]) => {
-            print_emit_help();
-            Ok(EXIT_OK)
-        }
-        Some("rust") => {
-            let options = parse_options(&args[1..], "emit rust")?;
-            let schema_path = options.required_schema("emit rust")?;
-            let out_path = options.required_out("emit rust")?;
-            let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-            let operations = list_schema_operations_sdl(&sdl)
-                .map_err(|error| at_input_path(&schema_path, error))?;
-            let rust = emit_rust_with_operations(&ir, &operations);
-
-            write_file(&out_path, &rust, "Rust output")?;
-            write_emit_metadata_if_requested(
-                options.metadata_out.as_deref(),
-                &ir,
-                RUST_GENERATOR_NAME,
-                RUST_GENERATOR_VERSION,
-            )?;
-            Ok(EXIT_OK)
-        }
-        Some("typescript") if wants_help(&args[1..]) => {
-            print_emit_help();
-            Ok(EXIT_OK)
-        }
-        Some("typescript") => {
-            let options = parse_options(&args[1..], "emit typescript")?;
-            let schema_path = options.required_schema("emit typescript")?;
-            let out_path = options.required_out("emit typescript")?;
-            let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-            let operations = list_schema_operations_sdl(&sdl)
-                .map_err(|error| at_input_path(&schema_path, error))?;
-            let typescript = emit_typescript_with_operations(&ir, &operations);
-
-            write_file(&out_path, &typescript, "TypeScript output")?;
-            write_emit_metadata_if_requested(
-                options.metadata_out.as_deref(),
-                &ir,
-                TYPESCRIPT_GENERATOR_NAME,
-                TYPESCRIPT_GENERATOR_VERSION,
-            )?;
-            Ok(EXIT_OK)
-        }
-        Some("le-binary-typescript") if wants_help(&args[1..]) => {
-            print_emit_help();
-            Ok(EXIT_OK)
-        }
-        Some("le-binary-typescript") => {
-            let options = parse_options(&args[1..], "emit le-binary-typescript")?;
-            let schema_path = options.required_schema("emit le-binary-typescript")?;
-            let out_path = options.required_out("emit le-binary-typescript")?;
-            let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-            let operations = list_schema_operations_sdl(&sdl)
-                .map_err(|error| at_input_path(&schema_path, error))?;
-            let codec_import = options
-                .codec_import
-                .as_deref()
-                .unwrap_or(DEFAULT_CODEC_IMPORT);
-            let typescript = emit_le_binary_typescript(&ir, &operations, codec_import);
-
-            write_file(&out_path, &typescript, "LE binary TypeScript output")?;
-            write_emit_metadata_if_requested(
-                options.metadata_out.as_deref(),
-                &ir,
-                LE_BINARY_TYPESCRIPT_GENERATOR_NAME,
-                TYPESCRIPT_GENERATOR_VERSION,
-            )?;
-            Ok(EXIT_OK)
-        }
-        Some("le-binary-rust") if wants_help(&args[1..]) => {
-            print_emit_help();
-            Ok(EXIT_OK)
-        }
-        Some("le-binary-rust") => {
-            let options = parse_options(&args[1..], "emit le-binary-rust")?;
-            let schema_path = options.required_schema("emit le-binary-rust")?;
-            let out_path = options.required_out("emit le-binary-rust")?;
-            let sdl = read_file(&schema_path, "schema")?;
-            let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-            let operations = list_schema_operations_sdl(&sdl)
-                .map_err(|error| at_input_path(&schema_path, error))?;
-            let codec_import = options
-                .codec_import
-                .as_deref()
-                .unwrap_or(LE_BINARY_RUST_DEFAULT_CODEC_IMPORT);
-            let rust = emit_le_binary_rust(&ir, &operations, codec_import);
-
-            write_file(&out_path, &rust, "LE binary Rust output")?;
-            write_emit_metadata_if_requested(
-                options.metadata_out.as_deref(),
-                &ir,
-                LE_BINARY_RUST_GENERATOR_NAME,
-                RUST_GENERATOR_VERSION,
-            )?;
-            Ok(EXIT_OK)
-        }
-        Some(command) => Err(CliError::usage(format!("unknown emit command '{command}'"))),
-    }
-}
-
-fn run_operation_command(args: &[String]) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
-        None | Some("--help") | Some("-h") => {
-            print_operation_help();
+            output.text(print_operation_help());
             Ok(EXIT_OK)
         }
         Some("selections") if wants_help(&args[1..]) => {
-            print_operation_help();
+            output.text(print_operation_help());
             Ok(EXIT_OK)
         }
         Some("selections") => {
             let options = parse_options(&args[1..], "operation selections")?;
             let operation_path = options.required_operation("operation selections")?;
-            let operation_sdl = read_file(&operation_path, "operation")?;
+            let operation_sdl = read_file(output, &operation_path, "operation")?;
             let selections = if let Some(schema_path) = options.schema.as_ref() {
-                let schema_sdl = read_file(schema_path, "schema")?;
+                let schema_sdl = read_file(output, schema_path, "schema")?;
                 resolve_operation_selections_with_schema_input(&schema_sdl, &operation_sdl)
                     .map_err(|failure| {
                         let path = match failure.input {
@@ -482,28 +371,28 @@ fn run_operation_command(args: &[String]) -> Result<u8, CliError> {
                     .map_err(|error| at_input_path(&operation_path, error))?
             };
 
-            if options.json {
-                print_json(&selections)?;
+            if options.json || output.machine {
+                output.json(&selections)?;
             } else {
                 for selection in selections {
-                    println!("{selection}");
+                    output.text(selection);
                 }
             }
 
             Ok(EXIT_OK)
         }
         Some("directive-args") if wants_help(&args[1..]) => {
-            print_operation_help();
+            output.text(print_operation_help());
             Ok(EXIT_OK)
         }
         Some("directive-args") => {
             let options = parse_options(&args[1..], "operation directive-args")?;
             let operation_path = options.required_operation("operation directive-args")?;
             let directive_name = options.required_directive("operation directive-args")?;
-            let operation_sdl = read_file(&operation_path, "operation")?;
+            let operation_sdl = read_file(output, &operation_path, "operation")?;
             let directives = extract_operation_directive_args(&operation_sdl, &directive_name)?;
 
-            print_json(&directives)?;
+            output.json(&directives)?;
             Ok(EXIT_OK)
         }
         Some(command) => Err(CliError::usage(format!(
@@ -678,9 +567,9 @@ fn doctor_emitter_inputs() -> Result<(WesleyIR, Vec<wesley_core::SchemaOperation
     Ok((ir, operations))
 }
 
-fn print_doctor_text(report: &DoctorReport) {
+fn print_doctor_text(output: &mut Output, report: &DoctorReport) {
     for check in &report.checks {
-        println!("[{}] {}", check.status, check.message);
+        output.text(format!("[{}] {}", check.status, check.message));
     }
 }
 
@@ -746,13 +635,23 @@ impl ParsedOptions {
     }
 }
 
+/// Normalize value-taking aliases before either parsing a command or declaring its inputs.
+fn canonical_option(option: &str) -> &str {
+    match option {
+        "-s" => "--schema",
+        "-o" => "--operation",
+        "-d" => "--directive",
+        other => other,
+    }
+}
+
 fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliError> {
     let mut options = ParsedOptions::default();
     let mut index = 0;
 
     while index < args.len() {
-        match args[index].as_str() {
-            "--schema" | "-s" => {
+        match canonical_option(&args[index]) {
+            "--schema" => {
                 index += 1;
                 options.schema = Some(PathBuf::from(required_value(args, index, "--schema")?));
             }
@@ -807,7 +706,7 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
                     ));
                 }
             }
-            "--operation" | "-o" => {
+            "--operation" => {
                 index += 1;
                 options.operation =
                     Some(PathBuf::from(required_value(args, index, "--operation")?));
@@ -840,7 +739,7 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
                     "unknown option '--codec-import' for `{command}`"
                 )));
             }
-            "--directive" | "-d" => {
+            "--directive" => {
                 index += 1;
                 let name = required_value(args, index, "--directive")?;
                 let name = name.trim_start_matches('@').to_string();
@@ -1143,12 +1042,14 @@ fn is_safe_relative_path(value: &str, require_nested: bool) -> bool {
     normal_components > 0 && (!require_nested || value.contains('/'))
 }
 
-fn read_file(path: &PathBuf, label: &str) -> Result<String, CliError> {
-    fs::read_to_string(path).map_err(|source| CliError::Io {
+fn read_file(output: &mut Output, path: &PathBuf, label: &str) -> Result<String, CliError> {
+    let result = fs::read_to_string(path).map_err(|source| CliError::Io {
         label: label.to_string(),
         path: path.clone(),
         source: source.to_string(),
-    })
+    });
+    output.input(path, label, &result)?;
+    result
 }
 
 fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
@@ -1170,6 +1071,7 @@ fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
 }
 
 fn schema_path_or_manifest_default(
+    output: &mut Output,
     options: &ParsedOptions,
     command: &str,
 ) -> Result<PathBuf, CliError> {
@@ -1177,7 +1079,7 @@ fn schema_path_or_manifest_default(
         return Ok(schema);
     }
 
-    let (manifest_path, manifest) = load_manifest_from_options(options)?;
+    let (manifest_path, manifest) = load_manifest_from_options(output, options)?;
     let schemas = manifest.resolved_schema_paths();
     match schemas.as_slice() {
         [schema] => Ok(resolve_manifest_relative_path(&manifest_path, &schema.path)),
@@ -1191,6 +1093,7 @@ fn schema_path_or_manifest_default(
 }
 
 fn load_manifest_from_options(
+    output: &mut Output,
     options: &ParsedOptions,
 ) -> Result<(PathBuf, ProjectManifest), CliError> {
     let manifest_path = if let Some(config) = options.config.clone() {
@@ -1198,7 +1101,7 @@ fn load_manifest_from_options(
     } else {
         discover_manifest_path()?
     };
-    let source = read_file(&manifest_path, "project manifest")?;
+    let source = read_file(output, &manifest_path, "project manifest")?;
     let manifest = load_project_manifest(&source)?;
     Ok((manifest_path, manifest))
 }
@@ -1295,10 +1198,13 @@ fn cwd_relative_path(path: &Path) -> Result<PathBuf, CliError> {
     Ok(path.to_path_buf())
 }
 
-fn changed_files_from_options(options: &ParsedOptions) -> Result<Vec<String>, CliError> {
+fn changed_files_from_options(
+    output: &mut Output,
+    options: &ParsedOptions,
+) -> Result<Vec<String>, CliError> {
     let mut changed = options.changed.clone();
     if let Some(path) = &options.changed_file {
-        let content = read_file(path, "changed-file list")?;
+        let content = read_file(output, path, "changed-file list")?;
         changed.extend(
             content
                 .lines()
@@ -1337,6 +1243,7 @@ fn write_emit_metadata_if_requested(
 }
 
 fn read_schema_diff_inputs(
+    output: &mut Output,
     options: &ParsedOptions,
 ) -> Result<(SchemaSdlInput, SchemaSdlInput), CliError> {
     let explicit_mode = options.old_schema.is_some() || options.new_schema.is_some();
@@ -1359,11 +1266,11 @@ fn read_schema_diff_inputs(
             Ok((
                 SchemaSdlInput {
                     path: old_schema_path.clone(),
-                    sdl: read_file(&old_schema_path, "old schema")?,
+                    sdl: read_file(output, &old_schema_path, "old schema")?,
                 },
                 SchemaSdlInput {
                     path: new_schema_path.clone(),
-                    sdl: read_file(&new_schema_path, "new schema")?,
+                    sdl: read_file(output, &new_schema_path, "new schema")?,
                 },
             ))
         }
@@ -1377,7 +1284,7 @@ fn read_schema_diff_inputs(
                 .as_deref()
                 .ok_or_else(|| CliError::usage("missing --against or --base for `schema diff`"))?;
 
-            let (revision_spec, old_sdl) = read_git_file(revision, &schema_path)?;
+            let (revision_spec, old_sdl) = read_git_file(output, revision, &schema_path)?;
             Ok((
                 SchemaSdlInput {
                     // The Git object expression that was read, so the label in a
@@ -1387,7 +1294,7 @@ fn read_schema_diff_inputs(
                 },
                 SchemaSdlInput {
                     path: schema_path.clone(),
-                    sdl: read_file(&schema_path, "schema")?,
+                    sdl: read_file(output, &schema_path, "schema")?,
                 },
             ))
         }
@@ -1399,7 +1306,11 @@ fn read_schema_diff_inputs(
 
 /// Reads `schema_path` at `revision`. Returns the Git object expression that was
 /// read (`<revision>:<repository-relative path>`) and the file contents.
-fn read_git_file(revision: &str, schema_path: &Path) -> Result<(String, String), CliError> {
+fn read_git_file(
+    output: &mut Output,
+    revision: &str,
+    schema_path: &Path,
+) -> Result<(String, String), CliError> {
     let absolute_schema_path = absolute_path(schema_path)?;
     let search_dir = absolute_schema_path
         .parent()
@@ -1421,7 +1332,9 @@ fn read_git_file(revision: &str, schema_path: &Path) -> Result<(String, String),
     let git_path = relative_path.to_string_lossy().replace('\\', "/");
     let revision_spec = format!("{revision}:{git_path}");
 
-    let contents = git_stdout(&repo_root, ["show", revision_spec.as_str()])?;
+    let result = git_stdout(&repo_root, ["show", revision_spec.as_str()]);
+    output.input(Path::new(&revision_spec), "historical schema", &result)?;
+    let contents = result?;
     Ok((revision_spec, contents))
 }
 
@@ -1461,12 +1374,6 @@ fn git_stdout<const N: usize>(working_dir: &Path, args: [&str; N]) -> Result<Str
 
     String::from_utf8(output.stdout)
         .map_err(|source| CliError::Git(format!("git output was not UTF-8: {source}")))
-}
-
-fn print_json(value: &impl serde::Serialize) -> Result<(), CliError> {
-    let json = serde_json::to_string_pretty(value)?;
-    println!("{json}");
-    Ok(())
 }
 
 #[derive(serde::Deserialize)]
@@ -1640,6 +1547,7 @@ impl std::fmt::Display for DoctorStatus {
 }
 
 fn print_schema_delta(
+    output: &mut Output,
     delta: &SchemaDelta,
     output_format: OutputFormat,
     breaking_only: bool,
@@ -1647,14 +1555,14 @@ fn print_schema_delta(
     let changes = flattened_schema_changes(delta, breaking_only);
 
     match output_format {
-        OutputFormat::Text => println!("{}", format_delta_text(&changes)),
-        OutputFormat::Json if breaking_only => {
-            print_json(&serde_json::json!({ "changes": changes }))?;
+        OutputFormat::Text if !output.machine => output.text(format_delta_text(&changes)),
+        OutputFormat::Text | OutputFormat::Json if breaking_only => {
+            output.json(&serde_json::json!({ "changes": changes }))?;
         }
-        OutputFormat::Json => {
-            print_json(delta)?;
+        OutputFormat::Text | OutputFormat::Json => {
+            output.json(delta)?;
         }
-        OutputFormat::Summary => println!("{}", format_delta_summary(&changes)),
+        OutputFormat::Summary => output.text(format_delta_summary(&changes)),
     }
 
     Ok(())
