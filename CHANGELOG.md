@@ -16,6 +16,8 @@ The exact prerelease install command is `cargo install wesley-cli --version 0.4.
 
 ### Added
 
+- The documentation gate resolves local README links against the files Cargo would package for each published crate. Core tests replay checked-in parser examples and generated lowering and hashing cases. CLI and release tests allocate owned scratch directories (#916).
+
 - The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
 
 - Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. Documents without enum-value applications keep their existing `1.0.0` bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
