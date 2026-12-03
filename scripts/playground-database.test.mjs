@@ -216,3 +216,27 @@ test('apply retries a failed compilation without requiring a schema edit', async
   assert.equal(attempts, 2);
   assert.equal(element('pg-db-result').textContent, 'Schema applied. Run a query to view rows.');
 });
+
+test('the terminal advertises and runs its browser-only command names', async () => {
+  const calls = [];
+  const database = {
+    async exec(sql) {
+      calls.push(sql);
+    }
+  };
+  const { element, command } = await startPlayground([database]);
+  const output = element('pg-term-output');
+
+  await command('help');
+  assert.match(output.textContent, /Playground commands/);
+  assert.match(output.textContent, /preview sql/);
+  assert.doesNotMatch(output.textContent, /wesley db|wesley emit postgres/);
+
+  element('pg-sdl-editor').value = 'BrowserTable';
+  await command('db apply');
+  await command('preview sql');
+
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /CREATE TABLE IF NOT EXISTS "BrowserTable"/);
+  assert.match(output.textContent, /CREATE TABLE IF NOT EXISTS "BrowserTable"/);
+});
