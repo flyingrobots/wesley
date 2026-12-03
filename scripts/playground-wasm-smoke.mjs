@@ -26,4 +26,26 @@ assert.throws(
   () => compile(schema.padEnd(maxSchemaBytes + 1, ' ')),
   /could not allocate memory for the schema/
 );
+const { memory, wesley_alloc, wesley_compile, wesley_free } = instance.exports;
+assert.equal(wesley_compile(0, 1), 0n, 'null input must be refused');
+
+const input = wesley_alloc(1);
+assert.notEqual(input, 0, 'the browser can allocate one writable byte');
+try {
+  new Uint8Array(memory.buffer, input, 1)[0] = 0xff;
+  const packed = wesley_compile(input, 1);
+  assert.notEqual(packed, 0n, 'invalid UTF-8 must return a diagnostic buffer');
+  const output = Number(BigInt.asUintN(64, packed) >> 32n);
+  const length = Number(packed & 0xffffffffn);
+  try {
+    const json = new TextDecoder().decode(new Uint8Array(memory.buffer, output, length));
+    const result = JSON.parse(json);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /^invalid UTF-8 input:/);
+  } finally {
+    wesley_free(output, length);
+  }
+} finally {
+  wesley_free(input, 1);
+}
 assert.deepEqual(compile(schema), initial);
