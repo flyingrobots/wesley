@@ -86,20 +86,44 @@ impl std::fmt::Display for DirectiveObject<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{IndexMap, OperationType, SchemaOperation, TypeReference};
 
     #[test]
-    fn directive_object_preserves_compact_json_and_source_order() -> Result<(), serde_json::Error> {
-        let mut directives = IndexMap::new();
-        assert_eq!(DirectiveObject(&directives).to_string(), "{}");
-        directives.insert(
+    fn operation_directives_json_matches_the_ordered_serde_encoding()
+    -> Result<(), serde_json::Error> {
+        let mut operation = SchemaOperation {
+            operation_type: OperationType::Query,
+            root_type_name: "Query".to_owned(),
+            field_name: "viewer".to_owned(),
+            arguments: Vec::new(),
+            result_type: TypeReference {
+                base: "String".to_owned(),
+                nullable: true,
+                is_list: false,
+                list_item_nullable: None,
+                list_wrappers: Vec::new(),
+                leaf_nullable: None,
+            },
+            directives: IndexMap::new(),
+        };
+        assert_eq!(
+            operation.directives_json(),
+            "{}",
+            "empty operation directives"
+        );
+
+        operation.directives.insert(
             "z\n\"\\🦀".to_owned(),
             serde_json::json!([{"nested": "\u{0000}\t雪"}, null, 12.5]),
         );
-        directives.insert("a".to_owned(), serde_json::json!(false));
+        operation
+            .directives
+            .insert("a".to_owned(), serde_json::json!(false));
+        // The previous emitter implementation serialized the ordered map with Serde.
         assert_eq!(
-            DirectiveObject(&directives).to_string(),
-            serde_json::to_string(&directives)?
+            operation.directives_json(),
+            serde_json::to_string(&operation.directives)?,
+            "operation directives with escaped keys and values in declaration order"
         );
         Ok(())
     }
