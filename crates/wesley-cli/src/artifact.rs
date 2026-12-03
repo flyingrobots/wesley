@@ -320,6 +320,33 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn identical_entries_under_aliased_parents_report_a_collision() -> io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let artifact = directory.path().join("Model.rs");
+        let backup = directory.path().join("backup.rs");
+        let linked_parent = directory.path().join("linked");
+        fs::write(&artifact, "prior contents")?;
+        fs::hard_link(&artifact, &backup)?;
+        std::os::unix::fs::symlink(directory.path(), &linked_parent)?;
+        let alias = linked_parent.join("Model.rs");
+
+        let error = write_file_checked(&artifact, "new contents", "output", || {
+            compare_output_entries(&artifact, &alias, |path| Some(path.to_owned()), |_| None)
+        })
+        .expect_err("the same entry must be refused");
+
+        assert_eq!(fs::read(&artifact)?, b"prior contents");
+        assert_eq!(fs::read(&backup)?, b"prior contents");
+        assert!(
+            error
+                .to_string()
+                .contains("must name different output files")
+        );
+        Ok(())
+    }
+
     #[test]
     fn a_destination_created_during_generation_keeps_its_contents() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
