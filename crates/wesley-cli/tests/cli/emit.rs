@@ -432,7 +432,14 @@ fn emit_destination_respects_volume_case_sensitivity() {
         .expect("existing artifact should write");
 
     if dir.path().join(metadata).exists() {
+        let backup = dir.path().join("backup.rs");
+        std::fs::hard_link(dir.path().join(artifact), &backup)
+            .expect("backup hard link should be created");
         assert_destination_collision(dir.path(), "rust", artifact, metadata);
+        assert_eq!(
+            std::fs::read_to_string(backup).expect("backup should read"),
+            "prior generated output"
+        );
         std::fs::remove_file(dir.path().join(artifact)).expect("artifact should be removed");
         let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
             .output()
@@ -443,8 +450,80 @@ fn emit_destination_respects_volume_case_sensitivity() {
             .output()
             .expect("wesley should run");
         assert_success(&output);
+        let sidecar: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(dir.path().join(metadata)).expect("metadata should read"),
+        )
+        .expect("metadata should be JSON");
+        assert_eq!(sidecar["generator"], "wesley-emit-rust");
     }
     let generated =
         std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
     assert!(generated.contains("pub struct Query"), "{generated}");
+}
+
+#[cfg(unix)]
+#[test]
+fn emit_destination_collision_is_refused_after_metadata_parent_creation() {
+    let dir = temp_dir("emit-collision-parent-creation");
+    let artifact = std::path::Path::new("model.rs");
+    let metadata = std::path::Path::new("missing/../model.rs");
+
+    let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+        .arg("--human")
+        .output()
+        .expect("wesley should run");
+    let generated =
+        std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
+    assert_eq!(output.status.code(), Some(2), "{generated}\n{stderr}");
+    assert!(stderr.starts_with("--out") && stderr.contains("--metadata-out"));
+    assert!(generated.contains("pub struct Query"), "{generated}");
+}
+
+#[cfg(unix)]
+#[test]
+fn emit_destination_keeps_directory_requirements_for_metadata_paths() {
+    let dir = temp_dir("emit-metadata-directory-path");
+    let artifact = std::path::Path::new("model.rs");
+    let metadata = std::path::Path::new("model.rs/.");
+
+    let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+        .arg("--human")
+        .output()
+        .expect("wesley should run");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains("failed to access emit metadata directory"),
+        "{stderr}"
+    );
+    let generated =
+        std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
+    assert!(generated.contains("pub struct Query"), "{generated}");
+}
+
+#[cfg(windows)]
+#[test]
+fn emit_destination_collision_is_refused_for_an_ntfs_junction() {
+    let dir = temp_dir("emit-collision-junction");
+    let actual = dir.path().join("actual");
+    std::fs::create_dir(&actual).expect("output directory should exist");
+    let junction = std::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "New-Item -ItemType Junction -Path $env:WESLEY_TEST_JUNCTION -Target $env:WESLEY_TEST_TARGET -ErrorAction Stop",
+        ])
+        .env("WESLEY_TEST_JUNCTION", dir.path().join("linked"))
+        .env("WESLEY_TEST_TARGET", actual)
+        .output()
+        .expect("PowerShell should run");
+    assert_success(&junction);
+
+    let artifact = std::path::Path::new("actual/model.rs");
+    let metadata = std::path::Path::new("linked/model.rs");
+    std::fs::write(dir.path().join(artifact), "prior generated output")
+        .expect("existing artifact should write");
+    assert_destination_collision(dir.path(), "rust", artifact, metadata);
 }
