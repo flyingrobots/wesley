@@ -38,7 +38,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - Packages that inherit workspace lints now check cast families, unreachable code macros, documented exceptions and public errors and panics. Rust also checks public documentation and visibility across their targets.
 
-- All seven Cargo workspace members now forbid unsafe Rust in their package targets, including examples and integration tests.
+- Cargo packages that inherit workspace lints forbid unsafe Rust in their package targets, including examples and integration tests.
 
 - **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
 
