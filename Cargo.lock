@@ -1541,8 +1541,6 @@ dependencies = [
  "serde",
  "serde_json",
  "wesley-core",
- "wesley-emit-rust",
- "wesley-emit-typescript",
 ]
 
 [[package]]

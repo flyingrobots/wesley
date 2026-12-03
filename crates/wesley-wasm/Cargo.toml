@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 license = "Apache-2.0"
-description = "WebAssembly browser bridge for the Wesley GraphQL compiler and emitters."
+description = "WebAssembly browser bridge for the Wesley GraphQL compiler."
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -14,8 +14,6 @@ crate-type = ["cdylib", "rlib"]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2", default-features = false }
-wesley-emit-rust = { path = "../wesley-emit-rust", version = "=0.4.0-alpha.2" }
-wesley-emit-typescript = { path = "../wesley-emit-typescript", version = "=0.4.0-alpha.2" }
 
 # Cargo cannot inherit workspace lints and override one level. Preflight checks this copy.
 [lints.rust]
