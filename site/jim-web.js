@@ -4,724 +4,30 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@flyingrobots/bijou-web/dist/global-host.js
-function globalFunction(name) {
-  const value = Reflect.get(globalThis, name);
-  if (typeof value !== "function")
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-commands.js
+var QUIT = /* @__PURE__ */ Symbol("QUIT");
+function isCmdDisposable(value) {
+  return typeof value === "object" && value !== null && "dispose" in value && typeof value.dispose === "function";
+}
+function isCmdCleanup(value) {
+  return typeof value === "function" || isCmdDisposable(value);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-messages.js
+function isKeyMsg(msg) {
+  return messageType(msg) === "key";
+}
+function isResizeMsg(msg) {
+  return messageType(msg) === "resize";
+}
+function isPulseMsg(msg) {
+  return messageType(msg) === "pulse";
+}
+function messageType(msg) {
+  if (typeof msg !== "object" || msg === null || !("type" in msg)) {
     return void 0;
-  return (...args) => {
-    const result = Reflect.apply(value, globalThis, args);
-    return result;
-  };
-}
-function globalFrameScheduler() {
-  const request = globalFunction("requestAnimationFrame");
-  const cancel = globalFunction("cancelAnimationFrame");
-  if (request === void 0 || cancel === void 0)
-    return void 0;
-  return (callback) => {
-    const id2 = request(callback);
-    return () => {
-      cancel(id2);
-    };
-  };
-}
-function globalClockHost() {
-  return {
-    now: () => Date.now(),
-    monotonicNow: () => globalThis.performance.now(),
-    setTimeout: (callback, ms) => {
-      const id2 = globalThis.setTimeout(callback, ms);
-      return () => {
-        globalThis.clearTimeout(id2);
-      };
-    },
-    setInterval: (callback, ms) => {
-      const id2 = globalThis.setInterval(callback, ms);
-      return () => {
-        globalThis.clearInterval(id2);
-      };
-    },
-    queueMicrotask: (callback) => {
-      globalThis.queueMicrotask(callback);
-    },
-    requestFrame: globalFrameScheduler()
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/clock.js
-function delay(ms) {
-  return Number.isFinite(ms) && ms > 0 ? ms : 0;
-}
-function resolveHost(overrides = {}) {
-  const base = globalClockHost();
-  return {
-    now: overrides.now ?? base.now,
-    monotonicNow: overrides.monotonicNow ?? base.monotonicNow,
-    setTimeout: overrides.setTimeout ?? base.setTimeout,
-    setInterval: overrides.setInterval ?? base.setInterval,
-    queueMicrotask: overrides.queueMicrotask ?? base.queueMicrotask,
-    requestFrame: "requestFrame" in overrides ? overrides.requestFrame : base.requestFrame
-  };
-}
-function createWebClock(options = {}) {
-  const host = resolveHost(options.host);
-  const frameIntervalMs = delay(options.frameIntervalMs ?? 16);
-  let pending = 0;
-  const track = (oneShot, schedule) => {
-    let live = true;
-    pending++;
-    const release = () => {
-      live = false;
-      pending--;
-    };
-    const cancel = schedule((act) => {
-      if (!live)
-        return;
-      if (oneShot)
-        release();
-      act();
-    });
-    return {
-      dispose() {
-        if (!live)
-          return;
-        release();
-        cancel();
-      }
-    };
-  };
-  return {
-    now: () => host.now(),
-    date: (ms) => new Date(ms ?? host.now()),
-    monotonicNow: () => host.monotonicNow(),
-    setTimeout: (callback, ms) => track(true, (run2) => host.setTimeout(() => {
-      run2(callback);
-    }, delay(ms))),
-    setInterval: (callback, ms) => track(false, (run2) => host.setInterval(() => {
-      run2(callback);
-    }, delay(ms))),
-    queueMicrotask(callback) {
-      host.queueMicrotask(callback);
-    },
-    requestFrame(callback) {
-      const requestFrame = host.requestFrame;
-      if (requestFrame !== void 0) {
-        return track(true, (run2) => requestFrame((timestampMs) => {
-          run2(() => {
-            callback(timestampMs);
-          });
-        }));
-      }
-      return track(true, (run2) => host.setTimeout(() => {
-        run2(() => {
-          callback(host.monotonicNow());
-        });
-      }, frameIntervalMs));
-    },
-    pendingHandles: () => pending
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/runtime.js
-var DEFAULT_COLUMNS = 80;
-var DEFAULT_ROWS = 24;
-var DEFAULT_REFRESH_RATE = 60;
-function clampDimension(value, fallback) {
-  if (value === void 0 || !Number.isFinite(value))
-    return fallback;
-  return Math.max(1, Math.floor(value));
-}
-function sanitizeRefreshRate(value) {
-  return value !== void 0 && Number.isFinite(value) && value > 0 ? value : DEFAULT_REFRESH_RATE;
-}
-function createWebRuntime(options = {}) {
-  const env = new Map(Object.entries(options.env ?? {}));
-  const listeners = /* @__PURE__ */ new Set();
-  let columns = clampDimension(options.columns, DEFAULT_COLUMNS);
-  let rows = clampDimension(options.rows, DEFAULT_ROWS);
-  let refreshRate = sanitizeRefreshRate(options.refreshRate);
-  const setSize = (nextColumns, nextRows) => {
-    const clampedColumns = clampDimension(nextColumns, DEFAULT_COLUMNS);
-    const clampedRows = clampDimension(nextRows, DEFAULT_ROWS);
-    if (clampedColumns === columns && clampedRows === rows)
-      return;
-    columns = clampedColumns;
-    rows = clampedRows;
-    for (const listener of [...listeners])
-      listener(columns, rows);
-  };
-  return {
-    env: (key) => env.get(key),
-    setEnv(key, value) {
-      if (value === void 0)
-        env.delete(key);
-      else
-        env.set(key, value);
-    },
-    stdoutIsTTY: options.stdoutIsTTY ?? true,
-    stdinIsTTY: options.stdinIsTTY ?? false,
-    get columns() {
-      return columns;
-    },
-    set columns(value) {
-      setSize(value, rows);
-    },
-    get rows() {
-      return rows;
-    },
-    set rows(value) {
-      setSize(columns, value);
-    },
-    get refreshRate() {
-      return refreshRate;
-    },
-    set refreshRate(value) {
-      refreshRate = sanitizeRefreshRate(value);
-    },
-    resize: setSize,
-    onResize(callback) {
-      listeners.add(callback);
-      return { dispose: () => {
-        listeners.delete(callback);
-      } };
-    }
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/ansi.js
-var ESC = "\x1B[";
-var FOREGROUND_OFF = `${ESC}39m`;
-var BACKGROUND_OFF = `${ESC}49m`;
-var LINE_BREAK = /\r?\n/gu;
-var HEX_COLOR = /^#?(?:([0-9a-f]{3})|([0-9a-f]{6}))$/iu;
-function channel(value) {
-  if (Number.isNaN(value))
-    return 0;
-  return Math.min(255, Math.max(0, Math.round(value)));
-}
-function foreground(r, g, b) {
-  return { open: `${ESC}38;2;${String(channel(r))};${String(channel(g))};${String(channel(b))}m`, close: FOREGROUND_OFF };
-}
-function background(r, g, b) {
-  return { open: `${ESC}48;2;${String(channel(r))};${String(channel(g))};${String(channel(b))}m`, close: BACKGROUND_OFF };
-}
-function sgr(open, close) {
-  return { open: `${ESC}${open}m`, close: `${ESC}${close}m` };
-}
-function parseHex(color2) {
-  const match = HEX_COLOR.exec(color2);
-  if (match === null)
-    return void 0;
-  const digits = match[2] ?? (match[1] ?? "").replace(/./gu, "$&$&");
-  const value = Number.parseInt(digits, 16);
-  return [value >> 16 & 255, value >> 8 & 255, value & 255];
-}
-function wrap(pair, text) {
-  if (text === "")
-    return text;
-  const reopened = text.replaceAll(pair.close, pair.close + pair.open);
-  const perLine = reopened.replace(LINE_BREAK, (lineBreak) => pair.close + lineBreak + pair.open);
-  return pair.open + perLine + pair.close;
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/style.js
-var BOLD = sgr("1", "22");
-var MODIFIERS = {
-  "bold": BOLD,
-  "dim": sgr("2", "22"),
-  "strikethrough": sgr("9", "29"),
-  "inverse": sgr("7", "27"),
-  "underline": sgr("4", "24"),
-  "curly-underline": sgr("4:3", "24"),
-  "dotted-underline": sgr("4:4", "24"),
-  "dashed-underline": sgr("4:5", "24")
-};
-function hexPair(color2, make) {
-  if (color2 === void 0 || color2 === "")
-    return void 0;
-  const channels = parseHex(color2);
-  return channels === void 0 ? void 0 : make(...channels);
-}
-function styleToken(token, text) {
-  let result = text;
-  for (const modifier of [...token.modifiers ?? []].reverse())
-    result = wrap(MODIFIERS[modifier], result);
-  const fg = hexPair(token.hex, foreground);
-  if (fg !== void 0)
-    result = wrap(fg, result);
-  const bg = hexPair(token.bg, background);
-  return bg === void 0 ? result : wrap(bg, result);
-}
-function createWebStyle(options = {}) {
-  const plain = () => options.noColor ?? options.runtime?.env("NO_COLOR") !== void 0;
-  const color2 = (pair, text) => pair === void 0 || plain() ? text : wrap(pair, text);
-  return {
-    styled: (token, text) => plain() ? text : styleToken(token, text),
-    rgb: (r, g, b, text) => color2(foreground(r, g, b), text),
-    hex: (value, text) => color2(hexPair(value, foreground), text),
-    bgRgb: (r, g, b, text) => color2(background(r, g, b), text),
-    bgHex: (value, text) => color2(hexPair(value, background), text),
-    bold: (text) => color2(BOLD, text)
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/errors.js
-var WEB_UNSUPPORTED_CAPABILITY = "BIJOU_WEB_UNSUPPORTED_CAPABILITY";
-var WebUnsupportedCapabilityError = class extends Error {
-  /** Stable machine-readable code. */
-  code = WEB_UNSUPPORTED_CAPABILITY;
-  /** The port capability that was requested. */
-  capability;
-  constructor(capability, guidance) {
-    super(`${capability} is not supported in a browser host. ${guidance}`);
-    this.name = "WebUnsupportedCapabilityError";
-    this.capability = capability;
   }
-};
-
-// node_modules/@flyingrobots/bijou-web/dist/output-io.js
-var DEFAULT_BUFFER_LIMIT = 1048576;
-function createBuffer(limit) {
-  let text = "";
-  return {
-    append: (data) => {
-      text += data;
-      if (text.length > limit)
-        text = text.slice(text.length - limit);
-    },
-    read: () => text,
-    clear: () => {
-      text = "";
-    }
-  };
-}
-function byteCount(len, available) {
-  if (Number.isNaN(len))
-    return 0;
-  return Math.min(available, Math.max(0, Math.floor(len)));
-}
-function joinSegments(left, right) {
-  if (left === "")
-    return right;
-  return `${left.replace(/\/+$/u, "")}/${right.replace(/^\/+/u, "")}`;
-}
-function createWebOutputIO(options = {}) {
-  const limit = Math.max(0, Math.floor(options.bufferLimit ?? DEFAULT_BUFFER_LIMIT));
-  const out = createBuffer(limit);
-  const err = createBuffer(limit);
-  const clock = options.clock ?? createWebClock();
-  const decoder2 = new TextDecoder();
-  const write = options.write ?? out.append;
-  const writeError = options.writeError ?? err.append;
-  return {
-    write(data) {
-      write(data);
-    },
-    writeError(data) {
-      writeError(data);
-    },
-    writeBytes(buf, len) {
-      const bytes = buf.subarray(0, byteCount(len, buf.length));
-      if (bytes.length === 0)
-        return;
-      if (options.writeBytes !== void 0)
-        options.writeBytes(bytes);
-      else
-        write(decoder2.decode(bytes, { stream: true }));
-    },
-    output: out.read,
-    errorOutput: err.read,
-    clear() {
-      out.clear();
-      err.clear();
-    },
-    question: () => Promise.reject(new WebUnsupportedCapabilityError("QueryPort.question", "Collect the answer with a browser input and pass it to the application.")),
-    rawInput() {
-      throw new WebUnsupportedCapabilityError("InteractivePort.rawInput", "This port only writes output; attach a browser input adapter for keys.");
-    },
-    setInterval: (callback, ms) => clock.setInterval(callback, ms),
-    readFile() {
-      throw new WebUnsupportedCapabilityError("FilePort.readFile", "Fetch or import the content in the application and pass it in as data.");
-    },
-    readDir() {
-      throw new WebUnsupportedCapabilityError("FilePort.readDir", "A browser has no directory to list; pass a known list of entries instead.");
-    },
-    joinPath: (...segments) => segments.filter((segment) => segment !== "").reduce(joinSegments, ""),
-    onResize: (callback) => options.resize?.(callback) ?? { dispose: () => void 0 }
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/key-encode.js
-var CSI = {
-  up: "\x1B[A",
-  down: "\x1B[B",
-  right: "\x1B[C",
-  left: "\x1B[D",
-  home: "\x1B[H",
-  end: "\x1B[F",
-  insert: "\x1B[2~",
-  delete: "\x1B[3~",
-  pageup: "\x1B[5~",
-  pagedown: "\x1B[6~"
-};
-var FUNCTION_CODES = {
-  f1: "11",
-  f2: "12",
-  f3: "13",
-  f4: "14",
-  f5: "15",
-  f6: "17",
-  f7: "18",
-  f8: "19",
-  f9: "20",
-  f10: "21",
-  f11: "23",
-  f12: "24"
-};
-var PLAIN = {
-  enter: "\r",
-  tab: "	",
-  backspace: "\x7F",
-  escape: "\x1B",
-  space: " "
-};
-function encodeFunction(code, msg) {
-  const modifier = 1 + (msg.shift ? 1 : 0) + (msg.alt ? 2 : 0) + (msg.ctrl ? 4 : 0);
-  return modifier === 1 ? `\x1B[${code}~` : `\x1B[${code};${String(modifier)}~`;
-}
-function encodeKey(msg) {
-  if (msg.text !== void 0)
-    return msg.text;
-  const code = FUNCTION_CODES[msg.key];
-  if (code !== void 0)
-    return encodeFunction(code, msg);
-  if (msg.key === "tab" && msg.shift)
-    return "\x1B[Z";
-  const sequence2 = CSI[msg.key] ?? PLAIN[msg.key];
-  if (sequence2 !== void 0)
-    return sequence2;
-  if (!/^[a-z]$/u.test(msg.key) || !msg.ctrl)
-    return msg.alt ? `\x1B${msg.key}` : msg.key;
-  return String.fromCharCode(msg.key.charCodeAt(0) - 96);
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/listeners.js
-function createListenerSet() {
-  const removers = [];
-  return {
-    add(target, type, listener, options) {
-      target.addEventListener(type, listener, options);
-      removers.push(() => {
-        target.removeEventListener(type, listener);
-      });
-    },
-    removeAll() {
-      for (const remove of removers.splice(0))
-        remove();
-    }
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/pointer.js
-function axisCell(offset, extent, count) {
-  const cells = Math.max(1, Math.floor(count));
-  if (!(extent > 0) || Number.isNaN(offset))
-    return 0;
-  return Math.min(cells - 1, Math.max(0, Math.floor(offset * cells / extent)));
-}
-function cellAt(rect, size, x, y) {
-  return {
-    col: axisCell(x - rect.left, rect.width, size.columns),
-    row: axisCell(y - rect.top, rect.height, size.rows)
-  };
-}
-var SGR_BUTTON = { left: 0, middle: 1, right: 2, none: 3 };
-function sgrPacket(msg) {
-  let code = SGR_BUTTON[msg.button];
-  if (msg.action === "scroll-up")
-    code = 64;
-  else if (msg.action === "scroll-down")
-    code = 65;
-  else if (msg.action === "move")
-    code += 32;
-  if (msg.shift)
-    code += 4;
-  if (msg.alt)
-    code += 8;
-  if (msg.ctrl)
-    code += 16;
-  return `\x1B[<${String(code)};${String(msg.col + 1)};${String(msg.row + 1)}${msg.action === "release" ? "m" : "M"}`;
-}
-function buttonOf(button) {
-  return button === 0 ? "left" : button === 1 ? "middle" : button === 2 ? "right" : void 0;
-}
-function heldButton(buttons) {
-  const mask = buttons ?? 0;
-  return (mask & 1) !== 0 ? "left" : (mask & 4) !== 0 ? "middle" : (mask & 2) !== 0 ? "right" : "none";
-}
-function bindPointer(surface, size, emit) {
-  const listeners = createListenerSet();
-  const send = (event, button, action) => {
-    const cell = cellAt(surface.getBoundingClientRect(), size(), event.clientX, event.clientY);
-    emit({
-      type: "mouse",
-      button,
-      action,
-      ...cell,
-      shift: event.shiftKey === true,
-      alt: event.altKey === true || event.metaKey === true,
-      ctrl: event.ctrlKey === true
-    });
-  };
-  const click = (action) => (event) => {
-    const button = buttonOf(event.button);
-    if (button !== void 0)
-      send(event, button, action);
-  };
-  listeners.add(surface, "pointerdown", click("press"));
-  listeners.add(surface, "pointerup", click("release"));
-  listeners.add(surface, "pointermove", (event) => {
-    send(event, heldButton(event.buttons), "move");
-  });
-  listeners.add(surface, "wheel", (event) => {
-    const delta = event.deltaY ?? 0;
-    if (delta === 0 || Number.isNaN(delta))
-      return;
-    event.preventDefault?.();
-    send(event, "none", delta < 0 ? "scroll-up" : "scroll-down");
-  }, { passive: false });
-  return () => {
-    listeners.removeAll();
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/shortcuts.js
-var MAC_BROWSER_KEYS = "rwtlcv";
-var MAC_DEVTOOLS_KEYS = "ijuc";
-var OTHER_PLAIN_KEYS = "tnv";
-var OTHER_SHIFTED_KEYS = "ijcvtnw";
-function createPassThrough(platform) {
-  return (event) => {
-    if (event.key === "F12")
-      return true;
-    const key = event.key.length === 1 ? event.key.toLowerCase() : "";
-    if (key === "")
-      return false;
-    if (platform === "mac") {
-      if (!event.meta || event.ctrl)
-        return false;
-      return event.alt ? MAC_DEVTOOLS_KEYS.includes(key) : MAC_BROWSER_KEYS.includes(key);
-    }
-    if (!event.ctrl || event.alt || event.meta)
-      return false;
-    return (event.shift ? OTHER_SHIFTED_KEYS : OTHER_PLAIN_KEYS).includes(key);
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/key-map.js
-var NAMED = {
-  ArrowUp: "up",
-  ArrowDown: "down",
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  Enter: "enter",
-  Escape: "escape",
-  Tab: "tab",
-  Backspace: "backspace",
-  Delete: "delete",
-  Insert: "insert",
-  Home: "home",
-  End: "end",
-  PageUp: "pageup",
-  PageDown: "pagedown",
-  " ": "space"
-};
-var FUNCTION_KEY = /^F(?:[1-9]|1[0-2])$/u;
-var UPPERCASE_ASCII = /^[A-Z]$/u;
-function nameOf(key) {
-  const named = NAMED[key];
-  if (named !== void 0)
-    return named;
-  return FUNCTION_KEY.test(key) ? key.toLowerCase() : void 0;
-}
-function keyFromEvent(event) {
-  const key = event.key;
-  if (key === void 0)
-    return void 0;
-  const ctrl = event.ctrlKey === true;
-  const alt = event.altKey === true || event.metaKey === true;
-  const shift = event.shiftKey === true;
-  const name = nameOf(key);
-  if (name !== void 0) {
-    const msg = { key: name, ctrl, alt, shift };
-    return key === " " && !ctrl && !alt ? { ...msg, text: " " } : msg;
-  }
-  if (Array.from(key).length !== 1)
-    return void 0;
-  const lower = UPPERCASE_ASCII.test(key) ? key.toLowerCase() : key;
-  if (ctrl || alt)
-    return { key: lower, ctrl, alt, shift };
-  return { key: lower, ctrl: false, alt: false, shift: lower !== key, text: key };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/text-bridge.js
-var LINE_BREAK_AT_END = /(?:\r\n|\r|\n)$/u;
-var LINE_BREAK2 = /[\r\n]/u;
-function stripControls(text) {
-  return Array.from(text).filter((char) => {
-    const code = char.codePointAt(0) ?? 0;
-    return code >= 32 && (code < 127 || code > 159);
-  }).join("");
-}
-function bindTextarea(textarea, emit, options) {
-  const listeners = createListenerSet();
-  let composing = false;
-  let settled;
-  const send = (value) => {
-    const text = stripControls(value);
-    if (text !== "")
-      emit({ key: text, ctrl: false, alt: false, shift: false, text });
-  };
-  listeners.add(textarea, "keydown", (event) => {
-    settled = void 0;
-    if (composing || event.isComposing === true)
-      return;
-    const msg = keyFromEvent(event);
-    if (msg === void 0)
-      return;
-    const chord = { key: event.key ?? "", ctrl: msg.ctrl, alt: event.altKey === true, shift: msg.shift, meta: event.metaKey === true };
-    if (options.passThrough(chord))
-      return;
-    event.preventDefault();
-    emit(msg);
-  });
-  listeners.add(textarea, "compositionstart", () => {
-    composing = true;
-    settled = void 0;
-  });
-  listeners.add(textarea, "compositionend", (event) => {
-    composing = false;
-    const data = event.data ?? "";
-    settled = data === "" ? void 0 : data;
-    textarea.value = "";
-    send(data);
-  });
-  listeners.add(textarea, "input", (event) => {
-    if (composing || event.isComposing === true)
-      return;
-    const data = event.data ?? "";
-    const duplicate = settled !== void 0 && settled === data;
-    settled = void 0;
-    textarea.value = "";
-    if (event.inputType === "deleteContentBackward") {
-      emit({ key: "backspace", ctrl: false, alt: false, shift: false });
-    } else if (!duplicate && event.inputType?.startsWith("insertFrom") !== true) {
-      send(data);
-    }
-  });
-  listeners.add(textarea, "paste", (event) => {
-    event.preventDefault();
-    const pasted = event.clipboardData?.getData("text/plain") ?? "";
-    const text = pasted.replace(LINE_BREAK_AT_END, "");
-    if (LINE_BREAK2.test(text))
-      options.onPasteRejected?.(pasted);
-    else
-      send(text);
-  });
-  return () => {
-    listeners.removeAll();
-  };
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/interactive-io.js
-var DEFAULT_SIZE = { columns: 80, rows: 24 };
-var INERT = { dispose: () => void 0 };
-function createWebInteractiveIO(options = {}) {
-  const base = createWebOutputIO(options);
-  const passThrough = options.passThrough ?? createPassThrough(options.platform ?? "other");
-  const keys = /* @__PURE__ */ new Set();
-  const raws = /* @__PURE__ */ new Set();
-  const mice = /* @__PURE__ */ new Set();
-  const resizes = /* @__PURE__ */ new Set();
-  let detach;
-  let disposed = false;
-  const size = () => options.runtime ?? DEFAULT_SIZE;
-  const publish = (set, value) => {
-    for (const sub of [...set])
-      if (set.has(sub))
-        sub.callback(value);
-  };
-  const onKey = (msg) => {
-    publish(keys, msg);
-    publish(raws, encodeKey(msg));
-  };
-  const onMouse = (msg) => {
-    publish(mice, msg);
-    publish(raws, sgrPacket(msg));
-  };
-  const attach = () => {
-    const detachers = [
-      ...options.textarea === void 0 ? [] : [bindTextarea(options.textarea, onKey, {
-        passThrough,
-        ...options.onPasteRejected === void 0 ? {} : { onPasteRejected: options.onPasteRejected }
-      })],
-      ...options.surface === void 0 ? [] : [bindPointer(options.surface, size, onMouse)]
-    ];
-    return () => {
-      for (const remove of detachers)
-        remove();
-    };
-  };
-  const sync = () => {
-    const wanted = keys.size + raws.size + mice.size > 0;
-    if (wanted && detach === void 0)
-      detach = attach();
-    else if (!wanted && detach !== void 0) {
-      detach();
-      detach = void 0;
-    }
-  };
-  const subscribe = (set, callback) => {
-    if (disposed)
-      return INERT;
-    const sub = { callback };
-    set.add(sub);
-    sync();
-    return { dispose() {
-      if (set.delete(sub))
-        sync();
-    } };
-  };
-  return {
-    ...base,
-    keyInput: (callback) => subscribe(keys, callback),
-    rawInput: (callback) => subscribe(raws, callback),
-    mouseInput: (callback) => subscribe(mice, callback),
-    cellFromPoint: (x, y) => options.surface === void 0 ? { col: 0, row: 0 } : cellAt(options.surface.getBoundingClientRect(), size(), x, y),
-    onResize(callback) {
-      if (disposed)
-        return INERT;
-      const inner = base.onResize(callback);
-      const handle = {
-        dispose() {
-          if (resizes.delete(handle))
-            inner.dispose();
-        }
-      };
-      resizes.add(handle);
-      return handle;
-    },
-    dispose() {
-      disposed = true;
-      keys.clear();
-      raws.clear();
-      mice.clear();
-      sync();
-      for (const handle of [...resizes])
-        handle.dispose();
-    }
-  };
+  return msg.type;
 }
 
 // node_modules/@flyingrobots/bijou/dist/ports/surface-cell.js
@@ -1109,7 +415,7 @@ function hexVal(c) {
     return c - 55;
   return -1;
 }
-function hexPair2(c1, c2) {
+function hexPair(c1, c2) {
   const hi2 = hexVal(c1);
   const lo = hexVal(c2);
   if (hi2 < 0 || lo < 0)
@@ -1119,12 +425,12 @@ function hexPair2(c1, c2) {
 var RGB_OUT = [0, 0, 0];
 
 // node_modules/@flyingrobots/bijou/dist/core/render/packed-cell.part02.js
-function parseHex2(hex2) {
+function parseHex(hex2) {
   if (hex2.length !== 7 || hex2.charCodeAt(0) !== 35)
     return void 0;
-  const r = hexPair2(hex2.charCodeAt(1), hex2.charCodeAt(2));
-  const g = hexPair2(hex2.charCodeAt(3), hex2.charCodeAt(4));
-  const b = hexPair2(hex2.charCodeAt(5), hex2.charCodeAt(6));
+  const r = hexPair(hex2.charCodeAt(1), hex2.charCodeAt(2));
+  const g = hexPair(hex2.charCodeAt(3), hex2.charCodeAt(4));
+  const b = hexPair(hex2.charCodeAt(5), hex2.charCodeAt(6));
   if (r < 0 || g < 0 || b < 0)
     return void 0;
   RGB_OUT[0] = r;
@@ -1219,7 +525,7 @@ function sgrByteHex(parts, index) {
 function cellAtOrEmpty(cells, index) {
   return cells[index] ?? EMPTY_CELL;
 }
-function cellAt2(cells, index) {
+function cellAt(cells, index) {
   const cell = cells[index];
   if (cell === void 0)
     throw new Error(`surface cell ${String(index)} is out of bounds`);
@@ -1424,7 +730,7 @@ function ensureCellClean(state, index) {
   const bit = 1 << (index & 31);
   if ((word & bit) === 0)
     return;
-  const cell = cellAt2(state.cells, index);
+  const cell = cellAt(state.cells, index);
   syncCellFromBuffer(cell, state.buffer, index, state.sideTable, cell.opacity);
   state.dirtyWords[wordIndex] = word & ~bit;
 }
@@ -1446,7 +752,7 @@ function getSurfaceCell(state, x, y, mask = FULL_MASK) {
     return { char: " ", empty: true };
   const index = y * state.width + x;
   ensureCellClean(state, index);
-  return maskCell(cellAt2(state.cells, index), mask);
+  return maskCell(cellAt(state.cells, index), mask);
 }
 function getSurfaceRow(state, y, x, width, mask) {
   if (y < 0 || y >= state.height)
@@ -1468,7 +774,7 @@ function setSurfaceRow(state, y, row, x, mask) {
   const count = Math.min(state.width - startX, row.length);
   for (let offset = 0; offset < count; offset++) {
     const index = y * state.width + startX + offset;
-    applyMaskToBuffer(state.buffer, index, cellAt2(row, offset), mask, state.sideTable);
+    applyMaskToBuffer(state.buffer, index, cellAt(row, offset), mask, state.sideTable);
     markCellDirty(state, index);
   }
 }
@@ -1576,7 +882,7 @@ function clearSurface(state) {
     }
   }
   for (let index = 0; index < state.size; index++) {
-    copyCellInto(cellAt2(state.cells, index), state.defaultCell);
+    copyCellInto(cellAt(state.cells, index), state.defaultCell);
   }
   markAllClean(state);
 }
@@ -1590,7 +896,7 @@ function setSurfaceCell(state, x, y, cell, mask = FULL_MASK) {
     applyMaskToBuffer(state.buffer, index, cell, mask, state.sideTable);
   }
   if (mask.alpha) {
-    cellAt2(state.cells, index).opacity = cell.opacity ?? 1;
+    cellAt(state.cells, index).opacity = cell.opacity ?? 1;
   }
   markCellDirty(state, index);
 }
@@ -1602,7 +908,7 @@ function setSurfaceRgb(state, x, y, char, foregroundRed, foregroundGreen, foregr
   const foregroundSet = foregroundRed >= 0;
   const backgroundSet = backgroundRed >= 0;
   packCell(state.buffer, index, charCode, foregroundSet ? foregroundRed : 0, foregroundSet ? foregroundGreen : 0, foregroundSet ? foregroundBlue : 0, foregroundSet, backgroundSet ? backgroundRed : 0, backgroundSet ? backgroundGreen : 0, backgroundSet ? backgroundBlue : 0, backgroundSet, flags, 63);
-  cellAt2(state.cells, index).opacity = 1;
+  cellAt(state.cells, index).opacity = 1;
   markCellDirty(state, index);
 }
 function fillSurface(state, cell, x, y, width, height, mask) {
@@ -1893,7 +1199,7 @@ var CONTRAST_LUMINANCE_OFFSET = 0.05;
 
 // node_modules/@flyingrobots/bijou/dist/core/theme/doctor.part02.js
 function parseHexColor(color2) {
-  const parsed = parseHex2(color2);
+  const parsed = parseHex(color2);
   if (parsed === void 0) {
     return void 0;
   }
@@ -3456,10 +2762,10 @@ function clipToWidth(str, maxWidth) {
 var HIDE_CURSOR = "\x1B[?25l";
 var SHOW_CURSOR = "\x1B[?25h";
 var RESET_SGR = "\x1B[0m";
-var ESC2 = "\x1B";
-var CLEAR_LINE = `${ESC2}[K`;
+var ESC = "\x1B";
+var CLEAR_LINE = `${ESC}[K`;
 function cursorPosition(x, y) {
-  return `${ESC2}[${String(y + 1)};${String(x + 1)}H`;
+  return `${ESC}[${String(y + 1)};${String(x + 1)}H`;
 }
 
 // node_modules/@flyingrobots/bijou/dist/core/text/wrap-tokens.js
@@ -3498,10 +2804,10 @@ function prepareWrappedText(text) {
     }))
   };
 }
-var ESC3 = String.fromCharCode(27);
+var ESC2 = String.fromCharCode(27);
 var BEL = String.fromCharCode(7);
-var OSC8_PREFIX = `${ESC3}]8;;`;
-var OSC8_CLOSE = `${OSC8_PREFIX}${ESC3}\\`;
+var OSC8_PREFIX = `${ESC2}]8;;`;
+var OSC8_CLOSE = `${OSC8_PREFIX}${ESC2}\\`;
 var OSC8_CLOSE_BEL = `${OSC8_PREFIX}${BEL}`;
 function isResetEscape(raw) {
   return raw === RESET_SGR;
@@ -4322,68 +3628,6 @@ function createBijou(options) {
   };
 }
 
-// node_modules/@flyingrobots/bijou-web/dist/context.js
-function composeWebContext(options, makeIO) {
-  const runtime = createWebRuntime(options.runtime);
-  const clock = options.clock ?? createWebClock();
-  const io = makeIO(runtime, clock);
-  const base = createBijou({
-    runtime,
-    io,
-    clock,
-    style: createWebStyle({ runtime }),
-    theme: options.theme,
-    presets: options.presets,
-    envVar: options.envVar,
-    ...options.colorScheme === void 0 ? {} : { colorScheme: options.colorScheme }
-  });
-  return { ...base, mode: options.mode ?? base.mode, runtime, io, clock };
-}
-function createWebContext(options = {}) {
-  return composeWebContext(options, (runtime, clock) => createWebOutputIO({
-    ...options.output,
-    clock,
-    resize: (callback) => runtime.onResize(callback)
-  }));
-}
-
-// node_modules/@flyingrobots/bijou-web/dist/context-interactive.js
-function createWebInteractiveContext(options = {}) {
-  return composeWebContext(options, (runtime, clock) => createWebInteractiveIO({
-    ...options.output,
-    ...options.input,
-    runtime,
-    clock,
-    resize: (callback) => runtime.onResize(callback)
-  }));
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/runtime-commands.js
-var QUIT = /* @__PURE__ */ Symbol("QUIT");
-function isCmdDisposable(value) {
-  return typeof value === "object" && value !== null && "dispose" in value && typeof value.dispose === "function";
-}
-function isCmdCleanup(value) {
-  return typeof value === "function" || isCmdDisposable(value);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/runtime-messages.js
-function isKeyMsg(msg) {
-  return messageType(msg) === "key";
-}
-function isResizeMsg(msg) {
-  return messageType(msg) === "resize";
-}
-function isPulseMsg(msg) {
-  return messageType(msg) === "pulse";
-}
-function messageType(msg) {
-  if (typeof msg !== "object" || msg === null || !("type" in msg)) {
-    return void 0;
-  }
-  return msg.type;
-}
-
 // node_modules/@flyingrobots/bijou-tui/dist/keys-csi.js
 var ESCAPE = String.fromCharCode(27);
 var CSI_MOD_KEY_RE = new RegExp(`^${ESCAPE}\\[1;(\\d+)([ABCDHFPQRS])$`, "u");
@@ -5005,12 +4249,12 @@ function lineSurface(text, style = {}) {
   if (isPackedSurface(surface)) {
     let fR = -1, fG = 0, fB = 0, bR = -1, bG = 0, bB = 0;
     const fgHex = resolvedColorHex(style.fg);
-    const fgRgb = style.fgRGB ?? resolvedColorRgb(style.fg) ?? (fgHex ? parseHex2(fgHex) : void 0);
+    const fgRgb = style.fgRGB ?? resolvedColorRgb(style.fg) ?? (fgHex ? parseHex(fgHex) : void 0);
     if (fgRgb) {
       [fR, fG, fB] = fgRgb;
     }
     const bgHex = resolvedColorHex(style.bg);
-    const bgRgb = style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex2(bgHex) : void 0);
+    const bgRgb = style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex(bgHex) : void 0);
     if (bgRgb) {
       [bR, bG, bB] = bgRgb;
     }
@@ -5030,7 +4274,7 @@ function lineWithInheritedBackground(line, style) {
   const result = line.clone();
   const packedSurface = isPackedSurface(result) ? result : void 0;
   const bgHex = resolvedColorHex(style.bg);
-  const rgb2 = packedSurface ? style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex2(bgHex) : void 0) : void 0;
+  const rgb2 = packedSurface ? style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex(bgHex) : void 0) : void 0;
   if (packedSurface && rgb2) {
     const [bgR, bgG, bgB] = rgb2;
     const buf = packedSurface.buffer;
@@ -7512,13 +6756,13 @@ function renderNotificationSurface(item, options, focused) {
     }
     const accentRgb = cardPacked ? (() => {
       const accentHex = resolvedColorHex2(accentStyle.fg);
-      return accentStyle.fgRGB ?? resolvedColorRgb2(accentStyle.fg) ?? (accentHex ? parseHex2(accentHex) : void 0);
+      return accentStyle.fgRGB ?? resolvedColorRgb2(accentStyle.fg) ?? (accentHex ? parseHex(accentHex) : void 0);
     })() : void 0;
     if (accentRgb) {
       const [fR, fG, fB] = accentRgb;
       let bR = -1, bG = 0, bB = 0;
       const backgroundHex = resolvedColorHex2(backgroundStyle.bg);
-      const bgRgb = backgroundStyle.bgRGB ?? resolvedColorRgb2(backgroundStyle.bg) ?? (backgroundHex ? parseHex2(backgroundHex) : void 0);
+      const bgRgb = backgroundStyle.bgRGB ?? resolvedColorRgb2(backgroundStyle.bg) ?? (backgroundHex ? parseHex(backgroundHex) : void 0);
       if (bgRgb) {
         [bR, bG, bB] = bgRgb;
       }
@@ -7802,12 +7046,12 @@ function createSegmentSurface(segments) {
     if (packed2 && s) {
       let fR = -1, fG = 0, fB = 0, bR = -1, bG = 0, bB = 0;
       const fgHex = resolvedColorHex2(s.fg);
-      const fgRgb = s.fgRGB ?? resolvedColorRgb2(s.fg) ?? (fgHex ? parseHex2(fgHex) : void 0);
+      const fgRgb = s.fgRGB ?? resolvedColorRgb2(s.fg) ?? (fgHex ? parseHex(fgHex) : void 0);
       if (fgRgb) {
         [fR, fG, fB] = fgRgb;
       }
       const bgHex = resolvedColorHex2(s.bg);
-      const bgRgb = s.bgRGB ?? resolvedColorRgb2(s.bg) ?? (bgHex ? parseHex2(bgHex) : void 0);
+      const bgRgb = s.bgRGB ?? resolvedColorRgb2(s.bg) ?? (bgHex ? parseHex(bgHex) : void 0);
       if (bgRgb) {
         [bR, bG, bB] = bgRgb;
       }
@@ -8725,6 +7969,762 @@ function renderCharset(surface, frame, transform2, renderer, colorMode, adjustme
   }
 }
 
+// node_modules/@flyingrobots/bijou-web/dist/global-host.js
+function globalFunction(name) {
+  const value = Reflect.get(globalThis, name);
+  if (typeof value !== "function")
+    return void 0;
+  return (...args) => {
+    const result = Reflect.apply(value, globalThis, args);
+    return result;
+  };
+}
+function globalFrameScheduler() {
+  const request = globalFunction("requestAnimationFrame");
+  const cancel = globalFunction("cancelAnimationFrame");
+  if (request === void 0 || cancel === void 0)
+    return void 0;
+  return (callback) => {
+    const id2 = request(callback);
+    return () => {
+      cancel(id2);
+    };
+  };
+}
+function globalClockHost() {
+  return {
+    now: () => Date.now(),
+    monotonicNow: () => globalThis.performance.now(),
+    setTimeout: (callback, ms) => {
+      const id2 = globalThis.setTimeout(callback, ms);
+      return () => {
+        globalThis.clearTimeout(id2);
+      };
+    },
+    setInterval: (callback, ms) => {
+      const id2 = globalThis.setInterval(callback, ms);
+      return () => {
+        globalThis.clearInterval(id2);
+      };
+    },
+    queueMicrotask: (callback) => {
+      globalThis.queueMicrotask(callback);
+    },
+    requestFrame: globalFrameScheduler()
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/clock.js
+function delay(ms) {
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+function resolveHost(overrides = {}) {
+  const base = globalClockHost();
+  return {
+    now: overrides.now ?? base.now,
+    monotonicNow: overrides.monotonicNow ?? base.monotonicNow,
+    setTimeout: overrides.setTimeout ?? base.setTimeout,
+    setInterval: overrides.setInterval ?? base.setInterval,
+    queueMicrotask: overrides.queueMicrotask ?? base.queueMicrotask,
+    requestFrame: "requestFrame" in overrides ? overrides.requestFrame : base.requestFrame
+  };
+}
+function createWebClock(options = {}) {
+  const host = resolveHost(options.host);
+  const frameIntervalMs = delay(options.frameIntervalMs ?? 16);
+  let pending = 0;
+  const track = (oneShot, schedule) => {
+    let live = true;
+    pending++;
+    const release = () => {
+      live = false;
+      pending--;
+    };
+    const cancel = schedule((act) => {
+      if (!live)
+        return;
+      if (oneShot)
+        release();
+      act();
+    });
+    return {
+      dispose() {
+        if (!live)
+          return;
+        release();
+        cancel();
+      }
+    };
+  };
+  return {
+    now: () => host.now(),
+    date: (ms) => new Date(ms ?? host.now()),
+    monotonicNow: () => host.monotonicNow(),
+    setTimeout: (callback, ms) => track(true, (run2) => host.setTimeout(() => {
+      run2(callback);
+    }, delay(ms))),
+    setInterval: (callback, ms) => track(false, (run2) => host.setInterval(() => {
+      run2(callback);
+    }, delay(ms))),
+    queueMicrotask(callback) {
+      host.queueMicrotask(callback);
+    },
+    requestFrame(callback) {
+      const requestFrame = host.requestFrame;
+      if (requestFrame !== void 0) {
+        return track(true, (run2) => requestFrame((timestampMs) => {
+          run2(() => {
+            callback(timestampMs);
+          });
+        }));
+      }
+      return track(true, (run2) => host.setTimeout(() => {
+        run2(() => {
+          callback(host.monotonicNow());
+        });
+      }, frameIntervalMs));
+    },
+    pendingHandles: () => pending
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/runtime.js
+var DEFAULT_COLUMNS = 80;
+var DEFAULT_ROWS = 24;
+var DEFAULT_REFRESH_RATE = 60;
+function clampDimension(value, fallback) {
+  if (value === void 0 || !Number.isFinite(value))
+    return fallback;
+  return Math.max(1, Math.floor(value));
+}
+function sanitizeRefreshRate(value) {
+  return value !== void 0 && Number.isFinite(value) && value > 0 ? value : DEFAULT_REFRESH_RATE;
+}
+function createWebRuntime(options = {}) {
+  const env = new Map(Object.entries(options.env ?? {}));
+  const listeners = /* @__PURE__ */ new Set();
+  let columns = clampDimension(options.columns, DEFAULT_COLUMNS);
+  let rows = clampDimension(options.rows, DEFAULT_ROWS);
+  let refreshRate = sanitizeRefreshRate(options.refreshRate);
+  const setSize = (nextColumns, nextRows) => {
+    const clampedColumns = clampDimension(nextColumns, DEFAULT_COLUMNS);
+    const clampedRows = clampDimension(nextRows, DEFAULT_ROWS);
+    if (clampedColumns === columns && clampedRows === rows)
+      return;
+    columns = clampedColumns;
+    rows = clampedRows;
+    for (const listener of [...listeners])
+      listener(columns, rows);
+  };
+  return {
+    env: (key) => env.get(key),
+    setEnv(key, value) {
+      if (value === void 0)
+        env.delete(key);
+      else
+        env.set(key, value);
+    },
+    stdoutIsTTY: options.stdoutIsTTY ?? true,
+    stdinIsTTY: options.stdinIsTTY ?? false,
+    get columns() {
+      return columns;
+    },
+    set columns(value) {
+      setSize(value, rows);
+    },
+    get rows() {
+      return rows;
+    },
+    set rows(value) {
+      setSize(columns, value);
+    },
+    get refreshRate() {
+      return refreshRate;
+    },
+    set refreshRate(value) {
+      refreshRate = sanitizeRefreshRate(value);
+    },
+    resize: setSize,
+    onResize(callback) {
+      listeners.add(callback);
+      return { dispose: () => {
+        listeners.delete(callback);
+      } };
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/ansi.js
+var ESC3 = "\x1B[";
+var FOREGROUND_OFF = `${ESC3}39m`;
+var BACKGROUND_OFF = `${ESC3}49m`;
+var LINE_BREAK = /\r?\n/gu;
+var HEX_COLOR = /^#?(?:([0-9a-f]{3})|([0-9a-f]{6}))$/iu;
+function channel(value) {
+  if (Number.isNaN(value))
+    return 0;
+  return Math.min(255, Math.max(0, Math.round(value)));
+}
+function foreground(r, g, b) {
+  return { open: `${ESC3}38;2;${String(channel(r))};${String(channel(g))};${String(channel(b))}m`, close: FOREGROUND_OFF };
+}
+function background(r, g, b) {
+  return { open: `${ESC3}48;2;${String(channel(r))};${String(channel(g))};${String(channel(b))}m`, close: BACKGROUND_OFF };
+}
+function sgr(open, close) {
+  return { open: `${ESC3}${open}m`, close: `${ESC3}${close}m` };
+}
+function parseHex2(color2) {
+  const match = HEX_COLOR.exec(color2);
+  if (match === null)
+    return void 0;
+  const digits = match[2] ?? (match[1] ?? "").replace(/./gu, "$&$&");
+  const value = Number.parseInt(digits, 16);
+  return [value >> 16 & 255, value >> 8 & 255, value & 255];
+}
+function wrap(pair, text) {
+  if (text === "")
+    return text;
+  const reopened = text.replaceAll(pair.close, pair.close + pair.open);
+  const perLine = reopened.replace(LINE_BREAK, (lineBreak) => pair.close + lineBreak + pair.open);
+  return pair.open + perLine + pair.close;
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/style.js
+var BOLD = sgr("1", "22");
+var MODIFIERS = {
+  "bold": BOLD,
+  "dim": sgr("2", "22"),
+  "strikethrough": sgr("9", "29"),
+  "inverse": sgr("7", "27"),
+  "underline": sgr("4", "24"),
+  "curly-underline": sgr("4:3", "24"),
+  "dotted-underline": sgr("4:4", "24"),
+  "dashed-underline": sgr("4:5", "24")
+};
+function hexPair2(color2, make) {
+  if (color2 === void 0 || color2 === "")
+    return void 0;
+  const channels = parseHex2(color2);
+  return channels === void 0 ? void 0 : make(...channels);
+}
+function styleToken(token, text) {
+  let result = text;
+  for (const modifier of [...token.modifiers ?? []].reverse())
+    result = wrap(MODIFIERS[modifier], result);
+  const fg = hexPair2(token.hex, foreground);
+  if (fg !== void 0)
+    result = wrap(fg, result);
+  const bg = hexPair2(token.bg, background);
+  return bg === void 0 ? result : wrap(bg, result);
+}
+function createWebStyle(options = {}) {
+  const plain = () => options.noColor ?? options.runtime?.env("NO_COLOR") !== void 0;
+  const color2 = (pair, text) => pair === void 0 || plain() ? text : wrap(pair, text);
+  return {
+    styled: (token, text) => plain() ? text : styleToken(token, text),
+    rgb: (r, g, b, text) => color2(foreground(r, g, b), text),
+    hex: (value, text) => color2(hexPair2(value, foreground), text),
+    bgRgb: (r, g, b, text) => color2(background(r, g, b), text),
+    bgHex: (value, text) => color2(hexPair2(value, background), text),
+    bold: (text) => color2(BOLD, text)
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/errors.js
+var WEB_UNSUPPORTED_CAPABILITY = "BIJOU_WEB_UNSUPPORTED_CAPABILITY";
+var WebUnsupportedCapabilityError = class extends Error {
+  /** Stable machine-readable code. */
+  code = WEB_UNSUPPORTED_CAPABILITY;
+  /** The port capability that was requested. */
+  capability;
+  constructor(capability, guidance) {
+    super(`${capability} is not supported in a browser host. ${guidance}`);
+    this.name = "WebUnsupportedCapabilityError";
+    this.capability = capability;
+  }
+};
+
+// node_modules/@flyingrobots/bijou-web/dist/output-io.js
+var DEFAULT_BUFFER_LIMIT = 1048576;
+function createBuffer(limit) {
+  let text = "";
+  return {
+    append: (data) => {
+      text += data;
+      if (text.length > limit)
+        text = text.slice(text.length - limit);
+    },
+    read: () => text,
+    clear: () => {
+      text = "";
+    }
+  };
+}
+function byteCount(len, available) {
+  if (Number.isNaN(len))
+    return 0;
+  return Math.min(available, Math.max(0, Math.floor(len)));
+}
+function joinSegments(left, right) {
+  if (left === "")
+    return right;
+  return `${left.replace(/\/+$/u, "")}/${right.replace(/^\/+/u, "")}`;
+}
+function createWebOutputIO(options = {}) {
+  const limit = Math.max(0, Math.floor(options.bufferLimit ?? DEFAULT_BUFFER_LIMIT));
+  const out = createBuffer(limit);
+  const err = createBuffer(limit);
+  const clock = options.clock ?? createWebClock();
+  const decoder2 = new TextDecoder();
+  const write = options.write ?? out.append;
+  const writeError = options.writeError ?? err.append;
+  return {
+    write(data) {
+      write(data);
+    },
+    writeError(data) {
+      writeError(data);
+    },
+    writeBytes(buf, len) {
+      const bytes = buf.subarray(0, byteCount(len, buf.length));
+      if (bytes.length === 0)
+        return;
+      if (options.writeBytes !== void 0)
+        options.writeBytes(bytes);
+      else
+        write(decoder2.decode(bytes, { stream: true }));
+    },
+    output: out.read,
+    errorOutput: err.read,
+    clear() {
+      out.clear();
+      err.clear();
+    },
+    question: () => Promise.reject(new WebUnsupportedCapabilityError("QueryPort.question", "Collect the answer with a browser input and pass it to the application.")),
+    rawInput() {
+      throw new WebUnsupportedCapabilityError("InteractivePort.rawInput", "This port only writes output; attach a browser input adapter for keys.");
+    },
+    setInterval: (callback, ms) => clock.setInterval(callback, ms),
+    readFile() {
+      throw new WebUnsupportedCapabilityError("FilePort.readFile", "Fetch or import the content in the application and pass it in as data.");
+    },
+    readDir() {
+      throw new WebUnsupportedCapabilityError("FilePort.readDir", "A browser has no directory to list; pass a known list of entries instead.");
+    },
+    joinPath: (...segments) => segments.filter((segment) => segment !== "").reduce(joinSegments, ""),
+    onResize: (callback) => options.resize?.(callback) ?? { dispose: () => void 0 }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/key-encode.js
+var CSI = {
+  up: "\x1B[A",
+  down: "\x1B[B",
+  right: "\x1B[C",
+  left: "\x1B[D",
+  home: "\x1B[H",
+  end: "\x1B[F",
+  insert: "\x1B[2~",
+  delete: "\x1B[3~",
+  pageup: "\x1B[5~",
+  pagedown: "\x1B[6~"
+};
+var FUNCTION_CODES = {
+  f1: "11",
+  f2: "12",
+  f3: "13",
+  f4: "14",
+  f5: "15",
+  f6: "17",
+  f7: "18",
+  f8: "19",
+  f9: "20",
+  f10: "21",
+  f11: "23",
+  f12: "24"
+};
+var PLAIN = {
+  enter: "\r",
+  tab: "	",
+  backspace: "\x7F",
+  escape: "\x1B",
+  space: " "
+};
+function encodeFunction(code, msg) {
+  const modifier = 1 + (msg.shift ? 1 : 0) + (msg.alt ? 2 : 0) + (msg.ctrl ? 4 : 0);
+  return modifier === 1 ? `\x1B[${code}~` : `\x1B[${code};${String(modifier)}~`;
+}
+function encodeKey(msg) {
+  if (msg.text !== void 0)
+    return msg.text;
+  const code = FUNCTION_CODES[msg.key];
+  if (code !== void 0)
+    return encodeFunction(code, msg);
+  if (msg.key === "tab" && msg.shift)
+    return "\x1B[Z";
+  const sequence2 = CSI[msg.key] ?? PLAIN[msg.key];
+  if (sequence2 !== void 0)
+    return sequence2;
+  if (!/^[a-z]$/u.test(msg.key) || !msg.ctrl)
+    return msg.alt ? `\x1B${msg.key}` : msg.key;
+  return String.fromCharCode(msg.key.charCodeAt(0) - 96);
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/listeners.js
+function createListenerSet() {
+  const removers = [];
+  return {
+    add(target, type, listener, options) {
+      target.addEventListener(type, listener, options);
+      removers.push(() => {
+        target.removeEventListener(type, listener);
+      });
+    },
+    removeAll() {
+      for (const remove of removers.splice(0))
+        remove();
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/pointer.js
+function axisCell(offset, extent, count) {
+  const cells = Math.max(1, Math.floor(count));
+  if (!(extent > 0) || Number.isNaN(offset))
+    return 0;
+  return Math.min(cells - 1, Math.max(0, Math.floor(offset * cells / extent)));
+}
+function cellAt2(rect, size, x, y) {
+  return {
+    col: axisCell(x - rect.left, rect.width, size.columns),
+    row: axisCell(y - rect.top, rect.height, size.rows)
+  };
+}
+var SGR_BUTTON = { left: 0, middle: 1, right: 2, none: 3 };
+function sgrPacket(msg) {
+  let code = SGR_BUTTON[msg.button];
+  if (msg.action === "scroll-up")
+    code = 64;
+  else if (msg.action === "scroll-down")
+    code = 65;
+  else if (msg.action === "move")
+    code += 32;
+  if (msg.shift)
+    code += 4;
+  if (msg.alt)
+    code += 8;
+  if (msg.ctrl)
+    code += 16;
+  return `\x1B[<${String(code)};${String(msg.col + 1)};${String(msg.row + 1)}${msg.action === "release" ? "m" : "M"}`;
+}
+function buttonOf(button) {
+  return button === 0 ? "left" : button === 1 ? "middle" : button === 2 ? "right" : void 0;
+}
+function heldButton(buttons) {
+  const mask = buttons ?? 0;
+  return (mask & 1) !== 0 ? "left" : (mask & 4) !== 0 ? "middle" : (mask & 2) !== 0 ? "right" : "none";
+}
+function bindPointer(surface, size, emit) {
+  const listeners = createListenerSet();
+  const send = (event, button, action) => {
+    const cell = cellAt2(surface.getBoundingClientRect(), size(), event.clientX, event.clientY);
+    emit({
+      type: "mouse",
+      button,
+      action,
+      ...cell,
+      shift: event.shiftKey === true,
+      alt: event.altKey === true || event.metaKey === true,
+      ctrl: event.ctrlKey === true
+    });
+  };
+  const click = (action) => (event) => {
+    const button = buttonOf(event.button);
+    if (button !== void 0)
+      send(event, button, action);
+  };
+  listeners.add(surface, "pointerdown", click("press"));
+  listeners.add(surface, "pointerup", click("release"));
+  listeners.add(surface, "pointermove", (event) => {
+    send(event, heldButton(event.buttons), "move");
+  });
+  listeners.add(surface, "wheel", (event) => {
+    const delta = event.deltaY ?? 0;
+    if (delta === 0 || Number.isNaN(delta))
+      return;
+    event.preventDefault?.();
+    send(event, "none", delta < 0 ? "scroll-up" : "scroll-down");
+  }, { passive: false });
+  return () => {
+    listeners.removeAll();
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/shortcuts.js
+var MAC_BROWSER_KEYS = "rwtlcv";
+var MAC_DEVTOOLS_KEYS = "ijuc";
+var OTHER_PLAIN_KEYS = "tnv";
+var OTHER_SHIFTED_KEYS = "ijcvtnw";
+function createPassThrough(platform) {
+  return (event) => {
+    if (event.key === "F12")
+      return true;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : "";
+    if (key === "")
+      return false;
+    if (platform === "mac") {
+      if (!event.meta || event.ctrl)
+        return false;
+      return event.alt ? MAC_DEVTOOLS_KEYS.includes(key) : MAC_BROWSER_KEYS.includes(key);
+    }
+    if (!event.ctrl || event.alt || event.meta)
+      return false;
+    return (event.shift ? OTHER_SHIFTED_KEYS : OTHER_PLAIN_KEYS).includes(key);
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/key-map.js
+var NAMED = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "enter",
+  Escape: "escape",
+  Tab: "tab",
+  Backspace: "backspace",
+  Delete: "delete",
+  Insert: "insert",
+  Home: "home",
+  End: "end",
+  PageUp: "pageup",
+  PageDown: "pagedown",
+  " ": "space"
+};
+var FUNCTION_KEY = /^F(?:[1-9]|1[0-2])$/u;
+var UPPERCASE_ASCII = /^[A-Z]$/u;
+function nameOf(key) {
+  const named = NAMED[key];
+  if (named !== void 0)
+    return named;
+  return FUNCTION_KEY.test(key) ? key.toLowerCase() : void 0;
+}
+function keyFromEvent(event) {
+  const key = event.key;
+  if (key === void 0)
+    return void 0;
+  const ctrl = event.ctrlKey === true;
+  const alt = event.altKey === true || event.metaKey === true;
+  const shift = event.shiftKey === true;
+  const name = nameOf(key);
+  if (name !== void 0) {
+    const msg = { key: name, ctrl, alt, shift };
+    return key === " " && !ctrl && !alt ? { ...msg, text: " " } : msg;
+  }
+  if (Array.from(key).length !== 1)
+    return void 0;
+  const lower = UPPERCASE_ASCII.test(key) ? key.toLowerCase() : key;
+  if (ctrl || alt)
+    return { key: lower, ctrl, alt, shift };
+  return { key: lower, ctrl: false, alt: false, shift: lower !== key, text: key };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/text-bridge.js
+var LINE_BREAK_AT_END = /(?:\r\n|\r|\n)$/u;
+var LINE_BREAK2 = /[\r\n]/u;
+function stripControls(text) {
+  return Array.from(text).filter((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code >= 32 && (code < 127 || code > 159);
+  }).join("");
+}
+function bindTextarea(textarea, emit, options) {
+  const listeners = createListenerSet();
+  let composing = false;
+  let settled;
+  const send = (value) => {
+    const text = stripControls(value);
+    if (text !== "")
+      emit({ key: text, ctrl: false, alt: false, shift: false, text });
+  };
+  listeners.add(textarea, "keydown", (event) => {
+    settled = void 0;
+    if (composing || event.isComposing === true)
+      return;
+    const msg = keyFromEvent(event);
+    if (msg === void 0)
+      return;
+    const chord = { key: event.key ?? "", ctrl: msg.ctrl, alt: event.altKey === true, shift: msg.shift, meta: event.metaKey === true };
+    if (options.passThrough(chord))
+      return;
+    event.preventDefault();
+    emit(msg);
+  });
+  listeners.add(textarea, "compositionstart", () => {
+    composing = true;
+    settled = void 0;
+  });
+  listeners.add(textarea, "compositionend", (event) => {
+    composing = false;
+    const data = event.data ?? "";
+    settled = data === "" ? void 0 : data;
+    textarea.value = "";
+    send(data);
+  });
+  listeners.add(textarea, "input", (event) => {
+    if (composing || event.isComposing === true)
+      return;
+    const data = event.data ?? "";
+    const duplicate = settled !== void 0 && settled === data;
+    settled = void 0;
+    textarea.value = "";
+    if (event.inputType === "deleteContentBackward") {
+      emit({ key: "backspace", ctrl: false, alt: false, shift: false });
+    } else if (!duplicate && event.inputType?.startsWith("insertFrom") !== true) {
+      send(data);
+    }
+  });
+  listeners.add(textarea, "paste", (event) => {
+    event.preventDefault();
+    const pasted = event.clipboardData?.getData("text/plain") ?? "";
+    const text = pasted.replace(LINE_BREAK_AT_END, "");
+    if (LINE_BREAK2.test(text))
+      options.onPasteRejected?.(pasted);
+    else
+      send(text);
+  });
+  return () => {
+    listeners.removeAll();
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/interactive-io.js
+var DEFAULT_SIZE = { columns: 80, rows: 24 };
+var INERT = { dispose: () => void 0 };
+function createWebInteractiveIO(options = {}) {
+  const base = createWebOutputIO(options);
+  const passThrough = options.passThrough ?? createPassThrough(options.platform ?? "other");
+  const keys = /* @__PURE__ */ new Set();
+  const raws = /* @__PURE__ */ new Set();
+  const mice = /* @__PURE__ */ new Set();
+  const resizes = /* @__PURE__ */ new Set();
+  let detach;
+  let disposed = false;
+  const size = () => options.runtime ?? DEFAULT_SIZE;
+  const publish = (set, value) => {
+    for (const sub of [...set])
+      if (set.has(sub))
+        sub.callback(value);
+  };
+  const onKey = (msg) => {
+    publish(keys, msg);
+    publish(raws, encodeKey(msg));
+  };
+  const onMouse = (msg) => {
+    publish(mice, msg);
+    publish(raws, sgrPacket(msg));
+  };
+  const attach = () => {
+    const detachers = [
+      ...options.textarea === void 0 ? [] : [bindTextarea(options.textarea, onKey, {
+        passThrough,
+        ...options.onPasteRejected === void 0 ? {} : { onPasteRejected: options.onPasteRejected }
+      })],
+      ...options.surface === void 0 ? [] : [bindPointer(options.surface, size, onMouse)]
+    ];
+    return () => {
+      for (const remove of detachers)
+        remove();
+    };
+  };
+  const sync = () => {
+    const wanted = keys.size + raws.size + mice.size > 0;
+    if (wanted && detach === void 0)
+      detach = attach();
+    else if (!wanted && detach !== void 0) {
+      detach();
+      detach = void 0;
+    }
+  };
+  const subscribe = (set, callback) => {
+    if (disposed)
+      return INERT;
+    const sub = { callback };
+    set.add(sub);
+    sync();
+    return { dispose() {
+      if (set.delete(sub))
+        sync();
+    } };
+  };
+  return {
+    ...base,
+    keyInput: (callback) => subscribe(keys, callback),
+    rawInput: (callback) => subscribe(raws, callback),
+    mouseInput: (callback) => subscribe(mice, callback),
+    cellFromPoint: (x, y) => options.surface === void 0 ? { col: 0, row: 0 } : cellAt2(options.surface.getBoundingClientRect(), size(), x, y),
+    onResize(callback) {
+      if (disposed)
+        return INERT;
+      const inner = base.onResize(callback);
+      const handle = {
+        dispose() {
+          if (resizes.delete(handle))
+            inner.dispose();
+        }
+      };
+      resizes.add(handle);
+      return handle;
+    },
+    dispose() {
+      disposed = true;
+      keys.clear();
+      raws.clear();
+      mice.clear();
+      sync();
+      for (const handle of [...resizes])
+        handle.dispose();
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/context.js
+function composeWebContext(options, makeIO) {
+  const runtime = createWebRuntime(options.runtime);
+  const clock = options.clock ?? createWebClock();
+  const io = makeIO(runtime, clock);
+  const base = createBijou({
+    runtime,
+    io,
+    clock,
+    style: createWebStyle({ runtime }),
+    theme: options.theme,
+    presets: options.presets,
+    envVar: options.envVar,
+    ...options.colorScheme === void 0 ? {} : { colorScheme: options.colorScheme }
+  });
+  return { ...base, mode: options.mode ?? base.mode, runtime, io, clock };
+}
+function createWebContext(options = {}) {
+  return composeWebContext(options, (runtime, clock) => createWebOutputIO({
+    ...options.output,
+    clock,
+    resize: (callback) => runtime.onResize(callback)
+  }));
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/context-interactive.js
+function createWebInteractiveContext(options = {}) {
+  return composeWebContext(options, (runtime, clock) => createWebInteractiveIO({
+    ...options.output,
+    ...options.input,
+    runtime,
+    clock,
+    resize: (callback) => runtime.onResize(callback)
+  }));
+}
+
 // node_modules/@flyingrobots/bijou-web/dist/canvas-app.js
 var STOP = /* @__PURE__ */ Symbol("bijou-web canvas stop");
 var CRASH_DISMISS = { type: "key", key: "enter", ctrl: false, alt: false, shift: false };
@@ -9399,7 +9399,7 @@ function isDirty(words, index) {
   return ((words[index >>> 5] ?? 0) & 1 << (index & 31)) !== 0;
 }
 function decodeGlyph(buffer, offset, sideTable) {
-  const code = (buffer[offset] ?? 0) << 8 | (buffer[offset + 1] ?? 0);
+  const code = (buffer[offset] ?? 0) | (buffer[offset + 1] ?? 0) << 8;
   if (code === 0)
     return " ";
   return code >= SIDE_TABLE_THRESHOLD2 ? sideTable[code - SIDE_TABLE_THRESHOLD2] ?? " " : String.fromCharCode(code);
@@ -28038,7 +28038,15 @@ function buildWorkspaceApp(container, options, fsBundle) {
   const runtime = createWorkspaceRuntime(deps);
   return {
     init: () => runtime.init(),
-    update: (msg, model) => runtime.update(msg, model),
+    update: (msg, model) => {
+      const [nextModel, nextCmds] = runtime.update(msg, model);
+      return [
+        nextModel.quitConfirmOpen ? { ...nextModel, quitConfirmOpen: false } : nextModel,
+        nextCmds.map(
+          (cmd) => (emit, caps) => Promise.resolve(cmd(emit, caps)).then((out) => out === QUIT ? void 0 : out)
+        )
+      ];
+    },
     view: (model) => runtime.view(model)
   };
 }
