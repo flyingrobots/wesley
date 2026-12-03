@@ -30,3 +30,30 @@ test('playground DDL creates both tables before adding a foreign key', () => {
     'REFERENCES "User"'
   ]);
 });
+
+test('playground DDL maps scalar and nested lists to array columns', () => {
+  const ddl = irToPostgresSql({
+    types: [
+      {
+        name: 'Matrix',
+        kind: 'OBJECT',
+        fields: [
+          { name: 'tags', type: { base: 'String', isList: true, nullable: true } },
+          {
+            name: 'ratings',
+            type: {
+              base: 'Int',
+              isList: true,
+              nullable: false,
+              listWrappers: [{ nullable: false }, { nullable: false }],
+              leafNullable: false
+            }
+          }
+        ]
+      }
+    ]
+  });
+
+  assert.match(ddl, /"tags" TEXT\[\],/);
+  assert.match(ddl, /"ratings" INTEGER\[\]\[\] NOT NULL/);
+});
