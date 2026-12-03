@@ -84,7 +84,7 @@ pub(super) fn payload_codec_shape(
     }
 
     Ok(CodecShape {
-        type_name: result_type.base.to_string(),
+        type_name: result_type.base.clone(),
         fields: collector.fields,
     })
 }

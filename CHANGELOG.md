@@ -12,6 +12,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Workspace Clippy requires explicit clones in Rust code, including the Wasm browser bridge (#837).
+
 - The Pages build packages the pinned external Rust and TypeScript browser emitters and verifies that each can generate a model from the browser compiler’s IR (#882).
 
 - The Wasm browser bridge uses the workspace’s general Rust and Clippy rules, with unsafe code confined to the linear-memory ABI. Pages CI lints the wasm32 build and checks its buffer lifecycle and invalid UTF-8 diagnostics.

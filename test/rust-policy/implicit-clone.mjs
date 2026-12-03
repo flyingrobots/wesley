@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import test from 'node:test';
 
 test('workspace Clippy rejects implicit String clones', () => {
@@ -37,6 +37,7 @@ test('workspace Clippy rejects implicit String clones', () => {
       ],
       { cwd: scratch, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
     );
+    assert.ifError(cargo.error);
     const messages = cargo.stdout
       .trim()
       .split('\n')
@@ -48,7 +49,7 @@ test('workspace Clippy rejects implicit String clones', () => {
         message.code?.code === 'clippy::implicit_clone' &&
         message.spans.some(
           ({ is_primary, file_name }) =>
-            is_primary && file_name.endsWith('/implicit_clone_probe.rs')
+            is_primary && basename(file_name) === 'implicit_clone_probe.rs'
         )
     );
     assert.ok(rejected, `Clippy should reject the probe with implicit_clone.\n${cargo.stderr}`);
