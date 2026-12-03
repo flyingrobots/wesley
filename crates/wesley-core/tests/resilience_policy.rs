@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use std::sync::{mpsc, Mutex};
+use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 use tokio::time::Instant;
 use wesley_core::{
