@@ -77,6 +77,33 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn replacement_does_not_drop_a_restrictive_acl() -> io::Result<()> {
+        use std::process::Command;
+
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("out.rs");
+        fs::write(&path, b"previous")?;
+        assert!(
+            Command::new("/bin/chmod")
+                .args(["+a", "user:nobody deny read"])
+                .arg(&path)
+                .status()?
+                .success()
+        );
+        let result = replace(&path, |file| file.write_all(b"new"));
+        let acl = Command::new("/bin/ls").arg("-led").arg(&path).output()?;
+        assert!(acl.status.success());
+        assert!(
+            String::from_utf8_lossy(&acl.stdout).contains("user:nobody deny read"),
+            "replacement discarded the restrictive ACL"
+        );
+        let expected: &[u8] = if result.is_ok() { b"new" } else { b"previous" };
+        assert_eq!(fs::read(&path)?, expected);
+        Ok(())
+    }
+
     #[test]
     fn failed_write_preserves_the_complete_previous_artifact() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
