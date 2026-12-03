@@ -124,3 +124,24 @@ fn sample_summary_uses_true_even_sample_median() {
     assert_eq!(summary.mean, 6.0);
     assert_eq!(summary.max, 12.0);
 }
+
+#[test]
+fn overlapping_benchmarks_only_remove_their_own_files() {
+    let parent = tempfile::tempdir().unwrap();
+    let foreign = parent.path().join("wesley-bench-ir-existing");
+    fs::create_dir(&foreign).unwrap();
+    fs::write(foreign.join("keep"), b"caller").unwrap();
+
+    let first = create_benchmark_directory(parent.path()).unwrap();
+    let first_path = first.path().to_owned();
+    fs::write(first_path.join("keep"), b"first run").unwrap();
+    let second = create_benchmark_directory(parent.path()).unwrap();
+    let second_path = second.path().to_owned();
+    assert_ne!(first_path, second_path);
+    drop(second);
+    assert!(!second_path.exists());
+    assert_eq!(fs::read(first_path.join("keep")).unwrap(), b"first run");
+    drop(first);
+    assert!(!first_path.exists());
+    assert_eq!(fs::read(foreign.join("keep")).unwrap(), b"caller");
+}

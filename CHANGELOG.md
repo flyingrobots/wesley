@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The IR benchmark creates its own temporary directory for each run, preserving existing directories and reports saved with `--output`.
+
 - The CLI command, schema diagnostic and Windows artifact tests now keep receipts in their temporary fixtures, including when a local receipt directory is unavailable (#916).
 
 - Native preflight now runs `cargo xtask rust-file-limits`. It rejects forbidden filenames and Rust files over 500 counted lines (750 for integration tests). Each existing oversized file has its own allowance, which must shrink with the file and retire when the file meets its limit.

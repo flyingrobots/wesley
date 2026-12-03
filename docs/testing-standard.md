@@ -332,7 +332,7 @@ measured in the same run, not against a number from another day or another
 machine. Validate the harness by showing it can see a deliberately slowed build.
 Say exactly how a figure was counted: a dependency count that does not name its
 command, its target, and whether it includes the root crate is not a
-measurement. `cargo xtask bench-ir` is advisory and gates nothing.
+measurement. `cargo xtask bench-ir` is advisory and gates nothing. Each run removes its own temporary fixtures and retains any report requested with `--output`.
 
 **Prevents:** decisions driven by noise; figures nobody else can reproduce.
 

@@ -21,29 +21,11 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
     let root = env::current_dir()
         .map_err(|source| Error::Usage(format!("failed to resolve current directory: {source}")))?;
     let wesley_bin = build_wesley_for_bench(options.json)?;
-    let bench_root = env::temp_dir().join(format!(
-        "wesley-bench-ir-{}-{}",
-        std::process::id(),
-        git_output(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|_| "unknown".to_string())
-    ));
-    if bench_root.exists() {
-        fs::remove_dir_all(&bench_root).map_err(|source| {
-            Error::Usage(format!(
-                "failed to remove stale benchmark dir `{}`: {source}",
-                bench_root.display()
-            ))
-        })?;
-    }
-    fs::create_dir_all(&bench_root).map_err(|source| {
-        Error::Usage(format!(
-            "failed to create benchmark dir `{}`: {source}",
-            bench_root.display()
-        ))
-    })?;
+    let bench_root = create_benchmark_directory(&env::temp_dir())?;
 
     let mut fixture_reports = Vec::new();
     for fixture in bench_ir_fixtures() {
-        let schema_path = bench_root.join(format!("{}.graphql", fixture.name));
+        let schema_path = bench_root.path().join(format!("{}.graphql", fixture.name));
         fs::write(&schema_path, &fixture.schema).map_err(|source| {
             Error::Usage(format!(
                 "failed to write benchmark fixture `{}`: {source}",
@@ -90,7 +72,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
         }));
     }
 
-    let _ = fs::remove_dir_all(&bench_root);
+    drop(bench_root);
 
     let report = serde_json::json!({
         "apiVersion": "wesley.ir-benchmark/v1",
@@ -136,6 +118,18 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
     }
 
     Ok(())
+}
+
+fn create_benchmark_directory(parent: &std::path::Path) -> Result<tempfile::TempDir, Error> {
+    tempfile::Builder::new()
+        .prefix("wesley-bench-ir-")
+        .tempdir_in(parent)
+        .map_err(|source| {
+            Error::Usage(format!(
+                "failed to create benchmark dir in `{}`: {source}",
+                parent.display()
+            ))
+        })
 }
 
 fn build_wesley_for_bench(json_output: bool) -> Result<PathBuf, Error> {
