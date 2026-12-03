@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The directive-definition integration tests now report hashing, serialization, and fixture discovery errors before comparing successful outputs (#916).
+
 - The normalized SDL CLI tests now verify the digest against the reviewed text and require the exact hash output line, including its trailing newline (#916).
 
 - The advisory IR benchmark now rejects iteration or warmup counts greater than 1,000 per fixture before it builds the CLI.
@@ -21,6 +23,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.
 
 - The core API reference documents when public operations return errors. Core Clippy checks now require an Errors section on public functions returning `Result`.
+
+- The xtask dispatcher now meets the 500-line source limit. Repository checks, crate publication, and the release guards retain their existing command names.
 
 - The IR benchmark creates its own temporary directory for each run, preserving existing directories and reports saved with `--output`.
 
@@ -32,7 +36,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. Replacement refuses files with user extended attributes or a macOS resource fork, keeping both the existing contents and the extra data. A mismatch in other checked access restrictions fails before publication. Windows copies the existing NTFS streams to staging and renames the completed file when the security descriptors agree. This requires read access and temporary space for the existing file and its streams. Encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
 
-- Workspace Clippy now checks cast families, unreachable code macros, documented exceptions and public errors and panics. Rust also checks public documentation and visibility across package targets.
+- Packages that inherit workspace lints now check cast families, unreachable code macros, documented exceptions and public errors and panics. Rust also checks public documentation and visibility across their targets.
 
 - All seven Cargo workspace members now forbid unsafe Rust in their package targets, including examples and integration tests.
 

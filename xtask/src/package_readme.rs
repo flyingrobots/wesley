@@ -1,6 +1,9 @@
 //! Resolve local links in each published README against Cargo's package file list.
 
-use super::{Error, PUBLISH_CRATES, cargo_package_file_list, finish_check, markdown_links};
+use crate::docs_check::markdown_links;
+use crate::package_archives::cargo_package_file_list;
+use crate::release_crates::PUBLISH_CRATES;
+use crate::{Error, finish_check};
 use std::path::{Component, Path, PathBuf};
 
 pub(super) fn check() -> Result<(), Error> {
