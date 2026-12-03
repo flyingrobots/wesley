@@ -151,7 +151,7 @@ impl Run {
         };
         let mut code = 0;
         if all || (help && self.machine) {
-            self.discovery(&cmd, all)?;
+            self.discovery(&cmd, all || cmd == "wesley")?;
         } else {
             let status = crate::run(args, &mut out);
             if !out.inputs.is_empty() {

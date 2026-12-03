@@ -482,3 +482,10 @@ fn short_aliases_declare_the_same_schema_and_operation_as_their_digests() {
             && Path::new(input["path"].as_str().unwrap()).ends_with(r["path"].as_str().unwrap())));
     }
 }
+#[test]
+fn root_help_discovers_every_executable_route() {
+    let work = fixture();
+    let lines = check(invoke(work.path(), &["--help"]), 0);
+    assert!(lines.iter().any(|r| r["name"] == "schema lower"));
+    assert!(lines.iter().any(|r| r["name"] == "operation selections"));
+}
