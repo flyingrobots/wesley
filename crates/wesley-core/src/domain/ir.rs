@@ -4,8 +4,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 pub use wesley_ir::{
-    DirectiveDefinition, DirectiveLocation, Field, FieldArgument, Metadata, TypeDefinition,
-    TypeKind, TypeListWrapper, TypeReference, UnitMeta, WesleyIR, IR_SCHEMA_VERSION,
+    DirectiveApplication, DirectiveDefinition, DirectiveLocation, EnumMemberDirectives, Field,
+    FieldArgument, Metadata, TypeDefinition, TypeKind, TypeListWrapper, TypeReference, UnitMeta,
+    WesleyIR, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0,
 };
 
 /// Computes the canonical registry hash for the given IR.

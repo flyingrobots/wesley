@@ -1325,7 +1325,7 @@ dependencies = [
 
 [[package]]
 name = "wesley-cli"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 dependencies = [
  "getrandom",
  "hex",
@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "wesley-core"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 dependencies = [
  "apollo-parser",
  "async-trait",
@@ -1361,14 +1361,14 @@ dependencies = [
 
 [[package]]
 name = "wesley-emit-codec"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 dependencies = [
  "wesley-core",
 ]
 
 [[package]]
 name = "wesley-emit-rust"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 dependencies = [
  "pretty_assertions",
  "serde_json",
@@ -1379,7 +1379,7 @@ dependencies = [
 
 [[package]]
 name = "wesley-emit-typescript"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 dependencies = [
  "pretty_assertions",
  "serde_json",
@@ -1389,7 +1389,7 @@ dependencies = [
 
 [[package]]
 name = "wesley-ir"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 dependencies = [
  "indexmap",
  "serde",

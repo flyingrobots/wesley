@@ -19,10 +19,10 @@ cargo install wesley-cli
 To install a pre-release, name its exact version:
 
 ```bash
-cargo install wesley-cli --version 0.3.0-alpha.4
+cargo install wesley-cli --version 0.3.0-alpha.5
 ```
 
-From a checkout of this repository:
+The examples below use the current source build, which includes the new CLI output contract. From a checkout of this repository:
 
 ```bash
 cargo install --locked --path crates/wesley-cli
@@ -108,7 +108,7 @@ The compiler kernel is `wesley-core`. It is synchronous, and with default
 features off it pulls in no async runtime:
 
 ```toml
-wesley-core = { version = "=0.3.0-alpha.4", default-features = false }
+wesley-core = { version = "=0.3.0-alpha.5", default-features = false }
 ```
 
 ```rust
