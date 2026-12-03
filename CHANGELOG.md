@@ -6,13 +6,34 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser playground applies foreign keys after creating their tables, resets PGLite from the current schema, and preserves list shape in SQL and Zod previews. Compiler errors can be retried, and keyboard focus can move through the workspace tabs and both schema editors (#968).
+
+## [0.4.0-alpha.2] - 2026-12-03
+
+This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alpha.4. The attempted 0.3.0-alpha.5 release stopped before tagging or publication because the changes below break compatibility.
+
+When upgrading, declare custom directives outside the reserved Wesley namespace and check their arguments, allowed locations and repeatability. Replace legacy database aliases with the spelling your database target expects. Migrate Weslaw logic and footprint interpretation to the consuming application or target. Regenerate stored operation artifacts and their digests. Rust callers constructing IR literals must initialize the new directive fields, and external readers must support IR 1.1.0 to consume enum-value directive applications.
+
+For scripts that consumed the entire stdout as one JSON value, read the matching result record from a complete, successful JSON Lines run. To inspect the unwrapped IR directly, run `wesley schema lower --schema shop.graphql --json --human`. Diagnostics stay on stderr.
+
+After publication, install this prerelease with `cargo install --locked wesley-cli --version 0.4.0-alpha.2`. Downstream Cargo projects using several Wesley crates should update their pins together.
+
 ### Added
 
-- The Wesley website includes an interactive playground. Edit GraphQL SDL to inspect compiler output, then start or reset an in-browser PGLite database from the generated PostgreSQL schema. Resetting replaces the database and its rows. The workspace tabs and both schema editors support keyboard focus traversal (#963, #968).
+- The Wesley site includes an experimental browser playground that uses WebAssembly to lower SDL and generate Rust and TypeScript. It includes a PostgreSQL preview and an in-browser PGLite database (#963). The browser editor stores schema edits locally and displays generated artifacts as read-only files (#965).
 
 - The documentation gate resolves local README links against the files Cargo would package for each published crate. Core tests replay checked-in parser examples and generated lowering and hashing cases. CLI and release tests allocate owned scratch directories (#916).
 
 - The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
+
+- Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. The enum-value change leaves IR bytes and registry hashes unchanged for schemas without enum-value applications. The directive-definition change below can still change those bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
+
+- External Rust targets can use the standalone `wesley-ir` crate to read the versioned L1 IR without depending on the compiler. The old `wesley-core` imports still work. CI validates lowered SDL against the IR JSON Schema and catches undeclared fields in Wesley's output. Rust targets retain explicit null defaults and can read older metadata that omits a unit's package (#881).
+
+- The README links [wesley-brainfuck](https://github.com/flyingrobots/wesley-brainfuck), a worked example of a generator built outside this repository on `wesley-core`'s public extension-generation API. It began as #741 and moved to its own repository instead of landing here as a Cargo example.
+- The L1 IR records the directive definitions a schema declares, as an optional `directiveDefinitions` member of `WesleyIR` (`directive_definitions` in Rust): each definition's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. A consumer can now check directive usages from the IR without parsing the SDL a second time (#772). The member is absent when a schema declares no directives, so such a schema's IR and registry hash are unchanged; the committed L1 fixtures still match. A schema that declares directives now hashes differently, because its definitions are part of the IR. `schemas/ir.schema.json` describes the new member. `DirectiveDefinition` and `DirectiveLocation` are new public types in `wesley-core`.
 
 ### Changed
 
@@ -54,19 +75,6 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - All workspace crates now use the Rust 2024 edition. Contributor builds use the toolchain pinned in `rust-toolchain.toml`.
 
-## [0.3.0-alpha.5] - 2026-12-03
-
-### Added
-
-- Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. Documents without enum-value applications keep their existing `1.0.0` bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
-
-- External Rust targets can use the standalone `wesley-ir` crate to read the versioned L1 IR without depending on the compiler. The old `wesley-core` imports still work. CI validates lowered SDL against the IR JSON Schema and catches undeclared fields in Wesley's output. Rust targets retain explicit null defaults and can read older metadata that omits a unit's package (#881).
-
-- The README links [wesley-brainfuck](https://github.com/flyingrobots/wesley-brainfuck), a worked example of a generator built outside this repository on `wesley-core`'s public extension-generation API. It began as #741 and moved to its own repository instead of landing here as a Cargo example.
-- The L1 IR records the directive definitions a schema declares, as an optional `directiveDefinitions` member of `WesleyIR` (`directive_definitions` in Rust): each definition's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. A consumer can now check directive usages from the IR without parsing the SDL a second time (#772). The member is absent when a schema declares no directives, so such a schema's IR and registry hash are unchanged; the committed L1 fixtures still match. A schema that declares directives now hashes differently, because its definitions are part of the IR. `schemas/ir.schema.json` describes the new member. `DirectiveDefinition` and `DirectiveLocation` are new public types in `wesley-core`.
-
-### Changed
-
 - Replaced downstream application examples with catalog fixtures for compiler, CLI and emitter tests. Removed tracked generated proofs.
 
 - Retired the private `holmes` and `moriarty` commands and their workflow fixtures. The contributor container now installs the Rust toolchain.
@@ -85,12 +93,12 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - **Breaking:** the core no longer knows any database directives. `@wes_table`, `@wes_pk`, `@wes_fk`, `@wes_unique`, `@wes_index`, `@wes_tenant`, `@wes_default`, and `@wes_rls` belong to wesley-postgres. Lowering used to fold their aliases into one canonical name (`@table`, `@wesley_table`, and `@wes_table` all became `wes_table`; `@primaryKey` became `wes_pk`, `@foreignKey` became `wes_fk`), treat them as never repeatable, and reject an alias used beside its canonical spelling. Now every directive is recorded under the name it was written with, and follows its own definition on repetition. A schema that writes `@wes_*` spellings lowers to the same IR and hash as before. A schema that wrote `@wesley_*` spellings hashes differently, and one that used bare aliases such as `@table` or `@pk` without declaring them is rejected as unknown: write `@wes_table`, or declare the directive. Their 26 definitions (the eight in three spellings, plus `@primaryKey` and `@foreignKey`) left `schemas/directives.graphql`, with the `legacy-alias-schema` and `duplicate-directive-alias` fixtures that tested the folding.
 - Weslaw, Wesley's semantic-law layer, is gone. Wesley is a structural compiler: GraphQL SDL defines shape, and application semantics belong to Edict and to each runtime. Removed: the `weslaw/v1` authoring format, the Law IR and its hash, contract-bundle manifests, the semantic law diff, `@wes_channel` lowering, and every law API in `wesley-core`; the `wesley law` commands (`validate`, `lint`, `diff`, `explain`, `rebind`, `capabilities`, `coverage`), `wesley init-law`, and `--law` on every `emit` command, which now fail as an unknown command or option; `emit_rust_with_operations_and_law` and `emit_rust_with_operations_and_hashes` in `wesley-emit-rust`, so generated Rust no longer carries `WESLAW_HASH` or law-backed validators; and the `weslaw-v1`, `wesley-law-ir-v1`, `wesley-law-diff-v1`, and `wesley-contract-bundle-manifest-v1` JSON Schemas with their fixtures.
-- The `wesley-holmes` and `wesley-holmes-domain` crates, which only checked law evidence, and `cargo xtask holmes-domain-check`. Neither crate was published. The Node package `@wesley/holmes`, which scores this repository's SHA-lock evidence, is unchanged.
+- The `wesley-holmes` and `wesley-holmes-domain` crates, which only checked law evidence, and `cargo xtask holmes-domain-check`. Neither crate was published. The private Node package `@wesley/holmes` and its commands were also retired from this repository.
 - Operation artifacts no longer carry `operation.lawClaims`, and `LawClaimTemplate`, `EvidenceKind`, `LawWitness`, `LawVerdict`, and `ReplayHint` are gone from `wesley-core`. The law claims were part of the canonical requirements bytes, so **every operation's `requirementsDigest` and `artifactHash` change**. A consumer that stores or compares them, such as Echo, must regenerate what it holds.
 - **Breaking:** the core no longer interprets `@wes_footprint`, which is Echo vocabulary, not Wesley's (#891). Operation artifacts lose `operation.declaredFootprint`, and `Footprint` is gone from `wesley-core`. `requirements.requiredPermissions` and `requirements.forbiddenResources`, which were derived from the directive's `reads`, `writes` and `forbids`, are now always empty. An operation that writes `@wes_footprint` keeps it as an ordinary directive record under that name, and the refusals that came with the interpretation are gone: a footprint without `reads` or `writes`, an argument that is not a list of strings, a repeated label, one off the selected root field, or two on one operation now lower. `declaredFootprint` was part of the canonical requirements bytes, so **every operation's `requirementsDigest` and `artifactHash` change again**. With nothing derived, the requirements body is the same for every operation, so every operation now has the same `requirementsDigest`. A consumer that read the derived fields, such as Echo's generator, reads the directive record instead, or takes footprints from where they are declared.
 - The extension-generation input loses its optional `law` member, and `ExtensionGenerationInputV1::new` its Law IR parameter. An input with a `law` member is rejected. An input without one encodes to the same bytes and digest as before.
 
-The L1 IR and the schema registry hash are unchanged: no schema hashes differently, and emitted TypeScript, emitted Rust without `--law`, and emit metadata without `--law` are byte for byte what they were.
+The removal of Weslaw alone did not change ordinary schema hashes or emission without a law input. Other changes in this release affect directive validation, the IR, and hashes for affected schemas as described above.
 
 ### Fixed
 
@@ -99,6 +107,8 @@ The L1 IR and the schema registry hash are unchanged: no schema hashes different
 - `cargo xtask release-autotag-plan` reads the package version from the whole `crates/wesley-core/Cargo.toml` after the move from `toml` 0.8 to 1.2. `toml` 0.9.0 changed `impl FromStr for Value` to parse a single TOML value instead of a document, and the upgrade crosses that change, so the autotag job would have failed on every merge to `main` with "unexpected content, expected nothing", and no test exercised that path. Manifest parsing now goes through `toml::from_str`, and new unit tests cover the version lookup.
 
 ### Security
+
+- Pull requests and pushes to `main` now check workspace dependency advisories, licenses, bans and sources against the lockfile. The release lockfile replaces yanked `pin-project-lite` 0.2.17 with 0.2.19 (#935).
 
 - `wesley-core`'s optional `resilience` feature now requires `ninelives` 0.2.1 or later (was any 0.2). ninelives 0.2.1 moves Tokio from 1.48 to 1.54.1, fixing RUSTSEC-2026-0386 (`AsyncFd` constructors violate I/O safety). Bumping only the lockfile would not have reached downstream projects that already lock ninelives 0.2.0, because a library's lockfile does not constrain its consumers. ninelives 0.2.1 needs Rust 1.88, and `resilience` is a default feature, so a default build of `wesley-core` now needs Rust 1.88. Consumers that set `default-features = false` and leave `resilience` off are unaffected.
 
@@ -2021,8 +2031,8 @@ kind` instead of being silently accepted via structural duck-typing. All
 
 - Initial public repository layout
 
-[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.5...HEAD
-[0.3.0-alpha.5]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
+[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.4.0-alpha.2...HEAD
+[0.4.0-alpha.2]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...v0.4.0-alpha.2
 [0.3.0-alpha.4]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
