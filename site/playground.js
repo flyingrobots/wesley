@@ -108,10 +108,12 @@ export function initPlayground({
   openDatabase = openPGlite
 } = {}) {
   const editorEl = document.getElementById('pg-sdl-editor');
-  const readonlyEl = document.getElementById('pg-readonly-view');
   const hashEl = document.getElementById('pg-hash-badge');
   const statusEl = document.getElementById('pg-status');
   const fileTabs = Array.from(document.querySelectorAll('[data-wb-file]'));
+  const filePanels = fileTabs.map((tab) =>
+    document.getElementById(tab.getAttribute('aria-controls'))
+  );
   const termOutEl = document.getElementById('pg-term-output');
   const termForm = document.getElementById('pg-term-form');
   const termInput = document.getElementById('pg-term-input');
@@ -120,10 +122,10 @@ export function initPlayground({
   const runSqlBtn = document.getElementById('pg-run-sql');
   const sqlInputEl = document.getElementById('pg-sql-query');
   const dbOutEl = document.getElementById('pg-db-result');
+  const dbStatusEl = document.getElementById('pg-db-status');
 
   if (
     !editorEl ||
-    !readonlyEl ||
     !hashEl ||
     !statusEl ||
     !termOutEl ||
@@ -132,14 +134,15 @@ export function initPlayground({
     !bootDbBtn ||
     !runSqlBtn ||
     !sqlInputEl ||
-    !dbOutEl
+    !dbOutEl ||
+    !dbStatusEl
   ) {
     return;
   }
 
   editorEl.value = DEFAULT_SDL;
   let compileWasm = null;
-  let activeFile = 'schema';
+  let activeFile = 0;
   let lastCompiled = null;
   let db = null;
   let applyingSchema = null;
@@ -155,36 +158,27 @@ export function initPlayground({
   }
 
   function renderWorkbench() {
-    for (let i = 0; i < fileTabs.length; i += 1) {
-      fileTabs[i].setAttribute(
-        'aria-selected',
-        fileTabs[i].dataset.wbFile === activeFile ? 'true' : 'false'
-      );
-    }
+    fileTabs.forEach((tab, index) => {
+      const active = index === activeFile;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      filePanels[index].hidden = !active;
+    });
 
-    if (activeFile === 'schema') {
-      editorEl.hidden = false;
-      readonlyEl.hidden = true;
+    const file = fileTabs[activeFile]?.dataset.wbFile;
+    if (!file || file === 'schema') return;
+    const panel = filePanels[activeFile];
+    if (!lastCompiled) {
+      panel.textContent = '// Waiting for wesley_wasm.wasm...';
+    } else if (!lastCompiled.ok) {
+      panel.textContent = `// Compilation failed:\n// ${lastCompiled.error}`;
     } else {
-      editorEl.hidden = true;
-      readonlyEl.hidden = false;
-      if (!lastCompiled) {
-        readonlyEl.textContent = '// Waiting for wesley_wasm.wasm...';
-      } else if (!lastCompiled.ok) {
-        readonlyEl.textContent = `// Compilation failed:\n// ${lastCompiled.error}`;
-      } else if (activeFile === 'ir') {
-        readonlyEl.textContent = lastCompiled.irJson;
-      } else if (activeFile === 'sql') {
-        readonlyEl.textContent = lastCompiled.sql;
-      } else if (activeFile === 'ts') {
-        readonlyEl.textContent = lastCompiled.typescript;
-      } else if (activeFile === 'rs') {
-        readonlyEl.textContent = lastCompiled.rust;
-      } else {
-        readonlyEl.textContent = lastCompiled.zod;
-      }
+      const artifact = { ir: 'irJson', sql: 'sql', ts: 'typescript', rs: 'rust', zod: 'zod' };
+      panel.textContent = lastCompiled[artifact[file]];
     }
+  }
 
+  function renderCompilerStatus() {
     if (!lastCompiled) return;
     if (!lastCompiled.ok) {
       statusEl.textContent = lastCompiled.error;
@@ -216,6 +210,7 @@ export function initPlayground({
       };
     }
     renderWorkbench();
+    renderCompilerStatus();
   }
 
   async function replaceDatabase(compiled) {
@@ -237,6 +232,7 @@ export function initPlayground({
     const previous = db;
     db = next;
     dbOutEl.textContent = 'Schema applied. Run a query to view rows.';
+    dbStatusEl.textContent = dbOutEl.textContent;
     if (previous) await previous.close();
   }
 
@@ -266,8 +262,18 @@ export function initPlayground({
   async function showDatabaseQuery(sql) {
     const queriedDatabase = db;
     const result = await queriedDatabase.query(sql);
-    if (db === queriedDatabase) renderTableResult(dbOutEl, result);
+    if (db === queriedDatabase) {
+      renderTableResult(dbOutEl, result);
+      const returnsRows = (result.fields?.length ?? 0) > 0;
+      const count = returnsRows ? (result.rows?.length ?? 0) : (result.affectedRows ?? 0);
+      dbStatusEl.textContent = `${count} ${count === 1 ? 'row' : 'rows'} ${returnsRows ? 'returned' : 'affected'}.`;
+    }
     return result;
+  }
+
+  function showDatabaseError(error) {
+    dbOutEl.textContent = String(error);
+    dbStatusEl.textContent = dbOutEl.textContent;
   }
 
   async function execCommand(rawCmd) {
@@ -353,12 +359,27 @@ export function initPlayground({
     debounceTimer = setTimeout(runCompile, 180);
   });
 
-  for (let i = 0; i < fileTabs.length; i += 1) {
-    fileTabs[i].addEventListener('click', () => {
-      activeFile = fileTabs[i].dataset.wbFile;
+  fileTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      activeFile = index;
       renderWorkbench();
     });
-  }
+    tab.addEventListener('keydown', (event) => {
+      const previousFile = (index + fileTabs.length - 1) % fileTabs.length;
+      const nextFile = (index + 1) % fileTabs.length;
+      const destinations = {
+        ArrowLeft: previousFile,
+        ArrowRight: nextFile,
+        Home: 0,
+        End: fileTabs.length - 1
+      };
+      if (!Object.hasOwn(destinations, event.key)) return;
+      event.preventDefault();
+      activeFile = destinations[event.key];
+      renderWorkbench();
+      fileTabs[activeFile].focus();
+    });
+  });
 
   termForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -390,7 +411,7 @@ export function initPlayground({
       await ensureDbAndApply();
       await showDatabaseQuery(sqlInputEl.value);
     } catch (err) {
-      dbOutEl.textContent = String(err);
+      showDatabaseError(err);
     }
   });
 
@@ -399,7 +420,7 @@ export function initPlayground({
     try {
       await showDatabaseQuery(sqlInputEl.value);
     } catch (err) {
-      dbOutEl.textContent = String(err);
+      showDatabaseError(err);
     }
   });
 
@@ -413,9 +434,10 @@ export function initPlayground({
       return fn;
     })
     .catch((err) => {
-      statusEl.textContent = `WASM load failed: ${err.message}`;
-      statusEl.dataset.error = 'true';
-      appendTerm(`WASM load failed: ${err.message}`, 'term-line--err');
+      lastCompiled = { ok: false, error: `WASM load failed: ${err.message}` };
+      renderWorkbench();
+      renderCompilerStatus();
+      appendTerm(lastCompiled.error, 'term-line--err');
     });
 }
 
