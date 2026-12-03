@@ -149,7 +149,7 @@ impl ExtensionGenerationInputV1 {
 
     /// Computes the domain-separated digest of canonical generation input bytes.
     pub fn digest(&self) -> Result<String, GenerationContractError> {
-        Ok(domain_digest(INPUT_HASH_DOMAIN, &self.canonical_bytes()?))
+        domain_digest(INPUT_HASH_DOMAIN, &self.canonical_bytes()?)
     }
 
     fn normalized(&self) -> Result<Self, GenerationContractError> {
@@ -290,10 +290,7 @@ impl GenerationProvenanceManifestV1 {
 
     /// Computes the domain-separated manifest digest.
     pub fn digest(&self) -> Result<String, GenerationContractError> {
-        Ok(domain_digest(
-            PROVENANCE_HASH_DOMAIN,
-            &self.canonical_bytes()?,
-        ))
+        domain_digest(PROVENANCE_HASH_DOMAIN, &self.canonical_bytes()?)
     }
 
     /// Verifies the generator and every referenced source and emitted artifact.
@@ -882,13 +879,14 @@ fn canonicalization_error(error: impl std::fmt::Display) -> GenerationContractEr
     )
 }
 
-fn domain_digest(domain: &str, bytes: &[u8]) -> String {
+fn domain_digest(domain: &str, bytes: &[u8]) -> Result<String, GenerationContractError> {
     let mut hasher = Sha256::new();
-    hasher.update((domain.len() as u64).to_be_bytes());
-    hasher.update(domain.as_bytes());
-    hasher.update((bytes.len() as u64).to_be_bytes());
-    hasher.update(bytes);
-    format!("sha256:{}", hex::encode(hasher.finalize()))
+    for field in [domain.as_bytes(), bytes] {
+        let len = u64::try_from(field.len()).map_err(canonicalization_error)?;
+        hasher.update(len.to_be_bytes());
+        hasher.update(field);
+    }
+    Ok(format!("sha256:{}", hex::encode(hasher.finalize())))
 }
 
 const fn operation_type_rank(kind: OperationType) -> u8 {

@@ -1477,6 +1477,7 @@ version = "0.1.0"
 dependencies = [
  "jsonschema",
  "ninelives",
+ "num-traits",
  "pulldown-cmark",
  "semver",
  "serde",
