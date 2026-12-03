@@ -1,3 +1,6 @@
+#[path = "support/cli_command.rs"]
+mod cli_command;
+use cli_command::wesley;
 use std::process::Command;
 #[path = "support/scratch.rs"]
 mod scratch;
@@ -1392,13 +1395,6 @@ fn operation_directive_args_emit_generic_directive_data() {
         serde_json::json!(["viewer", "viewer.id"])
     );
     assert_eq!(directives[0]["arguments"]["writes"], serde_json::json!([]));
-}
-
-fn wesley() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_wesley"));
-    command.arg("--human");
-    clear_git_repository_environment(&mut command);
-    command
 }
 
 fn assert_normalized_sdl_fixture(name: &str) {
