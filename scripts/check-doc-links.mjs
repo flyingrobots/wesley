@@ -69,7 +69,12 @@ function validDestination(file, href) {
   let target;
   let fragment;
   try {
-    target = path ? resolve(dirname(file), decodeURIComponent(path)) : file;
+    const decodedPath = decodeURIComponent(path);
+    if (decodedPath.startsWith('/')) {
+      target = join(root, decodedPath);
+    } else {
+      target = decodedPath ? resolve(dirname(file), decodedPath) : file;
+    }
     fragment = hash < 0 ? '' : decodeURIComponent(href.slice(hash + 1));
   } catch (error) {
     if (error instanceof URIError) return false;

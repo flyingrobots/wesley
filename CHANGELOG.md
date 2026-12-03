@@ -14,7 +14,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
-- Repository hygiene now checks local Markdown heading and explicit-anchor links. YAML metadata does not contribute headings.
+- Repository hygiene now checks local Markdown heading and explicit-anchor links, including repository-root paths. YAML metadata does not contribute headings.
 
 - The directive-definition integration tests now report hashing, serialization, and fixture discovery errors before comparing successful outputs (#916).
 

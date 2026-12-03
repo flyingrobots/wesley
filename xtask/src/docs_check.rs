@@ -8,18 +8,18 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub(super) fn run_docs_check() -> Result<(), Error> {
-    check_doc_links()?;
+    let root = env::current_dir()
+        .map_err(|source| Error::Usage(format!("failed to resolve current directory: {source}")))?;
+    check_doc_links(&root)?;
     package_readme::check()?;
     check_forbidden_literals()?;
     check_node_retirement_ledger()?;
     Ok(())
 }
 
-fn check_doc_links() -> Result<(), Error> {
-    let root = env::current_dir()
-        .map_err(|source| Error::Usage(format!("failed to resolve current directory: {source}")))?;
+fn check_doc_links(root: &Path) -> Result<(), Error> {
     let mut markdown_files = Vec::new();
-    collect_markdown_files(&root, &mut markdown_files)?;
+    collect_markdown_files(root, &mut markdown_files)?;
 
     let mut failures = Vec::new();
     for file in markdown_files {
@@ -33,6 +33,7 @@ fn check_doc_links() -> Result<(), Error> {
                 || target_link.starts_with("http://")
                 || target_link.starts_with("https://")
                 || target_link.starts_with("mailto:")
+                || target_link.starts_with("//")
             {
                 continue;
             }
@@ -47,9 +48,12 @@ fn check_doc_links() -> Result<(), Error> {
             let Some(base) = file.parent() else {
                 continue;
             };
-            let target = base.join(&target_link);
+            let target = match target_link.strip_prefix('/') {
+                Some(root_relative) => root.join(root_relative),
+                None => base.join(&target_link),
+            };
             if !target.is_file() && !target.is_dir() {
-                failures.push(format!("{}: {link}", display_path(&root, &file)));
+                failures.push(format!("{}: {link}", display_path(root, &file)));
             }
         }
     }
@@ -176,5 +180,30 @@ fn check_forbidden_literals() -> Result<(), Error> {
             check: "forbidden literals".to_string(),
             failures,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn documentation_links_beginning_with_a_slash_use_the_repository_root() {
+        let repo = tempfile::tempdir().expect("open a temporary repository");
+        let guide = repo.path().join("guide");
+        fs::create_dir(&guide).expect("create the guide directory");
+        let target = repo
+            .path()
+            .file_name()
+            .expect("temporary repository has a name");
+        let target = format!("{}.md", target.to_string_lossy());
+        fs::write(repo.path().join(&target), "# Welcome\n").expect("write a root document");
+        fs::write(
+            guide.join("README.md"),
+            format!("[Welcome](/{target}#welcome)\n[External](//example.invalid/guide.md)\n"),
+        )
+        .expect("write a root-relative link from a nested guide");
+
+        check_doc_links(repo.path()).expect("root-relative link resolves");
     }
 }

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('./check-doc-links.mjs', import.meta.url));
 
-function check(t, links) {
+function check(t, links, extraFiles = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'wesley-doc-links-'));
   t.after(() => rmSync(cwd, { recursive: true }));
   mkdirSync(join(cwd, 'guide'));
@@ -31,6 +31,7 @@ function check(t, links) {
   );
   writeFileSync(join(cwd, 'README.md'), links);
   writeFileSync(join(cwd, 'code.rs'), '');
+  for (const [path, text] of Object.entries(extraFiles)) writeFileSync(join(cwd, path), text);
   return spawnSync(process.execPath, [checker], { cwd, encoding: 'utf8' });
 }
 
@@ -97,4 +98,17 @@ test('YAML metadata uses the same line endings as Markdown headings', (t) => {
   assert.equal(result.status, 1, result.stdout);
   assert.match(result.stderr, /README\.md: #status-accepted/);
   assert.doesNotMatch(result.stderr, /README\.md: #guide/);
+});
+
+test('resolves repository-root links to headings from a nested document', (t) => {
+  const result = check(t, '[nested](guide/source.md)', {
+    'guide/source.md': '[section](/guide/README.md#my-api)'
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('reports a missing fragment on a repository-root link', (t) => {
+  const result = check(t, '[section](/guide/README.md#removed)');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /README\.md: \/guide\/README\.md#removed/);
 });
