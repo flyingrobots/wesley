@@ -10,8 +10,6 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
 
-### Changed
-
 - All workspace crates now use the Rust 2024 edition. Contributor builds use the toolchain pinned in `rust-toolchain.toml`.
 
 ## [0.3.0-alpha.5] - 2026-12-03
