@@ -50,15 +50,17 @@ fn compare_output_entries(
                 };
             }
 
-            let (left, right) = resolved.as_ref().map_or((left, right), |(left, right)| {
-                (left.as_path(), right.as_path())
-            });
-            return if distinct_directory_entries(left, right) {
-                Ok(())
-            } else {
-                Err(CliError::usage(
+            let comparison = resolved
+                .as_ref()
+                .map_or(EntryComparison::Unverified, |(left, right)| {
+                    compare_directory_entries(left, right)
+                });
+            return match comparison {
+                EntryComparison::Same => Err(output_collision()),
+                EntryComparison::Distinct => Ok(()),
+                EntryComparison::Unverified => Err(CliError::usage(
                     "--out and --metadata-out could not be verified as distinct output files. Use names stored in a directory that can be listed.",
-                ))
+                )),
             };
         }
     }
@@ -81,28 +83,36 @@ fn requires_directory(path: &Path) -> bool {
 }
 
 #[cfg(unix)]
-fn distinct_directory_entries(left: &Path, right: &Path) -> bool {
+#[derive(Debug, Eq, PartialEq)]
+enum EntryComparison {
+    Same,
+    Distinct,
+    Unverified,
+}
+
+#[cfg(unix)]
+fn compare_directory_entries(left: &Path, right: &Path) -> EntryComparison {
     use std::os::unix::fs::MetadataExt;
 
     let (Some(left_parent), Some(right_parent)) = (left.parent(), right.parent()) else {
-        return false;
+        return EntryComparison::Unverified;
     };
     let (Ok(left_dir), Ok(right_dir)) = (left_parent.metadata(), right_parent.metadata()) else {
-        return false;
+        return EntryComparison::Unverified;
     };
     if (left_dir.dev(), left_dir.ino()) != (right_dir.dev(), right_dir.ino()) {
-        return true;
+        return EntryComparison::Distinct;
     }
 
     let (Some(left_name), Some(right_name)) = (left.file_name(), right.file_name()) else {
-        return false;
+        return EntryComparison::Unverified;
     };
     if left_name == right_name {
-        return false;
+        return EntryComparison::Same;
     }
 
     let Ok(entries) = fs::read_dir(left_parent) else {
-        return false;
+        return EntryComparison::Unverified;
     };
     let mut left_found = false;
     let mut right_found = false;
@@ -111,10 +121,10 @@ fn distinct_directory_entries(left: &Path, right: &Path) -> bool {
         left_found |= name == left_name;
         right_found |= name == right_name;
         if left_found && right_found {
-            return true;
+            return EntryComparison::Distinct;
         }
     }
-    false
+    EntryComparison::Unverified
 }
 
 #[cfg(target_os = "linux")]
@@ -273,12 +283,18 @@ mod tests {
         fs::hard_link(&artifact, &backup)?;
         fs::hard_link(&artifact, &other)?;
 
-        assert!(distinct_directory_entries(&artifact, &backup));
-        assert!(distinct_directory_entries(&artifact, &other));
-        assert!(!distinct_directory_entries(
-            &artifact,
-            &directory.path().join("model.rs")
-        ));
+        assert_eq!(
+            compare_directory_entries(&artifact, &backup),
+            EntryComparison::Distinct
+        );
+        assert_eq!(
+            compare_directory_entries(&artifact, &other),
+            EntryComparison::Distinct
+        );
+        assert_eq!(
+            compare_directory_entries(&artifact, &directory.path().join("model.rs")),
+            EntryComparison::Unverified
+        );
         Ok(())
     }
 
