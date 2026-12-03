@@ -53,26 +53,31 @@ async function loadWesleyWasm() {
 }
 
 export function bindWesleyCompiler(exports) {
-  const {
-    memory,
-    wesley_alloc: alloc,
-    wesley_free: free,
-    wesley_compile: compile
-  } = exports;
+  const { memory, wesley_alloc: alloc, wesley_free: free, wesley_compile: compile } = exports;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
   return function compileSdl(sdl) {
     const input = encoder.encode(sdl);
-    const inPtr = alloc(input.length);
-    new Uint8Array(memory.buffer, inPtr, input.length).set(input);
-    const packed = compile(inPtr, input.length);
-    free(inPtr, input.length);
+    const inPtr = alloc(input.length) >>> 0;
+    if (inPtr === 0) throw new Error('The compiler could not allocate memory for the schema');
+    let packed;
+    try {
+      new Uint8Array(memory.buffer, inPtr, input.length).set(input);
+      packed = compile(inPtr, input.length);
+    } finally {
+      free(inPtr, input.length);
+    }
+    if (packed === 0n) throw new Error('The compiler could not return a result');
 
-    const outPtr = Number(packed >> 32n);
+    const outPtr = Number((packed >> 32n) & 0xffffffffn);
     const outLen = Number(packed & 0xffffffffn);
-    const json = decoder.decode(new Uint8Array(memory.buffer, outPtr, outLen));
-    free(outPtr, outLen);
+    let json;
+    try {
+      json = decoder.decode(new Uint8Array(memory.buffer, outPtr, outLen));
+    } finally {
+      free(outPtr, outLen);
+    }
     return JSON.parse(json);
   };
 }
@@ -210,6 +215,7 @@ export function initPlayground({
     if (!lastCompiled.ok) {
       statusEl.textContent = lastCompiled.error;
       statusEl.dataset.error = 'true';
+      hashEl.textContent = '—';
     } else {
       statusEl.textContent = 'Compiled in browser via wesley-core WASM';
       statusEl.dataset.error = 'false';
@@ -220,19 +226,21 @@ export function initPlayground({
   function runCompile() {
     if (!compileWasm) return;
     const sdl = editorEl.value;
-    const res = compileWasm(sdl);
-    if (!res.ok) {
-      lastCompiled = res;
-      renderWorkbench();
-      return;
+    try {
+      const res = compileWasm(sdl);
+      lastCompiled = { ...res, sdl };
+      if (res.ok) {
+        const ir = JSON.parse(res.irJson);
+        lastCompiled.sql = irToPostgresSql(ir);
+        lastCompiled.zod = irToZod(ir);
+      }
+    } catch (error) {
+      lastCompiled = {
+        sdl,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
     }
-    const irObj = JSON.parse(res.irJson);
-    lastCompiled = {
-      ...res,
-      sdl,
-      sql: irToPostgresSql(irObj),
-      zod: irToZod(irObj)
-    };
     renderWorkbench();
   }
 
