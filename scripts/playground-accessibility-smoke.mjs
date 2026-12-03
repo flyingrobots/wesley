@@ -4,15 +4,14 @@ import { once } from 'node:events';
 import { cp, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 import { removeSmokeDirectory } from './playground-smoke-cleanup.mjs';
+import { browserCommands, createChromeTarget } from './playground-smoke-devtools.mjs';
 
 const assets = new URL('../site/', import.meta.url);
 const browser = process.env.CHROME_BIN || 'google-chrome';
-const chromeStartupDeadlineMs = 30_000;
 const directory = await mkdtemp(join(tmpdir(), 'wesley-playground-a11y-'));
 
 try {
@@ -54,13 +53,7 @@ async function checkEditor(mode) {
     const command = browserCommands(chrome, ({ method, params }) => {
       if (method === 'Network.requestWillBeSent') requestedResources.add(params.request.url);
     });
-    // The first command includes Chrome and profile startup on the CI runner.
-    const { targetId } = await command(
-      'Target.createTarget',
-      { url: 'about:blank' },
-      undefined,
-      chromeStartupDeadlineMs
-    );
+    const { targetId } = await createChromeTarget(command);
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     await command('Network.enable', {}, sessionId);
     await command('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] }, sessionId);
@@ -156,72 +149,6 @@ async function closedWithin(stopped) {
   } finally {
     timeout.abort();
   }
-}
-
-function browserCommands(chrome, observeEvent) {
-  const requests = new Map();
-  let nextId = 0;
-  let buffer = '';
-  let unavailable;
-  const markUnavailable = (reason) => {
-    unavailable ??= reason;
-    for (const request of requests.values()) request.fail(unavailable);
-  };
-
-  chrome.once('exit', () => markUnavailable('Chrome exited'));
-  chrome.stdio[3].on('error', (error) => {
-    markUnavailable(`DevTools input pipe failed: ${error.message}`);
-  });
-  chrome.stdio[4].on('error', (error) => {
-    markUnavailable(`DevTools output pipe failed: ${error.message}`);
-  });
-  chrome.stdio[4].once('end', () => markUnavailable('DevTools output pipe closed'));
-  chrome.stdio[4].setEncoding('utf8').on('data', (data) => {
-    // Chrome's DevTools pipe uses a null byte between JSON messages.
-    const messages = (buffer + data).split('\0');
-    buffer = messages.pop();
-    for (const message of messages) {
-      const response = JSON.parse(message);
-      if (response.method) {
-        observeEvent(response);
-        continue;
-      }
-      const request = requests.get(response.id);
-      if (!request) continue;
-      if (response.error) request.reject(new Error(response.error.message));
-      else request.resolve(response.result);
-    }
-  });
-
-  return async (method, params, sessionId, timeoutMs = 5000) => {
-    const id = ++nextId;
-    const { promise, resolve, reject } = Promise.withResolvers();
-    const started = performance.now();
-    const fail = (reason) => {
-      const elapsed = Math.round(performance.now() - started);
-      reject(
-        new Error(
-          `${reason} before answering ${method} after ${elapsed} ms (${chromeState(chrome)})`
-        )
-      );
-    };
-    requests.set(id, { resolve, reject, fail });
-    const deadline = setTimeout(() => fail('Chrome reached its DevTools deadline'), timeoutMs);
-    try {
-      if (unavailable) fail(unavailable);
-      else chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
-      return await promise;
-    } finally {
-      clearTimeout(deadline);
-      requests.delete(id);
-    }
-  };
-}
-
-function chromeState(chrome) {
-  if (chrome.exitCode !== null) return `exit code ${chrome.exitCode}`;
-  if (chrome.signalCode !== null) return `signal ${chrome.signalCode}`;
-  return 'process running';
 }
 
 async function observeJimBehavior() {
