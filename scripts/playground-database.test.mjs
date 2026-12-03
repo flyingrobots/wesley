@@ -148,3 +148,19 @@ test('a compiler trap clears the previous schema hash and reports the error', as
   assert.equal(element('pg-status').textContent, 'compiler trap');
   assert.equal(hash.textContent, '—');
 });
+
+test('apply retries a failed compilation without requiring a schema edit', async () => {
+  let attempts = 0;
+  const database = { async exec() {} };
+  const { element, command } = await startPlayground([database], (sdl) => {
+    if (sdl === 'Retry' && ++attempts === 1) throw new Error('temporary compiler failure');
+    return compileFixture(sdl);
+  });
+  element('pg-sdl-editor').value = 'Retry';
+  await command('wesley db apply');
+  assert.equal(element('pg-status').textContent, 'temporary compiler failure');
+
+  await command('wesley db apply');
+  assert.equal(attempts, 2);
+  assert.equal(element('pg-db-result').textContent, 'Schema applied. Run a query to view rows.');
+});
