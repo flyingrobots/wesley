@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [0.3.0-alpha.5] - 2026-12-03
+
 ### Added
 
 - Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. Documents without enum-value applications keep their existing `1.0.0` bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
@@ -1971,7 +1973,8 @@ kind` instead of being silently accepted via structural duck-typing. All
 
 - Initial public repository layout
 
-[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...HEAD
+[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.5...HEAD
+[0.3.0-alpha.5]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
 [0.3.0-alpha.4]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
