@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-use super::ir::{compute_content_hash_bytes, to_canonical_json, WesleyIR};
+use super::ir::{WesleyIR, compute_content_hash_bytes, to_canonical_json};
 use super::operation::{OperationType, SchemaOperation};
 
 /// API version for [`ExtensionGenerationInputV1`].

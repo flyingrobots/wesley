@@ -1,15 +1,17 @@
 # Getting started
 
-This walkthrough starts in an empty directory and ends with a check you can put
-in CI. Every command and every output below is real: the outputs were captured
-from version 0.4.0-alpha.1.
+This walkthrough uses the CLI built from this checkout (0.4.0-alpha.1). You will compile a schema in an empty directory and run a breaking-change check suitable for CI.
 
 ## 1. Install
 
+From the root of this repository, install the CLI with Cargo. For the published 0.3.0-alpha.4 CLI, use `cargo install wesley-cli --version 0.3.0-alpha.4` instead. Its version lines differ from those shown below.
+
 ```bash
-cargo install wesley-cli --version 0.4.0-alpha.1
+cargo install --locked --path crates/wesley-cli
 wesley doctor
 ```
+
+_Listing 1.1. Install the checkout and check its components._
 
 `doctor` checks that the CLI, the lowerer, and the emitters are present:
 
@@ -21,9 +23,13 @@ wesley doctor
 [pass] wesley-emit-typescript 0.4.0-alpha.1 available
 ```
 
+_Listing 1.2. Doctor reports the compiler and bundled emitters available in this build._
+
+Continue when all five checks report `[pass]`.
+
 ## 2. Write a schema
 
-Save this as `shop.graphql`:
+In an empty directory, save this schema as `shop.graphql`:
 
 <!-- file: shop.graphql -->
 
@@ -41,30 +47,37 @@ type Query {
 }
 ```
 
+_Listing 2.1. The sample shop exposes two queries over products._
+
+Keep this file as the baseline for the hash and comparison steps.
+
 ## 3. Hash it
+
+Calculate the digest for the initial schema before changing it.
 
 ```bash
 wesley schema hash --schema shop.graphql
 ```
 
+_Listing 3.1. Compute a hash from the lowered schema._
+
 ```text
 c876e111112a5efc81126f5f7ac1ace60b033c111a42f2b5bb9b997a4c789ebc
 ```
 
-The hash is computed from the lowered schema, not from the file's bytes.
-Changing whitespace or comments does not change it. Changing a type does, and
-so does reordering types or fields: order is part of the lowered schema.
+_Listing 3.2. This digest identifies the example with its original field order._
+
+The hash is computed from the lowered schema, not from the file's bytes. Changing whitespace or comments does not change it. Changing a type does, and so does reordering types or fields: order is part of the lowered schema.
 
 ## 4. See what Wesley understood
 
-`schema lower` prints the intermediate representation: what the hash, the diff,
-and the emitters work from. The operation listing in the next step is the one
-exception: it reads the SDL again, on its own. The IR is JSON, versioned, and
-deterministic:
+`schema lower` prints the intermediate representation: what the hash, the diff, and the emitters work from. The operation listing in the next step is the one exception: it reads the SDL again, on its own. The IR is JSON, versioned, and deterministic:
 
 ```bash
 wesley schema lower --schema shop.graphql --json
 ```
+
+_Listing 4.1. Lower the SDL into a versioned JSON document._
 
 <!-- stdout: json-subset -->
 
@@ -88,14 +101,17 @@ wesley schema lower --schema shop.graphql --json
 }
 ```
 
-The listing above is shortened to one field. Directives in your schema are carried through as data, with their arguments, under the names you wrote. A directive must be declared in the schema, be a GraphQL built-in, or be in the reserved `wes_` namespace; [Architecture](architecture.md) has the rules.
+_Listing 4.2. This excerpt retains the identity field and its required type._
 
-`schema operations` lists the fields of `Query`, `Mutation`, and `Subscription`
-with their arguments and result types:
+The excerpt shows one field. For the directive and wire-version rules in the source checkout, see the [architecture guide](architecture.md).
+
+`schema operations` lists the fields of `Query`, `Mutation`, and `Subscription` with their arguments and result types:
 
 ```bash
 wesley schema operations --schema shop.graphql
 ```
+
+_Listing 4.3. Read the two root operations from the schema._
 
 <!-- stdout: json-subset -->
 
@@ -118,18 +134,22 @@ wesley schema operations --schema shop.graphql
 ]
 ```
 
-This listing is shortened too: the real output also has an entry for
-`products`.
+_Listing 4.4. The excerpt shows the argument and return type of the product lookup._
+
+This listing is shortened too: the real output also has an entry for `products`.
 
 ## 5. Emit code
+
+The bundled emitters share the same schema input. Give each its own output file.
 
 ```bash
 wesley emit rust --schema shop.graphql --out shop.rs
 wesley emit typescript --schema shop.graphql --out shop.ts
 ```
 
-`shop.rs` gets a struct for each type, and a request type, a response alias, and
-metadata constants for each operation:
+_Listing 5.1. Write a Rust file and a TypeScript file from the same input._
+
+`shop.rs` gets a struct for each type, and a request type, a response alias, and metadata constants for each operation:
 
 <!-- shows: shop.rs -->
 
@@ -159,6 +179,8 @@ impl QueryProductRequest {
 }
 ```
 
+_Listing 5.2. The Rust source includes the product model and its lookup binding._
+
 `shop.ts` gets the same shapes as interfaces and typed operation descriptors:
 
 <!-- shows: shop.ts -->
@@ -186,19 +208,23 @@ export const queryProductOperation = {
 } as const;
 ```
 
+_Listing 5.3. The TypeScript output describes the same model and binding._
+
 Both listings are excerpts: each file continues with the `products` operation.
 
-The generated Rust derives `serde::Serialize` and `serde::Deserialize`, so the
-crate that includes the file needs `serde` with its `derive` feature:
+The generated Rust derives `serde::Serialize` and `serde::Deserialize`, so the crate that includes the file needs `serde` with its `derive` feature:
 
 ```toml
 serde = { version = "1", features = ["derive"] }
 ```
 
+_Listing 5.4. The Rust crate consuming the generated model needs Serde derive support._
+
+Place this dependency in the consuming crate’s `[dependencies]` section before compiling the generated Rust.
+
 ## 6. Catch a breaking change
 
-Save a second version as `shop-v2.graphql`. It drops `tags` and adds
-`description`:
+Save a second version as `shop-v2.graphql`. It drops `tags` and adds `description`:
 
 <!-- file: shop-v2.graphql -->
 
@@ -216,19 +242,24 @@ type Query {
 }
 ```
 
+_Listing 6.1. The revised shop schema adds a description and removes the tags field._
+
 Then compare the two:
 
 ```bash
 wesley schema diff --old shop.graphql --new shop-v2.graphql
 ```
 
+_Listing 6.2. Compare both versions in the order in which they were written._
+
 ```text
 safe      Field "description" added to Product
 BREAKING  Field "tags" removed from Product
 ```
 
-With `--exit-code` the command exits 1 when the change is breaking, which is
-what a CI job needs:
+_Listing 6.3. The comparison separates the safe addition from the breaking removal._
+
+With `--exit-code` the command exits 1 when the change is breaking, which is what a CI job needs:
 
 <!-- exit: 1 -->
 
@@ -236,13 +267,15 @@ what a CI job needs:
 wesley schema diff --old shop.graphql --new shop-v2.graphql --format summary --exit-code
 ```
 
+_Listing 6.4. Ask for a summary and a failing exit status on breaking changes._
+
 ```text
 1 breaking, 1 safe
 ```
 
-The steps above work in an empty directory. This last form does not: it is for a
-schema that is already committed in a Git repository, and compares the working
-copy with the version at a revision:
+_Listing 6.5. The summary counts one change of each kind._
+
+The steps above work in an empty directory. This last form does not: it is for a schema that is already committed in a Git repository, and compares the working copy with the version at a revision:
 
 <!-- norun: needs a Git history -->
 
@@ -250,7 +283,13 @@ copy with the version at a revision:
 wesley schema diff --schema shop.graphql --against origin/main --exit-code
 ```
 
+_Listing 6.6. Compare a tracked schema with its version on the remote main branch._
+
+Use the two-file comparison for local experiments and the revision comparison when CI has fetched the baseline.
+
 ## Where next
+
+Choose the guide that fits the next question you want to answer.
 
 - [CLI reference](cli.md) for every command, including project manifests (`wesley config`) and the binary codec emitters.
 - [Architecture](architecture.md) for how the crates fit together.

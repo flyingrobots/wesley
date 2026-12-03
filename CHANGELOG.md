@@ -16,6 +16,8 @@ The exact prerelease install command is `cargo install wesley-cli --version 0.4.
 
 ### Added
 
+- The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
+
 - Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. Documents without enum-value applications keep their existing `1.0.0` bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
 
 - External Rust targets can use the standalone `wesley-ir` crate to read the versioned L1 IR without depending on the compiler. The old `wesley-core` imports still work. CI validates lowered SDL against the IR JSON Schema and catches undeclared fields in Wesley's output. Rust targets retain explicit null defaults and can read older metadata that omits a unit's package (#881).
@@ -24,6 +26,10 @@ The exact prerelease install command is `cargo install wesley-cli --version 0.4.
 - The L1 IR records the directive definitions a schema declares, as an optional `directiveDefinitions` member of `WesleyIR` (`directive_definitions` in Rust): each definition's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. A consumer can now check directive usages from the IR without parsing the SDL a second time (#772). The member is absent when a schema declares no directives, so such a schema's IR and registry hash are unchanged; the committed L1 fixtures still match. A schema that declares directives now hashes differently, because its definitions are part of the IR. `schemas/ir.schema.json` describes the new member. `DirectiveDefinition` and `DirectiveLocation` are new public types in `wesley-core`.
 
 ### Changed
+
+- Cargo declares Rust 1.88 as the workspace minimum for the locked dependencies. The standalone IR library retains its Rust 1.85 minimum. CI exercises both compilers.
+
+- All workspace crates now use the Rust 2024 edition. Contributor builds use the toolchain pinned in `rust-toolchain.toml`.
 
 - Replaced downstream application examples with catalog fixtures for compiler, CLI and emitter tests. Removed tracked generated proofs.
 

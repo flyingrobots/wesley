@@ -1,7 +1,7 @@
 //! Compare enum membership and directive applications on surviving members.
 
 use super::{
-    diff_string_members, ChangeKind, EnumMemberDirectives, SchemaElementChange, TypeDefinition,
+    ChangeKind, EnumMemberDirectives, SchemaElementChange, TypeDefinition, diff_string_members,
 };
 use std::collections::BTreeSet;
 

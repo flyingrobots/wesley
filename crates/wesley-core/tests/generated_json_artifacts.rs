@@ -116,11 +116,11 @@ fn local_schema_reference_target(reference: &str) -> Option<String> {
 fn inline_local_schema_refs(value: &mut serde_json::Value) {
     match value {
         serde_json::Value::Object(object) => {
-            if let Some(serde_json::Value::String(reference)) = object.get("$ref") {
-                if let Some(path) = local_schema_ref(reference) {
-                    *value = schema_json(path);
-                    return;
-                }
+            if let Some(serde_json::Value::String(reference)) = object.get("$ref")
+                && let Some(path) = local_schema_ref(reference)
+            {
+                *value = schema_json(path);
+                return;
             }
 
             for child in object.values_mut() {
