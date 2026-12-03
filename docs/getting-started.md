@@ -1,6 +1,6 @@
 # Getting started
 
-This walkthrough uses the CLI built from this checkout (0.3.0-alpha.5). You will compile a schema in an empty directory and run a breaking-change check suitable for CI.
+This walkthrough uses the CLI built from this checkout (0.4.0-alpha.2). You will compile a schema in an empty directory and run a breaking-change check suitable for CI.
 
 This walkthrough selects human output to show the command results directly. For automation, [extract the result from a successful run](../crates/wesley-cli/README.md#raw-ir-for-external-targets).
 
@@ -18,11 +18,11 @@ _Listing 1.1. Install the checkout and check its components._
 `doctor` checks that the CLI, the lowerer, and the emitters are present:
 
 ```text
-[pass] wesley-cli 0.3.0-alpha.5 (rust-native)
+[pass] wesley-cli 0.4.0-alpha.2 (rust-native)
 [pass] wesley-core lowerer accepts minimal SDL
 [pass] normalized SDL hash evidence is available
-[pass] wesley-emit-rust 0.3.0-alpha.5 available
-[pass] wesley-emit-typescript 0.3.0-alpha.5 available
+[pass] wesley-emit-rust 0.4.0-alpha.2 available
+[pass] wesley-emit-typescript 0.4.0-alpha.2 available
 ```
 
 _Listing 1.2. Doctor reports the compiler and bundled emitters available in this build._
