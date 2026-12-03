@@ -101,7 +101,9 @@ function renderTableResult(container, result) {
     for (let c = 0; c < fields.length; c += 1) {
       const td = document.createElement('td');
       const val = rows[r][fields[c].name];
-      td.textContent = val === null || val === undefined ? 'NULL' : String(val);
+      td.textContent = Array.isArray(val)
+        ? JSON.stringify(val, (_key, item) => (typeof item === 'bigint' ? String(item) : item))
+        : String(val ?? 'NULL');
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -112,7 +114,7 @@ function renderTableResult(container, result) {
 
 async function openPGlite() {
   const { PGlite } =
-    await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.15/dist/index.js');
+    await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.4.6/dist/index.js');
   return new PGlite();
 }
 

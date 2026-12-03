@@ -20,6 +20,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The playground preserves SQL NULL, literal `NULL` text, and nested dimensions in database query arrays (#966).
+
 - The Jim browser editor draws packed glyphs in little-endian order and stays open after quit commands. The Chrome smoke test retries temporary profile cleanup when a browser process is still writing files.
 
 - The four built-in `emit` commands reject a metadata destination that would overwrite the generated artifact (#969).

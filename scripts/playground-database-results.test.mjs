@@ -1,28 +1,38 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { register } from 'node:module';
+import * as nodeModule from 'node:module';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { initPlayground } from '../site/playground.js';
 import { createDocument } from './playground-document-fixture.mjs';
 
 // Use the exact browser-selected package from disk. The test makes no network requests.
-const driver = resolve(process.argv[2] ?? 'node_modules/@electric-sql/pglite');
+const installedDriver = fileURLToPath(
+  new URL('../node_modules/@electric-sql/pglite', import.meta.url)
+);
+const driver = resolve(process.argv[2] ?? installedDriver);
 const manifest = JSON.parse(await readFile(join(driver, 'package.json'), 'utf8'));
 const browserModule = `https://cdn.jsdelivr.net/npm/@electric-sql/pglite@${manifest.version}/dist/index.js`;
 const localModule = pathToFileURL(join(driver, 'dist/index.js')).href;
-const loader = `
-  export function resolve(specifier, context, nextResolve) {
-    if (specifier === ${JSON.stringify(browserModule)}) {
-      return nextResolve(${JSON.stringify(localModule)}, context);
+if (nodeModule.registerHooks) {
+  nodeModule.registerHooks({
+    resolve(specifier, context, nextResolve) {
+      return nextResolve(specifier === browserModule ? localModule : specifier, context);
     }
-    return nextResolve(specifier, context);
-  }
-`;
-register(`data:text/javascript,${encodeURIComponent(loader)}`, import.meta.url);
+  });
+} else {
+  // Node 22.13 uses the asynchronous loader API.
+  const loader = `
+    export function resolve(specifier, context, nextResolve) {
+      const local = specifier === ${JSON.stringify(browserModule)} ? ${JSON.stringify(localModule)} : specifier;
+      return nextResolve(local, context);
+    }
+  `;
+  nodeModule.register(`data:text/javascript,${encodeURIComponent(loader)}`, import.meta.url);
+}
 
 async function queryCell(sql) {
   const document = createDocument();
@@ -39,7 +49,11 @@ async function queryCell(sql) {
   element('pg-sdl-editor').value = 'type Query { name: String }';
   element('pg-term-input').value = `db query ${sql}`;
   await element('pg-term-form').dispatch('submit');
-  assert.equal(element('pg-db-status').textContent, '1 row returned.');
+  assert.equal(
+    element('pg-db-status').textContent,
+    '1 row returned.',
+    element('pg-term-output').textContent
+  );
   return element('pg-db-result').textContent.slice('value'.length);
 }
 
@@ -56,4 +70,9 @@ test('query results preserve multidimensional integer arrays', async () => {
 test('query results still display scalar integers', async () => {
   const cell = await queryCell('SELECT 42 AS value');
   assert.equal(cell, '42');
+});
+
+test('query results keep the full precision of bigint array elements', async () => {
+  const cell = await queryCell('SELECT ARRAY[9007199254740993, NULL]::bigint[] AS value');
+  assert.equal(cell, '["9007199254740993",null]');
 });
