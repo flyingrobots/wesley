@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use crate::{command_label, Error, EXIT_FAILURE};
+use crate::{EXIT_FAILURE, Error, command_label};
 
 const BUILD_ARGS: [&str; 5] = [
     "build",

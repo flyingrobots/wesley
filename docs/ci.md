@@ -142,7 +142,7 @@ skips that group, so the hook is a shortcut, not the gate: CI runs everything.
 
 ## Toolchain
 
-Rust stable; the repository is developed on 1.96. Node `^22.13`, `^24`, or
+Rust 1.100.1 is pinned in `rust-toolchain.toml`. Node `^22.13`, `^24`, or
 `>=26`, with `pnpm` at the version `package.json` names in `packageManager`.
 Corepack provides it: `corepack enable`.
 

@@ -9,8 +9,8 @@
 //! wesley-postgres's) define outside the schema document; those pass through
 //! unchecked apart from the rule that they may not repeat.
 
-use super::directive_definitions::{built_in_directive_definitions, DirectiveDefinitions};
-use super::directive_literal::{check_literal, InputType, TypeIndex};
+use super::directive_definitions::{DirectiveDefinitions, built_in_directive_definitions};
+use super::directive_literal::{InputType, TypeIndex, check_literal};
 use super::lowering_error_value;
 use crate::domain::error::WesleyError;
 use crate::domain::ir::{
@@ -86,8 +86,8 @@ struct UsageChecker<'a> {
 
 impl UsageChecker<'_> {
     fn check_definition(&mut self, definition: cst::Definition) -> Result<(), WesleyError> {
-        use cst::Definition as D;
         use DirectiveLocation as L;
+        use cst::Definition as D;
 
         match definition {
             D::SchemaDefinition(node) => self.check_site(node.directives(), &schema_site()),
@@ -126,8 +126,8 @@ impl UsageChecker<'_> {
     /// Checks schema and type extensions, which take directives at the same
     /// locations as the definitions they extend.
     fn check_extension(&mut self, extension: cst::Definition) -> Result<(), WesleyError> {
-        use cst::Definition as D;
         use DirectiveLocation as L;
+        use cst::Definition as D;
 
         match extension {
             D::SchemaExtension(node) => self.check_site(node.directives(), &schema_site()),

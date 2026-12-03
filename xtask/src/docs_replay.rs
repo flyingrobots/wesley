@@ -1,7 +1,7 @@
 //! `cargo xtask docs-replay`: replays the CLI sessions the documentation shows
 //! against the built binary, and checks the generated CLI reference.
 
-use crate::{built_cli, run_command, Error};
+use crate::{Error, built_cli, run_command};
 
 /// The documents whose shell sessions are replayed against the built CLI.
 const REPLAYED_DOCUMENTS: [&str; 2] = ["README.md", "docs/getting-started.md"];
