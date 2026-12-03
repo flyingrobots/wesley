@@ -31,8 +31,10 @@ review it before you ship it.
 
 ## How the repository is checked
 
-- `cargo audit` runs inside `cargo xtask release-guard`, so a release cannot be
-  tagged or published with a known advisory in the dependency tree.
+- Pull requests and pushes to `main` run `cargo deny` on the locked workspace
+  and `cargo audit` on the root lockfile. The checks cover known vulnerabilities,
+  yanked packages, licenses and package sources. [CI](docs/ci.md) gives the commands.
+- `cargo xtask release-guard` also runs `cargo audit` before tagging or publishing.
 - Dependency Review fails a pull request that adds a dependency with a known
   vulnerability of high severity or worse.
 - CodeQL checks pull requests, main pushes and scheduled runs. OpenSSF Scorecard runs weekly and on request.
