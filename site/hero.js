@@ -152,14 +152,53 @@ const IR_LINES = [
   { tokens: [{ t: '}', c: '#94a3b8' }] }
 ];
 
+const PG_LINES = [
+  { tokens: [{ t: 'CREATE TABLE ', c: '#ff7a1a' }, { t: '"Post"', c: '#7dd3fc' }, { t: ' (', c: '#94a3b8' }] },
+  { tokens: [{ t: '  id ', c: '#e2e8f0' }, { t: 'UUID ', c: '#fbbf24' }, { t: 'PRIMARY KEY,', c: '#86efac' }] },
+  { tokens: [{ t: '  user_id ', c: '#e2e8f0' }, { t: 'UUID ', c: '#fbbf24' }, { t: 'NOT NULL', c: '#86efac' }] },
+  { tokens: [{ t: '    REFERENCES ', c: '#ff7a1a' }, { t: '"User"(id),', c: '#7dd3fc' }] },
+  { tokens: [{ t: '  title ', c: '#e2e8f0' }, { t: 'TEXT ', c: '#fbbf24' }, { t: 'NOT NULL,', c: '#86efac' }] },
+  { tokens: [{ t: '  published ', c: '#e2e8f0' }, { t: 'BOOLEAN ', c: '#fbbf24' }, { t: 'NOT NULL', c: '#86efac' }] },
+  { tokens: [{ t: ');', c: '#94a3b8' }] }
+];
+
+const TS_LINES = [
+  { tokens: [{ t: 'export interface ', c: '#ff7a1a' }, { t: 'Post ', c: '#7dd3fc' }, { t: '{', c: '#94a3b8' }] },
+  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'id: ', c: '#e2e8f0' }, { t: 'string;', c: '#86efac' }] },
+  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'user_id: ', c: '#e2e8f0' }, { t: 'string;', c: '#86efac' }] },
+  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'title: ', c: '#e2e8f0' }, { t: 'string;', c: '#86efac' }] },
+  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'published: ', c: '#e2e8f0' }, { t: 'boolean;', c: '#86efac' }] },
+  { tokens: [{ t: '}', c: '#94a3b8' }] }
+];
+
+const RS_LINES = [
+  { tokens: [{ t: '#[derive(Debug, Clone)]', c: '#fbbf24' }] },
+  { tokens: [{ t: 'pub struct ', c: '#ff7a1a' }, { t: 'Post ', c: '#7dd3fc' }, { t: '{', c: '#94a3b8' }] },
+  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'id: ', c: '#e2e8f0' }, { t: 'String,', c: '#86efac' }] },
+  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'user_id: ', c: '#e2e8f0' }, { t: 'String,', c: '#86efac' }] },
+  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'title: ', c: '#e2e8f0' }, { t: 'String,', c: '#86efac' }] },
+  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'published: ', c: '#e2e8f0' }, { t: 'bool,', c: '#86efac' }] },
+  { tokens: [{ t: '}', c: '#94a3b8' }] }
+];
+
 const COLS = 24;
 const ROWS = 16;
 const TEX_W = 1024;
 const TEX_H = 680;
+const OUT_TEX_W = 540;
+const OUT_TEX_H = 380;
 const HIT_U = 0.56;
 const HIT_V = 0.44;
+const HUD_RGB = '241, 245, 249';
 const HUD_SDL_TEXT = 'Declare your shapes once, in GraphQL SDL.';
 const HUD_IR_TEXT = 'WESLEY compiles your GraphQL SDL into JSON-IR.';
+const HUD_EXT_TEXT = 'Wesley extensions lower the JSON IR into anything.';
+
+const PACKAGES = [
+  { name: 'Postgres', badge: 'SQL', xOffset: -230, accent: 'rgba(125, 211, 252, 0.85)' },
+  { name: 'TypeScript', badge: 'TS', xOffset: 0, accent: 'rgba(255, 138, 36, 0.88)' },
+  { name: 'Rust', badge: 'RS', xOffset: 230, accent: 'rgba(134, 239, 172, 0.85)' }
+];
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -169,58 +208,58 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-function createCodeTexture(title, badge, lines, accentColor) {
+function createCodeTexture(title, badge, lines, accentColor, w = TEX_W, h = TEX_H, fontPx = 24, lineH = 38) {
   const canvas = document.createElement('canvas');
-  canvas.width = TEX_W;
-  canvas.height = TEX_H;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  const bg = ctx.createLinearGradient(0, 0, TEX_W, TEX_H);
+  const bg = ctx.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0, 'rgba(11, 15, 25, 0.96)');
   bg.addColorStop(1, 'rgba(6, 9, 15, 0.98)');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, TEX_W, TEX_H);
+  ctx.fillRect(0, 0, w, h);
 
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
-  for (let x = 0; x <= TEX_W; x += TEX_W / COLS) {
+  for (let x = 0; x <= w; x += w / COLS) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, TEX_H);
+    ctx.lineTo(x, h);
     ctx.stroke();
   }
-  for (let y = 0; y <= TEX_H; y += TEX_H / ROWS) {
+  for (let y = 0; y <= h; y += h / ROWS) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(TEX_W, y);
+    ctx.lineTo(w, y);
     ctx.stroke();
   }
 
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, TEX_W - 4, TEX_H - 4);
+  ctx.strokeRect(2, 2, w - 4, h - 4);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-  ctx.fillRect(0, 0, TEX_W, 56);
+  const barH = Math.round(h * 0.085);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.fillRect(0, 0, w, barH);
 
-  ctx.font = '600 18px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+  ctx.font = `600 ${Math.round(fontPx * 0.75)}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
   ctx.fillStyle = '#94a3b8';
   ctx.textBaseline = 'middle';
-  ctx.fillText(title, 32, 29);
+  ctx.fillText(title, 26, barH * 0.52);
 
-  ctx.font = '600 15px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+  ctx.font = `600 ${Math.round(fontPx * 0.65)}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
   ctx.fillStyle = accentColor;
   const badgeW = ctx.measureText(badge).width;
-  ctx.fillText(badge, TEX_W - badgeW - 32, 29);
+  ctx.fillText(badge, w - badgeW - 26, barH * 0.52);
 
-  ctx.font = '500 24px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+  ctx.font = `500 ${fontPx}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
   ctx.textBaseline = 'top';
-  const startY = 84;
-  const lineH = 38;
+  const startY = barH + 24;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    let x = 40;
+    let x = 28;
     const y = startY + i * lineH;
     for (let j = 0; j < line.tokens.length; j += 1) {
       const tok = line.tokens[j];
@@ -287,13 +326,13 @@ function projectPoint(px, py, pz, cx, cy, focal) {
   };
 }
 
-function planePoint(u, v, planeW, planeH, centerY, centerZ, pitch) {
+function planePoint(u, v, planeW, planeH, centerY, centerZ, pitch, centerX = 0) {
   const lx = (u - 0.5) * planeW;
   const ly = (v - 0.5) * planeH;
   const cosP = Math.cos(pitch);
   const sinP = Math.sin(pitch);
   return {
-    x: lx,
+    x: centerX + lx,
     y: centerY + ly * cosP,
     z: centerZ - ly * sinP
   };
@@ -301,7 +340,7 @@ function planePoint(u, v, planeW, planeH, centerY, centerZ, pitch) {
 
 function drawHorizontalStrip(ctx, img, sx, sy, sw, sh, pLeftTop, pRightTop, pRightBot, pLeftBot, alpha) {
   const h = Math.max(1, pLeftBot.y - pLeftTop.y);
-  const stripSteps = Math.max(1, Math.min(8, Math.ceil(h / 4)));
+  const stripSteps = Math.max(1, Math.min(48, Math.ceil(h / 2)));
   ctx.save();
   ctx.globalAlpha *= alpha;
   for (let s = 0; s < stripSteps; s += 1) {
@@ -343,6 +382,11 @@ function initHero() {
 
   const sdlTex = createCodeTexture('schema.graphql', 'GRAPHQL SDL', SDL_LINES, 'rgba(125, 211, 252, 0.6)');
   const irTex = createCodeTexture('wesley.ir.json', 'L1 IR v1.0.0', IR_LINES, 'rgba(255, 122, 26, 0.82)');
+  const outTextures = [
+    createCodeTexture('schema.sql', 'POSTGRES', PG_LINES, 'rgba(125, 211, 252, 0.78)', OUT_TEX_W, OUT_TEX_H, 20, 34),
+    createCodeTexture('types.ts', 'TYPESCRIPT', TS_LINES, 'rgba(255, 138, 36, 0.82)', OUT_TEX_W, OUT_TEX_H, 20, 34),
+    createCodeTexture('models.rs', 'RUST', RS_LINES, 'rgba(134, 239, 172, 0.78)', OUT_TEX_W, OUT_TEX_H, 20, 34)
+  ];
 
   const stars = createStars(125);
   const cells = createCells();
@@ -367,6 +411,7 @@ function initHero() {
     beamIn: 0,
     beamPower: 0,
     waveRadius: 0,
+    irDissolve: 0,
     // HUD 1 (GraphQL SDL)
     hud1Line: 0,
     hud1Expand: 0,
@@ -377,6 +422,19 @@ function initHero() {
     hud2Expand: 0,
     hud2Arm: 0,
     hud2Type: 0,
+    // Part II: 3 packages + HUD 3 + peel + pop + output slabs
+    cratePixelIn: 0,
+    crateAlpha: 0,
+    hud3Line: 0,
+    hud3Expand: 0,
+    hud3Arm: 0,
+    hud3Type: 0,
+    peelProgress: 0,
+    crateRumble: 0,
+    popProgress: 0,
+    outSlabRise: 0,
+    outSlabZ: 680,
+    outSlabAlpha: 0,
     // Final wordmark
     wordmarkAlpha: 0,
     wordmarkZ: 70,
@@ -475,20 +533,14 @@ function initHero() {
     ctx.globalAlpha = 1;
   }
 
-  function renderHudBox(lineP, expandP, armP, typeP, text, accentRgb, targetU, targetV, planeW, planeH) {
-    if (lineP <= 0.01) return;
+  function renderHudBox(lineP, expandP, armP, typeP, text, targetPt, boxCyRatio = 0.19) {
+    if (lineP <= 0.01 || !targetPt) return;
 
     const cx = width * 0.5;
-    const cy = height * 0.48;
-    const focal = Math.min(width, height) * 0.9;
-    const target3d = planePoint(targetU, targetV, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
-    const targetPt = projectPoint(target3d.x, target3d.y, target3d.z, cx, cy, focal);
-    if (!targetPt) return;
-
-    const boxW = clamp(width * 0.44, 280, 500);
-    const boxH = 74;
+    const boxW = clamp(width * 0.46, 280, 520);
+    const boxH = 72;
     const boxCx = cx;
-    const boxCy = clamp(height * 0.19, 76, 175);
+    const boxCy = clamp(height * boxCyRatio, 68, 170);
 
     const curW = boxW * lineP;
     const curH = Math.max(2, boxH * expandP);
@@ -497,7 +549,6 @@ function initHero() {
 
     ctx.save();
 
-    // Leader arm from bottom edge of HUD box down to the plane surface
     if (armP > 0.01) {
       const startX = boxCx;
       const startY = boxCy + curH * 0.5;
@@ -509,7 +560,7 @@ function initHero() {
       const drawLen = totalLen * armP;
       const seg1Len = Math.abs(elbowY - startY);
 
-      ctx.strokeStyle = `rgba(${accentRgb}, 0.88)`;
+      ctx.strokeStyle = `rgba(${HUD_RGB}, 0.88)`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
@@ -524,12 +575,12 @@ function initHero() {
 
       if (armP > 0.92) {
         const dotAlpha = (armP - 0.92) / 0.08;
-        ctx.fillStyle = `rgba(${accentRgb}, ${dotAlpha})`;
+        ctx.fillStyle = `rgba(${HUD_RGB}, ${dotAlpha})`;
         ctx.beginPath();
         ctx.arc(endX, endY, 4, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = `rgba(${accentRgb}, ${0.45 * dotAlpha})`;
+        ctx.strokeStyle = `rgba(${HUD_RGB}, ${0.45 * dotAlpha})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(endX, endY, 9, 0, Math.PI * 2);
@@ -537,18 +588,16 @@ function initHero() {
       }
     }
 
-    // HUD box (collapses cleanly to a horizontal line when expandP == 0)
     if (expandP > 0.03) {
-      ctx.fillStyle = `rgba(8, 12, 20, ${0.88 * expandP})`;
+      ctx.fillStyle = `rgba(8, 12, 20, ${0.9 * expandP})`;
       ctx.fillRect(left, top, curW, curH);
 
-      ctx.strokeStyle = `rgba(${accentRgb}, ${0.72 * expandP})`;
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = `rgba(${HUD_RGB}, ${0.55 * expandP})`;
+      ctx.lineWidth = 1.2;
       ctx.strokeRect(left, top, curW, curH);
 
-      // Corner brackets
       const br = 8;
-      ctx.strokeStyle = `rgba(${accentRgb}, ${expandP})`;
+      ctx.strokeStyle = `rgba(${HUD_RGB}, ${expandP})`;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(left, top + br);
@@ -565,7 +614,7 @@ function initHero() {
       ctx.lineTo(left + curW, top + curH - br);
       ctx.stroke();
     } else {
-      ctx.strokeStyle = `rgba(${accentRgb}, 0.95)`;
+      ctx.strokeStyle = `rgba(${HUD_RGB}, 0.95)`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(left, boxCy);
@@ -573,14 +622,13 @@ function initHero() {
       ctx.stroke();
     }
 
-    // Typewriter text
     if (expandP > 0.75 && typeP > 0.01) {
       const visibleChars = Math.floor(text.length * typeP);
       const shown = text.slice(0, visibleChars);
       const cursorOn = typeP < 1 || Math.floor(state.starTime * 3.5) % 2 === 0;
-      const fontSize = width < 600 ? 12 : 14;
+      const fontSize = width < 600 ? 11.5 : 13.5;
       ctx.font = `500 ${fontSize}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
-      ctx.fillStyle = '#f1f5f9';
+      ctx.fillStyle = '#f8fafc';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(cursorOn ? `${shown}_` : shown, boxCx, boxCy);
@@ -589,29 +637,159 @@ function initHero() {
     ctx.restore();
   }
 
-  function renderCodePlane(dt) {
-    if (state.planeAlpha <= 0.01) return;
-
+  function getCratePositions() {
     const cx = width * 0.5;
-    const cy = height * 0.48;
-    const focal = Math.min(width, height) * 0.9;
-    const planeW = Math.min(width * 0.86, 680);
-    const planeH = planeW * (TEX_H / TEX_W);
+    const spread = clamp(width * 0.21, 125, 250);
+    const crateW = clamp(width * 0.13, 96, 152);
+    const crateH = Math.round(crateW * 0.68);
+    const crateY = height * 0.69;
+    return PACKAGES.map((pkg, idx) => ({
+      ...pkg,
+      x: cx + (idx - 1) * spread,
+      y: crateY,
+      w: crateW,
+      h: crateH
+    }));
+  }
 
-    for (let i = 0; i < cells.length; i += 1) {
-      const cell = cells[i];
-      const delta = state.waveRadius - cell.dist - cell.jitter * 0.055;
+  function renderCrates() {
+    if (state.crateAlpha <= 0.01 && state.cratePixelIn <= 0.01) return;
 
-      let zOffset = 0;
-      if (delta > 0 && delta < 0.24) {
-        const pulse = Math.sin((delta / 0.24) * Math.PI);
-        zOffset = -26 * pulse * (0.4 + cell.jitter * 0.8);
+    const crates = getCratePositions();
+    const pixelIn = state.cratePixelIn;
+
+    for (let i = 0; i < crates.length; i += 1) {
+      const cr = crates[i];
+      const rumbleX = state.crateRumble * Math.sin(state.starTime * 68 + i * 2.1) * 5;
+      const rumbleY = state.crateRumble * Math.cos(state.starTime * 74 + i * 1.7) * 4;
+      const bx = cr.x + rumbleX;
+      const by = cr.y + rumbleY;
+      const left = bx - cr.w * 0.5;
+      const top = by - cr.h * 0.5;
+
+      ctx.save();
+      ctx.globalAlpha = state.crateAlpha;
+
+      // Pixelate-in effect
+      if (pixelIn < 0.99) {
+        const gridCols = 8;
+        const gridRows = 5;
+        const cw = cr.w / gridCols;
+        const ch = cr.h / gridRows;
+        for (let r = 0; r < gridRows; r += 1) {
+          for (let c = 0; c < gridCols; c += 1) {
+            const thresh = (((Math.sin((c + i * 7) * 12.9898 + r * 78.233) * 43758.5453) % 1) + 1) % 1;
+            if (pixelIn > thresh * 0.85) {
+              ctx.fillStyle = pixelIn - thresh < 0.18 ? 'rgba(255, 138, 36, 0.85)' : 'rgba(13, 18, 29, 0.94)';
+              ctx.fillRect(left + c * cw, top + r * ch, cw + 0.5, ch + 0.5);
+            }
+          }
+        }
+      } else {
+        // Solid crate body
+        ctx.fillStyle = 'rgba(11, 15, 25, 0.95)';
+        ctx.fillRect(left, top, cr.w, cr.h);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(left, top, cr.w, cr.h);
+
+        // Lid (pops off upward when popProgress > 0)
+        const lidLift = state.popProgress * 34;
+        const lidTilt = state.popProgress * (i === 0 ? -0.22 : i === 2 ? 0.22 : 0.08);
+        const lidAlpha = 1 - clamp((state.popProgress - 0.55) / 0.45, 0, 1);
+        ctx.save();
+        ctx.translate(bx, top + 8 - lidLift);
+        ctx.rotate(lidTilt);
+        ctx.globalAlpha *= lidAlpha;
+        ctx.fillStyle = 'rgba(22, 29, 44, 0.98)';
+        ctx.fillRect(-cr.w * 0.52, -7, cr.w * 1.04, 14);
+        ctx.strokeStyle = cr.accent;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-cr.w * 0.52, -7, cr.w * 1.04, 14);
+        ctx.restore();
+
+        // Crate label
+        ctx.font = `600 ${width < 600 ? 12 : 14}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cr.name, bx, by + 6);
       }
 
-      const p0_3d = planePoint(cell.u0, cell.v0, planeW, planeH, state.planeY, state.planeZ + zOffset, state.planePitch);
-      const p1_3d = planePoint(cell.u1, cell.v0, planeW, planeH, state.planeY, state.planeZ + zOffset, state.planePitch);
-      const p2_3d = planePoint(cell.u1, cell.v1, planeW, planeH, state.planeY, state.planeZ + zOffset, state.planePitch);
-      const p3_3d = planePoint(cell.u0, cell.v1, planeW, planeH, state.planeY, state.planeZ + zOffset, state.planePitch);
+      // Orange pop flash at crate top
+      if (state.popProgress > 0.01 && state.popProgress < 0.75) {
+        const flashP = Math.sin((state.popProgress / 0.75) * Math.PI);
+        const flashR = 54 * flashP;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const grad = ctx.createRadialGradient(bx, top, 0, bx, top, flashR * 1.8);
+        grad.addColorStop(0, `rgba(255, 245, 220, ${0.95 * flashP})`);
+        grad.addColorStop(0.35, `rgba(255, 130, 28, ${0.75 * flashP})`);
+        grad.addColorStop(1, 'rgba(255, 78, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(bx, top, flashR * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function renderPeeledCopies(cx, cy, focal, planeW, planeH) {
+    if (state.peelProgress <= 0.01 || state.peelProgress >= 0.99) return;
+    const crates = getCratePositions();
+    const src3d = planePoint(0.5, 0.5, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const srcPt = projectPoint(src3d.x, src3d.y, src3d.z, cx, cy, focal);
+    if (!srcPt) return;
+
+    for (let i = 0; i < crates.length; i += 1) {
+      const cr = crates[i];
+      const t = clamp((state.peelProgress - i * 0.08) / 0.84, 0, 1);
+      if (t <= 0 || t >= 1) continue;
+
+      const easeT = t * t * (3 - 2 * t);
+      const px = lerp(srcPt.x, cr.x, easeT);
+      const py = lerp(srcPt.y, cr.y - cr.h * 0.4, easeT) - Math.sin(t * Math.PI) * 35;
+      const scale = lerp(0.34, 0.04, easeT);
+      const rot = t * (Math.PI * 2.5) * (i === 0 ? -1 : 1);
+      const w = OUT_TEX_W * scale;
+      const h = OUT_TEX_H * scale;
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.globalAlpha = 1 - Math.pow(t, 3);
+      ctx.drawImage(irTex, -w * 0.5, -h * 0.5, w, h);
+      ctx.restore();
+    }
+  }
+
+  function renderOutputSlabs(cx, cy, focal) {
+    if (state.outSlabAlpha <= 0.01 || state.outSlabRise <= 0.01) return;
+
+    const crates = getCratePositions();
+    const slabW = clamp(width * 0.22, 160, 265);
+    const slabH = slabW * (OUT_TEX_H / OUT_TEX_W);
+    const spreadX = clamp(width * 0.27, 175, 320);
+
+    for (let i = 0; i < 3; i += 1) {
+      const cr = crates[i];
+      const targetX = (i - 1) * spreadX;
+      const startY = cr.y - cy - 10;
+      const targetY = 34;
+
+      const curX = lerp(cr.x - cx, targetX, state.outSlabRise);
+      const curY = lerp(startY, targetY, state.outSlabRise);
+      const curZ = state.outSlabZ;
+      const pitch = lerp(0.15, 0.72, state.outSlabRise);
+
+      const p0_3d = planePoint(0, 0, slabW, slabH, curY, curZ, pitch, curX);
+      const p1_3d = planePoint(1, 0, slabW, slabH, curY, curZ, pitch, curX);
+      const p2_3d = planePoint(1, 1, slabW, slabH, curY, curZ, pitch, curX);
+      const p3_3d = planePoint(0, 1, slabW, slabH, curY, curZ, pitch, curX);
 
       const p0 = projectPoint(p0_3d.x, p0_3d.y, p0_3d.z, cx, cy, focal);
       const p1 = projectPoint(p1_3d.x, p1_3d.y, p1_3d.z, cx, cy, focal);
@@ -619,62 +797,108 @@ function initHero() {
       const p3 = projectPoint(p3_3d.x, p3_3d.y, p3_3d.z, cx, cy, focal);
       if (!p0 || !p1 || !p2 || !p3) continue;
 
-      const sx = cell.u0 * TEX_W;
-      const sy = cell.v0 * TEX_H;
-      const sw = (cell.u1 - cell.u0) * TEX_W;
-      const sh = (cell.v1 - cell.v0) * TEX_H;
+      drawHorizontalStrip(ctx, outTextures[i], 0, 0, OUT_TEX_W, OUT_TEX_H, p0, p1, p2, p3, state.outSlabAlpha);
+    }
+  }
 
-      if (delta <= 0) {
-        drawHorizontalStrip(ctx, sdlTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
-      } else if (delta < 0.14) {
-        const sub = 2;
-        for (let py = 0; py < sub; py += 1) {
-          for (let px = 0; px < sub; px += 1) {
-            const tx = px / sub;
-            const ty = py / sub;
-            const tx1 = (px + 1) / sub;
-            const ty1 = (py + 1) / sub;
-            const q0 = {
-              x: lerp(lerp(p0.x, p1.x, tx), lerp(p3.x, p2.x, tx), ty),
-              y: lerp(lerp(p0.y, p1.y, tx), lerp(p3.y, p2.y, tx), ty)
-            };
-            const q1 = {
-              x: lerp(lerp(p0.x, p1.x, tx1), lerp(p3.x, p2.x, tx1), ty),
-              y: lerp(lerp(p0.y, p1.y, tx1), lerp(p3.y, p2.y, tx1), ty)
-            };
-            const q2 = {
-              x: lerp(lerp(p0.x, p1.x, tx1), lerp(p3.x, p2.x, tx1), ty1),
-              y: lerp(lerp(p0.y, p1.y, tx1), lerp(p3.y, p2.y, tx1), ty1)
-            };
-            const q3 = {
-              x: lerp(lerp(p0.x, p1.x, tx), lerp(p3.x, p2.x, tx), ty1),
-              y: lerp(lerp(p0.y, p1.y, tx), lerp(p3.y, p2.y, tx), ty1)
-            };
-            const hash =
-              Math.abs(Math.sin((cell.col * 2 + px) * 12.9898 + (cell.row * 2 + py) * 78.233) * 43758.5453) % 1;
-            ctx.globalAlpha = state.planeAlpha * 0.94;
-            const voxelColor =
-              hash > 0.62
-                ? 'rgba(255, 132, 36, 0.95)'
-                : hash > 0.36
-                  ? 'rgba(255, 196, 107, 0.85)'
-                  : 'rgba(14, 20, 34, 0.95)';
-            drawFilledQuad(ctx, q0, q1, q2, q3, voxelColor);
-          }
+  function renderCodePlane(dt) {
+    const cx = width * 0.5;
+    const cy = height * 0.48;
+    const focal = Math.min(width, height) * 0.9;
+    const planeW = Math.min(width * 0.86, 680);
+    const planeH = planeW * (TEX_H / TEX_W);
+
+    if (state.planeAlpha > 0.01 && state.irDissolve < 0.99) {
+      const dissolve = state.irDissolve;
+      const jitterAmp = dissolve > 0.01 ? dissolve * 10 : 0;
+
+      for (let i = 0; i < cells.length; i += 1) {
+        const cell = cells[i];
+        if (dissolve > 0.01 && dissolve > cell.jitter * 0.9 + 0.08) {
+          continue;
         }
-        ctx.globalAlpha = 1;
-      } else if (delta < 0.28) {
-        drawHorizontalStrip(ctx, irTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
-        const crystalFlash = 1 - (delta - 0.14) / 0.14;
-        ctx.globalAlpha = state.planeAlpha * crystalFlash * 0.72;
-        drawFilledQuad(ctx, p0, p1, p2, p3, 'rgba(255, 224, 178, 0.88)');
-        ctx.globalAlpha = 1;
-      } else {
-        drawHorizontalStrip(ctx, irTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
+
+        const delta = state.waveRadius - cell.dist - cell.jitter * 0.055;
+        let zOffset = 0;
+        if (delta > 0 && delta < 0.24) {
+          const pulse = Math.sin((delta / 0.24) * Math.PI);
+          zOffset = -26 * pulse * (0.4 + cell.jitter * 0.8);
+        }
+
+        const jx = jitterAmp ? Math.sin(state.starTime * 60 + cell.col * 3.1) * jitterAmp : 0;
+        const jy = jitterAmp ? Math.cos(state.starTime * 55 + cell.row * 2.7) * jitterAmp : 0;
+
+        const p0_3d = planePoint(cell.u0, cell.v0, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
+        const p1_3d = planePoint(cell.u1, cell.v0, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
+        const p2_3d = planePoint(cell.u1, cell.v1, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
+        const p3_3d = planePoint(cell.u0, cell.v1, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
+
+        const p0 = projectPoint(p0_3d.x, p0_3d.y, p0_3d.z, cx, cy, focal);
+        const p1 = projectPoint(p1_3d.x, p1_3d.y, p1_3d.z, cx, cy, focal);
+        const p2 = projectPoint(p2_3d.x, p2_3d.y, p2_3d.z, cx, cy, focal);
+        const p3 = projectPoint(p3_3d.x, p3_3d.y, p3_3d.z, cx, cy, focal);
+        if (!p0 || !p1 || !p2 || !p3) continue;
+
+        const sx = cell.u0 * TEX_W;
+        const sy = cell.v0 * TEX_H;
+        const sw = (cell.u1 - cell.u0) * TEX_W;
+        const sh = (cell.v1 - cell.v0) * TEX_H;
+
+        if (dissolve > 0.01 && dissolve > cell.jitter * 0.9 - 0.1) {
+          ctx.globalAlpha = state.planeAlpha * (1 - dissolve * 0.5);
+          drawFilledQuad(ctx, p0, p1, p2, p3, cell.jitter > 0.5 ? 'rgba(255, 138, 36, 0.9)' : 'rgba(18, 24, 38, 0.92)');
+          ctx.globalAlpha = 1;
+        } else if (delta <= 0) {
+          drawHorizontalStrip(ctx, sdlTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
+        } else if (delta < 0.14) {
+          const sub = 2;
+          for (let py = 0; py < sub; py += 1) {
+            for (let px = 0; px < sub; px += 1) {
+              const tx = px / sub;
+              const ty = py / sub;
+              const tx1 = (px + 1) / sub;
+              const ty1 = (py + 1) / sub;
+              const q0 = {
+                x: lerp(lerp(p0.x, p1.x, tx), lerp(p3.x, p2.x, tx), ty),
+                y: lerp(lerp(p0.y, p1.y, tx), lerp(p3.y, p2.y, tx), ty)
+              };
+              const q1 = {
+                x: lerp(lerp(p0.x, p1.x, tx1), lerp(p3.x, p2.x, tx1), ty),
+                y: lerp(lerp(p0.y, p1.y, tx1), lerp(p3.y, p2.y, tx1), ty)
+              };
+              const q2 = {
+                x: lerp(lerp(p0.x, p1.x, tx1), lerp(p3.x, p2.x, tx1), ty1),
+                y: lerp(lerp(p0.y, p1.y, tx1), lerp(p3.y, p2.y, tx1), ty1)
+              };
+              const q3 = {
+                x: lerp(lerp(p0.x, p1.x, tx), lerp(p3.x, p2.x, tx), ty1),
+                y: lerp(lerp(p0.y, p1.y, tx), lerp(p3.y, p2.y, tx), ty1)
+              };
+              const hash =
+                Math.abs(Math.sin((cell.col * 2 + px) * 12.9898 + (cell.row * 2 + py) * 78.233) * 43758.5453) % 1;
+              ctx.globalAlpha = state.planeAlpha * 0.94;
+              const voxelColor =
+                hash > 0.62
+                  ? 'rgba(255, 132, 36, 0.95)'
+                  : hash > 0.36
+                    ? 'rgba(255, 196, 107, 0.85)'
+                    : 'rgba(14, 20, 34, 0.95)';
+              drawFilledQuad(ctx, q0, q1, q2, q3, voxelColor);
+            }
+          }
+          ctx.globalAlpha = 1;
+        } else if (delta < 0.28) {
+          drawHorizontalStrip(ctx, irTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
+          const crystalFlash = 1 - (delta - 0.14) / 0.14;
+          ctx.globalAlpha = state.planeAlpha * crystalFlash * 0.72;
+          drawFilledQuad(ctx, p0, p1, p2, p3, 'rgba(255, 224, 178, 0.88)');
+          ctx.globalAlpha = 1;
+        } else {
+          drawHorizontalStrip(ctx, irTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
+        }
       }
     }
 
-    // Spawn "WESLEY" smoke particles along outer circumference of expanding pixelation wave
     if (state.waveRadius > 0.08 && state.waveRadius < 1.18 && state.beamPower > 0.15) {
       if (Math.random() < 0.65) {
         spawnWesleySmoke(cx, cy, focal, planeW, planeH);
@@ -729,7 +953,10 @@ function initHero() {
       }
     }
 
-    // Update & render "WESLEY" smoke particles
+    renderCrates();
+    renderPeeledCopies(cx, cy, focal, planeW, planeH);
+    renderOutputSlabs(cx, cy, focal);
+
     if (wesleySmoke.length > 0) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -787,31 +1014,19 @@ function initHero() {
       ctx.restore();
     }
 
-    // HUD 1 (GraphQL SDL pause) & HUD 2 (JSON-IR pause)
-    renderHudBox(
-      state.hud1Line,
-      state.hud1Expand,
-      state.hud1Arm,
-      state.hud1Type,
-      HUD_SDL_TEXT,
-      '125, 211, 252',
-      0.34,
-      0.36,
-      planeW,
-      planeH
-    );
-    renderHudBox(
-      state.hud2Line,
-      state.hud2Expand,
-      state.hud2Arm,
-      state.hud2Type,
-      HUD_IR_TEXT,
-      '255, 138, 36',
-      0.52,
-      0.42,
-      planeW,
-      planeH
-    );
+    // HUD 1 & HUD 2 target points on the slab
+    const hud1Pt3d = planePoint(0.34, 0.36, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const hud1Pt = projectPoint(hud1Pt3d.x, hud1Pt3d.y, hud1Pt3d.z, cx, cy, focal);
+    renderHudBox(state.hud1Line, state.hud1Expand, state.hud1Arm, state.hud1Type, HUD_SDL_TEXT, hud1Pt, 0.19);
+
+    const hud2Pt3d = planePoint(0.52, 0.42, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const hud2Pt = projectPoint(hud2Pt3d.x, hud2Pt3d.y, hud2Pt3d.z, cx, cy, focal);
+    renderHudBox(state.hud2Line, state.hud2Expand, state.hud2Arm, state.hud2Type, HUD_IR_TEXT, hud2Pt, 0.19);
+
+    // HUD 3 targets the middle (TypeScript) crate
+    const crates = getCratePositions();
+    const hud3Pt = { x: crates[1].x, y: crates[1].y - crates[1].h * 0.5 + 4 };
+    renderHudBox(state.hud3Line, state.hud3Expand, state.hud3Arm, state.hud3Type, HUD_EXT_TEXT, hud3Pt, 0.49);
   }
 
   function renderWordmark() {
@@ -884,7 +1099,7 @@ function initHero() {
     skipBtn.hidden = false;
   }
 
-  // Master GSAP Timeline with HUD pauses
+  // Master GSAP Timeline
   const tl = gsap.timeline({ paused: true });
 
   // 1. Twinkle in empty dark space (0.0s -> 1.4s)
@@ -893,17 +1108,7 @@ function initHero() {
   // 2. GraphQL slab emerges from behind and tilts forward (1.4s -> 3.5s)
   tl.addLabel('graphql-enter', 1.4);
   tl.to(state, { planeAlpha: 1, duration: 0.45, ease: 'power2.out' }, 'graphql-enter')
-    .to(
-      state,
-      {
-        planeZ: 460,
-        planeY: 58,
-        planePitch: 0.92,
-        duration: 2.1,
-        ease: 'power3.out'
-      },
-      'graphql-enter'
-    );
+    .to(state, { planeZ: 460, planeY: 58, planePitch: 0.92, duration: 2.1, ease: 'power3.out' }, 'graphql-enter');
 
   // 3. FIRST PAUSE — GraphQL SDL HUD (3.5s -> 7.2s)
   tl.addLabel('hud-sdl', 3.5);
@@ -918,16 +1123,7 @@ function initHero() {
 
   // 4. UNPAUSE — Slides into the distance while orange beam shoots in & compiles (7.25s -> 10.55s)
   tl.addLabel('beam-hit', 7.25);
-  tl.to(
-    state,
-    {
-      planeZ: 710,
-      planeY: 42,
-      duration: 3.3,
-      ease: 'none'
-    },
-    'beam-hit'
-  )
+  tl.to(state, { planeZ: 710, planeY: 42, duration: 3.3, ease: 'none' }, 'beam-hit')
     .to(state, { beamIn: 1, beamPower: 1, duration: 0.22, ease: 'power2.out' }, 'beam-hit')
     .to(state, { waveRadius: 1.25, duration: 2.85, ease: 'power1.inOut' }, 'beam-hit+=0.15')
     .to(state, { beamPower: 0, duration: 0.35, ease: 'power2.in' }, 'beam-hit+=2.95');
@@ -943,32 +1139,36 @@ function initHero() {
     .to(state, { hud2Expand: 0, duration: 0.24, ease: 'power2.in' }, 'hud-ir+=3.28')
     .to(state, { hud2Line: 0, duration: 0.22, ease: 'power2.in' }, 'hud-ir+=3.52');
 
-  // 6. UNPAUSE — Crystallized JSON-IR slides into the vanishing point (14.4s -> 16.1s)
-  tl.addLabel('vanish', 14.4);
-  tl.to(
-    state,
-    {
-      planeZ: 2800,
-      planeY: -10,
-      planeAlpha: 0,
-      duration: 1.7,
-      ease: 'power2.in'
-    },
-    'vanish'
-  );
+  // 6. PART II PAUSE — JSON-IR slides up, 3 crates pixelate in, HUD 3 explains extensions (14.4s -> 19.8s)
+  tl.addLabel('extensions-pause', 14.4);
+  tl.to(state, { planeY: -175, planeZ: 920, duration: 0.9, ease: 'power2.inOut' }, 'extensions-pause')
+    .to(state, { crateAlpha: 1, cratePixelIn: 1, duration: 1.0, ease: 'power2.out' }, 'extensions-pause+=0.45')
+    .to(state, { hud3Line: 1, duration: 0.24, ease: 'power2.out' }, 'extensions-pause+=1.5')
+    .to(state, { hud3Expand: 1, duration: 0.28, ease: 'power2.out' }, 'extensions-pause+=1.7')
+    .to(state, { hud3Arm: 1, duration: 0.34, ease: 'power2.out' }, 'extensions-pause+=1.86')
+    .to(state, { hud3Type: 1, duration: 1.45, ease: 'none' }, 'extensions-pause+=2.05')
+    .to(state, { hud3Arm: 0, duration: 0.24, ease: 'power2.in' }, 'extensions-pause+=4.55')
+    .to(state, { hud3Type: 0, duration: 0.12, ease: 'none' }, 'extensions-pause+=4.55')
+    .to(state, { hud3Expand: 0, duration: 0.24, ease: 'power2.in' }, 'extensions-pause+=4.78')
+    .to(state, { hud3Line: 0, duration: 0.22, ease: 'power2.in' }, 'extensions-pause+=5.02');
 
-  // 7. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (15.8s -> 18.6s)
-  tl.addLabel('wesley-enter', 15.8);
+  // 7. UNPAUSE — Copies peel off into crates, crates rumble & pop in orange flash, 3 slabs appear & shoot to horizon (19.8s -> 24.4s)
+  tl.addLabel('lower-burst', 19.8);
+  tl.to(state, { peelProgress: 1, duration: 1.15, ease: 'power2.inOut' }, 'lower-burst')
+    .to(state, { crateRumble: 1, duration: 0.25, ease: 'power2.in' }, 'lower-burst+=0.85')
+    .to(state, { crateRumble: 0, duration: 0.2, ease: 'power2.out' }, 'lower-burst+=1.15')
+    .to(state, { popProgress: 1, duration: 0.7, ease: 'power2.out' }, 'lower-burst+=1.1')
+    .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
+    .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
+    // Linger for a moment, then shoot off into the horizon
+    .to(state, { outSlabZ: 2800, outSlabAlpha: 0, duration: 1.25, ease: 'power2.in' }, 'lower-burst+=2.85')
+    // Main JSON-IR slab jitters and pixelates away into nothing
+    .to(state, { irDissolve: 1, planeAlpha: 0, duration: 1.1, ease: 'power2.in' }, 'lower-burst+=3.5');
+
+  // 8. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (24.1s -> 26.9s)
+  tl.addLabel('wesley-enter', 24.1);
   tl.to(state, { wordmarkAlpha: 1, duration: 0.55, ease: 'power2.out' }, 'wesley-enter')
-    .to(
-      state,
-      {
-        wordmarkZ: 420,
-        duration: 2.8,
-        ease: 'power4.out'
-      },
-      'wesley-enter'
-    )
+    .to(state, { wordmarkZ: 420, duration: 2.8, ease: 'power4.out' }, 'wesley-enter')
     .to(state, { wordmarkSettle: 1, duration: 0.9, ease: 'power2.out' }, 'wesley-enter+=1.9')
     .call(showOverlay, [], 'wesley-enter+=2.55');
 
@@ -1013,7 +1213,7 @@ function initHero() {
   } else if (seekTime !== null) {
     state.starTime = seekTime;
     tl.seek(seekTime);
-    if (seekTime >= 18.35) {
+    if (seekTime >= 26.65) {
       showOverlay();
     }
     render(0.016);
