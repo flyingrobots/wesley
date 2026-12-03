@@ -1,3 +1,5 @@
+//! Check project manifest parsing, defaults and changed-schema selection.
+
 use wesley_core::{load_project_manifest, select_changed_schema_paths};
 
 #[test]

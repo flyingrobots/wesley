@@ -1,3 +1,5 @@
+//! Validate generated JSON artifacts and the schema references that describe them.
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

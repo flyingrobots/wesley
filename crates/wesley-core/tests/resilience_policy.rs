@@ -1,3 +1,5 @@
+//! Check timeout, synchronous work and error forwarding through the resilient lowering port.
+
 use async_trait::async_trait;
 use std::sync::{Mutex, mpsc};
 use std::time::Duration;

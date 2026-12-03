@@ -7,7 +7,6 @@ use wesley_core::{
 };
 
 #[test]
-#[allow(deprecated)]
 fn runtime_optic_public_aliases_preserve_v0_1_api() {
     let schema = WORKSPACE_SCHEMA;
     let operation = RENAME_SYMBOL_OPERATION;
