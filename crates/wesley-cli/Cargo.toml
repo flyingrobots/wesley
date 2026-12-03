@@ -25,3 +25,6 @@ wesley-emit-typescript = { path = "../wesley-emit-typescript", version = "=0.3.0
 
 [dev-dependencies]
 tempfile = "3"
+
+[lints]
+workspace = true

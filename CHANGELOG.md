@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- All seven Cargo workspace members now forbid unsafe Rust in their package targets, including examples and integration tests.
+
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
