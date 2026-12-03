@@ -548,6 +548,58 @@ function initHero() {
     src.stop(now + duration + 0.02);
   }
 
+  function playStereoShipWhoosh(duration = 1.35) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const channels = [
+      { panStart: -0.15, panEnd: -0.95, freqStart: 340, freqPeak: 1150, freqEnd: 220 },
+      { panStart: 0.0, panEnd: 0.0, freqStart: 420, freqPeak: 1450, freqEnd: 520 },
+      { panStart: 0.15, panEnd: 0.95, freqStart: 320, freqPeak: 1080, freqEnd: 210 }
+    ];
+
+    for (let i = 0; i < channels.length; i += 1) {
+      const ch = channels[i];
+      const len = Math.floor(ac.sampleRate * duration);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let s = 0; s < len; s += 1) {
+        data[s] = Math.random() * 2 - 1;
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+
+      const filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(2.4, now);
+      filter.frequency.setValueAtTime(ch.freqStart, now);
+      filter.frequency.exponentialRampToValueAtTime(ch.freqPeak, now + duration * 0.42);
+      filter.frequency.exponentialRampToValueAtTime(ch.freqEnd, now + duration);
+
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + duration * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      if (typeof ac.createStereoPanner === 'function') {
+        const panner = ac.createStereoPanner();
+        panner.pan.setValueAtTime(ch.panStart, now);
+        panner.pan.linearRampToValueAtTime(ch.panEnd, now + duration);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(panner);
+        panner.connect(ac.destination);
+      } else {
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(ac.destination);
+      }
+
+      src.start(now);
+      src.stop(now + duration + 0.02);
+    }
+  }
+
   function playHudChirp(open = true) {
     const ac = ensureAudio();
     if (!ac || ac.state !== 'running') return;
@@ -836,7 +888,9 @@ function initHero() {
     // Final wordmark
     wordmarkAlpha: 0,
     wordmarkZ: 70,
-    wordmarkSettle: 0
+    wordmarkSettle: 0,
+    wordmarkSheen: -0.3,
+    replayFlare: 0
   };
 
   function resize() {
@@ -1605,7 +1659,7 @@ function initHero() {
       ctx.fillText('WESLEY', 0, d * 1.4 * scale);
     }
 
-    ctx.globalAlpha = state.wordmarkAlpha;
+    ctx.globalAlpha = alpha;
     const faceGrad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.5);
     faceGrad.addColorStop(0, '#ffffff');
     faceGrad.addColorStop(0.65, '#e2e8f0');
@@ -1614,6 +1668,48 @@ function initHero() {
     ctx.shadowColor = 'rgba(255, 122, 26, 0.36)';
     ctx.shadowBlur = 24 * state.wordmarkSettle;
     ctx.fillText('WESLEY', 0, 0);
+
+    // Specular metallic sheen sweep across WESLEY after "ANYTHING."
+    if (state.wordmarkSheen > -0.25 && state.wordmarkSheen < 1.25) {
+      const textW = ctx.measureText('WESLEY').width;
+      const sx = lerp(-textW * 0.65, textW * 0.65, state.wordmarkSheen);
+      const sheenGrad = ctx.createLinearGradient(sx - 65, -fontSize * 0.5, sx + 65, fontSize * 0.5);
+      sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      sheenGrad.addColorStop(0.35, 'rgba(255, 232, 190, 0.35)');
+      sheenGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
+      sheenGrad.addColorStop(0.65, 'rgba(255, 170, 80, 0.4)');
+      sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sheenGrad;
+      ctx.shadowBlur = 0;
+      ctx.fillText('WESLEY', 0, 0);
+    }
+    ctx.restore();
+  }
+
+  function renderReplayFlare() {
+    if (state.replayFlare <= 0.005) return;
+    const f = state.replayFlare;
+    const fx = width * 0.62;
+    const fy = height * 0.24;
+
+    ctx.save();
+    // Anamorphic star flare
+    const maxR = Math.hypot(width, height) * 0.95;
+    const r = lerp(12, maxR, f);
+    const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, r);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${clamp(f * 1.4, 0, 1)})`);
+    grad.addColorStop(0.25, `rgba(255, 224, 178, ${clamp(f * 1.15, 0, 0.96)})`);
+    grad.addColorStop(0.6, `rgba(255, 140, 40, ${clamp(f * 0.7, 0, 0.7)})`);
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Full-screen whiteout wash at peak
+    if (f > 0.35) {
+      const wash = clamp((f - 0.35) / 0.65, 0, 1);
+      ctx.fillStyle = `rgba(255, 250, 242, ${wash * 0.94})`;
+      ctx.fillRect(0, 0, width, height);
+    }
     ctx.restore();
   }
 
@@ -1623,6 +1719,7 @@ function initHero() {
     renderStars(state.starTime);
     renderCodePlane(dt);
     renderWordmark();
+    renderReplayFlare();
   }
 
   function startCompileCarousel(instantFinal = false) {
@@ -1670,7 +1767,13 @@ function initHero() {
         targetEl.dataset.anything = 'true';
         gsap.set(targetEl, { rotationX: 0, scale: 0.55, opacity: 0 });
       })
-      .to(targetEl, { scale: 1, opacity: 1, duration: 0.45, ease: 'back.out(2.2)' });
+      .to(targetEl, { scale: 1, opacity: 1, duration: 0.45, ease: 'back.out(2.2)' })
+      .fromTo(
+        state,
+        { wordmarkSheen: -0.25 },
+        { wordmarkSheen: 1.25, duration: 0.95, ease: 'power2.inOut' },
+        '+=0.15'
+      );
   }
 
   function showOverlay(instantFinal = false) {
@@ -1774,9 +1877,8 @@ function initHero() {
     .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
     .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
     // Fly into horizon: left banks left, center twinkles into vanishing point, right banks right
-    .call(() => playWhoosh(1.2, 220, 1100, 0.22), [], 'lower-burst+=2.8')
-    .to(state, { outSlabFlight: 1, duration: 1.55, ease: 'power2.in' }, 'lower-burst+=2.75')
-    .call(() => playEagleScreech(0.9), [], 'lower-burst+=3.35');
+    .call(() => playStereoShipWhoosh(1.45), [], 'lower-burst+=2.85')
+    .to(state, { outSlabFlight: 1, duration: 1.55, ease: 'power2.in' }, 'lower-burst+=2.75');
 
   // 8. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (24.1s -> 26.9s)
   tl.addLabel('wesley-enter', 24.1);
@@ -1798,15 +1900,33 @@ function initHero() {
     render(dt);
   });
 
+  let replaying = false;
   function replay() {
-    sparks.length = 0;
-    wesleySmoke.length = 0;
-    irRain.length = 0;
-    slabTrails[0].length = 0;
-    slabTrails[1].length = 0;
-    slabTrails[2].length = 0;
-    hideOverlay();
-    tl.restart();
+    if (replaying) return;
+    replaying = true;
+    playStarChime(2637);
+    const flareTl = gsap.timeline({
+      onComplete: () => {
+        replaying = false;
+      }
+    });
+    flareTl
+      .to(state, { replayFlare: 1, duration: 0.48, ease: 'power2.in' })
+      .call(() => {
+        sparks.length = 0;
+        wesleySmoke.length = 0;
+        irRain.length = 0;
+        slabTrails[0].length = 0;
+        slabTrails[1].length = 0;
+        slabTrails[2].length = 0;
+        state.wordmarkSheen = -0.3;
+        hideOverlay();
+        tl.pause(0);
+      })
+      .to(state, { replayFlare: 0, duration: 0.52, ease: 'power2.out' })
+      .call(() => {
+        tl.play(0);
+      });
   }
 
   function skip() {
