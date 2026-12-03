@@ -98,8 +98,26 @@ async function checkEditor(mode) {
       `Playground ${mode} accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`
     );
   } finally {
+    chrome.stdio[3].destroy();
+    chrome.stdio[4].destroy();
     if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill();
-    await stopped;
+    if (!(await closedWithin(stopped))) {
+      chrome.kill('SIGKILL');
+      chrome.unref();
+      assert.ok(await closedWithin(stopped), 'Chrome did not stop after SIGKILL');
+    }
+  }
+}
+
+async function closedWithin(stopped) {
+  const timeout = new AbortController();
+  try {
+    return await Promise.race([
+      stopped.then(() => true),
+      delay(2000, false, { signal: timeout.signal })
+    ]);
+  } finally {
+    timeout.abort();
   }
 }
 
@@ -200,6 +218,7 @@ try {
     while (!host.querySelector('canvas') && performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
+    check(editor.getClientRects().length === 0, 'Jim should hide the fallback textarea');
     editor = host.querySelector('canvas');
     check(editor && !host.hidden, 'Jim should mount the canvas');
   }
