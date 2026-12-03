@@ -219,8 +219,9 @@ impl std::error::Error for ProjectManifestError {}
 ///
 /// # Errors
 ///
-/// Returns a parse error for malformed input, a YAML stream with other than one
-/// document, or a document that does not deserialize to the manifest shape. A decoded manifest must also satisfy [`validate_project_manifest`].
+/// Returns a parse error for malformed input, empty or multi-document YAML streams,
+/// or values that do not deserialize to the manifest shape. Propagates errors from
+/// [`validate_project_manifest`] after deserialization.
 pub fn load_project_manifest(source: &str) -> Result<ProjectManifest, ProjectManifestError> {
     let value = parse_manifest_value(source)?;
     let manifest = serde_json::from_value::<ProjectManifest>(value)
