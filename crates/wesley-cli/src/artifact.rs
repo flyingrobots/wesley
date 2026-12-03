@@ -1,4 +1,6 @@
 //! Installation of generated artifacts.
+mod access;
+
 use crate::error::CliError;
 use std::fs::{self, File};
 use std::io;
@@ -34,10 +36,7 @@ fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::
         Err(error) => return Err(error),
     };
     let existing = match destination.metadata() {
-        Ok(metadata) if metadata.is_file() => {
-            File::options().write(true).open(&destination)?;
-            Some(metadata.permissions())
-        }
+        Ok(metadata) if metadata.is_file() => Some(File::options().write(true).open(&destination)?),
         Ok(_) => return Err(io::Error::other("output must be a regular file")),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => return Err(error),
@@ -58,17 +57,47 @@ fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::
         builder
     };
     let mut temporary = builder.tempfile_in(parent)?;
-    write(temporary.as_file_mut())?;
-    if let Some(permissions) = existing {
-        #[cfg(unix)]
-        let permissions = {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::Permissions::from_mode(permissions.mode() & 0o777)
-        };
-        temporary.as_file().set_permissions(permissions)?;
+    if let Some(original) = &existing {
+        access::prepare(&destination, original, &temporary)?;
     }
+    write(temporary.as_file_mut())?;
     temporary.as_file().sync_all()?;
+    if existing.is_none() {
+        // A concurrently created destination has never had its access checked.
+        temporary.persist_noclobber(destination)?;
+    } else {
+        install_existing(temporary, &destination)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
     temporary.persist(destination)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
+    // ReplaceFile preserves the destination's named streams and merges security
+    // information. Zero flags require Windows to report metadata merge errors.
+    let path_text = |path: &Path| {
+        path.to_str()
+            .map(str::to_owned)
+            .ok_or_else(|| io::Error::other("output path is not valid Unicode"))
+    };
+    let mut staging = temporary.into_temp_path();
+    let staging_name = path_text(&staging)?;
+    winsafe::SetFileAttributes(&staging_name, winsafe::co::FILE_ATTRIBUTE::NORMAL)
+        .map_err(io::Error::other)?;
+    winsafe::ReplaceFile(
+        &path_text(destination)?,
+        &staging_name,
+        None,
+        Default::default(),
+    )
+    .map_err(io::Error::other)?;
+    staging.disable_cleanup(true);
     Ok(())
 }
 
@@ -76,6 +105,85 @@ fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn a_destination_created_during_generation_keeps_its_contents() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("new.rs");
+        let result = replace(&path, |file| {
+            fs::write(&path, b"other writer")?;
+            file.write_all(b"generated")
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(path)?, b"other writer");
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn replacement_preserves_a_named_posix_acl() -> io::Result<()> {
+        use xattr::FileExt;
+
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("out.rs");
+        fs::write(&path, b"old")?;
+        // Linux POSIX ACL xattr version 2; a named user gets no access,
+        // while the other class has read permission.
+        let mut acl = 2_u32.to_le_bytes().to_vec();
+        for (tag, perm, id) in [
+            (1_u16, 6_u16, u32::MAX),
+            (2, 0, 65534),
+            (4, 4, u32::MAX),
+            (16, 4, u32::MAX),
+            (32, 4, u32::MAX),
+        ] {
+            acl.extend(tag.to_le_bytes());
+            acl.extend(perm.to_le_bytes());
+            acl.extend(id.to_le_bytes());
+        }
+        let attr = "system.posix_acl_access";
+        File::open(&path)?.set_xattr(attr, &acl)?;
+        replace(&path, |file| file.write_all(b"new"))?;
+        assert_eq!(File::open(&path)?.get_xattr(attr)?, Some(acl));
+        assert_eq!(fs::read(path)?, b"new");
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_preserves_windows_named_streams() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("out.rs");
+        let stream = dir.path().join("out.rs:Zone.Identifier");
+        fs::write(&path, b"old")?;
+        fs::write(&stream, b"[ZoneTransfer]\r\nZoneId=3\r\n")?;
+        replace(&path, |file| file.write_all(b"new"))?;
+        assert_eq!(fs::read(path)?, b"new");
+        assert_eq!(fs::read(stream)?, b"[ZoneTransfer]\r\nZoneId=3\r\n");
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_unrelated_inherited_acl_is_refused_before_writing() -> io::Result<()> {
+        use std::process::Command;
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("generated.rs");
+        fs::write(&path, b"previous")?;
+        assert!(
+            Command::new("/bin/chmod")
+                .args(["+a", "user:nobody allow read,file_inherit"])
+                .arg(dir.path())
+                .status()?
+                .success()
+        );
+        let result = replace(&path, |_| {
+            panic!("staging permissions must be checked first")
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(fs::read(path)?, b"previous");
+        Ok(())
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

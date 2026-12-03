@@ -16,6 +16,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. Existing links to regular files retain their target. A dangling output link is rejected. Each file is committed separately.
 
+- Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. A mismatch in other checked access restrictions fails before publication. Windows uses native file replacement when the staging and output security descriptors agree; encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
+
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
