@@ -10,6 +10,8 @@ use wesley_core::{
     TypeReference, WesleyIR,
 };
 
+mod string_literal;
+use string_literal::print_string_literal;
 mod le_binary;
 
 pub use le_binary::{DEFAULT_CODEC_IMPORT, emit_le_binary_typescript};
@@ -440,21 +442,6 @@ fn print_object_type_expr(out: &mut String, members: &[TsObjectMember]) {
         out.push_str(";\n");
     }
     out.push('}');
-}
-
-fn print_string_literal(out: &mut String, value: &str) {
-    out.push('"');
-    for ch in value.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            _ => out.push(ch),
-        }
-    }
-    out.push('"');
 }
 
 fn property_name(name: &str) -> String {

@@ -1,5 +1,7 @@
 //! Repository automation for Wesley.
 
+mod release_version;
+use release_version::{version_from_release_arg, version_from_tag};
 mod autotag;
 mod built_cli;
 mod docs_replay;
@@ -806,35 +808,6 @@ fn run_release_guard_for_tag(tag: &str) -> Result<(), Error> {
     check_cargo_doc_clean()?;
     println!("xtask: release guard passed for {tag}");
     Ok(())
-}
-
-fn version_from_tag(tag: &str) -> Result<String, Error> {
-    let Some(version) = tag.strip_prefix('v') else {
-        return Err(Error::CheckFailed {
-            check: "release tag".to_string(),
-            failures: vec![format!("tag `{tag}` must start with `v`")],
-        });
-    };
-
-    version_from_release_arg(version)
-}
-
-fn version_from_release_arg(version: &str) -> Result<String, Error> {
-    let parsed = Version::parse(version).map_err(|source| Error::CheckFailed {
-        check: "release version".to_string(),
-        failures: vec![format!(
-            "version `{version}` must be valid SemVer without build metadata: {source}"
-        )],
-    })?;
-    if !parsed.build.is_empty() {
-        return Err(Error::CheckFailed {
-            check: "release version".to_string(),
-            failures: vec![format!(
-                "version `{version}` must not include build metadata"
-            )],
-        });
-    }
-    Ok(parsed.to_string())
 }
 
 fn check_git_identity_guard() -> Result<(), Error> {

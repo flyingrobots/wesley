@@ -29,7 +29,7 @@ fn target_verify_accepts_descriptor_without_execution() {
     let descriptor = dir.join("target-descriptor.json");
     std::fs::write(
         &descriptor,
-        valid_target_descriptor_json("./bin/hello-wesley-target"),
+        include_str!("fixtures/valid_target_descriptor.json"),
     )
     .expect("descriptor should write");
 
@@ -77,7 +77,7 @@ fn target_verify_does_not_execute_descriptor_program() {
     let descriptor = dir.join("target-descriptor.json");
     std::fs::write(
         &descriptor,
-        valid_target_descriptor_json("./bin/hello-wesley-target"),
+        include_str!("fixtures/valid_target_descriptor.json"),
     )
     .expect("descriptor should write");
 
@@ -1500,36 +1500,6 @@ fn temp_dir(name: &str) -> std::path::PathBuf {
     ));
     std::fs::create_dir_all(&path).expect("temp directory should create");
     path
-}
-
-fn valid_target_descriptor_json(program: &str) -> String {
-    format!(
-        r#"{{
-  "apiVersion": "wesley.target-descriptor/v1",
-  "name": "hello-wesley-target",
-  "protocol": {{
-    "kind": "external-process",
-    "version": "wesley.target-process/v1"
-  }},
-  "command": {{
-    "program": "{program}",
-    "args": ["--request-stdin"]
-  }},
-  "execution": {{
-    "timeoutMs": 30000
-  }},
-  "capabilities": {{
-    "inputs": ["wesley.l1-ir/v1", "wesley.schema-operations/v1"],
-    "outputs": ["wesley.target-artifact-manifest/v1"],
-    "requiresNetwork": false,
-    "requiresAmbientFilesystem": false
-  }},
-  "outputs": {{
-    "defaultOutDir": "generated/hello"
-  }}
-}}
-"#
-    )
 }
 
 fn run_git<const N: usize>(repo: &std::path::Path, args: [&str; N]) {

@@ -7,22 +7,9 @@ use wesley_core::{
 
 #[test]
 fn resolves_nested_response_path_selections() {
-    let selections = resolve_operation_selections(
-        r#"
-        mutation AdmitChange {
-          admitChange(input: { id: "change-1" }) {
-            receipt {
-              id
-              status
-            }
-          }
-          viewer {
-            id
-          }
-        }
-        "#,
-    )
-    .expect("operation selections should resolve");
+    let selections =
+        resolve_operation_selections(include_str!("fixtures/nested_response_operation.graphql"))
+            .expect("operation selections should resolve");
 
     assert_eq!(
         selections,
