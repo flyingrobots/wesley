@@ -14,7 +14,7 @@ When upgrading, declare custom directives outside the reserved Wesley namespace 
 
 For scripts that consumed the entire stdout as one JSON value, read the matching result record from a complete, successful JSON Lines run. To inspect the unwrapped IR directly, run `wesley schema lower --schema shop.graphql --json --human`. Diagnostics stay on stderr.
 
-The exact prerelease install command is `cargo install wesley-cli --version 0.4.0-alpha.1`. Downstream Cargo projects using several Wesley crates should update their pins together.
+After publication, install this prerelease with `cargo install --locked wesley-cli --version 0.4.0-alpha.1`. Downstream Cargo projects using several Wesley crates should update their pins together.
 
 ### Added
 
@@ -31,6 +31,10 @@ The exact prerelease install command is `cargo install wesley-cli --version 0.4.
 
 ### Changed
 
+- The CLI command, schema diagnostic and Windows artifact tests now keep receipts in their temporary fixtures, including when a local receipt directory is unavailable (#916).
+
+- Native preflight now runs `cargo xtask rust-file-limits`. It rejects forbidden filenames and Rust files over 500 counted lines (750 for integration tests). Each existing oversized file has its own allowance, which must shrink with the file and retire when the file meets its limit.
+
 - The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. A symbolic link to a regular file stays in place and its target receives the new content. Other hard links to the previous file retain its previous content. A dangling output link is rejected. Each file is committed separately. Changes made concurrently to an existing destination’s identity or metadata are outside this guarantee.
 
 - Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. Replacement refuses files with user extended attributes or a macOS resource fork, keeping both the existing contents and the extra data. A mismatch in other checked access restrictions fails before publication. Windows copies the existing NTFS streams to staging and renames the completed file when the security descriptors agree. This requires read access and temporary space for the existing file and its streams. Encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
@@ -40,6 +44,8 @@ The exact prerelease install command is `cargo install wesley-cli --version 0.4.
 - **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
 
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
+
+- The schema draft-boundary check now fails if it finds no schema documents or no cross-file references, and reports both counts on success (#916).
 
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
 
@@ -79,6 +85,8 @@ The removal of Weslaw alone did not change ordinary schema hashes or emission wi
 - `cargo xtask release-autotag-plan` reads the package version from the whole `crates/wesley-core/Cargo.toml` after the move from `toml` 0.8 to 1.2. `toml` 0.9.0 changed `impl FromStr for Value` to parse a single TOML value instead of a document, and the upgrade crosses that change, so the autotag job would have failed on every merge to `main` with "unexpected content, expected nothing", and no test exercised that path. Manifest parsing now goes through `toml::from_str`, and new unit tests cover the version lookup.
 
 ### Security
+
+- Pull requests and pushes to `main` now check workspace dependency advisories, licenses, bans and sources against the lockfile. The release lockfile replaces yanked `pin-project-lite` 0.2.17 with 0.2.19 (#935).
 
 - `wesley-core`'s optional `resilience` feature now requires `ninelives` 0.2.1 or later (was any 0.2). ninelives 0.2.1 moves Tokio from 1.48 to 1.54.1, fixing RUSTSEC-2026-0386 (`AsyncFd` constructors violate I/O safety). Bumping only the lockfile would not have reached downstream projects that already lock ninelives 0.2.0, because a library's lockfile does not constrain its consumers. ninelives 0.2.1 needs Rust 1.88, and `resilience` is a default feature, so a default build of `wesley-core` now needs Rust 1.88. Consumers that set `default-features = false` and leave `resilience` off are unaffected.
 

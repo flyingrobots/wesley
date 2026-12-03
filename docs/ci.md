@@ -12,20 +12,37 @@ cargo xtask preflight
 
 _Listing 1. Run the native checks used by the product job._
 
-It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
+It runs, in order: `cargo fmt --check`, `cargo xtask rust-file-limits`, `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
 
 ## On a pull request
 
 The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.
 
-| Workflow                | What it runs                                                         |
-| ----------------------- | -------------------------------------------------------------------- |
-| `rust-native.yml`       | Native preflight, every Bats suite, release tests and doctests       |
-| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests |
-| `dependency-review.yml` | Review of new dependencies                                           |
-| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
+| Workflow                | What it runs                                                          |
+| ----------------------- | --------------------------------------------------------------------- |
+| `rust-native.yml`       | Dependency policy, native preflight, Bats, release tests and doctests |
+| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests  |
+| `dependency-review.yml` | Review of new dependencies                                            |
+| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                               |
 
 _Table 1. Checks that run when a change is proposed._
+
+The native product job also runs on pushes to `main`. It verifies the SHA-256
+digests of the pinned cargo-deny and cargo-audit release archives before
+extracting their executables. To reproduce the dependency checks locally with
+cargo-deny 0.22.2 and cargo-audit 0.23.0 installed, run:
+
+```bash
+cargo deny --workspace --locked check -D index-failure -D index-cache-load-failure
+cargo audit --file Cargo.lock
+```
+
+_Listing 2. Check the workspace dependency graph and audit the committed lockfile._
+
+The policy includes development dependencies and all features. Yanked packages,
+unapproved licenses and unknown sources fail the check. Multiple versions of a
+crate generate warnings. The release guard continues to run its own lockfile
+audit.
 
 `verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
 
@@ -52,6 +69,7 @@ The autotag workflow tags a merged release PR. Scorecard runs weekly or on manua
 
 A test executes something and checks what happened. Tests do not search documentation, workflow files, or source code for strings.
 
+- Rust file sizes and names: run `cargo xtask rust-file-limits` from the repository root. Product preflight runs the same check on tracked and untracked, nonignored Rust sources. See [the Rust standard](rust-standard.md#24-ci-gates) for thresholds and historical allowances.
 - Rust: `cargo xtask preflight` runs the debug workspace tests. The hosted product job also runs `cargo test --release --workspace --all-features --locked` to exercise optimized code and Rust documentation examples. Run this command separately to reproduce that step locally or inside the contributor container. Its artifacts use the release profile.
 - Node: `pnpm test`.
 - bats: the suites under `test/` run the CLI, the fixture generators, and the static file server, and check their output. To run them all:
@@ -60,7 +78,7 @@ A test executes something and checks what happened. Tests do not search document
   pnpm run setup:bats-plugins && BATS_LIB_PATH=test/vendor bats test/*.bats
   ```
 
-  _Listing 2. Run the checked-in shell suites against the current workspace._
+  _Listing 3. Run the checked-in shell suites against the current workspace._
 
   `bats` itself is a prerequisite: `brew install bats-core`, or `apt install bats`. `setup:bats-plugins` only verifies the assertion plugins vendored under `test/vendor`; it does not install the runner.
 

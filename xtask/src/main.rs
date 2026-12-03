@@ -1,6 +1,8 @@
 //! Repository automation for Wesley.
 
+mod preflight;
 mod release_version;
+mod rust_file_limits;
 use release_version::{version_from_release_arg, version_from_tag};
 mod autotag;
 mod built_cli;
@@ -75,8 +77,9 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         }
         "test" => run_command("cargo", &["test", "--workspace"]),
         "bench-ir" => run_bench_ir(&args[1..]),
-        "preflight" | "strict-preflight" => run_preflight(),
+        "preflight" | "strict-preflight" => preflight::run(),
         "docs-check" => run_docs_check(),
+        "rust-file-limits" => rust_file_limits::run(),
         "lean-core-check" => lean_core::run(),
         "built-cli" => built_cli::print_path(),
         "docs-replay" => docs_replay::run(),
@@ -92,37 +95,12 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "wait-release-ci" => release_ci::require_checks(release_ci::PendingPolicy::Wait),
         "release-artifacts" => run_release_artifact_check(),
         "release-check" => {
-            run_preflight()?;
+            preflight::run()?;
             run_release_artifact_check()
         }
         "legacy-preflight" => run_command("pnpm", &["run", "legacy-preflight"]),
         other => Err(Error::Usage(format!("unknown xtask command `{other}`"))),
     }
-}
-
-fn run_preflight() -> Result<(), Error> {
-    check_git_identity_guard()?;
-    run_command("cargo", &["fmt", "--check"])?;
-    run_command(
-        "cargo",
-        &[
-            "clippy",
-            "--workspace",
-            "--all-targets",
-            "--",
-            "-D",
-            "warnings",
-        ],
-    )?;
-    // JavaScript dependency advisories are covered by the dependency-review
-    // workflow and Dependabot. `pnpm audit` is intentionally not run here: npm
-    // retired its audit endpoint (HTTP 410), so the call always fails, and the
-    // Rust-native compiler preflight should not depend on npm registry health.
-    run_docs_check()?;
-    run_command("cargo", &["test", "--workspace"])?;
-    lean_core::run()?;
-    run_command("cargo", &["run", "--bin", "wesley", "--", "--help"])?;
-    docs_replay::run()
 }
 
 fn run_bench_ir(args: &[OsString]) -> Result<(), Error> {
@@ -788,7 +766,7 @@ fn run_release_guard_for_tag(tag: &str) -> Result<(), Error> {
     check_release_tracker_clear(tag, &version)?;
     check_no_wip_fixup_commits(tag)?;
     check_breaking_change_version_bump(tag, &version)?;
-    run_preflight()?;
+    preflight::run()?;
     release_ci::require_checks(release_ci::PendingPolicy::Reject)?;
     check_cargo_audit_clean()?;
     check_cargo_doc_clean()?;
@@ -2523,6 +2501,7 @@ Commands:
   test              Run Rust workspace tests
   bench-ir          Run advisory Rust-native IR lowering benchmarks
   docs-check        Run Rust-native documentation hygiene checks
+  rust-file-limits   Check Rust source line limits and forbidden file names
   lean-core-check   Lint and test wesley-core without default features and check its dependencies
   built-cli         Build the wesley binary and print the path Cargo gave it
   docs-replay       Replay the documented CLI sessions and check the generated CLI reference
