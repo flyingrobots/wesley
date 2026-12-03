@@ -110,7 +110,7 @@ The pre-push hook chooses what to run from the paths a push changes (`scripts/pr
 
 ## Toolchain
 
-Rust stable; the repository is developed on 1.96. Node `^22.13`, `^24`, or `>=26`, with `pnpm` at the version `package.json` names in `packageManager`. Corepack provides it: `corepack enable`.
+Rust stable; the repository is developed on 1.96. Node `^22.13`, `^24`, or `>=26`, with `pnpm` at the version `package.json` names in `packageManager`. Follow the [contributor setup](../CONTRIBUTING.md) to install Corepack if necessary and activate the pinned pnpm version.
 
 `actionlint` is optional locally (`brew install actionlint`, or `go install github.com/rhysd/actionlint/cmd/actionlint@latest`). Without it, `legacy-preflight` says the workflows were not linted and carries on. In CI (`CI=true`) a missing `actionlint` fails the run, so a workflow is never merged unlinted.
 

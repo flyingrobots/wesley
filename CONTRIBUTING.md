@@ -18,6 +18,7 @@ Use a fresh checkout for the initial dependency and hook installation.
 ```bash
 git clone https://github.com/flyingrobots/wesley
 cd wesley
+command -v corepack >/dev/null || npm install --global corepack
 corepack enable
 pnpm install --frozen-lockfile
 bash scripts/install-hooks.sh
