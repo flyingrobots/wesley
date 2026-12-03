@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+
+- Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
+
 ## [0.4.0-alpha.2] - 2026-12-03
 
 This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alpha.4. The attempted 0.3.0-alpha.5 release stopped before tagging or publication because the changes below break compatibility.
@@ -42,8 +46,6 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 - The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.
 
 - The core API reference documents when public operations return errors. Core Clippy checks now require an Errors section on public functions returning `Result`.
-
-- Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
 
 - The xtask dispatcher now meets the 500-line source limit. Repository checks, crate publication, and the release guards retain their existing command names.
 
