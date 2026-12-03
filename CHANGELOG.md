@@ -6,7 +6,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+
 - Cargo declares Rust 1.88 as the workspace minimum for the locked dependencies. The standalone IR library retains its Rust 1.85 minimum. CI exercises both compilers.
+
+## [0.3.0-alpha.5] - 2026-12-03
 
 ### Added
 
@@ -1973,7 +1977,8 @@ kind` instead of being silently accepted via structural duck-typing. All
 
 - Initial public repository layout
 
-[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...HEAD
+[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.5...HEAD
+[0.3.0-alpha.5]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
 [0.3.0-alpha.4]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
