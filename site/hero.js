@@ -1659,7 +1659,7 @@ function initHero() {
       ctx.fillText('WESLEY', 0, d * 1.4 * scale);
     }
 
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = state.wordmarkAlpha;
     const faceGrad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.5);
     faceGrad.addColorStop(0, '#ffffff');
     faceGrad.addColorStop(0.65, '#e2e8f0');
