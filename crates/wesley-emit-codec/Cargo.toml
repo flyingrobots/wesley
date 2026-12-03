@@ -14,3 +14,6 @@ categories = ["compilers"]
 
 [dependencies]
 wesley-core = { path = "../wesley-core", version = "=0.3.0-alpha.5" }
+
+[lints]
+workspace = true

@@ -2,6 +2,17 @@
 #![deny(missing_docs, clippy::print_stdout, clippy::print_stderr, clippy::exit)]
 
 //! Versioned GraphQL IR types for Wesley and external targets.
+//!
+//! Check the document's wire version before consuming its types.
+//!
+//! ```
+//! use wesley_ir::WesleyIR;
+//!
+//! let schema: WesleyIR = serde_json::from_str(r#"{"version":"1.0.0","types":[]}"#)?;
+//! schema.ensure_supported_version().map_err(|error| error.to_string())?;
+//! assert!(schema.types.is_empty());
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 mod ir;
 mod version;
