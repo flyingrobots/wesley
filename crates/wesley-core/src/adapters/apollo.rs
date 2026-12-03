@@ -21,9 +21,11 @@ use async_trait::async_trait;
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+mod directive_application;
 mod directive_definitions;
 mod directive_literal;
 mod directive_usage;
+mod enum_values;
 mod selection_coordinates;
 
 pub use selection_coordinates::{
@@ -157,6 +159,7 @@ struct TypeBuildAccumulator {
     implements: Vec<String>,
     fields: Vec<Field>,
     enum_values: Vec<String>,
+    enum_value_directives: EnumMemberDirectives,
     union_members: Vec<String>,
 }
 
@@ -297,8 +300,14 @@ impl ApolloLoweringAdapter {
         }
 
         let mut types = Vec::new();
+        let mut enum_value_directives = IndexMap::new();
         for agg in aggregates.values() {
-            types.push(self.build_type_from_aggregate(agg, &repeatable_directives)?);
+            let (definition, directives) =
+                self.build_type_from_aggregate(agg, &repeatable_directives)?;
+            if !directives.is_empty() {
+                enum_value_directives.insert(definition.name.clone(), directives);
+            }
+            types.push(definition);
         }
 
         let directive_definitions =
@@ -306,7 +315,13 @@ impl ApolloLoweringAdapter {
         check_directive_usages(&doc, &directive_definitions, &types)?;
 
         Ok(WesleyIR {
-            version: IR_SCHEMA_VERSION.to_owned(),
+            version: if enum_value_directives.is_empty() {
+                IR_SCHEMA_VERSION_1_0
+            } else {
+                IR_SCHEMA_VERSION
+            }
+            .to_owned(),
+            enum_value_directives,
             metadata: None,
             types,
             directive_definitions: directive_definitions.into_values().collect(),
@@ -341,7 +356,7 @@ impl ApolloLoweringAdapter {
         &self,
         agg: &TypeAggregate,
         repeatable_directives: &BTreeSet<String>,
-    ) -> Result<TypeDefinition, WesleyError> {
+    ) -> Result<(TypeDefinition, EnumMemberDirectives), WesleyError> {
         let mut acc = TypeBuildAccumulator::default();
         let mut description = None;
 
@@ -356,16 +371,19 @@ impl ApolloLoweringAdapter {
             self.merge_extension(ext, &mut acc, repeatable_directives)?;
         }
 
-        Ok(TypeDefinition {
-            name: agg.name.clone(),
-            kind: agg.kind,
-            description,
-            directives: acc.directives,
-            implements: acc.implements,
-            fields: acc.fields,
-            enum_values: acc.enum_values,
-            union_members: acc.union_members,
-        })
+        Ok((
+            TypeDefinition {
+                name: agg.name.clone(),
+                kind: agg.kind,
+                description,
+                directives: acc.directives,
+                implements: acc.implements,
+                fields: acc.fields,
+                enum_values: acc.enum_values,
+                union_members: acc.union_members,
+            },
+            acc.enum_value_directives,
+        ))
     }
 
     fn merge_definition(
@@ -425,7 +443,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(values_def) = node.enum_values_definition() {
-                    collect_enum_values(values_def, &mut acc.enum_values)?;
+                    enum_values::collect(values_def, acc)?;
                 }
             }
             TypeDefinitionNode::InputObject(node) => {
@@ -500,7 +518,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(values_def) = node.enum_values_definition() {
-                    collect_enum_values(values_def, &mut acc.enum_values)?;
+                    enum_values::collect(values_def, acc)?;
                 }
             }
             TypeExtensionNode::InputObject(node) => {
@@ -536,34 +554,14 @@ impl ApolloLoweringAdapter {
         repeatable_directives: &BTreeSet<String>,
     ) -> Result<(), WesleyError> {
         for dir in dirs.directives() {
-            let dir_name = dir
-                .name()
-                .ok_or(WesleyError::LoweringError {
-                    message: "Directive missing name".to_string(),
-                    area: "directive".to_string(),
-                })?
-                .text()
-                .to_string();
-            let canonical_name = dir_name;
-
-            let mut args_map = serde_json::Map::new();
-            if let Some(args) = dir.arguments() {
-                for arg in args.arguments() {
-                    let arg_name = arg.name().map(|n| n.text().to_string()).unwrap_or_default();
-                    if let Some(val) = arg.value() {
-                        args_map.insert(arg_name, directive_value_to_json(val)?);
-                    }
-                }
-            }
-
-            let val = if args_map.is_empty() {
+            let DirectiveApplication { name, arguments } = directive_application::parse(dir)?;
+            let repeatable = repeatable_directives.contains(&name);
+            let value = if arguments.is_empty() {
                 serde_json::Value::Bool(true)
             } else {
-                serde_json::Value::Object(args_map)
+                serde_json::Value::Object(arguments)
             };
-
-            let repeatable = repeatable_directives.contains(&canonical_name);
-            insert_directive_value(map, canonical_name, val, repeatable)?;
+            insert_directive_value(map, name, value, repeatable)?;
         }
         Ok(())
     }
@@ -743,22 +741,6 @@ fn collect_union_members(
     for named_type in member_types.named_types() {
         let name = named_type_name_for_lowering(named_type, "Union member missing name")?;
         push_unique(union_members, name);
-    }
-
-    Ok(())
-}
-
-fn collect_enum_values(
-    values_def: cst::EnumValuesDefinition,
-    enum_values: &mut Vec<String>,
-) -> Result<(), WesleyError> {
-    for value_def in values_def.enum_value_definitions() {
-        let name = value_def
-            .enum_value()
-            .and_then(|enum_value| enum_value.name())
-            .map(|name| name.text().to_string())
-            .ok_or_else(|| lowering_error_value("enum", "Enum value missing name".to_string()))?;
-        push_unique(enum_values, name);
     }
 
     Ok(())

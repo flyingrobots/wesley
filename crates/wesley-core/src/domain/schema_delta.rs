@@ -1,8 +1,12 @@
 //! Schema delta data and L1 IR diffing.
 
-use crate::domain::ir::{Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR};
+use crate::domain::ir::{
+    EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+mod enum_values;
 
 /// Machine-readable structural delta between two Wesley L1 schemas.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
@@ -148,7 +152,12 @@ pub fn diff_schema_ir(old_ir: &WesleyIR, new_ir: &WesleyIR) -> SchemaDelta {
             continue;
         };
 
-        if let Some(modification) = diff_type(old_type, new_type) {
+        if let Some(modification) = diff_type(
+            old_type,
+            new_type,
+            old_ir.enum_value_directives.get(*name),
+            new_ir.enum_value_directives.get(*name),
+        ) {
             modified_types.push(modification);
         }
     }
@@ -167,17 +176,15 @@ fn type_map(types: &[TypeDefinition]) -> BTreeMap<&str, &TypeDefinition> {
         .collect()
 }
 
-fn diff_type(old_type: &TypeDefinition, new_type: &TypeDefinition) -> Option<TypeModification> {
+fn diff_type(
+    old_type: &TypeDefinition,
+    new_type: &TypeDefinition,
+    old_directives: Option<&EnumMemberDirectives>,
+    new_directives: Option<&EnumMemberDirectives>,
+) -> Option<TypeModification> {
     let kind_change = diff_type_kind(old_type, new_type);
     let field_changes = diff_fields(old_type, new_type);
-    let enum_value_changes = diff_string_members(
-        &old_type.enum_values,
-        &new_type.enum_values,
-        "Enum value",
-        &old_type.name,
-        false,
-        true,
-    );
+    let enum_value_changes = enum_values::diff(old_type, new_type, old_directives, new_directives);
     let union_member_changes = diff_string_members(
         &old_type.union_members,
         &new_type.union_members,
