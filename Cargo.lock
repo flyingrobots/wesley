@@ -1478,6 +1478,7 @@ dependencies = [
  "jsonschema",
  "ninelives",
  "num-traits",
+ "proc-macro2",
  "pulldown-cmark",
  "semver",
  "serde",
