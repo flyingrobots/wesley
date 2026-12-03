@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
+
 ### Changed
 
 - **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).

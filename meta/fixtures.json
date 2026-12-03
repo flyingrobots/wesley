@@ -11,7 +11,7 @@
       "name": "blade-demo",
       "path": "test/fixtures/blade",
       "kind": ["graphql"],
-      "description": "Historical schemas and signing notes from the retired Node walkthrough."
+      "description": "Two standalone SDL schemas exercising database directives in the IR conformance corpus."
     },
     {
       "name": "rls-schema",
