@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
+
 - The advisory IR benchmark now rejects iteration or warmup counts greater than 1,000 per fixture before it builds the CLI.
 
 - The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.

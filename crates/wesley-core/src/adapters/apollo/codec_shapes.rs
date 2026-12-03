@@ -67,147 +67,134 @@ pub(super) fn payload_codec_shape(
     schema: &SchemaIndex<'_>,
     fragments: &BTreeMap<String, cst::FragmentDefinition>,
 ) -> Result<CodecShape, WesleyError> {
-    let mut fields = Vec::new();
-    let context = PayloadCodecContext { schema, fragments };
+    let mut collector = PayloadFieldCollector {
+        schema,
+        fragments,
+        active_fragments: Vec::new(),
+        fields: Vec::new(),
+    };
 
     if let Some(selection_set) = root_field.selection_set() {
-        collect_payload_codec_fields(
-            &selection_set,
-            &result_type.base,
-            &context,
-            &mut Vec::new(),
-            "",
-            !result_type.nullable,
-            &mut fields,
-        )?;
+        collector.collect(&selection_set, &result_type.base, "", !result_type.nullable)?;
     }
 
     Ok(CodecShape {
         type_name: result_type.base.to_string(),
-        fields,
+        fields: collector.fields,
     })
 }
 
-struct PayloadCodecContext<'a> {
+struct PayloadFieldCollector<'a> {
     schema: &'a SchemaIndex<'a>,
     fragments: &'a BTreeMap<String, cst::FragmentDefinition>,
+    active_fragments: Vec<String>,
+    fields: Vec<CodecField>,
 }
 
-fn collect_payload_codec_fields(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    context: &PayloadCodecContext<'_>,
-    active_fragments: &mut Vec<String>,
-    prefix: &str,
-    parent_path_required: bool,
-    fields: &mut Vec<CodecField>,
-) -> Result<(), WesleyError> {
-    for selection in selection_set.selections() {
-        match selection {
-            cst::Selection::Field(field) => {
-                let field_name = required_name(field.name(), "Field selection missing name")?;
-                let response_name = response_field_name(&field)?;
-                let schema_field = context.schema.field(parent_type, &field_name)?;
-                let path = if prefix.is_empty() {
-                    response_name
-                } else {
-                    format!("{prefix}.{response_name}")
-                };
-                let field_required = parent_path_required && !schema_field.r#type.nullable;
+impl PayloadFieldCollector<'_> {
+    fn collect(
+        &mut self,
+        selection_set: &cst::SelectionSet,
+        parent_type: &str,
+        prefix: &str,
+        parent_path_required: bool,
+    ) -> Result<(), WesleyError> {
+        for selection in selection_set.selections() {
+            match selection {
+                cst::Selection::Field(field) => {
+                    let field_name = required_name(field.name(), "Field selection missing name")?;
+                    let response_name = response_field_name(&field)?;
+                    let schema_field = self.schema.field(parent_type, &field_name)?;
+                    let path = if prefix.is_empty() {
+                        response_name
+                    } else {
+                        format!("{prefix}.{response_name}")
+                    };
+                    let field_required = parent_path_required && !schema_field.r#type.nullable;
 
-                push_unique_codec_field(
-                    fields,
-                    CodecField {
-                        name: path.clone(),
-                        type_ref: schema_field.r#type.clone(),
-                        required: field_required,
-                        list: is_list_type(&schema_field.r#type),
-                    },
-                );
+                    push_unique_codec_field(
+                        &mut self.fields,
+                        CodecField {
+                            name: path.clone(),
+                            type_ref: schema_field.r#type.clone(),
+                            required: field_required,
+                            list: is_list_type(&schema_field.r#type),
+                        },
+                    );
 
-                if let Some(nested_selection_set) = field.selection_set() {
-                    let nested_parent = schema_field.r#type.base.as_str();
-                    context.schema.require_type(nested_parent)?;
-                    collect_payload_codec_fields(
-                        &nested_selection_set,
-                        nested_parent,
-                        context,
-                        active_fragments,
-                        &path,
-                        field_required,
-                        fields,
-                    )?;
+                    if let Some(nested_selection_set) = field.selection_set() {
+                        let nested_parent = schema_field.r#type.base.as_str();
+                        self.schema.require_type(nested_parent)?;
+                        self.collect(&nested_selection_set, nested_parent, &path, field_required)?;
+                    }
                 }
-            }
-            cst::Selection::FragmentSpread(spread) => {
-                let name = spread
-                    .fragment_name()
-                    .and_then(|fragment_name| fragment_name.name())
-                    .map(|name| name.text().to_string())
-                    .ok_or_else(|| {
-                        operation_error_value("Fragment spread missing name".to_string())
+                cst::Selection::FragmentSpread(spread) => {
+                    let name = spread
+                        .fragment_name()
+                        .and_then(|fragment_name| fragment_name.name())
+                        .map(|name| name.text().to_string())
+                        .ok_or_else(|| {
+                            operation_error_value("Fragment spread missing name".to_string())
+                        })?;
+
+                    if self.active_fragments.contains(&name) {
+                        return operation_error(format!(
+                            "Cyclic fragment spread detected for fragment '{name}'"
+                        ));
+                    }
+
+                    let fragment = self.fragments.get(&name).ok_or_else(|| {
+                        operation_error_value(format!("Unknown fragment spread '{name}'"))
                     })?;
-
-                if active_fragments.contains(&name) {
-                    return operation_error(format!(
-                        "Cyclic fragment spread detected for fragment '{name}'"
-                    ));
-                }
-
-                let fragment = context.fragments.get(&name).ok_or_else(|| {
-                    operation_error_value(format!("Unknown fragment spread '{name}'"))
-                })?;
-                let fragment_parent = fragment_type_condition(fragment)?;
-                validate_fragment_type_condition(
-                    parent_type,
-                    &fragment_parent,
-                    context.schema,
-                    &name,
-                )?;
-
-                active_fragments.push(name);
-                if let Some(fragment_selection_set) = fragment.selection_set() {
-                    collect_payload_codec_fields(
-                        &fragment_selection_set,
+                    let fragment_parent = fragment_type_condition(fragment)?;
+                    validate_fragment_type_condition(
+                        parent_type,
                         &fragment_parent,
-                        context,
-                        active_fragments,
-                        prefix,
-                        parent_path_required,
-                        fields,
+                        self.schema,
+                        &name,
                     )?;
-                }
-                active_fragments.pop();
-            }
-            cst::Selection::InlineFragment(fragment) => {
-                let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                    named_type_name(type_condition.named_type(), "Inline fragment missing type")?
-                } else {
-                    parent_type.to_string()
-                };
-                validate_fragment_type_condition(
-                    parent_type,
-                    &inline_parent,
-                    context.schema,
-                    "inline",
-                )?;
 
-                if let Some(inline_selection_set) = fragment.selection_set() {
-                    collect_payload_codec_fields(
-                        &inline_selection_set,
+                    self.active_fragments.push(name);
+                    if let Some(fragment_selection_set) = fragment.selection_set() {
+                        self.collect(
+                            &fragment_selection_set,
+                            &fragment_parent,
+                            prefix,
+                            parent_path_required,
+                        )?;
+                    }
+                    self.active_fragments.pop();
+                }
+                cst::Selection::InlineFragment(fragment) => {
+                    let inline_parent = if let Some(type_condition) = fragment.type_condition() {
+                        named_type_name(
+                            type_condition.named_type(),
+                            "Inline fragment missing type",
+                        )?
+                    } else {
+                        parent_type.to_string()
+                    };
+                    validate_fragment_type_condition(
+                        parent_type,
                         &inline_parent,
-                        context,
-                        active_fragments,
-                        prefix,
-                        parent_path_required,
-                        fields,
+                        self.schema,
+                        "inline",
                     )?;
+
+                    if let Some(inline_selection_set) = fragment.selection_set() {
+                        self.collect(
+                            &inline_selection_set,
+                            &inline_parent,
+                            prefix,
+                            parent_path_required,
+                        )?;
+                    }
                 }
             }
         }
-    }
 
-    Ok(())
+        Ok(())
+    }
 }
 
 fn push_unique_codec_field(fields: &mut Vec<CodecField>, field: CodecField) {

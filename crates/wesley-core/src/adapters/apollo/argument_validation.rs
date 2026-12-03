@@ -15,9 +15,11 @@ pub(super) fn validate_root_argument_value(
 ) -> Result<(), WesleyError> {
     validate_argument_value(
         value,
-        "Root argument",
-        &expected.name,
-        &expected.r#type,
+        ExpectedArgument {
+            context: "Root argument",
+            name: &expected.name,
+            ty: &expected.r#type,
+        },
         variable_types,
         schema,
     )
@@ -31,22 +33,33 @@ pub(super) fn validate_field_argument_value(
 ) -> Result<(), WesleyError> {
     validate_argument_value(
         value,
-        "Field argument",
-        &expected.name,
-        &expected.r#type,
+        ExpectedArgument {
+            context: "Field argument",
+            name: &expected.name,
+            ty: &expected.r#type,
+        },
         variable_types,
         schema,
     )
 }
 
+struct ExpectedArgument<'a> {
+    context: &'static str,
+    name: &'a str,
+    ty: &'a TypeReference,
+}
+
 fn validate_argument_value(
     value: cst::Value,
-    argument_context: &str,
-    argument_name: &str,
-    expected_type: &TypeReference,
+    expected: ExpectedArgument<'_>,
     variable_types: &BTreeMap<String, TypeReference>,
     schema: &SchemaIndex<'_>,
 ) -> Result<(), WesleyError> {
+    let ExpectedArgument {
+        context: argument_context,
+        name: argument_name,
+        ty: expected_type,
+    } = expected;
     match value {
         cst::Value::Variable(variable) => {
             let variable_name = variable

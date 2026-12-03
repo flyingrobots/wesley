@@ -113,205 +113,179 @@ pub(super) fn selection_argument_bindings(
     fragments: &BTreeMap<String, cst::FragmentDefinition>,
     variable_types: &BTreeMap<String, TypeReference>,
 ) -> Result<Vec<SelectionArgumentBinding>, WesleyError> {
-    let mut bindings = Vec::new();
-    let context = SelectionArgumentBindingContext {
+    let mut collector = SelectionArgumentCollector {
         schema,
         fragments,
         variable_types,
+        active_fragments: Vec::new(),
+        bindings: Vec::new(),
     };
 
     if let Some(selection_set) = root_field.selection_set() {
-        collect_selection_argument_bindings(
-            &selection_set,
-            &result_type.base,
-            &context,
-            &mut Vec::new(),
-            "",
-            &mut bindings,
-        )?;
+        collector.collect(&selection_set, &result_type.base, "")?;
     }
 
-    Ok(bindings)
+    Ok(collector.bindings)
 }
 
-struct SelectionArgumentBindingContext<'a> {
+struct SelectionArgumentCollector<'a> {
     schema: &'a SchemaIndex<'a>,
     fragments: &'a BTreeMap<String, cst::FragmentDefinition>,
     variable_types: &'a BTreeMap<String, TypeReference>,
+    active_fragments: Vec<String>,
+    bindings: Vec<SelectionArgumentBinding>,
 }
 
-fn collect_selection_argument_bindings(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    context: &SelectionArgumentBindingContext<'_>,
-    active_fragments: &mut Vec<String>,
-    prefix: &str,
-    bindings: &mut Vec<SelectionArgumentBinding>,
-) -> Result<(), WesleyError> {
-    for selection in selection_set.selections() {
-        match selection {
-            cst::Selection::Field(field) => {
-                let field_name = required_name(field.name(), "Field selection missing name")?;
-                let response_name = response_field_name(&field)?;
-                let schema_field = context.schema.field(parent_type, &field_name)?;
-                let path = if prefix.is_empty() {
-                    response_name
-                } else {
-                    format!("{prefix}.{response_name}")
-                };
+impl SelectionArgumentCollector<'_> {
+    fn collect(
+        &mut self,
+        selection_set: &cst::SelectionSet,
+        parent_type: &str,
+        prefix: &str,
+    ) -> Result<(), WesleyError> {
+        for selection in selection_set.selections() {
+            match selection {
+                cst::Selection::Field(field) => {
+                    let field_name = required_name(field.name(), "Field selection missing name")?;
+                    let response_name = response_field_name(&field)?;
+                    let schema_field = self.schema.field(parent_type, &field_name)?;
+                    let path = if prefix.is_empty() {
+                        response_name
+                    } else {
+                        format!("{prefix}.{response_name}")
+                    };
 
-                append_field_argument_bindings(
-                    &field,
-                    &path,
-                    schema_field,
-                    context.variable_types,
-                    context.schema,
-                    bindings,
-                )?;
+                    self.append_field(&field, &path, schema_field)?;
 
-                if let Some(nested_selection_set) = field.selection_set() {
-                    let nested_parent = schema_field.r#type.base.as_str();
-                    context.schema.require_type(nested_parent)?;
-                    collect_selection_argument_bindings(
-                        &nested_selection_set,
-                        nested_parent,
-                        context,
-                        active_fragments,
-                        &path,
-                        bindings,
+                    if let Some(nested_selection_set) = field.selection_set() {
+                        let nested_parent = schema_field.r#type.base.as_str();
+                        self.schema.require_type(nested_parent)?;
+                        self.collect(&nested_selection_set, nested_parent, &path)?;
+                    }
+                }
+                cst::Selection::FragmentSpread(spread) => {
+                    let name = spread
+                        .fragment_name()
+                        .and_then(|fragment_name| fragment_name.name())
+                        .map(|name| name.text().to_string())
+                        .ok_or_else(|| {
+                            operation_error_value("Fragment spread missing name".to_string())
+                        })?;
+
+                    if self.active_fragments.contains(&name) {
+                        return operation_error(format!(
+                            "Cyclic fragment spread detected for fragment '{name}'"
+                        ));
+                    }
+
+                    let fragment = self.fragments.get(&name).ok_or_else(|| {
+                        operation_error_value(format!("Unknown fragment spread '{name}'"))
+                    })?;
+                    let fragment_parent = fragment_type_condition(fragment)?;
+                    validate_fragment_type_condition(
+                        parent_type,
+                        &fragment_parent,
+                        self.schema,
+                        &name,
                     )?;
+
+                    self.active_fragments.push(name);
+                    if let Some(fragment_selection_set) = fragment.selection_set() {
+                        self.collect(&fragment_selection_set, &fragment_parent, prefix)?;
+                    }
+                    self.active_fragments.pop();
+                }
+                cst::Selection::InlineFragment(fragment) => {
+                    let inline_parent = if let Some(type_condition) = fragment.type_condition() {
+                        named_type_name(
+                            type_condition.named_type(),
+                            "Inline fragment missing type",
+                        )?
+                    } else {
+                        parent_type.to_string()
+                    };
+                    validate_fragment_type_condition(
+                        parent_type,
+                        &inline_parent,
+                        self.schema,
+                        "inline",
+                    )?;
+
+                    if let Some(inline_selection_set) = fragment.selection_set() {
+                        self.collect(&inline_selection_set, &inline_parent, prefix)?;
+                    }
                 }
             }
-            cst::Selection::FragmentSpread(spread) => {
-                let name = spread
-                    .fragment_name()
-                    .and_then(|fragment_name| fragment_name.name())
-                    .map(|name| name.text().to_string())
-                    .ok_or_else(|| {
-                        operation_error_value("Fragment spread missing name".to_string())
-                    })?;
+        }
 
-                if active_fragments.contains(&name) {
+        Ok(())
+    }
+
+    fn append_field(
+        &mut self,
+        field: &cst::Field,
+        path: &str,
+        schema_field: &Field,
+    ) -> Result<(), WesleyError> {
+        let expected_arguments = schema_field
+            .arguments
+            .iter()
+            .map(|argument| (argument.name.as_str(), argument))
+            .collect::<BTreeMap<_, _>>();
+        let mut supplied = BTreeSet::new();
+        let mut field_bindings = Vec::new();
+
+        if let Some(arguments) = field.arguments() {
+            for argument in arguments.arguments() {
+                let name = required_name(argument.name(), "Field argument missing name")?;
+                if !supplied.insert(name.clone()) {
                     return operation_error(format!(
-                        "Cyclic fragment spread detected for fragment '{name}'"
+                        "Operation artifact field '{path}' declares duplicate argument '{name}'"
                     ));
                 }
 
-                let fragment = context.fragments.get(&name).ok_or_else(|| {
-                    operation_error_value(format!("Unknown fragment spread '{name}'"))
+                let expected = expected_arguments.get(name.as_str()).ok_or_else(|| {
+                    operation_error_value(format!(
+                        "Operation artifact field '{path}' declares unknown argument '{name}'"
+                    ))
                 })?;
-                let fragment_parent = fragment_type_condition(fragment)?;
-                validate_fragment_type_condition(
-                    parent_type,
-                    &fragment_parent,
-                    context.schema,
-                    &name,
-                )?;
+                let value = argument.value().ok_or_else(|| {
+                    operation_error_value(format!("Field argument '{name}' missing value"))
+                })?;
 
-                active_fragments.push(name);
-                if let Some(fragment_selection_set) = fragment.selection_set() {
-                    collect_selection_argument_bindings(
-                        &fragment_selection_set,
-                        &fragment_parent,
-                        context,
-                        active_fragments,
-                        prefix,
-                        bindings,
-                    )?;
-                }
-                active_fragments.pop();
-            }
-            cst::Selection::InlineFragment(fragment) => {
-                let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                    named_type_name(type_condition.named_type(), "Inline fragment missing type")?
-                } else {
-                    parent_type.to_string()
-                };
-                validate_fragment_type_condition(
-                    parent_type,
-                    &inline_parent,
-                    context.schema,
-                    "inline",
+                validate_field_argument_value(
+                    value.clone(),
+                    expected,
+                    self.variable_types,
+                    self.schema,
                 )?;
-
-                if let Some(inline_selection_set) = fragment.selection_set() {
-                    collect_selection_argument_bindings(
-                        &inline_selection_set,
-                        &inline_parent,
-                        context,
-                        active_fragments,
-                        prefix,
-                        bindings,
-                    )?;
-                }
+                let value_canonical_json = stable_json_string(
+                    &executable_value_to_json(value)?,
+                    "operation artifact selection argument",
+                )?;
+                field_bindings.push(SelectionArgumentBinding {
+                    path: path.to_string(),
+                    name,
+                    type_ref: expected.r#type.clone(),
+                    value_canonical_json,
+                });
             }
         }
-    }
 
-    Ok(())
-}
-
-fn append_field_argument_bindings(
-    field: &cst::Field,
-    path: &str,
-    schema_field: &Field,
-    variable_types: &BTreeMap<String, TypeReference>,
-    schema: &SchemaIndex<'_>,
-    bindings: &mut Vec<SelectionArgumentBinding>,
-) -> Result<(), WesleyError> {
-    let expected_arguments = schema_field
-        .arguments
-        .iter()
-        .map(|argument| (argument.name.as_str(), argument))
-        .collect::<BTreeMap<_, _>>();
-    let mut supplied = BTreeSet::new();
-    let mut field_bindings = Vec::new();
-
-    if let Some(arguments) = field.arguments() {
-        for argument in arguments.arguments() {
-            let name = required_name(argument.name(), "Field argument missing name")?;
-            if !supplied.insert(name.clone()) {
+        for expected in &schema_field.arguments {
+            if !expected.r#type.nullable
+                && expected.default_value.is_none()
+                && !supplied.contains(&expected.name)
+            {
                 return operation_error(format!(
-                    "Operation artifact field '{path}' declares duplicate argument '{name}'"
+                    "Operation artifact field '{path}' missing required argument '{}'",
+                    expected.name
                 ));
             }
-
-            let expected = expected_arguments.get(name.as_str()).ok_or_else(|| {
-                operation_error_value(format!(
-                    "Operation artifact field '{path}' declares unknown argument '{name}'"
-                ))
-            })?;
-            let value = argument.value().ok_or_else(|| {
-                operation_error_value(format!("Field argument '{name}' missing value"))
-            })?;
-
-            validate_field_argument_value(value.clone(), expected, variable_types, schema)?;
-            let value_canonical_json = stable_json_string(
-                &executable_value_to_json(value)?,
-                "operation artifact selection argument",
-            )?;
-            field_bindings.push(SelectionArgumentBinding {
-                path: path.to_string(),
-                name,
-                type_ref: expected.r#type.clone(),
-                value_canonical_json,
-            });
         }
-    }
 
-    for expected in &schema_field.arguments {
-        if !expected.r#type.nullable
-            && expected.default_value.is_none()
-            && !supplied.contains(&expected.name)
-        {
-            return operation_error(format!(
-                "Operation artifact field '{path}' missing required argument '{}'",
-                expected.name
-            ));
-        }
+        field_bindings.sort_by(|left, right| left.name.cmp(&right.name));
+        self.bindings.extend(field_bindings);
+        Ok(())
     }
-
-    field_bindings.sort_by(|left, right| left.name.cmp(&right.name));
-    bindings.extend(field_bindings);
-    Ok(())
 }
