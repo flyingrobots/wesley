@@ -54,3 +54,22 @@ test('a schema-lower label cannot turn an unrelated payload into IR', () => {
   lines[1].value = { artifact: 'elsewhere' };
   assert.throws(() => readResult(stream(lines), schema));
 });
+
+for (const [name, from, to] of [
+  ['decimal sequence', '"seq":0', '"seq":0.0'],
+  ['exponent timestamp', '"t":1', '"t":1e0'],
+  ['negative zero status', '"status":0', '"status":-0'],
+  ['conflicting terminal status', '"status":0', '"status":4,"status":0'],
+  ['escaped duplicate payload key', '"types":[]', '"types":7,"typ\\u0065s":[]']
+]) {
+  test('rejects ' + name + ' before returning a value', () => {
+    const input = stream(fixture());
+    input.stdout = input.stdout.replace(from, to);
+    assert.throws(() => readResult(input, schema));
+  });
+}
+test('non-integer data inside a payload stays legal', () => {
+  const lines = fixture();
+  lines[1].value.types = [{ sample: { seq: 1.5, status: 3.25 } }];
+  assert.deepEqual(readResult(stream(lines), schema), lines[1].value);
+});
