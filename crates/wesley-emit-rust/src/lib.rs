@@ -613,7 +613,7 @@ fn print_rust_string_literal(out: &mut String, value: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             control if control.is_control() => {
-                write!(out, "\\u{{{:x}}}", control as u32)
+                write!(out, "\\u{{{:x}}}", u32::from(control))
                     .expect("writing to string should not fail");
             }
             _ => out.push(ch),

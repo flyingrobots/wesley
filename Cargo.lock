@@ -1472,6 +1472,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "ninelives",
+ "num-traits",
  "pulldown-cmark",
  "semver",
  "serde",

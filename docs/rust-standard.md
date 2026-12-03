@@ -550,6 +550,8 @@ Row 2.2 completed after adoption. Cargo declares the Rust 1.88 workspace floor a
 
 Row 2.3 completed after adoption. The workspace now declares the four stable formatter settings in [rustfmt.toml](../rustfmt.toml).
 
+Rule 10.2’s numeric casts have been removed from the compiler, emitters and repository tooling. Generation digests retain their two big-endian 64-bit length prefixes.
+
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
 contract and are not debts.

@@ -180,7 +180,7 @@ fn run_bench_ir(args: &[OsString]) -> Result<(), Error> {
             samples_ms.push(duration_ms(elapsed));
         }
 
-        let summary = sample_summary(&samples_ms);
+        let summary = sample_summary(&samples_ms)?;
         fixture_reports.push(serde_json::json!({
             "name": fixture.name,
             "schemaBytes": fixture.schema.len(),
@@ -308,25 +308,23 @@ fn duration_ms(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
-fn sample_summary(samples: &[f64]) -> SampleSummary {
+fn sample_summary(samples: &[f64]) -> Result<SampleSummary, Error> {
     let mut sorted = samples.to_vec();
     sorted.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
+    let count = num_traits::ToPrimitive::to_f64(&sorted.len())
+        .ok_or_else(|| Error::Usage("benchmark sample count cannot fit in f64".to_owned()))?;
     let sum: f64 = sorted.iter().sum();
     let median = match sorted.len() {
         0 => 0.0,
         len if len % 2 == 1 => sorted[len / 2],
         len => (sorted[(len / 2) - 1] + sorted[len / 2]) / 2.0,
     };
-    SampleSummary {
+    Ok(SampleSummary {
         min: sorted.first().copied().unwrap_or(0.0),
         median,
-        mean: if sorted.is_empty() {
-            0.0
-        } else {
-            sum / sorted.len() as f64
-        },
+        mean: if sorted.is_empty() { 0.0 } else { sum / count },
         max: sorted.last().copied().unwrap_or(0.0),
-    }
+    })
 }
 
 fn ir_metric_counts(ir: &serde_json::Value) -> IrMetricCounts {
@@ -531,7 +529,7 @@ fn cargo_package_file_list(crate_name: &str) -> Result<Vec<String>, Error> {
     if !output.status.success() {
         return Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
 
@@ -766,7 +764,7 @@ fn assert_clean_worktree() -> Result<(), Error> {
     if !output.status.success() {
         return Err(Error::CommandFailed {
             command: "git status --porcelain".to_string(),
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
     if output.stdout.is_empty() {
@@ -906,7 +904,7 @@ fn git_local_config_value(key: &str) -> Result<Option<String>, Error> {
     } else {
         Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         })
     }
 }
@@ -927,7 +925,7 @@ fn git_head_identity() -> Result<HeadGitIdentity, Error> {
         }
         return Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
 
@@ -1401,7 +1399,7 @@ fn check_no_wip_fixup_commits(tag: &str) -> Result<(), Error> {
     if !output.status.success() {
         return Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
 
@@ -1431,7 +1429,7 @@ fn check_breaking_change_version_bump(tag: &str, version: &str) -> Result<(), Er
     if !output.status.success() {
         return Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
 
@@ -1486,7 +1484,7 @@ fn check_cargo_doc_clean() -> Result<(), Error> {
     } else {
         Err(Error::CommandFailed {
             command: "cargo doc --workspace --no-deps".to_string(),
-            code: status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         })
     }
 }
@@ -1960,7 +1958,7 @@ fn git_output(args: &[&str]) -> Result<String, Error> {
     } else {
         Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         })
     }
 }
@@ -2306,7 +2304,7 @@ fn git_changed_paths_against(base: &str) -> Result<Vec<String>, Error> {
     if !output.status.success() {
         return Err(Error::CommandFailed {
             command: label,
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
 
@@ -2461,7 +2459,7 @@ fn check_forbidden_literals() -> Result<(), Error> {
     if !output.status.success() {
         return Err(Error::CommandFailed {
             command: "git ls-files -z".to_string(),
-            code: output.status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         });
     }
 
@@ -2522,7 +2520,7 @@ fn run_command_with_label(program: &str, args: &[&str], label: String) -> Result
     } else {
         Err(Error::CommandFailed {
             command: label,
-            code: status.code().unwrap_or(EXIT_FAILURE as i32),
+            code: status.code().unwrap_or(i32::from(EXIT_FAILURE)),
         })
     }
 }
@@ -3038,7 +3036,7 @@ mod tests {
 
     #[test]
     fn sample_summary_uses_true_even_sample_median() {
-        let summary = sample_summary(&[12.0, 2.0, 6.0, 4.0]);
+        let summary = sample_summary(&[12.0, 2.0, 6.0, 4.0]).expect("sample count fits");
 
         assert_eq!(summary.min, 2.0);
         assert_eq!(summary.median, 5.0);
