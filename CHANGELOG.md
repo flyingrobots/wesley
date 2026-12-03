@@ -16,6 +16,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The Jim browser editor draws packed glyphs in little-endian order and
+  stays open after quit commands. The Chrome smoke test retries temporary
+  profile cleanup when a browser process is still writing files.
+
 - The four built-in `emit` commands reject a metadata destination that would overwrite the generated artifact (#969).
 
 - The browser playground applies foreign keys after creating their tables, resets PGLite from the current schema, and preserves list shape in SQL and Zod previews. Resetting replaces the browser database and discards its rows. Compiler errors can be retried, and keyboard focus can move through the workspace tabs and both schema editors (#968).

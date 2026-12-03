@@ -18,6 +18,7 @@ on:
       - 'rust-toolchain.toml'
       - '.cargo/**'
       - 'scripts/playground-accessibility-smoke.mjs'
+      - 'scripts/playground-smoke-cleanup*.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -32,6 +33,7 @@ on:
       - 'rust-toolchain.toml'
       - '.cargo/**'
       - 'scripts/playground-accessibility-smoke.mjs'
+      - 'scripts/playground-smoke-cleanup*.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -58,8 +60,10 @@ jobs:
           cp target/wasm32-unknown-unknown/release/wesley_wasm.wasm site/wesley_wasm.wasm
       - name: Exercise the Wasm compiler from JavaScript
         run: node scripts/playground-wasm-smoke.mjs site/wesley_wasm.wasm
-      - name: Verify playground accessibility in Chrome
-        run: node scripts/playground-accessibility-smoke.mjs
+      - name: Verify playground cleanup and accessibility
+        run: |
+          node --test scripts/playground-smoke-cleanup.test.mjs
+          node scripts/playground-accessibility-smoke.mjs
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
