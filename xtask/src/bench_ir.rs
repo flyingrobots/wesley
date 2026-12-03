@@ -379,7 +379,14 @@ fn parse_positive_usize(label: &str, value: &str) -> Result<usize, Error> {
 }
 
 fn parse_usize(label: &str, value: &str) -> Result<usize, Error> {
-    value
+    const MAX_RUNS_PER_PHASE: usize = 1000;
+    let count = value
         .parse::<usize>()
-        .map_err(|source| Error::Usage(format!("{label} must be an integer: {source}")))
+        .map_err(|source| Error::Usage(format!("{label} must be an integer: {source}")))?;
+    if count > MAX_RUNS_PER_PHASE {
+        return Err(Error::Usage(format!(
+            "{label} must be at most {MAX_RUNS_PER_PHASE}"
+        )));
+    }
+    Ok(count)
 }

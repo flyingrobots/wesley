@@ -145,3 +145,21 @@ fn overlapping_benchmarks_only_remove_their_own_files() {
     assert!(!first_path.exists());
     assert_eq!(fs::read(foreign.join("keep")).unwrap(), b"caller");
 }
+
+#[test]
+fn benchmark_counts_have_an_upper_bound_in_both_option_forms() {
+    for option in ["--iterations", "--warmups"] {
+        for args in [
+            os_args(&[option, "1001"]),
+            os_args(&[&format!("{option}=1001")]),
+        ] {
+            assert!(
+                matches!(BenchIrOptions::parse(&args),
+                    Err(Error::Usage(message)) if message == format!("bench-ir {option} must be at most 1000")
+                ),
+                "{args:?}"
+            );
+        }
+        assert!(BenchIrOptions::parse(&os_args(&[option, "1000"])).is_ok());
+    }
+}
