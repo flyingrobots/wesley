@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use thiserror::Error;
 use wesley_core::{
-    Field, SemanticLoweringError, SemanticProfile, WesleyError, WesleyIR, compute_registry_hash,
-    lower_schema_sdl, lower_schema_sdl_with_profile,
+    DirectiveDefinition, Field, SemanticLoweringError, SemanticProfile, WesleyError, WesleyIR,
+    compute_registry_hash, lower_schema_sdl, lower_schema_sdl_with_profile,
 };
 use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError};
 
@@ -84,18 +84,26 @@ impl SemanticProfile for SampleProfile {
 
     fn normalize(&self, ir: &WesleyIR) -> Result<Self::Model, Self::Error> {
         self.calls.set(self.calls.get().saturating_add(1));
+        let declaration = ir
+            .directive_definitions
+            .iter()
+            .find(|directive| directive.name == "sample_contract");
         ir.types
             .iter()
             .flat_map(|owner| owner.fields.iter().map(|field| (&owner.name, field)))
             .map(|(owner, field)| {
                 let coordinate = format!("{owner}.{}", field.name);
-                sample_rule(&coordinate, field).map(|rule| (coordinate, rule))
+                sample_rule(&coordinate, field, declaration).map(|rule| (coordinate, rule))
             })
             .collect()
     }
 }
 
-fn sample_rule(coordinate: &str, field: &Field) -> Result<FieldRule, SampleError> {
+fn sample_rule(
+    coordinate: &str,
+    field: &Field,
+    declaration: Option<&DirectiveDefinition>,
+) -> Result<FieldRule, SampleError> {
     if let Some(annotation) = field
         .directives
         .keys()
@@ -131,20 +139,40 @@ fn sample_rule(coordinate: &str, field: &Field) -> Result<FieldRule, SampleError
             });
         }
     };
-    let pattern = rule
-        .get("pattern")
+    let pattern = sample_pattern_argument(coordinate, rule, declaration)?;
+    Ok(FieldRule {
+        presence,
+        nullable: field.r#type.nullable,
+        pattern,
+    })
+}
+
+fn sample_pattern_argument(
+    coordinate: &str,
+    rule: &serde_json::Map<String, Value>,
+    declaration: Option<&DirectiveDefinition>,
+) -> Result<Option<SearchPattern>, SampleError> {
+    let parameter = declaration.and_then(|definition| {
+        definition
+            .arguments
+            .iter()
+            .find(|argument| argument.name == "pattern")
+    });
+    if parameter.is_some_and(|argument| argument.r#type.base != "String" || argument.r#type.is_list)
+    {
+        return Err(SampleError::PatternType {
+            field: coordinate.to_owned(),
+        });
+    }
+    rule.get("pattern")
+        .or_else(|| parameter.and_then(|argument| argument.default_value.as_ref()))
         .map(|value| {
             let source = value.as_str().ok_or_else(|| SampleError::PatternType {
                 field: coordinate.to_owned(),
             })?;
             sample_pattern(coordinate, source)
         })
-        .transpose()?;
-    Ok(FieldRule {
-        presence,
-        nullable: field.r#type.nullable,
-        pattern,
-    })
+        .transpose()
 }
 
 fn sample_pattern(coordinate: &str, source: &str) -> Result<SearchPattern, SampleError> {
