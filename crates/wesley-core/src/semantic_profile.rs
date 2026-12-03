@@ -1,0 +1,70 @@
+//! Synchronous, opt-in semantic lowering.
+
+use std::error::Error;
+
+use serde::Serialize;
+use thiserror::Error;
+use wesley_ir::{SemanticIrV1, SemanticProfileId, UnsupportedSemanticShapeVersion, WesleyIR};
+
+use crate::{WesleyError, lower_schema_sdl};
+
+/// An owner-supplied validator and normalizer for one versioned model.
+///
+/// The profile receives the structurally validated shape IR. It owns its
+/// annotation vocabulary and rejects unsupported or invalid applications.
+/// Targets consume its normalized model without interpreting those applications.
+pub trait SemanticProfile {
+    /// One renderer-neutral model for the profile's accepted inputs.
+    type Model: Serialize;
+    /// The profile's validation error, with the affected schema coordinate.
+    type Error: Error + 'static;
+
+    /// Identifies the profile and its model version on the wire.
+    fn identity(&self) -> &SemanticProfileId;
+
+    /// Resolves the consumer's semantics from one structurally lowered schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns the profile's diagnostic for unsupported or invalid semantics.
+    fn normalize(&self, ir: &WesleyIR) -> Result<Self::Model, Self::Error>;
+}
+
+/// Failure in one of the stages of semantic lowering.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum SemanticLoweringError<E: Error + 'static> {
+    /// The GraphQL document could not lower to shape IR.
+    #[error(transparent)]
+    Shape(#[from] WesleyError),
+    /// The profile rejected the structurally valid shape.
+    #[error("semantic profile '{profile}': {source}")]
+    Profile {
+        /// Owner-defined versioned identity of the selected profile.
+        profile: SemanticProfileId,
+        /// Diagnostic supplied by the consumer.
+        #[source]
+        source: E,
+    },
+    /// The shape compiler produced an unsupported version.
+    #[error(transparent)]
+    Version(#[from] UnsupportedSemanticShapeVersion),
+}
+
+/// Lowers SDL and invokes the selected semantic profile before producing an envelope.
+///
+/// # Errors
+///
+/// Returns a shape error, a diagnostic supplied by the selected profile, or an
+/// unsupported shape-IR version. No envelope is returned on failure.
+pub fn lower_schema_sdl_with_profile<P: SemanticProfile>(
+    sdl: &str,
+    _profile: &P,
+) -> Result<SemanticIrV1<P::Model>, SemanticLoweringError<P::Error>> {
+    lower_schema_sdl(sdl)?;
+    Err(WesleyError::LoweringError {
+        area: "semantic profile".to_owned(),
+        message: "semantic normalization is unavailable".to_owned(),
+    }
+    .into())
+}

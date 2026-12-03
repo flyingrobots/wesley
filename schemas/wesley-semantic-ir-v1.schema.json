@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/wesley-semantic-ir-v1.schema.json",
+  "title": "Wesley Semantic IR v1",
+  "description": "Existing Wesley shape IR and one versioned consumer-owned semantic model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "profile", "shapeIr", "model"],
+  "properties": {
+    "apiVersion": { "const": "wesley.semantic-ir/v1" },
+    "profile": { "type": "string", "minLength": 1, "pattern": "^[-A-Za-z0-9._:/]+$" },
+    "shapeIr": { "$ref": "ir.schema.json" },
+    "model": true
+  }
+}

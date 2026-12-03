@@ -1,0 +1,339 @@
+//! Consumer-owned sample through the public semantic lowering and wire APIs.
+
+use std::cell::Cell;
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use thiserror::Error;
+use wesley_core::{
+    Field, SemanticLoweringError, SemanticProfile, WesleyIR, compute_registry_hash,
+    lower_schema_sdl, lower_schema_sdl_with_profile,
+};
+use wesley_ir::{SemanticIrV1, SemanticProfileId};
+
+const SAMPLE_SDL: &str = r#"
+directive @sample_contract(required: Boolean!, pattern: String) on FIELD_DEFINITION
+directive @unrecognized on FIELD_DEFINITION
+
+type Sample {
+  requiredNullable: String @sample_contract(required: true, pattern: "^[A-Z]\\.[0-9]{2}$")
+  optionalNonNull: String! @sample_contract(required: false)
+}
+"#;
+
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Presence {
+    Required,
+    Optional,
+}
+
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchPattern {
+    source: String,
+    matching: String,
+}
+
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+struct FieldRule {
+    presence: Presence,
+    nullable: bool,
+    pattern: Option<SearchPattern>,
+}
+
+type SampleModel = BTreeMap<String, FieldRule>;
+
+#[derive(Debug, Error)]
+enum SampleError {
+    #[error("{field} uses unsupported annotation @{annotation}")]
+    Unsupported { field: String, annotation: String },
+    #[error("{field} has invalid pattern: {problem}")]
+    Pattern { field: String, problem: String },
+    #[error("{field} is missing its required presence rule")]
+    MissingPresence { field: String },
+}
+
+struct SampleProfile {
+    identity: SemanticProfileId,
+    calls: Cell<u8>,
+}
+
+impl SampleProfile {
+    fn new() -> Self {
+        Self {
+            identity: SemanticProfileId::try_from("sample.contract/v1".to_owned())
+                .expect("fixture profile has a valid identity"),
+            calls: Cell::new(0),
+        }
+    }
+}
+
+impl SemanticProfile for SampleProfile {
+    type Model = SampleModel;
+    type Error = SampleError;
+
+    fn identity(&self) -> &SemanticProfileId {
+        &self.identity
+    }
+
+    fn normalize(&self, ir: &WesleyIR) -> Result<Self::Model, Self::Error> {
+        self.calls.set(self.calls.get().saturating_add(1));
+        ir.types
+            .iter()
+            .flat_map(|owner| owner.fields.iter().map(|field| (&owner.name, field)))
+            .map(|(owner, field)| {
+                let coordinate = format!("{owner}.{}", field.name);
+                sample_rule(&coordinate, field).map(|rule| (coordinate, rule))
+            })
+            .collect()
+    }
+}
+
+fn sample_rule(coordinate: &str, field: &Field) -> Result<FieldRule, SampleError> {
+    if let Some(annotation) = field
+        .directives
+        .keys()
+        .find(|name| *name != "sample_contract")
+    {
+        return Err(SampleError::Unsupported {
+            field: coordinate.to_owned(),
+            annotation: annotation.clone(),
+        });
+    }
+    let rule =
+        field
+            .directives
+            .get("sample_contract")
+            .ok_or_else(|| SampleError::MissingPresence {
+                field: coordinate.to_owned(),
+            })?;
+    let presence = match rule.get("required").and_then(Value::as_bool) {
+        Some(true) => Presence::Required,
+        Some(false) => Presence::Optional,
+        None => {
+            return Err(SampleError::MissingPresence {
+                field: coordinate.to_owned(),
+            });
+        }
+    };
+    let pattern = rule
+        .get("pattern")
+        .and_then(Value::as_str)
+        .map(|source| sample_pattern(coordinate, source))
+        .transpose()?;
+    Ok(FieldRule {
+        presence,
+        nullable: field.r#type.nullable,
+        pattern,
+    })
+}
+
+fn sample_pattern(coordinate: &str, source: &str) -> Result<SearchPattern, SampleError> {
+    jsonschema::draft202012::new(&json!({ "type": "string", "pattern": source })).map_err(
+        |error| SampleError::Pattern {
+            field: coordinate.to_owned(),
+            problem: error.to_string(),
+        },
+    )?;
+    Ok(SearchPattern {
+        source: source.to_owned(),
+        matching: "json-schema-2020-12-pattern".to_owned(),
+    })
+}
+
+#[test]
+fn resolves_presence_independently_of_nullability_once() {
+    let profile = SampleProfile::new();
+    let envelope = lower_schema_sdl_with_profile(SAMPLE_SDL, &profile)
+        .expect("well-formed annotated SDL yields a model");
+    assert_eq!(
+        profile.calls.get(),
+        1,
+        "one normalization per successful lowering"
+    );
+    let model = envelope
+        .model_for(profile.identity())
+        .expect("known profile");
+    assert_eq!(
+        serde_json::to_value(model).expect("sample model serializes"),
+        json!({
+            "Sample.optionalNonNull": { "presence": "optional", "nullable": false, "pattern": null },
+            "Sample.requiredNullable": {
+                "presence": "required",
+                "nullable": true,
+                "pattern": {
+                    "source": r"^[A-Z]\.[0-9]{2}$",
+                    "matching": "json-schema-2020-12-pattern"
+                }
+            }
+        }),
+        "specified wire presence and matching rule for both fields"
+    );
+}
+
+#[test]
+fn wraps_the_same_plain_shape_and_registry_hash() {
+    let profile = SampleProfile::new();
+    let envelope = lower_schema_sdl_with_profile(SAMPLE_SDL, &profile).expect("profile succeeds");
+    let plain = lower_schema_sdl(SAMPLE_SDL).expect("ordinary GraphQL still lowers");
+    assert_eq!(
+        serde_json::to_vec(envelope.shape_ir()).expect("wrapped shape serializes"),
+        serde_json::to_vec(&plain).expect("plain shape serializes")
+    );
+    assert_eq!(
+        compute_registry_hash(envelope.shape_ir()).expect("wrapped shape hashes"),
+        compute_registry_hash(&plain).expect("plain shape hashes")
+    );
+}
+
+#[test]
+fn publishes_one_versioned_model_consumable_from_json() {
+    let profile = SampleProfile::new();
+    let envelope = lower_schema_sdl_with_profile(SAMPLE_SDL, &profile).expect("profile succeeds");
+    let bytes = serde_json::to_vec(&envelope).expect("envelope serializes");
+    let document: Value =
+        serde_json::from_slice(&bytes).expect("JSON target can read the envelope");
+    let rust_target: SemanticIrV1<SampleModel> =
+        serde_json::from_slice(&bytes).expect("Rust target can read the same envelope");
+    assert_eq!(
+        document.pointer("/apiVersion"),
+        Some(&json!("wesley.semantic-ir/v1"))
+    );
+    assert_eq!(
+        document.pointer("/profile"),
+        Some(&json!("sample.contract/v1"))
+    );
+    assert_eq!(
+        serde_json::to_value(
+            rust_target
+                .model_for(profile.identity())
+                .expect("known profile")
+        )
+        .expect("typed model serializes"),
+        document["model"],
+        "both targets receive the same already resolved model"
+    );
+    let pattern = &document["model"]["Sample.requiredNullable"]["pattern"]["source"];
+    let predicate = jsonschema::draft202012::new(&json!({ "type": "string", "pattern": pattern }))
+        .expect("decoded pattern has usable matching semantics");
+    for (value, expected) in [("Q.23", true), ("Qx23", false), ("prefix Q.23", false)] {
+        assert_eq!(
+            predicate.is_valid(&json!(value)),
+            expected,
+            "matching {value:?}"
+        );
+    }
+    let other_profile = SemanticProfileId::try_from("sample.contract/v2".to_owned())
+        .expect("other model identity is also valid");
+    assert_eq!(
+        rust_target
+            .model_for(&other_profile)
+            .expect_err("incompatible profile refused")
+            .found,
+        *profile.identity()
+    );
+}
+
+#[test]
+fn names_the_field_of_an_unsupported_annotation() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL.replace(
+        "optionalNonNull: String!",
+        "optionalNonNull: String! @unrecognized",
+    );
+    lower_schema_sdl(&source).expect("ordinary GraphQL accepts the declared opaque annotation");
+    let error = lower_schema_sdl_with_profile(&source, &profile).expect_err("profile must refuse");
+    assert!(matches!(
+        error,
+        SemanticLoweringError::Profile {
+            source: SampleError::Unsupported { field, annotation },
+            ..
+        } if field == "Sample.optionalNonNull" && annotation == "unrecognized"
+    ));
+}
+
+#[test]
+fn names_the_field_of_an_invalid_pattern() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL.replace(r"^[A-Z]\\.[0-9]{2}$", "[");
+    lower_schema_sdl(&source).expect("ordinary GraphQL transports the pattern as opaque text");
+    let error = lower_schema_sdl_with_profile(&source, &profile).expect_err("profile must refuse");
+    assert!(matches!(
+        error,
+        SemanticLoweringError::Profile { source: SampleError::Pattern { field, .. }, .. }
+        if field == "Sample.requiredNullable"
+    ));
+}
+
+#[test]
+fn invalid_graphql_never_reaches_the_profile() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL.replace("required: true", r#"required: "yes""#);
+    assert!(matches!(
+        lower_schema_sdl_with_profile(&source, &profile),
+        Err(SemanticLoweringError::Shape(_))
+    ));
+    assert_eq!(
+        profile.calls.get(),
+        0,
+        "the profile sees only structurally valid SDL"
+    );
+}
+
+#[test]
+fn refuses_unreadable_envelope_versions_and_profile_identities() {
+    let profile = SampleProfile::new();
+    let envelope = lower_schema_sdl_with_profile(SAMPLE_SDL, &profile).expect("profile succeeds");
+    let document = serde_json::to_value(envelope).expect("envelope serializes");
+    let shape: Value = serde_json::from_str(include_str!("../../../schemas/ir.schema.json"))
+        .expect("shape schema parses");
+    let schema: Value = serde_json::from_str(include_str!(
+        "../../../schemas/wesley-semantic-ir-v1.schema.json"
+    ))
+    .expect("semantic envelope schema parses");
+    let registry = jsonschema::Registry::new()
+        .add("https://wesley.dev/schemas/ir.schema.json", shape)
+        .expect("known shape schema URI")
+        .prepare()
+        .expect("registered shape schema compiles");
+    let validator = jsonschema::options()
+        .with_registry(&registry)
+        .build(&schema)
+        .expect("the public envelope schema compiles with the published shape schema");
+    validator
+        .validate(&document)
+        .expect("successful lowering conforms to the public envelope");
+
+    for (coordinate, value) in [
+        ("/apiVersion", json!("wesley.semantic-ir/v2")),
+        ("/shapeIr/version", json!("9.0.0")),
+        ("/profile", json!("")),
+        ("/profile", json!("sample contract/v1")),
+        ("/profile", json!("sample.contract/v1\n")),
+    ] {
+        let mut invalid = document.clone();
+        *invalid
+            .pointer_mut(coordinate)
+            .expect("fixture coordinate exists") = value;
+        assert!(
+            !validator.is_valid(&invalid),
+            "schema rejects {coordinate}: {invalid}"
+        );
+        assert!(
+            serde_json::from_value::<SemanticIrV1<SampleModel>>(invalid).is_err(),
+            "Rust target rejects the same invalid {coordinate}"
+        );
+    }
+}
+
+#[test]
+fn refuses_an_unsupported_shape_version_at_envelope_construction() {
+    let profile = SampleProfile::new();
+    let shape: WesleyIR = serde_json::from_value(json!({ "version": "9.0.0", "types": [] }))
+        .expect("the plain reader leaves version checking to its caller");
+    let error = SemanticIrV1::new(profile.identity.clone(), shape, json!({}))
+        .expect_err("a profiled envelope must carry a supported shape version");
+    assert_eq!(error.received(), "9.0.0");
+}
