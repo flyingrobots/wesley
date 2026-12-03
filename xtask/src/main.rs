@@ -3,6 +3,7 @@
 mod autotag;
 mod built_cli;
 mod docs_replay;
+mod package_readme;
 mod release_ci;
 mod release_crates;
 
@@ -510,7 +511,14 @@ fn check_package_file_sets() -> Result<(), Error> {
 }
 
 fn cargo_package_file_list(crate_name: &str) -> Result<Vec<String>, Error> {
-    let args = ["package", "--allow-dirty", "--list", "-p", crate_name];
+    let args = [
+        "package",
+        "--offline",
+        "--allow-dirty",
+        "--list",
+        "-p",
+        crate_name,
+    ];
     let label = command_label("cargo", &args);
     println!("xtask: {label}");
     let output = Command::new("cargo")
@@ -2006,6 +2014,7 @@ fn finish_check(check: &str, failures: Vec<String>) -> Result<(), Error> {
 
 fn run_docs_check() -> Result<(), Error> {
     check_doc_links()?;
+    package_readme::check()?;
     check_forbidden_literals()?;
     check_node_retirement_ledger()?;
     Ok(())
@@ -2443,29 +2452,19 @@ fn collect_markdown_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Erro
 }
 
 fn markdown_links(content: &str) -> Vec<String> {
-    let mut links = Vec::new();
-    let mut offset = 0;
+    use pulldown_cmark::{Event, LinkType, Parser, Tag};
 
-    while let Some(open_rel) = content[offset..].find('[') {
-        let open = offset + open_rel;
-        if open > 0 && content.as_bytes()[open - 1] == b'!' {
-            offset = open + 1;
-            continue;
-        }
-
-        let Some(close_rel) = content[open..].find("](") else {
-            break;
-        };
-        let link_start = open + close_rel + 2;
-        let Some(end_rel) = content[link_start..].find(')') else {
-            break;
-        };
-        let link_end = link_start + end_rel;
-        links.push(content[link_start..link_end].to_string());
-        offset = link_end + 1;
-    }
-
-    links
+    Parser::new(content)
+        .filter_map(|event| match event {
+            Event::Start(Tag::Link {
+                link_type: LinkType::Email,
+                dest_url,
+                ..
+            }) => Some(format!("mailto:{dest_url}")),
+            Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url.into_string()),
+            _ => None,
+        })
+        .collect()
 }
 
 fn check_forbidden_literals() -> Result<(), Error> {
@@ -3461,33 +3460,6 @@ mod tests {
                 "HEAD committer email is a test identity: test@ci.com"
             ]
         );
-    }
-
-    #[test]
-    fn crate_readmes_do_not_use_repo_relative_links() {
-        for (name, content) in [
-            (
-                "wesley-core",
-                include_str!("../../crates/wesley-core/README.md"),
-            ),
-            (
-                "wesley-cli",
-                include_str!("../../crates/wesley-cli/README.md"),
-            ),
-            (
-                "wesley-emit-rust",
-                include_str!("../../crates/wesley-emit-rust/README.md"),
-            ),
-            (
-                "wesley-emit-typescript",
-                include_str!("../../crates/wesley-emit-typescript/README.md"),
-            ),
-        ] {
-            assert!(
-                !content.contains("../../"),
-                "{name} README must use package-safe links"
-            );
-        }
     }
 
     #[test]

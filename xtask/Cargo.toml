@@ -6,6 +6,7 @@ description = "Wesley repository automation"
 publish = false
 
 [dependencies]
+pulldown-cmark = { version = "0.13", default-features = false }
 ninelives = "0.2"
 semver = "1.0"
 serde = { version = "1.0.229", features = ["derive"] }
