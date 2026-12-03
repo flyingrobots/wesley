@@ -209,9 +209,9 @@ const COMPILE_TARGETS = [
 ];
 
 const PACKAGES = [
-  { name: 'Postgres', badge: 'SQL', xOffset: -230, accent: 'rgba(125, 211, 252, 0.85)' },
-  { name: 'TypeScript', badge: 'TS', xOffset: 0, accent: 'rgba(255, 138, 36, 0.88)' },
-  { name: 'Rust', badge: 'RS', xOffset: 230, accent: 'rgba(134, 239, 172, 0.85)' }
+  { name: 'Postgres', badge: 'SQL', xOffset: -230, accent: 'rgba(125, 211, 252, 0.85)', trailRgb: '125, 211, 252' },
+  { name: 'TypeScript', badge: 'TS', xOffset: 0, accent: 'rgba(255, 138, 36, 0.88)', trailRgb: '255, 138, 36' },
+  { name: 'Rust', badge: 'RS', xOffset: 230, accent: 'rgba(134, 239, 172, 0.85)', trailRgb: '134, 239, 172' }
 ];
 
 function clamp(v, min, max) {
@@ -407,6 +407,8 @@ function initHero() {
   const cells = createCells();
   const sparks = [];
   const wesleySmoke = [];
+  const irRain = [];
+  const slabTrails = [[], [], []];
 
   let width = 0;
   let height = 0;
@@ -449,7 +451,7 @@ function initHero() {
     crateRumble: 0,
     popProgress: 0,
     outSlabRise: 0,
-    outSlabZ: 680,
+    outSlabFlight: 0,
     outSlabAlpha: 0,
     // Final wordmark
     wordmarkAlpha: 0,
@@ -507,6 +509,37 @@ function initHero() {
       life: 0,
       maxLife: 0.85 + Math.random() * 0.75
     });
+  }
+
+  function spawnIrRain() {
+    if (irRain.length > 0) return;
+    const cx = width * 0.5;
+    const cy = height * 0.48;
+    const focal = Math.min(width, height) * 0.9;
+    const planeW = Math.min(width * 0.86, 680);
+    const planeH = planeW * (TEX_H / TEX_W);
+
+    for (let i = 0; i < cells.length; i += 1) {
+      const cell = cells[i];
+      const u = (cell.u0 + cell.u1) * 0.5;
+      const v = (cell.v0 + cell.v1) * 0.5;
+      const p3d = planePoint(u, v, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+      const pt = projectPoint(p3d.x, p3d.y, p3d.z, cx, cy, focal);
+      if (!pt) continue;
+
+      const burstX = (u - 0.5) * 140 + (Math.random() - 0.5) * 60;
+      const burstY = -40 - Math.random() * 90;
+      irRain.push({
+        x: pt.x,
+        y: pt.y,
+        vx: burstX,
+        vy: burstY,
+        size: 3 + Math.random() * 4.5,
+        color: cell.jitter > 0.55 ? '#ff8a24' : cell.jitter > 0.25 ? '#ffd280' : '#7dd3fc',
+        life: 0,
+        maxLife: 0.95 + Math.random() * 0.75
+      });
+    }
   }
 
   function renderStars(t) {
@@ -783,25 +816,79 @@ function initHero() {
     }
   }
 
-  function renderOutputSlabs(cx, cy, focal) {
+  function renderOutputSlabs(cx, cy, focal, dt) {
+    // Draw existing trails even after slabs leave
+    for (let i = 0; i < 3; i += 1) {
+      const trail = slabTrails[i];
+      for (let t = trail.length - 1; t >= 0; t -= 1) {
+        trail[t].age += dt;
+        if (trail[t].age > 0.85) {
+          trail.splice(t, 1);
+        }
+      }
+      if (trail.length >= 2) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        for (let t = 1; t < trail.length; t += 1) {
+          const prev = trail[t - 1];
+          const curr = trail[t];
+          const lifeAlpha = (1 - curr.age / 0.85) * 0.72;
+          if (lifeAlpha <= 0.01) continue;
+          ctx.strokeStyle = `rgba(${PACKAGES[i].trailRgb}, ${lifeAlpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.2, (1 - curr.age / 0.85) * 7);
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(curr.x, curr.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     if (state.outSlabAlpha <= 0.01 || state.outSlabRise <= 0.01) return;
 
     const crates = getCratePositions();
     const slabW = clamp(width * 0.22, 160, 265);
     const slabH = slabW * (OUT_TEX_H / OUT_TEX_W);
     const spreadX = clamp(width * 0.27, 175, 320);
+    const flight = state.outSlabFlight;
 
     for (let i = 0; i < 3; i += 1) {
       const cr = crates[i];
-      const targetX = (i - 1) * spreadX;
+      const baseX = (i - 1) * spreadX;
       const startY = cr.y - cy - 10;
-      const targetY = 34;
+      const baseY = 34;
 
-      const curX = lerp(cr.x - cx, targetX, state.outSlabRise);
-      const curY = lerp(startY, targetY, state.outSlabRise);
-      const curZ = state.outSlabZ;
+      let curX = lerp(cr.x - cx, baseX, state.outSlabRise);
+      let curY = lerp(startY, baseY, state.outSlabRise);
+      let curZ = 680;
+      let bankRoll = 0;
+      let slabAlpha = state.outSlabAlpha;
+
+      if (flight > 0.001) {
+        const intoHorizon = clamp(flight / 0.48, 0, 1);
+        const turn = clamp((flight - 0.42) / 0.58, 0, 1);
+        const turnEase = turn * turn;
+
+        if (i === 1) {
+          // Center one shoots straight into the vanishing point and twinkles out
+          curX = lerp(baseX, 0, flight);
+          curY = lerp(baseY, -12, flight);
+          curZ = 680 + Math.pow(flight, 1.5) * 3200;
+          slabAlpha *= 1 - clamp((flight - 0.7) / 0.28, 0, 1);
+        } else {
+          // Left and right fly into horizon, then bank sharply off-screen
+          const dir = i === 0 ? -1 : 1;
+          curZ = 680 + intoHorizon * 820 + turnEase * 520;
+          curX = baseX + dir * (intoHorizon * 90 + turnEase * width * 1.45);
+          curY = lerp(baseY, -18, intoHorizon) + turnEase * 30;
+          bankRoll = dir * Math.sin(turn * Math.PI * 0.85) * 0.48;
+          slabAlpha *= 1 - clamp((flight - 0.82) / 0.18, 0, 1);
+        }
+      }
+
       const pitch = lerp(0.15, 0.72, state.outSlabRise);
-
       const p0_3d = planePoint(0, 0, slabW, slabH, curY, curZ, pitch, curX);
       const p1_3d = planePoint(1, 0, slabW, slabH, curY, curZ, pitch, curX);
       const p2_3d = planePoint(1, 1, slabW, slabH, curY, curZ, pitch, curX);
@@ -813,7 +900,42 @@ function initHero() {
       const p3 = projectPoint(p3_3d.x, p3_3d.y, p3_3d.z, cx, cy, focal);
       if (!p0 || !p1 || !p2 || !p3) continue;
 
-      drawHorizontalStrip(ctx, outTextures[i], 0, 0, OUT_TEX_W, OUT_TEX_H, p0, p1, p2, p3, state.outSlabAlpha);
+      const centerPt = projectPoint(curX, curY, curZ, cx, cy, focal);
+      if (flight > 0.02 && centerPt && slabAlpha > 0.05) {
+        slabTrails[i].push({ x: centerPt.x, y: centerPt.y, age: 0 });
+      }
+
+      if (Math.abs(bankRoll) > 0.01 && centerPt) {
+        ctx.save();
+        ctx.translate(centerPt.x, centerPt.y);
+        ctx.rotate(bankRoll);
+        ctx.translate(-centerPt.x, -centerPt.y);
+        drawHorizontalStrip(ctx, outTextures[i], 0, 0, OUT_TEX_W, OUT_TEX_H, p0, p1, p2, p3, slabAlpha);
+        ctx.restore();
+      } else {
+        drawHorizontalStrip(ctx, outTextures[i], 0, 0, OUT_TEX_W, OUT_TEX_H, p0, p1, p2, p3, slabAlpha);
+      }
+
+      // Center slab twinkle as it vanishes into the distance
+      if (i === 1 && flight > 0.68 && flight < 0.98 && centerPt) {
+        const tw = Math.sin(((flight - 0.68) / 0.3) * Math.PI);
+        const arm = 18 * tw;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = `rgba(255, 224, 178, ${tw.toFixed(3)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(centerPt.x - arm, centerPt.y);
+        ctx.lineTo(centerPt.x + arm, centerPt.y);
+        ctx.moveTo(centerPt.x, centerPt.y - arm);
+        ctx.lineTo(centerPt.x, centerPt.y + arm);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 248, 230, ${tw.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(centerPt.x, centerPt.y, 3.2 * tw, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }
 
@@ -971,7 +1093,28 @@ function initHero() {
 
     renderCrates();
     renderPeeledCopies(cx, cy, focal, planeW, planeH);
-    renderOutputSlabs(cx, cy, focal);
+    renderOutputSlabs(cx, cy, focal, dt);
+
+    if (irRain.length > 0) {
+      ctx.save();
+      for (let i = irRain.length - 1; i >= 0; i -= 1) {
+        const p = irRain[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          irRain.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 340 * dt;
+        p.vx *= 0.985;
+        const a = 1 - p.life / p.maxLife;
+        ctx.globalAlpha = a * a;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      ctx.restore();
+    }
 
     if (wesleySmoke.length > 0) {
       ctx.save();
@@ -1222,18 +1365,18 @@ function initHero() {
     .to(state, { hud3Expand: 0, duration: 0.24, ease: 'power2.in' }, 'extensions-pause+=4.78')
     .to(state, { hud3Line: 0, duration: 0.22, ease: 'power2.in' }, 'extensions-pause+=5.02');
 
-  // 7. UNPAUSE — Copies peel off into crates, crates rumble & pop in orange flash, 3 slabs appear & shoot to horizon (19.8s -> 24.4s)
+  // 7. UNPAUSE — Copies peel off into crates, main JSON-IR explodes into raining pixels, crates rumble & pop, 3 slabs fly & bank into horizon (19.8s -> 24.4s)
   tl.addLabel('lower-burst', 19.8);
   tl.to(state, { peelProgress: 1, duration: 1.15, ease: 'power2.inOut' }, 'lower-burst')
+    .call(spawnIrRain, [], 'lower-burst+=0.22')
+    .to(state, { irDissolve: 1, planeAlpha: 0, duration: 0.08, ease: 'none' }, 'lower-burst+=0.22')
     .to(state, { crateRumble: 1, duration: 0.25, ease: 'power2.in' }, 'lower-burst+=0.85')
     .to(state, { crateRumble: 0, duration: 0.2, ease: 'power2.out' }, 'lower-burst+=1.15')
     .to(state, { popProgress: 1, duration: 0.7, ease: 'power2.out' }, 'lower-burst+=1.1')
     .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
     .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
-    // Linger for a moment, then shoot off into the horizon
-    .to(state, { outSlabZ: 2800, outSlabAlpha: 0, duration: 1.25, ease: 'power2.in' }, 'lower-burst+=2.85')
-    // Main JSON-IR slab jitters and pixelates away into nothing
-    .to(state, { irDissolve: 1, planeAlpha: 0, duration: 1.1, ease: 'power2.in' }, 'lower-burst+=3.5');
+    // Fly into horizon: left banks left, center twinkles into vanishing point, right banks right
+    .to(state, { outSlabFlight: 1, duration: 1.55, ease: 'power2.in' }, 'lower-burst+=2.75');
 
   // 8. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (24.1s -> 26.9s)
   tl.addLabel('wesley-enter', 24.1);
@@ -1253,6 +1396,10 @@ function initHero() {
   function replay() {
     sparks.length = 0;
     wesleySmoke.length = 0;
+    irRain.length = 0;
+    slabTrails[0].length = 0;
+    slabTrails[1].length = 0;
+    slabTrails[2].length = 0;
     hideOverlay();
     tl.restart();
   }
@@ -1260,6 +1407,10 @@ function initHero() {
   function skip() {
     sparks.length = 0;
     wesleySmoke.length = 0;
+    irRain.length = 0;
+    slabTrails[0].length = 0;
+    slabTrails[1].length = 0;
+    slabTrails[2].length = 0;
     tl.progress(1);
     showOverlay(reducedMotion);
     render(0.016);
