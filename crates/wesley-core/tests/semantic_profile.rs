@@ -502,3 +502,37 @@ fn preserves_unanchored_search_as_distinct_from_whole_string_matching() {
         );
     }
 }
+
+#[test]
+fn enum_pattern_literal_cannot_masquerade_as_a_profile_string() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL
+        .replace(
+            "directive @sample_contract",
+            "enum PatternKind { PREFIX }\ndirective @sample_contract",
+        )
+        .replace("pattern: String", "pattern: PatternKind")
+        .replace(r#""^[A-Z]\\.[0-9]{2}$""#, "PREFIX");
+    lower_schema_sdl(&source).expect("plain lowering accepts the declared enum");
+    let error = lower_schema_sdl_with_profile(&source, &profile)
+        .expect_err("the compiled enum cannot count as a String pattern argument");
+    assert!(matches!(
+        error,
+        SemanticLoweringError::Profile { source: SampleError::PatternType { field }, .. }
+        if field == "Sample.requiredNullable"
+    ));
+}
+
+#[test]
+fn a_declared_string_pattern_default_is_not_silently_dropped() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL.replace("pattern: String)", r#"pattern: String = "Q")"#);
+    let envelope =
+        lower_schema_sdl_with_profile(&source, &profile).expect("string default is valid");
+    let model = serde_json::to_value(envelope).expect("envelope serializes");
+    assert_eq!(
+        model.pointer("/model/Sample.optionalNonNull/pattern/source"),
+        Some(&json!("Q")),
+        "an omitted pattern uses the declared pattern default"
+    );
+}
