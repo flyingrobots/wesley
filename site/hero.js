@@ -1,5 +1,10 @@
 const SDL_LINES = [
-  { tokens: [{ t: 'scalar ', c: '#ff7a1a' }, { t: 'DateTime', c: '#7dd3fc' }] },
+  {
+    tokens: [
+      { t: 'scalar ', c: '#ff7a1a' },
+      { t: 'DateTime', c: '#7dd3fc' }
+    ]
+  },
   { tokens: [] },
   {
     tokens: [
@@ -153,31 +158,126 @@ const IR_LINES = [
 ];
 
 const PG_LINES = [
-  { tokens: [{ t: 'CREATE TABLE ', c: '#ff7a1a' }, { t: '"Post"', c: '#7dd3fc' }, { t: ' (', c: '#94a3b8' }] },
-  { tokens: [{ t: '  id ', c: '#e2e8f0' }, { t: 'UUID ', c: '#fbbf24' }, { t: 'PRIMARY KEY,', c: '#86efac' }] },
-  { tokens: [{ t: '  user_id ', c: '#e2e8f0' }, { t: 'UUID ', c: '#fbbf24' }, { t: 'NOT NULL', c: '#86efac' }] },
-  { tokens: [{ t: '    REFERENCES ', c: '#ff7a1a' }, { t: '"User"(id),', c: '#7dd3fc' }] },
-  { tokens: [{ t: '  title ', c: '#e2e8f0' }, { t: 'TEXT ', c: '#fbbf24' }, { t: 'NOT NULL,', c: '#86efac' }] },
-  { tokens: [{ t: '  published ', c: '#e2e8f0' }, { t: 'BOOLEAN ', c: '#fbbf24' }, { t: 'NOT NULL', c: '#86efac' }] },
+  {
+    tokens: [
+      { t: 'CREATE TABLE ', c: '#ff7a1a' },
+      { t: '"Post"', c: '#7dd3fc' },
+      { t: ' (', c: '#94a3b8' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  id ', c: '#e2e8f0' },
+      { t: 'UUID ', c: '#fbbf24' },
+      { t: 'PRIMARY KEY,', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  user_id ', c: '#e2e8f0' },
+      { t: 'UUID ', c: '#fbbf24' },
+      { t: 'NOT NULL', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '    REFERENCES ', c: '#ff7a1a' },
+      { t: '"User"(id),', c: '#7dd3fc' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  title ', c: '#e2e8f0' },
+      { t: 'TEXT ', c: '#fbbf24' },
+      { t: 'NOT NULL,', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  published ', c: '#e2e8f0' },
+      { t: 'BOOLEAN ', c: '#fbbf24' },
+      { t: 'NOT NULL', c: '#86efac' }
+    ]
+  },
   { tokens: [{ t: ');', c: '#94a3b8' }] }
 ];
 
 const TS_LINES = [
-  { tokens: [{ t: 'export interface ', c: '#ff7a1a' }, { t: 'Post ', c: '#7dd3fc' }, { t: '{', c: '#94a3b8' }] },
-  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'id: ', c: '#e2e8f0' }, { t: 'string;', c: '#86efac' }] },
-  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'user_id: ', c: '#e2e8f0' }, { t: 'string;', c: '#86efac' }] },
-  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'title: ', c: '#e2e8f0' }, { t: 'string;', c: '#86efac' }] },
-  { tokens: [{ t: '  readonly ', c: '#fbbf24' }, { t: 'published: ', c: '#e2e8f0' }, { t: 'boolean;', c: '#86efac' }] },
+  {
+    tokens: [
+      { t: 'export interface ', c: '#ff7a1a' },
+      { t: 'Post ', c: '#7dd3fc' },
+      { t: '{', c: '#94a3b8' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  readonly ', c: '#fbbf24' },
+      { t: 'id: ', c: '#e2e8f0' },
+      { t: 'string;', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  readonly ', c: '#fbbf24' },
+      { t: 'user_id: ', c: '#e2e8f0' },
+      { t: 'string;', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  readonly ', c: '#fbbf24' },
+      { t: 'title: ', c: '#e2e8f0' },
+      { t: 'string;', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  readonly ', c: '#fbbf24' },
+      { t: 'published: ', c: '#e2e8f0' },
+      { t: 'boolean;', c: '#86efac' }
+    ]
+  },
   { tokens: [{ t: '}', c: '#94a3b8' }] }
 ];
 
 const RS_LINES = [
   { tokens: [{ t: '#[derive(Debug, Clone)]', c: '#fbbf24' }] },
-  { tokens: [{ t: 'pub struct ', c: '#ff7a1a' }, { t: 'Post ', c: '#7dd3fc' }, { t: '{', c: '#94a3b8' }] },
-  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'id: ', c: '#e2e8f0' }, { t: 'String,', c: '#86efac' }] },
-  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'user_id: ', c: '#e2e8f0' }, { t: 'String,', c: '#86efac' }] },
-  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'title: ', c: '#e2e8f0' }, { t: 'String,', c: '#86efac' }] },
-  { tokens: [{ t: '  pub ', c: '#ff7a1a' }, { t: 'published: ', c: '#e2e8f0' }, { t: 'bool,', c: '#86efac' }] },
+  {
+    tokens: [
+      { t: 'pub struct ', c: '#ff7a1a' },
+      { t: 'Post ', c: '#7dd3fc' },
+      { t: '{', c: '#94a3b8' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  pub ', c: '#ff7a1a' },
+      { t: 'id: ', c: '#e2e8f0' },
+      { t: 'String,', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  pub ', c: '#ff7a1a' },
+      { t: 'user_id: ', c: '#e2e8f0' },
+      { t: 'String,', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  pub ', c: '#ff7a1a' },
+      { t: 'title: ', c: '#e2e8f0' },
+      { t: 'String,', c: '#86efac' }
+    ]
+  },
+  {
+    tokens: [
+      { t: '  pub ', c: '#ff7a1a' },
+      { t: 'published: ', c: '#e2e8f0' },
+      { t: 'bool,', c: '#86efac' }
+    ]
+  },
   { tokens: [{ t: '}', c: '#94a3b8' }] }
 ];
 
@@ -209,9 +309,27 @@ const COMPILE_TARGETS = [
 ];
 
 const PACKAGES = [
-  { name: 'Postgres', badge: 'SQL', xOffset: -230, accent: 'rgba(125, 211, 252, 0.85)', trailRgb: '125, 211, 252' },
-  { name: 'TypeScript', badge: 'TS', xOffset: 0, accent: 'rgba(255, 138, 36, 0.88)', trailRgb: '255, 138, 36' },
-  { name: 'Rust', badge: 'RS', xOffset: 230, accent: 'rgba(134, 239, 172, 0.85)', trailRgb: '134, 239, 172' }
+  {
+    name: 'Postgres',
+    badge: 'SQL',
+    xOffset: -230,
+    accent: 'rgba(125, 211, 252, 0.85)',
+    trailRgb: '125, 211, 252'
+  },
+  {
+    name: 'TypeScript',
+    badge: 'TS',
+    xOffset: 0,
+    accent: 'rgba(255, 138, 36, 0.88)',
+    trailRgb: '255, 138, 36'
+  },
+  {
+    name: 'Rust',
+    badge: 'RS',
+    xOffset: 230,
+    accent: 'rgba(134, 239, 172, 0.85)',
+    trailRgb: '134, 239, 172'
+  }
 ];
 
 function clamp(v, min, max) {
@@ -222,7 +340,16 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-function createCodeTexture(title, badge, lines, accentColor, w = TEX_W, h = TEX_H, fontPx = 24, lineH = 38) {
+function createCodeTexture(
+  title,
+  badge,
+  lines,
+  accentColor,
+  w = TEX_W,
+  h = TEX_H,
+  fontPx = 24,
+  lineH = 38
+) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -352,7 +479,19 @@ function planePoint(u, v, planeW, planeH, centerY, centerZ, pitch, centerX = 0) 
   };
 }
 
-function drawHorizontalStrip(ctx, img, sx, sy, sw, sh, pLeftTop, pRightTop, pRightBot, pLeftBot, alpha) {
+function drawHorizontalStrip(
+  ctx,
+  img,
+  sx,
+  sy,
+  sw,
+  sh,
+  pLeftTop,
+  pRightTop,
+  pRightBot,
+  pLeftBot,
+  alpha
+) {
   const h = Math.max(1, pLeftBot.y - pLeftTop.y);
   const stripSteps = Math.max(1, Math.min(48, Math.ceil(h / 2)));
   ctx.save();
@@ -393,17 +532,64 @@ function initHero() {
   const soundBtn = document.getElementById('sound-btn');
   const skipBtn = document.getElementById('skip-btn');
   const replayBtn = document.getElementById('replay-btn');
-  if (!canvas || !launchGate || !launchBtn || !overlay || !targetEl || !soundBtn || !skipBtn || !replayBtn) return;
+  if (
+    !canvas ||
+    !launchGate ||
+    !launchBtn ||
+    !overlay ||
+    !targetEl ||
+    !soundBtn ||
+    !skipBtn ||
+    !replayBtn
+  )
+    return;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const sdlTex = createCodeTexture('schema.graphql', 'GRAPHQL SDL', SDL_LINES, 'rgba(125, 211, 252, 0.6)');
-  const irTex = createCodeTexture('wesley.ir.json', 'L1 IR v1.0.0', IR_LINES, 'rgba(255, 122, 26, 0.82)');
+  const sdlTex = createCodeTexture(
+    'schema.graphql',
+    'GRAPHQL SDL',
+    SDL_LINES,
+    'rgba(125, 211, 252, 0.6)'
+  );
+  const irTex = createCodeTexture(
+    'wesley.ir.json',
+    'L1 IR v1.0.0',
+    IR_LINES,
+    'rgba(255, 122, 26, 0.82)'
+  );
   const outTextures = [
-    createCodeTexture('schema.sql', 'POSTGRES', PG_LINES, 'rgba(125, 211, 252, 0.78)', OUT_TEX_W, OUT_TEX_H, 20, 34),
-    createCodeTexture('types.ts', 'TYPESCRIPT', TS_LINES, 'rgba(255, 138, 36, 0.82)', OUT_TEX_W, OUT_TEX_H, 20, 34),
-    createCodeTexture('models.rs', 'RUST', RS_LINES, 'rgba(134, 239, 172, 0.78)', OUT_TEX_W, OUT_TEX_H, 20, 34)
+    createCodeTexture(
+      'schema.sql',
+      'POSTGRES',
+      PG_LINES,
+      'rgba(125, 211, 252, 0.78)',
+      OUT_TEX_W,
+      OUT_TEX_H,
+      20,
+      34
+    ),
+    createCodeTexture(
+      'types.ts',
+      'TYPESCRIPT',
+      TS_LINES,
+      'rgba(255, 138, 36, 0.82)',
+      OUT_TEX_W,
+      OUT_TEX_H,
+      20,
+      34
+    ),
+    createCodeTexture(
+      'models.rs',
+      'RUST',
+      RS_LINES,
+      'rgba(134, 239, 172, 0.78)',
+      OUT_TEX_W,
+      OUT_TEX_H,
+      20,
+      34
+    )
   ];
 
   const stars = createStars(125);
@@ -1241,9 +1427,11 @@ function initHero() {
         const ch = cr.h / gridRows;
         for (let r = 0; r < gridRows; r += 1) {
           for (let c = 0; c < gridCols; c += 1) {
-            const thresh = (((Math.sin((c + i * 7) * 12.9898 + r * 78.233) * 43758.5453) % 1) + 1) % 1;
+            const thresh =
+              (((Math.sin((c + i * 7) * 12.9898 + r * 78.233) * 43758.5453) % 1) + 1) % 1;
             if (pixelIn > thresh * 0.85) {
-              ctx.fillStyle = pixelIn - thresh < 0.18 ? 'rgba(255, 138, 36, 0.85)' : 'rgba(13, 18, 29, 0.94)';
+              ctx.fillStyle =
+                pixelIn - thresh < 0.18 ? 'rgba(255, 138, 36, 0.85)' : 'rgba(13, 18, 29, 0.94)';
               ctx.fillRect(left + c * cw, top + r * ch, cw + 0.5, ch + 0.5);
             }
           }
@@ -1300,7 +1488,15 @@ function initHero() {
   function renderPeeledCopies(cx, cy, focal, planeW, planeH) {
     if (state.peelProgress <= 0.01 || state.peelProgress >= 0.99) return;
     const crates = getCratePositions();
-    const src3d = planePoint(0.5, 0.5, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const src3d = planePoint(
+      0.5,
+      0.5,
+      planeW,
+      planeH,
+      state.planeY,
+      state.planeZ,
+      state.planePitch
+    );
     const srcPt = projectPoint(src3d.x, src3d.y, src3d.z, cx, cy, focal);
     if (!srcPt) return;
 
@@ -1420,10 +1616,34 @@ function initHero() {
         ctx.translate(centerPt.x, centerPt.y);
         ctx.rotate(bankRoll);
         ctx.translate(-centerPt.x, -centerPt.y);
-        drawHorizontalStrip(ctx, outTextures[i], 0, 0, OUT_TEX_W, OUT_TEX_H, p0, p1, p2, p3, slabAlpha);
+        drawHorizontalStrip(
+          ctx,
+          outTextures[i],
+          0,
+          0,
+          OUT_TEX_W,
+          OUT_TEX_H,
+          p0,
+          p1,
+          p2,
+          p3,
+          slabAlpha
+        );
         ctx.restore();
       } else {
-        drawHorizontalStrip(ctx, outTextures[i], 0, 0, OUT_TEX_W, OUT_TEX_H, p0, p1, p2, p3, slabAlpha);
+        drawHorizontalStrip(
+          ctx,
+          outTextures[i],
+          0,
+          0,
+          OUT_TEX_W,
+          OUT_TEX_H,
+          p0,
+          p1,
+          p2,
+          p3,
+          slabAlpha
+        );
       }
 
       // Center slab twinkle as it vanishes into the distance
@@ -1476,10 +1696,46 @@ function initHero() {
         const jx = jitterAmp ? Math.sin(state.starTime * 60 + cell.col * 3.1) * jitterAmp : 0;
         const jy = jitterAmp ? Math.cos(state.starTime * 55 + cell.row * 2.7) * jitterAmp : 0;
 
-        const p0_3d = planePoint(cell.u0, cell.v0, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
-        const p1_3d = planePoint(cell.u1, cell.v0, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
-        const p2_3d = planePoint(cell.u1, cell.v1, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
-        const p3_3d = planePoint(cell.u0, cell.v1, planeW, planeH, state.planeY + jy, state.planeZ + zOffset, state.planePitch, jx);
+        const p0_3d = planePoint(
+          cell.u0,
+          cell.v0,
+          planeW,
+          planeH,
+          state.planeY + jy,
+          state.planeZ + zOffset,
+          state.planePitch,
+          jx
+        );
+        const p1_3d = planePoint(
+          cell.u1,
+          cell.v0,
+          planeW,
+          planeH,
+          state.planeY + jy,
+          state.planeZ + zOffset,
+          state.planePitch,
+          jx
+        );
+        const p2_3d = planePoint(
+          cell.u1,
+          cell.v1,
+          planeW,
+          planeH,
+          state.planeY + jy,
+          state.planeZ + zOffset,
+          state.planePitch,
+          jx
+        );
+        const p3_3d = planePoint(
+          cell.u0,
+          cell.v1,
+          planeW,
+          planeH,
+          state.planeY + jy,
+          state.planeZ + zOffset,
+          state.planePitch,
+          jx
+        );
 
         const p0 = projectPoint(p0_3d.x, p0_3d.y, p0_3d.z, cx, cy, focal);
         const p1 = projectPoint(p1_3d.x, p1_3d.y, p1_3d.z, cx, cy, focal);
@@ -1494,7 +1750,14 @@ function initHero() {
 
         if (dissolve > 0.01 && dissolve > cell.jitter * 0.9 - 0.1) {
           ctx.globalAlpha = state.planeAlpha * (1 - dissolve * 0.5);
-          drawFilledQuad(ctx, p0, p1, p2, p3, cell.jitter > 0.5 ? 'rgba(255, 138, 36, 0.9)' : 'rgba(18, 24, 38, 0.92)');
+          drawFilledQuad(
+            ctx,
+            p0,
+            p1,
+            p2,
+            p3,
+            cell.jitter > 0.5 ? 'rgba(255, 138, 36, 0.9)' : 'rgba(18, 24, 38, 0.92)'
+          );
           ctx.globalAlpha = 1;
         } else if (delta <= 0) {
           drawHorizontalStrip(ctx, sdlTex, sx, sy, sw, sh, p0, p1, p2, p3, state.planeAlpha);
@@ -1523,7 +1786,10 @@ function initHero() {
                 y: lerp(lerp(p0.y, p1.y, tx), lerp(p3.y, p2.y, tx), ty1)
               };
               const hash =
-                Math.abs(Math.sin((cell.col * 2 + px) * 12.9898 + (cell.row * 2 + py) * 78.233) * 43758.5453) % 1;
+                Math.abs(
+                  Math.sin((cell.col * 2 + px) * 12.9898 + (cell.row * 2 + py) * 78.233) *
+                    43758.5453
+                ) % 1;
               ctx.globalAlpha = state.planeAlpha * 0.94;
               const voxelColor =
                 hash > 0.62
@@ -1554,7 +1820,15 @@ function initHero() {
     }
 
     if (state.beamPower > 0.01) {
-      const hit3d = planePoint(HIT_U, HIT_V, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+      const hit3d = planePoint(
+        HIT_U,
+        HIT_V,
+        planeW,
+        planeH,
+        state.planeY,
+        state.planeZ,
+        state.planePitch
+      );
       const hit = projectPoint(hit3d.x, hit3d.y, hit3d.z, cx, cy, focal);
       if (hit) {
         const srcX = width * 1.06;
@@ -1684,18 +1958,58 @@ function initHero() {
     }
 
     // HUD 1 & HUD 2 target points on the slab
-    const hud1Pt3d = planePoint(0.34, 0.36, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const hud1Pt3d = planePoint(
+      0.34,
+      0.36,
+      planeW,
+      planeH,
+      state.planeY,
+      state.planeZ,
+      state.planePitch
+    );
     const hud1Pt = projectPoint(hud1Pt3d.x, hud1Pt3d.y, hud1Pt3d.z, cx, cy, focal);
-    renderHudBox(state.hud1Line, state.hud1Expand, state.hud1Arm, state.hud1Type, HUD_SDL_TEXT, hud1Pt, 0.19);
+    renderHudBox(
+      state.hud1Line,
+      state.hud1Expand,
+      state.hud1Arm,
+      state.hud1Type,
+      HUD_SDL_TEXT,
+      hud1Pt,
+      0.19
+    );
 
-    const hud2Pt3d = planePoint(0.52, 0.42, planeW, planeH, state.planeY, state.planeZ, state.planePitch);
+    const hud2Pt3d = planePoint(
+      0.52,
+      0.42,
+      planeW,
+      planeH,
+      state.planeY,
+      state.planeZ,
+      state.planePitch
+    );
     const hud2Pt = projectPoint(hud2Pt3d.x, hud2Pt3d.y, hud2Pt3d.z, cx, cy, focal);
-    renderHudBox(state.hud2Line, state.hud2Expand, state.hud2Arm, state.hud2Type, HUD_IR_TEXT, hud2Pt, 0.19);
+    renderHudBox(
+      state.hud2Line,
+      state.hud2Expand,
+      state.hud2Arm,
+      state.hud2Type,
+      HUD_IR_TEXT,
+      hud2Pt,
+      0.19
+    );
 
     // HUD 3 sits in the gap below the JSON-IR slab and branches to all 3 crates
     const crates = getCratePositions();
     const hud3Targets = crates.map((cr) => ({ x: cr.x, y: cr.y - cr.h * 0.5 + 4 }));
-    renderHudBox(state.hud3Line, state.hud3Expand, state.hud3Arm, state.hud3Type, HUD_EXT_TEXT, hud3Targets, 0.48);
+    renderHudBox(
+      state.hud3Line,
+      state.hud3Expand,
+      state.hud3Arm,
+      state.hud3Type,
+      HUD_EXT_TEXT,
+      hud3Targets,
+      0.48
+    );
   }
 
   function renderWordmark() {
@@ -1841,7 +2155,11 @@ function initHero() {
     for (let i = 1; i < COMPILE_TARGETS.length; i += 1) {
       const step = COMPILE_TARGETS[i];
       carouselTl
-        .to(targetEl, { rotationX: 90, opacity: 0.25, duration: step.flip, ease: 'power2.in' }, cursor)
+        .to(
+          targetEl,
+          { rotationX: 90, opacity: 0.25, duration: step.flip, ease: 'power2.in' },
+          cursor
+        )
         .call(() => {
           targetEl.textContent = step.word;
           playTick(440 + i * 55);
@@ -1907,7 +2225,11 @@ function initHero() {
   tl.addLabel('graphql-enter', 1.4);
   tl.call(() => playWhoosh(1.4, 110, 680, 0.24), [], 'graphql-enter')
     .to(state, { planeAlpha: 1, duration: 0.45, ease: 'power2.out' }, 'graphql-enter')
-    .to(state, { planeZ: 460, planeY: 58, planePitch: 0.92, duration: 2.1, ease: 'power3.out' }, 'graphql-enter');
+    .to(
+      state,
+      { planeZ: 460, planeY: 58, planePitch: 0.92, duration: 2.1, ease: 'power3.out' },
+      'graphql-enter'
+    );
 
   // 3. FIRST PAUSE — GraphQL SDL HUD (3.5s -> 7.2s)
   tl.addLabel('hud-sdl', 3.5);
@@ -1947,9 +2269,17 @@ function initHero() {
 
   // 6. PART II PAUSE — JSON-IR slides up, 3 crates pixelate in, HUD 3 explains extensions (14.4s -> 19.8s)
   tl.addLabel('extensions-pause', 14.4);
-  tl.to(state, { planeY: -175, planeZ: 920, duration: 0.9, ease: 'power2.inOut' }, 'extensions-pause')
+  tl.to(
+    state,
+    { planeY: -175, planeZ: 920, duration: 0.9, ease: 'power2.inOut' },
+    'extensions-pause'
+  )
     .call(() => playCratesMaterialize(), [], 'extensions-pause+=0.5')
-    .to(state, { crateAlpha: 1, cratePixelIn: 1, duration: 1.0, ease: 'power2.out' }, 'extensions-pause+=0.45')
+    .to(
+      state,
+      { crateAlpha: 1, cratePixelIn: 1, duration: 1.0, ease: 'power2.out' },
+      'extensions-pause+=0.45'
+    )
     .call(() => playHudChirp(true), [], 'extensions-pause+=1.5')
     .to(state, { hud3Line: 1, duration: 0.24, ease: 'power2.out' }, 'extensions-pause+=1.5')
     .to(state, { hud3Expand: 1, duration: 0.28, ease: 'power2.out' }, 'extensions-pause+=1.7')
@@ -1970,12 +2300,20 @@ function initHero() {
     .to(state, { irDissolve: 1, planeAlpha: 0, duration: 0.08, ease: 'none' }, 'lower-burst+=0.22')
     .to(state, { crateRumble: 1, duration: 0.25, ease: 'power2.in' }, 'lower-burst+=0.85')
     .to(state, { crateRumble: 0, duration: 0.2, ease: 'power2.out' }, 'lower-burst+=1.15')
-    .call(() => {
-      playCratePopAndRain();
-      triggerShake(6.5);
-    }, [], 'lower-burst+=1.1')
+    .call(
+      () => {
+        playCratePopAndRain();
+        triggerShake(6.5);
+      },
+      [],
+      'lower-burst+=1.1'
+    )
     .to(state, { popProgress: 1, duration: 0.7, ease: 'power2.out' }, 'lower-burst+=1.1')
-    .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
+    .to(
+      state,
+      { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' },
+      'lower-burst+=1.2'
+    )
     .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
     // Fly into horizon: left banks left, center twinkles into vanishing point, right banks right
     .call(() => playStereoShipWhoosh(1.45), [], 'lower-burst+=2.85')
@@ -1985,11 +2323,15 @@ function initHero() {
   tl.addLabel('wesley-enter', 24.1);
   tl.call(() => playWhoosh(1.3, 95, 520, 0.26), [], 'wesley-enter')
     .to(state, { wordmarkAlpha: 1, duration: 0.55, ease: 'power2.out' }, 'wesley-enter')
-    .call(() => {
-      playWesleyDrop();
-      playEagleScreech(1.1);
-      triggerShake(7.5);
-    }, [], 'wesley-enter+=0.25')
+    .call(
+      () => {
+        playWesleyDrop();
+        playEagleScreech(1.1);
+        triggerShake(7.5);
+      },
+      [],
+      'wesley-enter+=0.25'
+    )
     .to(state, { wordmarkZ: 420, duration: 2.8, ease: 'power4.out' }, 'wesley-enter')
     .to(state, { wordmarkSettle: 1, duration: 0.9, ease: 'power2.out' }, 'wesley-enter+=1.9')
     .call(showOverlay, [], 'wesley-enter+=2.55');

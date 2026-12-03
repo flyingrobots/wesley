@@ -32,7 +32,8 @@
           <span class="compile-target" id="compile-target">Postgres</span>
         </p>
         <p class="hero-sub">
-          Turn one GraphQL schema into Rust, TypeScript, SQL, and more through extensible generators.
+          Turn one GraphQL schema into Rust, TypeScript, SQL, and more through extensible
+          generators.
         </p>
         <nav class="hero-actions" aria-label="Primary links">
           <a
@@ -48,7 +49,12 @@
             Architecture
           </a>
           <a class="btn btn-ghost" href="https://github.com/flyingrobots/wesley">GitHub</a>
-          <button type="button" class="btn btn-ghost btn-replay" id="replay-btn" title="Replay animation (R)">
+          <button
+            type="button"
+            class="btn btn-ghost btn-replay"
+            id="replay-btn"
+            title="Replay animation (R)"
+          >
             Replay
           </button>
         </nav>
@@ -65,12 +71,7 @@
         >
           Sound: Off
         </button>
-        <button
-          type="button"
-          class="corner-btn"
-          id="skip-btn"
-          aria-label="Skip intro animation"
-        >
+        <button type="button" class="corner-btn" id="skip-btn" aria-label="Skip intro animation">
           Skip
         </button>
       </div>
@@ -84,8 +85,9 @@
           <p class="eyebrow">Follow one field end-to-end</p>
           <h2>One declaration. Zero drift across targets.</h2>
           <p class="section-lead">
-            Click any field in the GraphQL schema—like <code id="tracked-field-badge">Post.published</code>—to trace
-            how Wesley preserves its exact shape through the shared L1 IR into SQL, TypeScript, and Rust.
+            Click any field in the GraphQL schema—like
+            <code id="tracked-field-badge">Post.published</code>—to trace how Wesley preserves its
+            exact shape through the shared L1 IR into SQL, TypeScript, and Rust.
           </p>
         </header>
 
@@ -110,13 +112,31 @@
             <div class="code-card-bar">
               <span id="inspector-output-name">schema.sql</span>
               <div class="tab-group" role="tablist" aria-label="Generated destination target">
-                <button type="button" class="tab-btn" role="tab" data-output-tab="sql" aria-selected="true">
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-output-tab="sql"
+                  aria-selected="true"
+                >
                   Postgres
                 </button>
-                <button type="button" class="tab-btn" role="tab" data-output-tab="ts" aria-selected="false">
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-output-tab="ts"
+                  aria-selected="false"
+                >
                   TypeScript
                 </button>
-                <button type="button" class="tab-btn" role="tab" data-output-tab="rs" aria-selected="false">
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-output-tab="rs"
+                  aria-selected="false"
+                >
                   Rust
                 </button>
               </div>
@@ -134,12 +154,18 @@
           <article class="stage-card">
             <span class="stage-num">02</span>
             <h3>Compile to shared IR</h3>
-            <p>Wesley validates and lowers SDL into a deterministic, versioned L1 Intermediate Representation.</p>
+            <p>
+              Wesley validates and lowers SDL into a deterministic, versioned L1 Intermediate
+              Representation.
+            </p>
           </article>
           <article class="stage-card">
             <span class="stage-num">03</span>
             <h3>Generate through extensions</h3>
-            <p>Targets consume the shared IR—never re-parsing SDL—so generated code and SQL stay in lockstep.</p>
+            <p>
+              Targets consume the shared IR—never re-parsing SDL—so generated code and SQL stay in
+              lockstep.
+            </p>
           </article>
         </div>
 
