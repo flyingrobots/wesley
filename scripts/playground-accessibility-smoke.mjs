@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const assets = new URL('../site/', import.meta.url);
@@ -29,7 +31,8 @@ async function checkEditor(mode) {
     .replaceAll(/<link\b[^>]*href="https:[^"]*"[^>]*>/g, '');
   await writeFile(page, html.replace('</body>', `${browserChecks(mode)}\n</body>`));
 
-  const result = spawnSync(
+  const profile = join(directory, `${mode}-profile`);
+  const chrome = spawn(
     browser,
     [
       '--headless',
@@ -37,22 +40,102 @@ async function checkEditor(mode) {
       '--disable-extensions',
       '--disable-background-networking',
       '--allow-file-access-from-files',
-      `--user-data-dir=${join(directory, `${mode}-profile`)}`,
-      '--dump-dom',
-      '--virtual-time-budget=4000',
-      pathToFileURL(page).href
+      '--remote-debugging-pipe',
+      `--user-data-dir=${profile}`
     ],
-    { encoding: 'utf8', timeout: 15_000 }
+    { stdio: ['ignore', 'ignore', 'inherit', 'pipe', 'pipe'] }
   );
+  const stopped = new Promise((resolve) => chrome.once('close', resolve));
+  try {
+    await once(chrome, 'spawn');
+    const command = browserCommands(chrome);
+    const { targetId } = await command('Target.createTarget', { url: pathToFileURL(page).href });
+    const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
+    async function evaluate(expression) {
+      const response = await command(
+        'Runtime.evaluate',
+        { expression, returnByValue: true },
+        sessionId
+      );
+      assert.equal(response.exceptionDetails, undefined, response.exceptionDetails?.text);
+      return response.result.value;
+    }
 
-  if (result.error) throw result.error;
-  assert.equal(result.status, 0, result.stderr);
-  const verdict = result.stdout.match(/data-a11y-smoke="([^"]+)"/)?.[1];
-  assert.equal(verdict, 'passed', verdict ?? 'Browser checks did not run');
-  const focusContrast = result.stdout.match(/data-focus-contrast="([^"]+)"/)?.[1];
-  console.log(
-    `Playground ${mode} accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`
-  );
+    let verdict;
+    const deadline = Date.now() + 5000;
+    while (!verdict && Date.now() < deadline) {
+      verdict = await evaluate('document.body?.dataset.a11ySmoke');
+      if (!verdict) await delay(20);
+    }
+    assert.equal(verdict, 'passed', verdict ?? 'Browser checks did not run');
+
+    const editor = mode === 'jim' ? '#pg-jim-host canvas' : '#pg-sdl-editor';
+    await evaluate('document.getElementById("pg-tab-schema").focus()');
+    for (const [backwards, selector] of [
+      [false, editor],
+      [false, '[data-cmd="wesley schema lower"]'],
+      [true, editor],
+      [true, '#pg-tab-schema']
+    ]) {
+      const key = {
+        key: 'Tab',
+        code: 'Tab',
+        windowsVirtualKeyCode: 9,
+        modifiers: backwards ? 8 : 0
+      };
+      await command('Input.dispatchKeyEvent', { ...key, type: 'rawKeyDown' }, sessionId);
+      await command('Input.dispatchKeyEvent', { ...key, type: 'keyUp' }, sessionId);
+      const focused = await evaluate(`document.activeElement.matches(${JSON.stringify(selector)})`);
+      if (!focused) {
+        const direction = backwards ? 'Shift+Tab' : 'Tab';
+        const active = await evaluate('document.activeElement.outerHTML.slice(0, 160)');
+        assert.fail(`${mode}: ${direction} should focus ${selector}, got ${active}`);
+      }
+    }
+
+    const focusContrast = await evaluate('document.body.dataset.focusContrast');
+    console.log(
+      `Playground ${mode} accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`
+    );
+  } finally {
+    if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill();
+    await stopped;
+  }
+}
+
+function browserCommands(chrome) {
+  const requests = new Map();
+  let nextId = 0;
+  let buffer = '';
+  chrome.stdio[3].on('error', (error) => {
+    for (const request of requests.values()) request.reject(error);
+  });
+  chrome.stdio[4].setEncoding('utf8').on('data', (data) => {
+    // Chrome's DevTools pipe uses a null byte between JSON messages.
+    const messages = (buffer + data).split('\0');
+    buffer = messages.pop();
+    for (const message of messages) {
+      const response = JSON.parse(message);
+      const request = requests.get(response.id);
+      if (!request) continue;
+      if (response.error) request.reject(new Error(response.error.message));
+      else request.resolve(response.result);
+    }
+  });
+
+  return async (method, params, sessionId) => {
+    const id = ++nextId;
+    const { promise, resolve, reject } = Promise.withResolvers();
+    requests.set(id, { resolve, reject });
+    const deadline = setTimeout(() => reject(new Error(`Chrome did not answer ${method}`)), 5000);
+    try {
+      chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+      return await promise;
+    } finally {
+      clearTimeout(deadline);
+      requests.delete(id);
+    }
+  };
 }
 
 function browserChecks(mode) {
@@ -119,16 +202,6 @@ try {
     }
     editor = host.querySelector('canvas');
     check(editor && !host.hidden, 'Jim should mount the canvas');
-    for (const shiftKey of [false, true]) {
-      const event = new KeyboardEvent('keydown', {
-        key: 'Tab',
-        shiftKey,
-        bubbles: true,
-        cancelable: true
-      });
-      editor.dispatchEvent(event);
-      check(!event.defaultPrevented, 'Jim should allow ' + (shiftKey ? 'Shift+Tab' : 'Tab') + ' to leave');
-    }
   }
   editor.focus();
   const outline = getComputedStyle(editor);
