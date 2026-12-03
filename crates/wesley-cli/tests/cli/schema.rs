@@ -1,0 +1,409 @@
+use super::{
+    assert_success, clear_git_repository_environment, fixture, temp_dir, temp_file, wesley,
+};
+use std::process::Command;
+
+#[test]
+fn schema_lower_reports_missing_schema_path() {
+    let dir = temp_dir("missing-schema-path");
+    let missing_schema = dir.path().join("missing-schema.graphql");
+
+    let output = wesley()
+        .args(["schema", "lower", "--schema"])
+        .arg(&missing_schema)
+        .arg("--json")
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(output.status.code(), Some(2));
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert!(stdout.is_empty());
+    assert!(stderr.contains("failed to access schema"));
+    assert!(stderr.contains("missing-schema.graphql"));
+}
+
+#[test]
+fn normalize_sdl_emits_sorted_consolidated_sdl() {
+    assert_normalized_sdl_fixture("extension-folded");
+}
+
+#[test]
+fn normalize_sdl_preserves_semantic_directives_descriptions_and_defaults() {
+    assert_normalized_sdl_fixture("directives-and-defaults");
+}
+
+#[test]
+fn normalize_sdl_hash_emits_sha256_evidence() {
+    let output = wesley()
+        .args(["normalize-sdl", "--schema"])
+        .arg(fixture(
+            "test/fixtures/normalized-sdl/directives-and-defaults.graphql",
+        ))
+        .arg("--hash")
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    let expected = std::fs::read_to_string(fixture(
+        "test/fixtures/normalized-sdl/directives-and-defaults.normalized.sha256",
+    ))
+    .expect("normalized SDL hash fixture should read");
+
+    assert_eq!(stdout.trim(), expected.trim());
+    assert!(stderr.is_empty());
+}
+
+#[test]
+fn schema_lower_emits_l1_ir_json() {
+    let output = wesley()
+        .args(["schema", "lower", "--schema"])
+        .arg(fixture("test/fixtures/ir-parity/small-schema.graphql"))
+        .arg("--json")
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+
+    assert_eq!(json["version"], "1.0.0");
+    assert_eq!(json["types"][0]["name"], "User");
+    assert_eq!(json["types"][0]["kind"], "OBJECT");
+}
+
+#[test]
+fn schema_hash_matches_l1_hash_fixture() {
+    let output = wesley()
+        .args(["schema", "hash", "--schema"])
+        .arg(fixture("test/fixtures/ir-parity/small-schema.graphql"))
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let expected = std::fs::read_to_string(fixture("test/fixtures/ir-parity/small-schema.l1.hash"))
+        .expect("hash fixture should read");
+
+    assert_eq!(stdout.trim(), expected.trim());
+}
+
+#[test]
+fn schema_operations_emit_root_operation_catalog_as_json() {
+    let output = wesley()
+        .args(["schema", "operations", "--schema"])
+        .arg(fixture("test/fixtures/consumer-models/collections.graphql"))
+        .arg("--json")
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let operations: serde_json::Value =
+        serde_json::from_str(&stdout).expect("stdout should be json");
+
+    assert_eq!(
+        operations
+            .as_array()
+            .expect("operations should be array")
+            .len(),
+        5
+    );
+
+    let create_collection = operations
+        .as_array()
+        .expect("operations should be array")
+        .iter()
+        .find(|operation| operation["fieldName"] == "createCollection")
+        .expect("createCollection should be present");
+    assert_eq!(create_collection["operationType"], "MUTATION");
+    assert_eq!(create_collection["rootTypeName"], "Mutation");
+    assert_eq!(
+        create_collection["arguments"][0]["type"]["base"],
+        "CreateCollectionInput"
+    );
+    assert_eq!(
+        create_collection["resultType"]["base"],
+        "CreateCollectionResult"
+    );
+    assert_eq!(
+        create_collection["directives"]["wes_op"]["name"],
+        "createCollection"
+    );
+    assert_eq!(
+        create_collection["directives"]["wes_footprint"]["creates"][0],
+        "Collection"
+    );
+
+    let item_page = operations
+        .as_array()
+        .expect("operations should be array")
+        .iter()
+        .find(|operation| operation["fieldName"] == "itemPage")
+        .expect("itemPage should be present");
+    assert_eq!(item_page["operationType"], "QUERY");
+    assert_eq!(item_page["rootTypeName"], "Query");
+    assert_eq!(item_page["arguments"][0]["type"]["base"], "ItemPageInput");
+    assert_eq!(item_page["resultType"]["base"], "ItemPageResult");
+}
+
+#[test]
+fn schema_diff_emits_l1_delta_as_json() {
+    let old_schema = temp_file(
+        "schema-diff-old.graphql",
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+          name: String
+        }
+        "#,
+    );
+    let new_schema = temp_file(
+        "schema-diff-new.graphql",
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+          handle: String
+        }
+
+        type Team {
+          id: ID!
+        }
+        "#,
+    );
+
+    let output = wesley()
+        .args(["schema", "diff", "--old"])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .arg("--json")
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+
+    assert_eq!(json["addedTypes"][0]["name"], "Team");
+    assert_eq!(json["modifiedTypes"][0]["name"], "Viewer");
+    assert_eq!(
+        json["modifiedTypes"][0]["fieldChanges"][0]["name"],
+        "handle"
+    );
+}
+
+#[test]
+fn schema_diff_exit_code_reports_breaking_changes() {
+    let old_schema = temp_file(
+        "schema-diff-breaking-old.graphql",
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+          name: String
+        }
+        "#,
+    );
+    let new_schema = temp_file(
+        "schema-diff-breaking-new.graphql",
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+        }
+        "#,
+    );
+
+    let output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--format",
+            "summary",
+            "--breaking-only",
+            "--exit-code",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert_eq!(stdout.trim(), "1 breaking");
+    assert!(stderr.is_empty());
+}
+
+#[test]
+fn schema_diff_can_compare_worktree_schema_against_git_revision() {
+    let repo = temp_dir("schema-diff-git-against");
+    run_git(repo.path(), ["init"]);
+    run_git(repo.path(), ["config", "user.email", "wesley@example.test"]);
+    run_git(repo.path(), ["config", "user.name", "Wesley CLI Test"]);
+
+    let schema = repo.path().join("schema.graphql");
+    std::fs::write(
+        &schema,
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+          name: String
+        }
+        "#,
+    )
+    .expect("schema should write");
+    run_git(repo.path(), ["add", "schema.graphql"]);
+    run_git(repo.path(), ["commit", "-m", "initial schema"]);
+
+    std::fs::write(
+        &schema,
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+          handle: String
+        }
+        "#,
+    )
+    .expect("schema should write");
+
+    let output = wesley()
+        .current_dir(&repo)
+        .args([
+            "schema",
+            "diff",
+            "--schema",
+            "schema.graphql",
+            "--against",
+            "HEAD",
+            "--format",
+            "summary",
+        ])
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert_eq!(stdout.trim(), "1 breaking, 1 safe");
+}
+
+#[test]
+fn schema_diff_base_alias_accepts_absolute_schema_paths() {
+    let repo = temp_dir("schema-diff-git-base");
+    run_git(repo.path(), ["init"]);
+    run_git(repo.path(), ["config", "user.email", "wesley@example.test"]);
+    run_git(repo.path(), ["config", "user.name", "Wesley CLI Test"]);
+
+    let schema = repo.path().join("schema.graphql");
+    std::fs::write(
+        &schema,
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+        }
+        "#,
+    )
+    .expect("schema should write");
+    run_git(repo.path(), ["add", "schema.graphql"]);
+    run_git(repo.path(), ["commit", "-m", "initial schema"]);
+
+    std::fs::write(
+        &schema,
+        r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+        }
+
+        type Team {
+          id: ID!
+        }
+        "#,
+    )
+    .expect("schema should write");
+
+    let outside_repository = temp_dir("outside-repo");
+    let output = wesley()
+        .current_dir(outside_repository.path())
+        .args(["schema", "diff", "--schema"])
+        .arg(&schema)
+        .args(["--base", "HEAD", "--json"])
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+    assert_eq!(json["addedTypes"][0]["name"], "Team");
+}
+
+fn assert_normalized_sdl_fixture(name: &str) {
+    let output = wesley()
+        .args(["normalize-sdl", "--schema"])
+        .arg(fixture(format!(
+            "test/fixtures/normalized-sdl/{name}.graphql"
+        )))
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    let expected = std::fs::read_to_string(fixture(format!(
+        "test/fixtures/normalized-sdl/{name}.normalized.graphql"
+    )))
+    .expect("normalized SDL fixture should read");
+
+    assert_eq!(stdout, expected);
+    assert!(stderr.is_empty());
+}
+
+fn run_git<const N: usize>(repo: &std::path::Path, args: [&str; N]) {
+    let mut command = Command::new("git");
+    command.current_dir(repo).args(args);
+    clear_git_repository_environment(&mut command);
+    let output = command.output().expect("git should run");
+
+    if !output.status.success() {
+        panic!(
+            "git command failed with {:?}\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
