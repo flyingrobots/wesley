@@ -46,3 +46,6 @@ required-features = ["resilience"]
 [[test]]
 name = "resilience_policy"
 required-features = ["resilience"]
+
+[lints]
+workspace = true
