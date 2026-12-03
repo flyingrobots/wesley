@@ -533,8 +533,9 @@ body {
 }
 
 .pg-editor {
+  display: block;
   width: 100%;
-  height: 300px;
+  height: 100%;
   padding: 14px 16px;
   border: 0;
   resize: vertical;
@@ -543,7 +544,16 @@ body {
   font-family: var(--font-mono);
   font-size: 0.8rem;
   line-height: 1.6;
-  outline: none;
+}
+
+.pg-editor[hidden] {
+  display: none;
+}
+
+.pg-editor:focus-visible,
+.jim-host canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .pg-pre {
@@ -604,7 +614,6 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  outline: none;
 }
 
 .workbench-right {

@@ -183,13 +183,13 @@
             <h2>Try it right here. Right now.</h2>
             <p class="section-lead">
               Edit <code>schema.graphql</code> on the left, inspect the generated
-              <code>build/</code> artifacts, and run real <code>wesley</code> commands against
-              in-browser <code>PGLite</code> on the right.
+              <code>build/</code> artifacts, and query an in-browser <code>PGLite</code> database
+              from the playground terminal.
             </p>
           </div>
 
           <div class="pg-status-bar">
-            <span id="pg-status" data-error="false">Loading wesley_wasm.wasm...</span>
+            <span id="pg-status" role="status" data-error="false">Loading wesley_wasm.wasm...</span>
             <span class="pg-hash">Registry Hash: <code id="pg-hash-badge">—</code></span>
           </div>
 
@@ -201,7 +201,9 @@
                   type="button"
                   class="tab-btn"
                   role="tab"
+                  id="pg-tab-schema"
                   data-wb-file="schema"
+                  aria-controls="pg-panel-schema"
                   aria-selected="true"
                 >
                   schema.graphql <span class="file-mode">RW</span>
@@ -210,8 +212,11 @@
                   type="button"
                   class="tab-btn"
                   role="tab"
+                  id="pg-tab-ir"
                   data-wb-file="ir"
+                  aria-controls="pg-panel-ir"
                   aria-selected="false"
+                  tabindex="-1"
                 >
                   build/wesley.ir.json <span class="file-mode">RO</span>
                 </button>
@@ -219,8 +224,11 @@
                   type="button"
                   class="tab-btn"
                   role="tab"
+                  id="pg-tab-sql"
                   data-wb-file="sql"
+                  aria-controls="pg-panel-sql"
                   aria-selected="false"
+                  tabindex="-1"
                 >
                   build/schema.sql <span class="file-mode">RO</span>
                 </button>
@@ -228,8 +236,11 @@
                   type="button"
                   class="tab-btn"
                   role="tab"
+                  id="pg-tab-ts"
                   data-wb-file="ts"
+                  aria-controls="pg-panel-ts"
                   aria-selected="false"
+                  tabindex="-1"
                 >
                   build/types.ts <span class="file-mode">RO</span>
                 </button>
@@ -237,8 +248,11 @@
                   type="button"
                   class="tab-btn"
                   role="tab"
+                  id="pg-tab-rs"
                   data-wb-file="rs"
+                  aria-controls="pg-panel-rs"
                   aria-selected="false"
+                  tabindex="-1"
                 >
                   build/models.rs <span class="file-mode">RO</span>
                 </button>
@@ -246,32 +260,81 @@
                   type="button"
                   class="tab-btn"
                   role="tab"
+                  id="pg-tab-zod"
                   data-wb-file="zod"
+                  aria-controls="pg-panel-zod"
                   aria-selected="false"
+                  tabindex="-1"
                 >
                   build/schemas.zod.ts <span class="file-mode">RO</span>
                 </button>
               </div>
               <div
-                id="pg-jim-host"
-                class="workbench-pane jim-host"
-                aria-label="Jim browser editor"
-              ></div>
-              <textarea
-                id="pg-sdl-editor"
-                class="pg-editor workbench-pane"
-                spellcheck="false"
-                aria-label="GraphQL SDL editor"
+                class="workbench-pane"
+                id="pg-panel-schema"
+                role="tabpanel"
+                aria-labelledby="pg-tab-schema"
+              >
+                <div
+                  id="pg-jim-host"
+                  class="workbench-pane jim-host"
+                  aria-label="Jim browser editor"
+                  hidden
+                ></div>
+                <textarea
+                  id="pg-sdl-editor"
+                  class="pg-editor"
+                  spellcheck="false"
+                  aria-label="GraphQL SDL editor"
+                ></textarea>
+              </div>
+              <pre
+                class="pg-pre workbench-pane"
+                id="pg-panel-ir"
+                role="tabpanel"
+                aria-labelledby="pg-tab-ir"
+                tabindex="0"
                 hidden
-              ></textarea>
-              <pre class="pg-pre workbench-pane" id="pg-readonly-view" hidden></pre>
+              ></pre>
+              <pre
+                class="pg-pre workbench-pane"
+                id="pg-panel-sql"
+                role="tabpanel"
+                aria-labelledby="pg-tab-sql"
+                tabindex="0"
+                hidden
+              ></pre>
+              <pre
+                class="pg-pre workbench-pane"
+                id="pg-panel-ts"
+                role="tabpanel"
+                aria-labelledby="pg-tab-ts"
+                tabindex="0"
+                hidden
+              ></pre>
+              <pre
+                class="pg-pre workbench-pane"
+                id="pg-panel-rs"
+                role="tabpanel"
+                aria-labelledby="pg-tab-rs"
+                tabindex="0"
+                hidden
+              ></pre>
+              <pre
+                class="pg-pre workbench-pane"
+                id="pg-panel-zod"
+                role="tabpanel"
+                aria-labelledby="pg-tab-zod"
+                tabindex="0"
+                hidden
+              ></pre>
             </div>
 
             <!-- RIGHT HALF: Interactive Wesley CLI Terminal + PGLite Database Viewer -->
             <div class="workbench-right">
               <div class="code-card terminal-card">
                 <div class="code-card-bar">
-                  <span>wesley-cli &middot; interactive</span>
+                  <span>Playground terminal</span>
                   <div class="term-chips">
                     <button type="button" class="chip-btn" data-cmd="wesley schema lower">
                       schema lower
@@ -279,20 +342,18 @@
                     <button type="button" class="chip-btn" data-cmd="wesley schema hash">
                       schema hash
                     </button>
-                    <button type="button" class="chip-btn" data-cmd="wesley db apply">
-                      db apply
-                    </button>
+                    <button type="button" class="chip-btn" data-cmd="db apply">db apply</button>
                     <button type="button" class="chip-btn" data-cmd="help">help</button>
                   </div>
                 </div>
                 <div class="term-output" id="pg-term-output" aria-live="polite"></div>
                 <form class="term-input-row" id="pg-term-form">
-                  <span class="term-prompt">wesley$</span>
+                  <span class="term-prompt">playground&gt;</span>
                   <input
                     type="text"
                     id="pg-term-input"
                     class="term-input"
-                    placeholder="Type a command (e.g. wesley schema lower, wesley db apply, help)..."
+                    placeholder="Type a playground command (e.g. db apply or help)"
                     autocomplete="off"
                     spellcheck="false"
                   />
@@ -315,10 +376,11 @@
                     Run SQL
                   </button>
                 </div>
+                <p class="sr-only" id="pg-db-status" role="status"></p>
                 <div class="db-result" id="pg-db-result">
                   <p class="db-empty">
                     Click &ldquo;Boot PGLite &amp; Apply Schema&rdquo; or run
-                    <code>wesley db apply</code> in the terminal.
+                    <code>db apply</code> in the playground terminal.
                   </p>
                 </div>
               </div>
