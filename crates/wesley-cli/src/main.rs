@@ -1,5 +1,6 @@
 //! Native Wesley CLI entry point.
 
+mod artifact;
 mod emit;
 use emit::run_emit_command;
 mod error;
@@ -8,6 +9,7 @@ mod parley;
 use parley::Output;
 mod schema_sdl_input;
 
+use artifact::write_file;
 use error::{CliError, at_input_path};
 use help::{
     print_config_help, print_doctor_help, print_emit_help, print_help, print_normalize_sdl_help,
@@ -1050,24 +1052,6 @@ fn read_file(output: &mut Output, path: &PathBuf, label: &str) -> Result<String,
     });
     output.input(path, label, &result)?;
     result
-}
-
-fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        fs::create_dir_all(parent).map_err(|source| CliError::Io {
-            label: format!("{label} directory"),
-            path: parent.to_path_buf(),
-            source: source.to_string(),
-        })?;
-    }
-
-    fs::write(path, content).map_err(|source| CliError::Io {
-        label: label.to_string(),
-        path: path.to_path_buf(),
-        source: source.to_string(),
-    })
 }
 
 fn schema_path_or_manifest_default(

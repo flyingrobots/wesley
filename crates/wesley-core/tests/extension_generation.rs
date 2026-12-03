@@ -293,6 +293,14 @@ fn provenance_recomputes_generator_source_and_output_digests() {
     )
     .expect("provenance should build");
 
+    assert_eq!(
+        input.digest().unwrap(),
+        "sha256:07236a98704e53a3d4cf4c448c69c8b808da494ba893817b084ccf439c8bdbb5"
+    );
+    assert_eq!(
+        manifest.digest().unwrap(),
+        "sha256:8265ebea6d156d547bd4b3f0b8d250c2043fdde8e8e7a0e9f2c101509650da70"
+    );
     let verified = manifest
         .verify(&input, generator_bytes, &sources, &outputs)
         .expect("all exact materials should verify");
