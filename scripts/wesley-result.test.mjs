@@ -49,3 +49,8 @@ test('an unterminated final record is truncated even when it parses', () => {
   input.stdout = input.stdout.trimEnd();
   assert.throws(() => readResult(input, schema));
 });
+test('a schema-lower label cannot turn an unrelated payload into IR', () => {
+  const lines = fixture();
+  lines[1].value = { artifact: 'elsewhere' };
+  assert.throws(() => readResult(stream(lines), schema));
+});

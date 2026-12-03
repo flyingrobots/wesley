@@ -39,7 +39,7 @@ emit('run',0,'parley-vous.run.bootstrap',{tool:'wesley',v:'0',paths:{receipt}});
 if (args[0] === 'schema' && args[1] === 'lower') {
   emit('result',2,'wesley.schema_lower.result',{value:{version:'1.0.0',types:[]}});
 } else if (args[0] === 'schema' && args[1] === 'hash') {
-  emit('result',2,'wesley.schema_hash.result',{value:{schemaHash:'abc123'}});
+  emit('result',2,'wesley.schema_hash.result',{value:{schemaHash:'abc1230000000000000000000000000000000000000000000000000000000000'}});
 } else {
   console.error(`unexpected fake wesley args: ${args.join(' ')}`);
   process.exit(2);
@@ -69,7 +69,7 @@ NODE
   assert_success
 
   run cat "$TEST_TEMP_DIR/small.l1.hash"
-  assert_output "abc123"
+  assert_output "abc1230000000000000000000000000000000000000000000000000000000000"
 
   run grep -F "schema lower --schema $TEST_TEMP_DIR/small.graphql --json" "$FAKE_WESLEY_CALL_LOG"
   assert_success

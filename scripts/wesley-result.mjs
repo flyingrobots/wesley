@@ -46,6 +46,18 @@ export function readResult(processResult, expectedId) {
   ) {
     throw new Error('unexpected Wesley run, result schema or terminal status');
   }
+  if (
+    expectedId === 'wesley.schema_lower.result' &&
+    (typeof result.value?.version !== 'string' || !Array.isArray(result.value.types))
+  ) {
+    throw new Error('schema lower returned an invalid IR document');
+  }
+  if (
+    expectedId === 'wesley.schema_hash.result' &&
+    !/^[0-9a-f]{64}$/.test(result.value?.schemaHash)
+  ) {
+    throw new Error('schema hash returned an invalid digest');
+  }
   return result.value;
 }
 
