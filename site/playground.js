@@ -191,6 +191,7 @@ function initPlayground() {
   editorEl.value = DEFAULT_SDL;
   let compileWasm = null;
   let jimHandle = null;
+  let jimFailed = false;
   let activeFile = 'schema';
   let lastCompiled = null;
   let db = null;
@@ -214,7 +215,7 @@ function initPlayground() {
     }
 
     if (activeFile === 'schema') {
-      if (jimHandle && jimHostEl) {
+      if (!jimFailed && jimHostEl) {
         jimHostEl.hidden = false;
         editorEl.hidden = true;
       } else {
@@ -448,8 +449,8 @@ function initPlayground() {
   if (jimHostEl) {
     let jimCompileTimer = null;
     import('./jim-web.js')
-      .then(({ mountJimBrowser }) => {
-        jimHandle = mountJimBrowser(jimHostEl, {
+      .then(async ({ mountJimBrowser }) => {
+        jimHandle = await mountJimBrowser(jimHostEl, {
           workingDirectory: '/workspace',
           initialFile: '/workspace/schema.graphql',
           storage: window.localStorage,
@@ -500,6 +501,7 @@ function initPlayground() {
       })
       .catch((err) => {
         jimHandle = null;
+        jimFailed = true;
         if (jimHostEl) jimHostEl.hidden = true;
         editorEl.hidden = false;
         appendTerm(`jim-web fallback to textarea: ${err.message}`, 'term-line--err');
