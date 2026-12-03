@@ -505,6 +505,8 @@ assert digest == (fixtures / "directives-and-defaults.normalized.sha256").read_b
 PYTHON
 ```
 
+_Listing 1. Recompute the digest from the reviewed text while excluding the final CLI line feed._
+
 Run `cargo test --locked -p wesley-cli --test cli normalize_sdl` for both text
 cases and the digest line. During calibration, reversing enum member order
 failed the extension golden. Changing the reviewed string default from
