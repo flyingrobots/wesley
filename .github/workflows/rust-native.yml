@@ -25,6 +25,28 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0
+      - name: Check the locked workspace dependency policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir=$(mktemp -d "${RUNNER_TEMP}/cargo-policy.XXXXXX")
+          deny_dist=cargo-deny-0.22.2-x86_64-unknown-linux-musl
+          audit_dist=cargo-audit-x86_64-unknown-linux-musl-v0.23.0
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/${deny_dist}.tar.gz" -o "${tool_dir}/deny.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/${audit_dist}.tgz" -o "${tool_dir}/audit.tgz"
+          (
+            cd "${tool_dir}"
+            sha256sum --check <<'SHA256'
+          9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf  deny.tar.gz
+          4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811  audit.tgz
+          SHA256
+            tar -xzf deny.tar.gz --strip-components=1 "${deny_dist}/cargo-deny"
+            tar -xzf audit.tgz --strip-components=1 "${audit_dist}/cargo-audit"
+          )
+          "${tool_dir}/cargo-deny" --workspace --locked check -D index-failure -D index-cache-load-failure
+          "${tool_dir}/cargo-audit" audit --file Cargo.lock
       - name: Verify Rust toolchain
         run: |
           rustc --version

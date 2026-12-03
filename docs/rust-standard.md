@@ -378,10 +378,11 @@ enforces it.
 **19.3** A dependency's type does not appear in a public API unless that
 dependency is deliberately part of the stability contract.
 
-**19.4** `cargo deny check` and `cargo audit` are required in CI, over the whole
-workspace. Neither runs on a pull request today: there is no `deny.toml`, and
-`cargo audit` runs only inside `release-guard`. The ledger carries both. `deny.toml` admits only licenses compatible with Apache-2.0. The
-lockfile is committed. Published crates pin their siblings exactly.
+**19.4** The native product job runs `cargo deny` over the locked workspace and
+`cargo audit` on the root lockfile for pull requests and pushes to `main`.
+`deny.toml` admits licenses compatible with Apache-2.0. The release guard also
+runs `cargo audit`. The lockfile is committed. Published crates pin their
+siblings exactly.
 
 ## 20. Features
 
@@ -444,7 +445,8 @@ cargo test   --workspace --all-features --locked
 cargo test   --workspace --all-features --release --locked
 cargo test   --workspace --doc --locked
 cargo +${MSRV} check --workspace --all-targets --all-features --locked
-cargo deny --workspace check
+cargo deny --workspace --locked check -D index-failure -D index-cache-load-failure
+cargo audit --file Cargo.lock
 cargo xtask lean-core-check
 ```
 
@@ -455,7 +457,7 @@ not count. Integration tests have a 750-line limit and other Rust files have a
 500-line limit. The two marked Rust emitter golden outputs are generated fixtures.
 Existing oversized files have individual ceilings in `xtask/rust-file-limits.toml`.
 When a file shrinks, lower its ceiling to match or remove it once the file fits.
-Function size, complexity and committed generated-code cleanliness still rely on review. `cargo audit` gates a release. Before trusting any gate, know what it looks at: a gate that examined
+Function size, complexity and committed generated-code cleanliness still rely on review. Before trusting any gate, know what it looks at: a gate that examined
 one crate, or no suites, reports success too.
 
 ## 25. Forbidden patterns
@@ -563,6 +565,8 @@ non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
 contract and are not debts.
 
 Since adoption, rule 3.3 gained a second Clippy check. The native preflight still lints the default workspace and now lints all targets of `wesley-core` alone with `--no-default-features --locked`. Selecting the core package in its own invocation keeps workspace consumers from enabling its default features.
+
+Row 19.4 completed after adoption. The native product job checks workspace dependency advisories, licenses, bans and sources. It also audits the committed lockfile.
 
 **The ratchet.** Until a row is cleared:
 

@@ -385,7 +385,8 @@ else; deletion as cleanup.
 
 **May gate:** the hermetic Rust, Node, and bats suites, green with no retries;
 clippy and formatting; `lean-core-check`; link resolution; registered-command
-checks; `cargo audit` at release; crash-level fuzz findings once targets exist.
+checks; workspace dependency policy and lockfile audits on pull requests and
+`main`; the release lockfile audit; crash-level fuzz findings once targets exist.
 
 **May not gate:** coverage percentages; mutation scores; advisory benchmarks;
 anything whose natural variance exceeds its threshold; anything retried into

@@ -18,14 +18,31 @@ It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets 
 
 The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.
 
-| Workflow                | What it runs                                                         |
-| ----------------------- | -------------------------------------------------------------------- |
-| `rust-native.yml`       | Native preflight, every Bats suite, release tests and doctests       |
-| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests |
-| `dependency-review.yml` | Review of new dependencies                                           |
-| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
+| Workflow                | What it runs                                                          |
+| ----------------------- | --------------------------------------------------------------------- |
+| `rust-native.yml`       | Dependency policy, native preflight, Bats, release tests and doctests |
+| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests  |
+| `dependency-review.yml` | Review of new dependencies                                            |
+| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                               |
 
 _Table 1. Checks that run when a change is proposed._
+
+The native product job also runs on pushes to `main`. It verifies the SHA-256
+digests of the pinned cargo-deny and cargo-audit release archives before
+extracting their executables. To reproduce the dependency checks locally with
+cargo-deny 0.22.2 and cargo-audit 0.23.0 installed, run:
+
+```bash
+cargo deny --workspace --locked check -D index-failure -D index-cache-load-failure
+cargo audit --file Cargo.lock
+```
+
+_Listing 2. Check the workspace dependency graph and audit the committed lockfile._
+
+The policy includes development dependencies and all features. Yanked packages,
+unapproved licenses and unknown sources fail the check. Multiple versions of a
+crate generate warnings. The release guard continues to run its own lockfile
+audit.
 
 `verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
 
@@ -61,7 +78,7 @@ A test executes something and checks what happened. Tests do not search document
   pnpm run setup:bats-plugins && BATS_LIB_PATH=test/vendor bats test/*.bats
   ```
 
-  _Listing 2. Run the checked-in shell suites against the current workspace._
+  _Listing 3. Run the checked-in shell suites against the current workspace._
 
   `bats` itself is a prerequisite: `brew install bats-core`, or `apt install bats`. `setup:bats-plugins` only verifies the assertion plugins vendored under `test/vendor`; it does not install the runner.
 
