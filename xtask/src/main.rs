@@ -2,6 +2,8 @@
 
 mod autotag;
 mod built_cli;
+mod cli_result;
+use cli_result::run_wesley_schema_lower;
 mod docs_replay;
 mod release_ci;
 mod release_crates;
@@ -248,30 +250,6 @@ fn build_wesley_for_bench(json_output: bool) -> Result<PathBuf, Error> {
     } else {
         built_cli::Stdout::Announce
     })
-}
-
-fn run_wesley_schema_lower(wesley_bin: &Path, schema_path: &Path) -> Result<Vec<u8>, Error> {
-    let output = Command::new(wesley_bin)
-        .args(["schema", "lower", "--schema"])
-        .arg(schema_path)
-        .arg("--json")
-        .output()
-        .map_err(|source| {
-            Error::Usage(format!(
-                "failed to spawn `{}` schema lower: {source}",
-                wesley_bin.display()
-            ))
-        })?;
-
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(Error::Usage(format!(
-            "benchmark lower failed for `{}`\nstderr:\n{}",
-            schema_path.display(),
-            String::from_utf8_lossy(&output.stderr)
-        )))
-    }
 }
 
 fn print_bench_ir_summary(report: &serde_json::Value) {

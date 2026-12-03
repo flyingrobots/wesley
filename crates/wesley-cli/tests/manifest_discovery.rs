@@ -72,6 +72,7 @@ fn schema_commands_discover_manifest_inside_dot_wesley() {
 
 fn wesley() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_wesley"));
+    command.arg("--human");
     // Git hooks export their repository context; fixture directories must be
     // read from their own current directory.
     for variable in [

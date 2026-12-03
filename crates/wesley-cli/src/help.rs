@@ -1,9 +1,8 @@
 //! The help text each command prints. `docs/cli.md` is generated from it, and
 //! the CLI's tests hold it to what the option parser accepts.
 
-pub(crate) fn print_help() {
-    println!(
-        "\
+pub(crate) fn print_help() -> &'static str {
+    "\
 Wesley native CLI
 
 Usage:
@@ -30,13 +29,13 @@ Commands:
 
 Options:
   -h, --help     Show help
-  -V, --version  Show version"
-    );
+  -V, --version  Show version
+  --schema       Describe all commands and output schemas
+  --human        Print prose (alias --humanize)"
 }
 
-pub(crate) fn print_doctor_help() {
-    println!(
-        "\
+pub(crate) fn print_doctor_help() -> &'static str {
+    "\
 Wesley native doctor
 
 Rust-native health checks only. This command does not inspect legacy Node,
@@ -49,12 +48,10 @@ Usage:
 Options:
   --json                 Emit JSON output
   --format text|json     Output format"
-    );
 }
 
-pub(crate) fn print_config_help() {
-    println!(
-        "\
+pub(crate) fn print_config_help() -> &'static str {
+    "\
 Wesley project manifest commands
 
 Manifest files are domain-free JSON or YAML documents. The CLI discovers
@@ -72,12 +69,10 @@ Options:
   --changed <path>       Changed file path; may be passed more than once
   --changed-file <path>  Newline-delimited changed file list
   --json                 Emit JSON output"
-    );
 }
 
-pub(crate) fn print_target_help() {
-    println!(
-        "\
+pub(crate) fn print_target_help() -> &'static str {
+    "\
 Wesley target commands
 
 External target commands validate descriptor metadata without assigning product
@@ -88,12 +83,10 @@ Usage:
 
 Options:
   --json  Emit JSON output"
-    );
 }
 
-pub(crate) fn print_normalize_sdl_help() {
-    println!(
-        "\
+pub(crate) fn print_normalize_sdl_help() -> &'static str {
+    "\
 Wesley SDL normalizer
 
 Usage:
@@ -102,12 +95,10 @@ Usage:
 Options:
   -s, --schema <path>  GraphQL SDL file
   --hash               Print the SHA-256 of the normalized SDL"
-    );
 }
 
-pub(crate) fn print_schema_help() {
-    println!(
-        "\
+pub(crate) fn print_schema_help() -> &'static str {
+    "\
 Wesley schema commands
 
 lower, hash, and operations take the schema from --schema. Without it they read
@@ -136,12 +127,10 @@ Options:
   --breaking-only      diff: report only breaking changes
   --exit-code          diff: exit 1 when the change is breaking
   --json               Emit JSON output"
-    );
 }
 
-pub(crate) fn print_emit_help() {
-    println!(
-        "\
+pub(crate) fn print_emit_help() -> &'static str {
+    "\
 Wesley emit commands
 
 Emits model declarations and root operation bindings when the schema declares
@@ -158,12 +147,10 @@ Options:
   --out <path>           Output file
   --metadata-out <path>  Deterministic metadata JSON sidecar
   --codec-import <path>  Module specifier for Writer/Reader/CodecError (le-binary-* only)"
-    );
 }
 
-pub(crate) fn print_operation_help() {
-    println!(
-        "\
+pub(crate) fn print_operation_help() -> &'static str {
+    "\
 Wesley operation commands
 
 Usage:
@@ -175,5 +162,4 @@ Options:
   -s, --schema <path>     Optional GraphQL schema SDL file
   -d, --directive <name>  Directive name, without or with @
   --json                  Emit JSON output"
-    );
 }

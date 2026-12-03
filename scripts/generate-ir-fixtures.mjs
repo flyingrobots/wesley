@@ -2,6 +2,7 @@
 import { writeFileSync, readdirSync } from 'node:fs';
 import { join, basename, extname } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { readResult } from './wesley-result.mjs';
 
 const FIXTURE_DIR = process.env.WESLEY_IR_FIXTURE_DIR || 'test/fixtures/ir-parity';
 const CARGO = process.env.CARGO || 'cargo';
@@ -16,16 +17,7 @@ function runWesley(args) {
     stdio: ['ignore', 'pipe', 'pipe']
   });
 
-  if (result.error) {
-    throw result.error;
-  }
-
-  if (result.status !== 0) {
-    const details = (result.stderr || result.stdout || '').trim();
-    throw new Error(details || `${command} ${commandArgs.join(' ')} failed`);
-  }
-
-  return result.stdout;
+  return readResult(result, `wesley.schema_${args[1]}.result`);
 }
 
 async function generate() {
@@ -42,9 +34,9 @@ async function generate() {
 
     try {
       const irJson = runWesley(['schema', 'lower', '--schema', sdlPath, '--json']);
-      const hash = runWesley(['schema', 'hash', '--schema', sdlPath]).trim();
+      const { schemaHash: hash } = runWesley(['schema', 'hash', '--schema', sdlPath]);
 
-      writeFileSync(join(FIXTURE_DIR, `${base}.l1.json`), irJson);
+      writeFileSync(join(FIXTURE_DIR, `${base}.l1.json`), JSON.stringify(irJson, null, 2) + '\n');
       writeFileSync(join(FIXTURE_DIR, `${base}.l1.hash`), `${hash}\n`);
 
       console.log(`  Hash: ${hash}`);

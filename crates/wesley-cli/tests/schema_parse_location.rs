@@ -15,7 +15,7 @@ fn assert_schema_location(args: &[&str]) {
     std::fs::write(cwd.join("op.graphql"), "{ ok }").unwrap();
     let output = wesley().current_dir(cwd).args(args).output().unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(
         stderr.contains("probe.graphql:7:5: expected a type"),
         "{stderr}"
@@ -129,7 +129,7 @@ fn operation_selections_attribute_parse_error_to_operation_file() {
 
     assert_eq!(
         output.status.code(),
-        Some(1),
+        Some(2),
         "operation selections should fail\nstderr:\n{stderr}"
     );
     assert!(
@@ -175,7 +175,7 @@ fn assert_missing_schema_type(schema_text: &str, query: &str) {
 
     assert_eq!(
         output.status.code(),
-        Some(1),
+        Some(2),
         "operation selections should fail\nstderr:\n{stderr}"
     );
     assert!(
@@ -267,7 +267,7 @@ fn check_locator(cwd: &std::path::Path, schema_arg: &std::path::Path, expected: 
 
     assert_eq!(
         output.status.code(),
-        Some(1),
+        Some(2),
         "{schema_arg:?} from {cwd:?} should fail\nstderr:\n{stderr}"
     );
     assert!(
@@ -307,7 +307,9 @@ fn git(dir: &std::path::Path, args: &[&str]) {
 }
 
 fn wesley() -> Command {
-    isolated_command(env!("CARGO_BIN_EXE_wesley"))
+    let mut command = isolated_command(env!("CARGO_BIN_EXE_wesley"));
+    command.arg("--human");
+    command
 }
 
 fn isolated_command(program: &str) -> Command {

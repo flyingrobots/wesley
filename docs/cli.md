@@ -35,6 +35,8 @@ Commands:
 Options:
   -h, --help     Show help
   -V, --version  Show version
+  --schema       Describe all commands and output schemas
+  --human        Print prose (alias --humanize)
 ```
 
 ## normalize-sdl

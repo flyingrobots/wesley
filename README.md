@@ -48,12 +48,15 @@ type Query {
 }
 ```
 
+Commands emit versioned JSON Lines by default. The example requests human output to show the hash alone.
+For raw compiler IR and the receipt contract, see the [CLI output guide](crates/wesley-cli/README.md#command-output-and-receipts).
+
 Hash it. The hash is computed from the lowered schema, not from the file's
 bytes, so whitespace and comments do not change it. The order of types and
 fields does:
 
 ```bash
-wesley schema hash --schema shop.graphql
+wesley schema hash --schema shop.graphql --human
 ```
 
 ```text
@@ -63,7 +66,7 @@ c876e111112a5efc81126f5f7ac1ace60b033c111a42f2b5bb9b997a4c789ebc
 Emit Rust:
 
 ```bash
-wesley emit rust --schema shop.graphql --out shop.rs
+wesley emit rust --schema shop.graphql --out shop.rs --human
 ```
 
 <!-- shows: shop.rs -->

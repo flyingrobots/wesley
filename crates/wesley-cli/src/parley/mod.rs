@@ -1,0 +1,276 @@
+//! The native CLI owns both output streams and the durable receipt.
+mod catalog;
+mod invocation;
+mod record;
+mod storage;
+
+use crate::error::CliError;
+use catalog::{result_id, COMMANDS};
+use record::{envelope, write_json};
+use serde_json::{json, Value};
+use std::{
+    ffi::OsString,
+    fs::File,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Default)]
+pub(crate) struct Output {
+    pub(crate) machine: bool,
+    values: Vec<Value>,
+    diagnostics: Vec<String>,
+    inputs: Vec<Value>,
+}
+impl Output {
+    pub(crate) fn text(&mut self, text: impl Into<String>) {
+        self.values.push(Value::String(text.into()));
+    }
+    pub(crate) fn diagnostic(&mut self, message: String) {
+        self.diagnostics.push(message);
+    }
+    pub(crate) fn json(&mut self, value: &impl serde::Serialize) -> Result<(), CliError> {
+        self.values.push(serde_json::to_value(value)?);
+        Ok(())
+    }
+    pub(crate) fn input(&mut self, path: &Path, label: &str, result: &Result<String, CliError>) {
+        use sha2::{Digest, Sha256};
+        self.inputs.push(match result {
+            Ok(s) => {
+                json!({"path":path,"role":label,"sha256":hex::encode(Sha256::digest(s.as_bytes()))})
+            }
+            Err(_) => json!({"path":path,"role":label,"error":"input.unavailable"}),
+        });
+    }
+}
+
+struct Run {
+    id: String,
+    path: PathBuf,
+    receipt: File,
+    seq: u64,
+    machine: bool,
+    ending: bool,
+}
+
+impl Run {
+    fn emit(&mut self, event: &str, id: &str, body: Value) -> io::Result<()> {
+        let line = envelope(&self.id, self.seq, event, id, body);
+        self.seq += 1;
+        if event != "run" {
+            write_json(&mut self.receipt, &line)?;
+        }
+        if event.starts_with("receipt.") {
+            return Ok(());
+        }
+        if self.machine {
+            if event == "error" {
+                write_json(&mut record::stderr()?, &line)
+            } else {
+                write_json(&mut record::stdout()?, &line)
+            }
+        } else {
+            match event {
+                "result" => match line["value"].as_str() {
+                    Some(s) => writeln!(record::stdout()?, "{s}"),
+                    None => writeln!(
+                        record::stdout()?,
+                        "{}",
+                        serde_json::to_string_pretty(&line["value"])?
+                    ),
+                },
+                "error" => writeln!(
+                    record::stderr()?,
+                    "{}",
+                    line["problem"].as_str().unwrap_or("command failed")
+                ),
+                "command" => writeln!(
+                    record::stdout()?,
+                    "{} — {}",
+                    line["name"].as_str().unwrap_or_default(),
+                    line["intent"].as_str().unwrap_or_default()
+                ),
+                "schema" => writeln!(
+                    record::stdout()?,
+                    "{} {}",
+                    line["id"].as_str().unwrap_or_default(),
+                    line["version"].as_str().unwrap_or_default()
+                ),
+                _ => Ok(()),
+            }
+        }
+    }
+    fn common(&mut self, event: &str, fields: Value) -> io::Result<()> {
+        self.emit(event, &format!("parley-vous.{event}"), fields)
+    }
+    fn discovery(&mut self, cmd: &str, all: bool) -> io::Result<()> {
+        let schemas = catalog::declarations()?;
+        for &(name, intent) in COMMANDS.iter().filter(|(name, _)| all || *name == cmd) {
+            let ids = schemas
+                .iter()
+                .filter(|(id, _)| id.starts_with("parley-vous.") || *id == result_id(name))
+                .map(|(id, _)| json!({"id":id,"version":"1.0.0"}))
+                .collect::<Vec<_>>();
+            self.common("command",json!({"name":name,"intent":intent,"effects":catalog::effects(name,false),"secrets":[],"emits":ids}))?;
+        }
+        for (id, schema) in schemas {
+            if all || id.starts_with("parley-vous.") || id == result_id(cmd) {
+                self.common("schema", json!({"id":id,"version":"1.0.0","schema":schema}))?;
+            }
+        }
+        Ok(())
+    }
+    fn perform(&mut self, args: &[String], raw: &[String], cwd: &Path) -> io::Result<u8> {
+        let (cmd, help, all) = invocation::route(args);
+        self.emit(
+            "run",
+            "parley-vous.run.bootstrap",
+            json!({"tool":"wesley","v":VERSION,"paths":{"receipt":self.path}}),
+        )?;
+        let discovery = all || help;
+        let inputs = if discovery {
+            Vec::new()
+        } else {
+            invocation::declared_inputs(&cmd, args, cwd)
+        };
+        self.common(
+            "receipt.head",
+            json!({
+                "tool":"wesley","v":VERSION,"argv":raw,
+                "resolved":{"command":cmd,"cwd":cwd,"human":!self.machine},
+                "inputs":inputs,
+                "effects":catalog::effects(&cmd,discovery)
+            }),
+        )?;
+        let mut out = Output {
+            machine: self.machine,
+            ..Default::default()
+        };
+        let mut code = 0;
+        if all || (help && self.machine) {
+            self.discovery(&cmd, all)?;
+        } else {
+            let status = crate::run(args, &mut out);
+            if !out.inputs.is_empty() {
+                self.common("receipt.inputs", json!({"inputs":out.inputs}))?;
+            }
+            for value in out.values {
+                let id = if self.machine {
+                    result_id(&cmd)
+                } else {
+                    "wesley.human.result".to_owned()
+                };
+                self.emit("result", &id, json!({"value":value}))?;
+            }
+            let error = match status {
+                Ok(0) => None,
+                Ok(c) if cmd == "schema diff" => {
+                    code = c;
+                    None
+                }
+                Ok(_) => Some((
+                    "command.invalid",
+                    "The command reported a failing check.".to_owned(),
+                )),
+                Err(e) => Some((e.code(), e.to_string())),
+            };
+            if let Some((id, reason)) = error {
+                code = 2;
+                out.diagnostics.push(reason);
+                for message in out.diagnostics {
+                    self.common("error", json!({"code":id,"problem":message}))?;
+                }
+            }
+        }
+        self.ending = true;
+        self.common(
+            "end",
+            json!({"status":code,"receipt":self.path,"redacted":false}),
+        )?;
+        self.receipt.sync_data()?;
+        Ok(code)
+    }
+}
+
+fn startup(id: &str, problem: String, machine: bool) -> u8 {
+    let line = envelope(
+        id,
+        0,
+        "startup.failed",
+        "parley-vous.startup.failed",
+        json!({"tool":"wesley","v":VERSION,"code":"startup.unavailable","problem":problem}),
+    );
+    let written = if machine {
+        write_json(&mut io::stderr().lock(), &line)
+    } else {
+        writeln!(io::stderr().lock(), "{problem}")
+    };
+    if written.is_ok() {
+        3
+    } else {
+        4
+    }
+}
+
+pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
+    let id = match record::identity() {
+        Ok(v) => v,
+        Err(e) => return startup("identity-unavailable", e.to_string(), true),
+    };
+    let mut raw = vec![String::from("wesley")];
+    for value in values {
+        match value.into_string() {
+            Ok(s) => raw.push(s),
+            Err(_) => return startup(&id, "argument is not UTF-8".into(), true),
+        }
+    }
+    let (human, args) = invocation::options(&raw);
+    let machine = !human;
+    let cwd = match std::env::current_dir() {
+        Ok(c) => c,
+        Err(e) => return startup(&id, e.to_string(), machine),
+    };
+    let (path, receipt) = match storage::reserve(&id, &cwd) {
+        Ok(r) => r,
+        Err(e) => return startup(&id, format!("cannot create receipt: {e}"), machine),
+    };
+    let mut run = Run {
+        id,
+        path,
+        receipt,
+        seq: 0,
+        machine,
+        ending: false,
+    };
+    match run.perform(&args, &raw, &cwd) {
+        Ok(status) => status,
+        Err(e) => {
+            if !run.ending {
+                let line = envelope(
+                    &run.id,
+                    run.seq,
+                    "error",
+                    "parley-vous.error",
+                    json!({"code":"output.unwritable","problem":e.to_string()}),
+                );
+                let _ = write_json(&mut io::stderr().lock(), &line);
+                let _ = write_json(&mut run.receipt, &line);
+                run.seq += 1;
+                let end = envelope(
+                    &run.id,
+                    run.seq,
+                    "end",
+                    "parley-vous.end",
+                    json!({"status":4,"receipt":run.path,"redacted":false}),
+                );
+                let _ = write_json(&mut run.receipt, &end);
+                if machine {
+                    let _ = write_json(&mut io::stdout().lock(), &end);
+                }
+            }
+            4
+        }
+    }
+}

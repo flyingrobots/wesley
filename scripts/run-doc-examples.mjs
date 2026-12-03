@@ -179,7 +179,7 @@ function parse(markdown) {
 
 // The commands the binary says it has, read from its own help.
 function registeredCommands() {
-  const help = run(['--help'], undefined, HELP_TIMEOUT_MS);
+  const help = run(['--human', '--help'], undefined, HELP_TIMEOUT_MS);
   if (help.failed || help.status !== 0) {
     const why = help.failed ?? `exit ${help.status}\n${help.stderr}`;
     console.error(`\`wesley --help\` did not succeed: ${why}`);
@@ -248,7 +248,9 @@ function snapshot(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath ?? entry.path, entry.name);
-    files.set(relative(dir, path), readFileSync(path, 'utf8'));
+    const name = relative(dir, path);
+    if (name.split(/[\\/]/)[0] === '.parley-vous') continue;
+    files.set(name, readFileSync(path, 'utf8'));
   }
   return files;
 }

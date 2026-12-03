@@ -36,7 +36,7 @@ type Query {
 ```
 
 ```bash
-wesley schema hash --schema s.graphql
+wesley schema hash --schema s.graphql --human
 ```
 
 ```text
@@ -44,7 +44,7 @@ HASH
 ```
 
 ```bash
-wesley schema operations --schema s.graphql
+wesley schema operations --schema s.graphql --human
 ```
 
 <!-- stdout: json-subset -->
@@ -54,7 +54,7 @@ wesley schema operations --schema s.graphql
 ```
 
 ```bash
-wesley emit rust --schema s.graphql --out s.rs
+wesley emit rust --schema s.graphql --out s.rs --human
 ```
 
 <!-- shows: s.rs -->
@@ -69,7 +69,7 @@ MD
 write_page() {
   good_page > "$PAGE"
   printf 'type Query {\n  answer: Int\n}\n' > "$BATS_TEST_TMPDIR/s.graphql"
-  hash="$("$WESLEY_BIN" schema hash --schema "$BATS_TEST_TMPDIR/s.graphql")"
+  hash="$("$WESLEY_BIN" schema hash --schema "$BATS_TEST_TMPDIR/s.graphql" --human)"
   sed -i.bak "s/^HASH$/$hash/" "$PAGE"
   if [ -n "${1:-}" ]; then sed -i.bak -E "$1" "$PAGE"; fi
 }

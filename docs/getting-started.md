@@ -8,7 +8,7 @@ from version 0.3.0-alpha.4.
 
 ```bash
 cargo install wesley-cli --version 0.3.0-alpha.4
-wesley doctor
+wesley doctor --human
 ```
 
 `doctor` checks that the CLI, the lowerer, and the emitters are present:
@@ -41,10 +41,14 @@ type Query {
 }
 ```
 
+The following examples use human output when showing a result directly. For
+automation, read the command’s result from a complete successful JSON Lines
+run. External targets can use the [raw IR extraction instructions](../crates/wesley-cli/README.md#raw-ir-for-external-targets).
+
 ## 3. Hash it
 
 ```bash
-wesley schema hash --schema shop.graphql
+wesley schema hash --schema shop.graphql --human
 ```
 
 ```text
@@ -63,7 +67,7 @@ exception: it reads the SDL again, on its own. The IR is JSON, versioned, and
 deterministic:
 
 ```bash
-wesley schema lower --schema shop.graphql --json
+wesley schema lower --schema shop.graphql --json --human
 ```
 
 <!-- stdout: json-subset -->
@@ -94,7 +98,7 @@ The listing above is shortened to one field. Directives in your schema are carri
 with their arguments and result types:
 
 ```bash
-wesley schema operations --schema shop.graphql
+wesley schema operations --schema shop.graphql --human
 ```
 
 <!-- stdout: json-subset -->
@@ -124,8 +128,8 @@ This listing is shortened too: the real output also has an entry for
 ## 5. Emit code
 
 ```bash
-wesley emit rust --schema shop.graphql --out shop.rs
-wesley emit typescript --schema shop.graphql --out shop.ts
+wesley emit rust --schema shop.graphql --out shop.rs --human
+wesley emit typescript --schema shop.graphql --out shop.ts --human
 ```
 
 `shop.rs` gets a struct for each type, and a request type, a response alias, and
@@ -219,7 +223,7 @@ type Query {
 Then compare the two:
 
 ```bash
-wesley schema diff --old shop.graphql --new shop-v2.graphql
+wesley schema diff --old shop.graphql --new shop-v2.graphql --human
 ```
 
 ```text
@@ -233,7 +237,7 @@ what a CI job needs:
 <!-- exit: 1 -->
 
 ```bash
-wesley schema diff --old shop.graphql --new shop-v2.graphql --format summary --exit-code
+wesley schema diff --old shop.graphql --new shop-v2.graphql --format summary --exit-code --human
 ```
 
 ```text
@@ -247,7 +251,7 @@ copy with the version at a revision:
 <!-- norun: needs a Git history -->
 
 ```bash
-wesley schema diff --schema shop.graphql --against origin/main --exit-code
+wesley schema diff --schema shop.graphql --against origin/main --exit-code --human
 ```
 
 ## Where next
