@@ -59,7 +59,7 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 
 - Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. Replacement refuses files with user extended attributes or a macOS resource fork, keeping both the existing contents and the extra data. A mismatch in other checked access restrictions fails before publication. Windows copies the existing NTFS streams to staging and renames the completed file when the security descriptors agree. This requires read access and temporary space for the existing file and its streams. Encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
 
-- All seven Cargo workspace members now forbid unsafe Rust in their package targets, including examples and integration tests.
+- Cargo packages that inherit workspace lints forbid unsafe Rust in their package targets, including examples and integration tests.
 
 - **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
 
