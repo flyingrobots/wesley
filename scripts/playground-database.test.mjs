@@ -8,6 +8,7 @@ function createDocument() {
   const document = {
     createElement() {
       const listeners = new Map();
+      const attributes = new Map();
       const children = [];
       let content = '';
       return {
@@ -30,8 +31,17 @@ function createDocument() {
         addEventListener(event, listener) {
           listeners.set(event, listener);
         },
-        dispatch(event) {
-          return listeners.get(event)({ preventDefault() {} });
+        setAttribute(name, value) {
+          attributes.set(name, value);
+        },
+        getAttribute(name) {
+          return attributes.get(name);
+        },
+        focus() {
+          document.activeElement = this;
+        },
+        dispatch(event, details = {}) {
+          return listeners.get(event)?.({ preventDefault() {}, ...details });
         }
       };
     },
@@ -56,9 +66,16 @@ function compileFixture(table) {
   };
 }
 
-async function startPlayground(databases, compile = compileFixture) {
+async function startPlayground(databases, compile = compileFixture, fileNames = []) {
   const document = createDocument();
   const element = (id) => document.getElementById(id);
+  const tabs = fileNames.map((file) => {
+    const tab = element(`pg-tab-${file}`);
+    tab.dataset.wbFile = file;
+    tab.setAttribute('aria-controls', `pg-panel-${file}`);
+    return tab;
+  });
+  document.querySelectorAll = (selector) => (selector === '[data-wb-file]' ? tabs : []);
   await initPlayground({
     document,
     loadCompiler: async () => compile,
@@ -69,12 +86,46 @@ async function startPlayground(databases, compile = compileFixture) {
   });
   return {
     element,
+    document,
     command(command) {
       element('pg-term-input').value = command;
       return element('pg-term-form').dispatch('submit');
     }
   };
 }
+
+test('the arrow keys select and focus the next workspace file', async () => {
+  const { document, element } = await startPlayground([], compileFixture, ['schema', 'ir']);
+  const schema = element('pg-tab-schema');
+  const ir = element('pg-tab-ir');
+
+  schema.focus();
+  schema.dispatch('keydown', { key: 'ArrowRight' });
+
+  assert.equal(document.activeElement, ir);
+  assert.equal(schema.getAttribute('aria-selected'), 'false');
+  assert.equal(ir.getAttribute('aria-selected'), 'true');
+  assert.equal(schema.tabIndex, -1);
+  assert.equal(ir.tabIndex, 0);
+  assert.equal(element('pg-panel-schema').hidden, true);
+  assert.equal(element('pg-panel-ir').hidden, false);
+  assert.match(element('pg-panel-ir').textContent, /"types"/);
+});
+
+test('the database announces a row count without copying table contents', async () => {
+  const database = {
+    async exec() {},
+    async query() {
+      return { fields: [{ name: 'name' }], rows: [{ name: 'First result' }] };
+    }
+  };
+  const { element, command } = await startPlayground([database]);
+  element('pg-sdl-editor').value = 'Search';
+  await command('wesley db query SELECT name FROM "Search"');
+
+  assert.equal(element('pg-db-status').textContent, '1 row returned.');
+  assert.match(element('pg-db-result').textContent, /First result/);
+});
 
 test('a second schema apply is refused while the first schema is applying', async () => {
   const applyStarted = Promise.withResolvers();
