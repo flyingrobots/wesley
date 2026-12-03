@@ -12,3 +12,5 @@ It demonstrates:
 
 The fixture does not execute target code. It exists so target authors can copy
 one complete, domain-empty envelope set before `wesley target run` exists.
+
+When producing IR from SDL, [extract the CLI result](../../../../crates/wesley-cli/README.md#raw-ir-for-external-targets) before handing the document to the target.

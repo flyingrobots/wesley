@@ -36,7 +36,7 @@ type Query {
 ```
 
 ```bash
-wesley schema hash --schema s.graphql
+wesley schema hash --schema s.graphql --human
 ```
 
 ```text
@@ -44,7 +44,7 @@ HASH
 ```
 
 ```bash
-wesley schema operations --schema s.graphql
+wesley schema operations --schema s.graphql --human
 ```
 
 <!-- stdout: json-subset -->
@@ -54,7 +54,7 @@ wesley schema operations --schema s.graphql
 ```
 
 ```bash
-wesley emit rust --schema s.graphql --out s.rs
+wesley emit rust --schema s.graphql --out s.rs --human
 ```
 
 <!-- shows: s.rs -->
@@ -69,7 +69,7 @@ MD
 write_page() {
   good_page > "$PAGE"
   printf 'type Query {\n  answer: Int\n}\n' > "$BATS_TEST_TMPDIR/s.graphql"
-  hash="$("$WESLEY_BIN" schema hash --schema "$BATS_TEST_TMPDIR/s.graphql")"
+  hash="$("$WESLEY_BIN" schema hash --schema "$BATS_TEST_TMPDIR/s.graphql" --human)"
   sed -i.bak "s/^HASH$/$hash/" "$PAGE"
   if [ -n "${1:-}" ]; then sed -i.bak -E "$1" "$PAGE"; fi
 }
@@ -123,7 +123,7 @@ replay() {
 }
 
 @test "an output block with no command before it is refused" {
-  write_page 's/^wesley schema hash --schema s.graphql$/echo not-wesley/'
+  write_page 's/^wesley schema hash --schema s.graphql --human$/echo not-wesley/'
   replay
   assert_failure
   assert_output --partial 'no command ran directly before it'
@@ -206,7 +206,7 @@ replay() {
 @test "a command that does not finish is refused after a bounded wait" {
   write_page
   stub="$BATS_TEST_TMPDIR/hanging-wesley"
-  printf '#!/bin/bash\nif [ "$1" = "--help" ]; then exec "%s" --help; fi\nexec sleep 120\n' "$WESLEY_BIN" > "$stub"
+  printf '#!/bin/bash\nif [ "$1" = "--human" ] && [ "$2" = "--help" ]; then exec "%s" --human --help; fi\nexec sleep 120\n' "$WESLEY_BIN" > "$stub"
   chmod +x "$stub"
   # Every command on the page waits out the limit, so a short one keeps this
   # test inside the medium budget. `exec` leaves no orphaned sleep behind.
@@ -254,7 +254,7 @@ replay() {
 
 @test "a fixture block is never read as a command's output" {
   write_page
-  printf '\n```bash\nwesley emit rust --schema s.graphql --out t.rs\n```\n\n<!-- file: notes.txt -->\n\n```text\na note\n```\n' >> "$PAGE"
+  printf '\n```bash\nwesley emit rust --schema s.graphql --out t.rs --human\n```\n\n<!-- file: notes.txt -->\n\n```text\na note\n```\n' >> "$PAGE"
   replay
   assert_success
   assert_output --regexp 'ran 4, compared 3$'
@@ -268,7 +268,7 @@ replay() {
 }
 
 @test "shell syntax the replay does not interpret is refused, not passed to the CLI" {
-  write_page 's#^(wesley schema hash --schema s\.graphql)$#\1 | cat#'
+  write_page 's#^(wesley schema hash --schema s\.graphql --human)$#\1 | cat#'
   replay
   assert_failure
   assert_output --partial 'shell syntax the replay does not interpret'
@@ -286,7 +286,7 @@ replay() {
   # stop the replay before the documented commands are judged.
   write_page
   stub="$BATS_TEST_TMPDIR/slow-help-wesley"
-  printf '#!/bin/bash\nif [ "$1" = "--help" ]; then sleep 0.7; exec "%s" --help; fi\nexec sleep 120\n' "$WESLEY_BIN" > "$stub"
+  printf '#!/bin/bash\nif [ "$1" = "--human" ] && [ "$2" = "--help" ]; then sleep 0.7; exec "%s" --human --help; fi\nexec sleep 120\n' "$WESLEY_BIN" > "$stub"
   chmod +x "$stub"
   run node "$RUNNER" --wesley "$stub" --timeout-ms 300 "$PAGE"
   assert_failure
@@ -375,7 +375,7 @@ replay() {
 
 @test "a wesley command behind a wrapper is refused, because no shell runs it" {
   for wrapped in 'env wesley schema hash --schema s.graphql' 'command wesley schema hash --schema s.graphql' 'RUST_LOG=debug wesley schema hash --schema s.graphql'; do
-    write_page "s#^wesley schema hash --schema s\\.graphql\$#$wrapped#"
+    write_page "s#^wesley schema hash --schema s\\.graphql --human\$#$wrapped#"
     replay
     assert_failure
     assert_output --partial 'does not start the line'

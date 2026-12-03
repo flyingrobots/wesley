@@ -12,6 +12,8 @@ This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alp
 
 When upgrading, declare custom directives outside the reserved Wesley namespace and check their arguments, allowed locations and repeatability. Replace legacy database aliases with the spelling your database target expects. Migrate Weslaw logic and footprint interpretation to the consuming application or target. Regenerate stored operation artifacts and their digests. Rust callers constructing IR literals must initialize the new directive fields, and external readers must support IR 1.1.0 to consume enum-value directive applications.
 
+For scripts that consumed the entire stdout as one JSON value, read the matching result record from a complete, successful JSON Lines run. To inspect the unwrapped IR directly, run `wesley schema lower --schema shop.graphql --json --human`. Diagnostics stay on stderr.
+
 The exact prerelease install command is `cargo install wesley-cli --version 0.4.0-alpha.1`. Downstream Cargo projects using several Wesley crates should update their pins together.
 
 ### Added
@@ -28,6 +30,8 @@ The exact prerelease install command is `cargo install wesley-cli --version 0.4.
 - The L1 IR records the directive definitions a schema declares, as an optional `directiveDefinitions` member of `WesleyIR` (`directive_definitions` in Rust): each definition's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. A consumer can now check directive usages from the IR without parsing the SDL a second time (#772). The member is absent when a schema declares no directives, so such a schema's IR and registry hash are unchanged; the committed L1 fixtures still match. A schema that declares directives now hashes differently, because its definitions are part of the IR. `schemas/ir.schema.json` describes the new member. `DirectiveDefinition` and `DirectiveLocation` are new public types in `wesley-core`.
 
 ### Changed
+
+- **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
 
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 

@@ -3,6 +3,8 @@ use std::process::Command;
 mod scratch;
 use scratch::temp_dir;
 
+const VALID_TARGET_DESCRIPTOR: &str = include_str!("fixtures/valid_target_descriptor.json");
+
 #[test]
 fn help_exits_zero_without_footprint_command() {
     let output = wesley().arg("--help").output().expect("wesley should run");
@@ -29,11 +31,7 @@ fn help_exits_zero_without_footprint_command() {
 fn target_verify_accepts_descriptor_without_execution() {
     let dir = temp_dir("target-verify-valid");
     let descriptor = dir.path().join("target-descriptor.json");
-    std::fs::write(
-        &descriptor,
-        include_str!("fixtures/valid_target_descriptor.json"),
-    )
-    .expect("descriptor should write");
+    std::fs::write(&descriptor, VALID_TARGET_DESCRIPTOR).expect("descriptor should write");
 
     let output = wesley()
         .current_dir(&dir)
@@ -75,11 +73,7 @@ fn target_verify_does_not_execute_descriptor_program() {
         std::fs::set_permissions(&program, permissions).expect("program mode should update");
     }
     let descriptor = dir.path().join("target-descriptor.json");
-    std::fs::write(
-        &descriptor,
-        include_str!("fixtures/valid_target_descriptor.json"),
-    )
-    .expect("descriptor should write");
+    std::fs::write(&descriptor, VALID_TARGET_DESCRIPTOR).expect("descriptor should write");
 
     let output = wesley()
         .current_dir(&dir)
@@ -135,7 +129,7 @@ fn target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor() {
         .output()
         .expect("wesley should run");
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let report: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
     assert_eq!(report["valid"], false);
@@ -198,7 +192,7 @@ fn target_verify_rejects_windows_drive_like_paths() {
         .output()
         .expect("wesley should run");
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let report: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
     let codes = report["diagnostics"]
@@ -224,7 +218,7 @@ fn target_verify_reports_descriptor_parse_errors() {
         .output()
         .expect("wesley should run");
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     assert!(
         output.stdout.is_empty(),
         "malformed descriptor input must not emit a validation report"
@@ -471,7 +465,7 @@ fn schema_lower_reports_missing_schema_path() {
         .output()
         .expect("wesley should run");
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
     assert!(stdout.is_empty());
@@ -1402,6 +1396,7 @@ fn operation_directive_args_emit_generic_directive_data() {
 
 fn wesley() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_wesley"));
+    command.arg("--human");
     clear_git_repository_environment(&mut command);
     command
 }
