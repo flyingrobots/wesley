@@ -1,6 +1,6 @@
 [package]
 name = "wesley-ir"
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.5"
 edition.workspace = true
 rust-version = "1.85"
 description = "Serializable types for Wesley's versioned GraphQL intermediate representation"
