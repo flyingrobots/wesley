@@ -158,11 +158,14 @@ function renderTableResult(container, result) {
 
 function initPlayground() {
   const editorEl = document.getElementById('pg-sdl-editor');
-  const irEl = document.getElementById('pg-ir-output');
-  const outEl = document.getElementById('pg-target-output');
+  const readonlyEl = document.getElementById('pg-readonly-view');
   const hashEl = document.getElementById('pg-hash-badge');
   const statusEl = document.getElementById('pg-status');
-  const tabBtns = Array.from(document.querySelectorAll('[data-pg-tab]'));
+  const fileTabs = Array.from(document.querySelectorAll('[data-wb-file]'));
+  const termOutEl = document.getElementById('pg-term-output');
+  const termForm = document.getElementById('pg-term-form');
+  const termInput = document.getElementById('pg-term-input');
+  const chipBtns = Array.from(document.querySelectorAll('[data-cmd]'));
   const bootDbBtn = document.getElementById('pg-boot-db');
   const runSqlBtn = document.getElementById('pg-run-sql');
   const sqlInputEl = document.getElementById('pg-sql-query');
@@ -170,10 +173,12 @@ function initPlayground() {
 
   if (
     !editorEl ||
-    !irEl ||
-    !outEl ||
+    !readonlyEl ||
     !hashEl ||
     !statusEl ||
+    !termOutEl ||
+    !termForm ||
+    !termInput ||
     !bootDbBtn ||
     !runSqlBtn ||
     !sqlInputEl ||
@@ -184,34 +189,60 @@ function initPlayground() {
 
   editorEl.value = DEFAULT_SDL;
   let compileWasm = null;
-  let activeTab = 'sql';
+  let activeFile = 'schema';
   let lastCompiled = null;
   let db = null;
+  const cmdHistory = [];
+  let historyIdx = -1;
 
-  function renderOutputs() {
+  function appendTerm(text, cls = '') {
+    const line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = text;
+    termOutEl.appendChild(line);
+    termOutEl.scrollTop = termOutEl.scrollHeight;
+  }
+
+  function renderWorkbench() {
+    for (let i = 0; i < fileTabs.length; i += 1) {
+      fileTabs[i].setAttribute(
+        'aria-selected',
+        fileTabs[i].dataset.wbFile === activeFile ? 'true' : 'false'
+      );
+    }
+
+    if (activeFile === 'schema') {
+      editorEl.hidden = false;
+      readonlyEl.hidden = true;
+    } else {
+      editorEl.hidden = true;
+      readonlyEl.hidden = false;
+      if (!lastCompiled) {
+        readonlyEl.textContent = '// Waiting for wesley_wasm.wasm...';
+      } else if (!lastCompiled.ok) {
+        readonlyEl.textContent = `// Compilation failed:\n// ${lastCompiled.error}`;
+      } else if (activeFile === 'ir') {
+        readonlyEl.textContent = lastCompiled.irJson;
+      } else if (activeFile === 'sql') {
+        readonlyEl.textContent = lastCompiled.sql;
+      } else if (activeFile === 'ts') {
+        readonlyEl.textContent = lastCompiled.typescript;
+      } else if (activeFile === 'rs') {
+        readonlyEl.textContent = lastCompiled.rust;
+      } else {
+        readonlyEl.textContent = lastCompiled.zod;
+      }
+    }
+
     if (!lastCompiled) return;
     if (!lastCompiled.ok) {
       statusEl.textContent = lastCompiled.error;
       statusEl.dataset.error = 'true';
-      return;
+    } else {
+      statusEl.textContent = 'Compiled in browser via wesley-core WASM';
+      statusEl.dataset.error = 'false';
+      hashEl.textContent = lastCompiled.registryHash.slice(0, 12);
     }
-
-    statusEl.textContent = 'Compiled in browser via wesley-core WASM';
-    statusEl.dataset.error = 'false';
-    hashEl.textContent = lastCompiled.registryHash.slice(0, 12);
-    irEl.textContent = lastCompiled.irJson;
-
-    for (let i = 0; i < tabBtns.length; i += 1) {
-      tabBtns[i].setAttribute(
-        'aria-selected',
-        tabBtns[i].dataset.pgTab === activeTab ? 'true' : 'false'
-      );
-    }
-
-    if (activeTab === 'sql') outEl.textContent = lastCompiled.sql;
-    else if (activeTab === 'ts') outEl.textContent = lastCompiled.typescript;
-    else if (activeTab === 'rs') outEl.textContent = lastCompiled.rust;
-    else outEl.textContent = lastCompiled.zod;
   }
 
   function runCompile() {
@@ -219,7 +250,7 @@ function initPlayground() {
     const res = compileWasm(editorEl.value);
     if (!res.ok) {
       lastCompiled = res;
-      renderOutputs();
+      renderWorkbench();
       return;
     }
     const irObj = JSON.parse(res.irJson);
@@ -228,23 +259,10 @@ function initPlayground() {
       sql: irToPostgresSql(irObj),
       zod: irToZod(irObj)
     };
-    renderOutputs();
+    renderWorkbench();
   }
 
-  let debounceTimer = null;
-  editorEl.addEventListener('input', () => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(runCompile, 180);
-  });
-
-  for (let i = 0; i < tabBtns.length; i += 1) {
-    tabBtns[i].addEventListener('click', () => {
-      activeTab = tabBtns[i].dataset.pgTab;
-      renderOutputs();
-    });
-  }
-
-  bootDbBtn.addEventListener('click', async () => {
+  async function ensureDbAndApply() {
     bootDbBtn.disabled = true;
     bootDbBtn.textContent = 'Booting PGLite...';
     try {
@@ -256,7 +274,6 @@ function initPlayground() {
       if (lastCompiled?.ok && lastCompiled.sql) {
         await db.exec(lastCompiled.sql);
       }
-      // Seed demo rows if User/Post tables exist
       try {
         await db.exec(`
           INSERT INTO "User" (email) VALUES ('ada@flyingrobots.dev') ON CONFLICT DO NOTHING;
@@ -264,17 +281,140 @@ function initPlayground() {
           SELECT id, 'Hello from Wesley WASM', true FROM "User" LIMIT 1;
         `);
       } catch {
-        // User may have edited the schema; ignore default seed if columns differ
+        // Ignore default seed if user customized schema columns
       }
       const res = await db.query(sqlInputEl.value);
       renderTableResult(dbOutEl, res);
       runSqlBtn.disabled = false;
       bootDbBtn.textContent = 'Re-apply Schema';
-    } catch (err) {
-      dbOutEl.textContent = String(err);
+      return res;
     } finally {
       bootDbBtn.disabled = false;
     }
+  }
+
+  async function execCommand(rawCmd) {
+    const cmd = rawCmd.trim();
+    if (!cmd) return;
+    cmdHistory.push(cmd);
+    historyIdx = cmdHistory.length;
+    appendTerm(`wesley$ ${cmd}`, 'term-line--cmd');
+
+    if (cmd === 'clear') {
+      termOutEl.replaceChildren();
+      return;
+    }
+    if (cmd === 'help') {
+      appendTerm(
+        [
+          'Available commands:',
+          '  wesley doctor             Check WASM compiler & PGLite status',
+          '  wesley schema lower       Lower schema.graphql to L1 IR JSON',
+          '  wesley schema hash        Print L1 registry SHA-256 hash',
+          '  wesley emit rust          Emit Rust models from schema.graphql',
+          '  wesley emit typescript    Emit TypeScript declarations',
+          '  wesley emit postgres      Emit Postgres DDL from L1 IR',
+          '  wesley db apply           Boot PGLite and apply generated DDL',
+          '  wesley db query <SQL>     Run SQL against in-browser PGLite',
+          '  clear                     Clear terminal output'
+        ].join('\n')
+      );
+      return;
+    }
+    if (cmd === 'wesley doctor') {
+      appendTerm(
+        `wasm-compiler: ${compileWasm ? 'ready (wesley_wasm.wasm)' : 'loading'}\npglite-db:     ${db ? 'running' : 'idle (run wesley db apply)'}`,
+        'term-line--ok'
+      );
+      return;
+    }
+    if (!lastCompiled) {
+      appendTerm('wesley_wasm.wasm is still loading...', 'term-line--err');
+      return;
+    }
+    if (!lastCompiled.ok && cmd.startsWith('wesley ')) {
+      appendTerm(`error: ${lastCompiled.error}`, 'term-line--err');
+      return;
+    }
+
+    if (cmd.startsWith('wesley schema lower')) {
+      appendTerm(lastCompiled.irJson);
+    } else if (cmd.startsWith('wesley schema hash')) {
+      appendTerm(lastCompiled.registryHash, 'term-line--ok');
+    } else if (cmd.startsWith('wesley emit rust')) {
+      appendTerm(lastCompiled.rust);
+    } else if (cmd.startsWith('wesley emit typescript')) {
+      appendTerm(lastCompiled.typescript);
+    } else if (cmd.startsWith('wesley emit postgres')) {
+      appendTerm(lastCompiled.sql);
+    } else if (cmd === 'wesley db apply') {
+      try {
+        const res = await ensureDbAndApply();
+        appendTerm(
+          `Applied Postgres DDL to PGLite (${res.rows?.length ?? 0} rows in view).`,
+          'term-line--ok'
+        );
+      } catch (err) {
+        appendTerm(`db error: ${err}`, 'term-line--err');
+      }
+    } else if (cmd.startsWith('wesley db query ')) {
+      const sql = cmd.slice('wesley db query '.length).trim();
+      try {
+        if (!db) await ensureDbAndApply();
+        sqlInputEl.value = sql;
+        const res = await db.query(sql);
+        renderTableResult(dbOutEl, res);
+        appendTerm(JSON.stringify(res.rows || [], null, 2), 'term-line--ok');
+      } catch (err) {
+        appendTerm(`sql error: ${err}`, 'term-line--err');
+      }
+    } else {
+      appendTerm(`unknown command: ${cmd} (type "help" for commands)`, 'term-line--err');
+    }
+  }
+
+  let debounceTimer = null;
+  editorEl.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(runCompile, 180);
+  });
+
+  for (let i = 0; i < fileTabs.length; i += 1) {
+    fileTabs[i].addEventListener('click', () => {
+      activeFile = fileTabs[i].dataset.wbFile;
+      renderWorkbench();
+    });
+  }
+
+  termForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const val = termInput.value;
+    termInput.value = '';
+    execCommand(val);
+  });
+
+  termInput.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowUp' && historyIdx > 0) {
+      event.preventDefault();
+      historyIdx -= 1;
+      termInput.value = cmdHistory[historyIdx] || '';
+    } else if (event.key === 'ArrowDown' && historyIdx < cmdHistory.length) {
+      event.preventDefault();
+      historyIdx += 1;
+      termInput.value = cmdHistory[historyIdx] || '';
+    }
+  });
+
+  for (let i = 0; i < chipBtns.length; i += 1) {
+    chipBtns[i].addEventListener('click', () => {
+      execCommand(chipBtns[i].dataset.cmd);
+    });
+  }
+
+  bootDbBtn.addEventListener('click', () => {
+    ensureDbAndApply().catch((err) => {
+      dbOutEl.textContent = String(err);
+    });
   });
 
   runSqlBtn.addEventListener('click', async () => {
@@ -287,15 +427,19 @@ function initPlayground() {
     }
   });
 
+  appendTerm('Wesley browser workbench ready. Type "help" or click a command above.');
+
   loadWesleyWasm()
     .then((fn) => {
       compileWasm = fn;
       runCompile();
+      appendTerm('wesley_wasm.wasm loaded (wesley-core + rust/ts emitters).', 'term-line--ok');
       return fn;
     })
     .catch((err) => {
       statusEl.textContent = `WASM load failed: ${err.message}`;
       statusEl.dataset.error = 'true';
+      appendTerm(`WASM load failed: ${err.message}`, 'term-line--err');
     });
 }
 

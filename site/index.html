@@ -178,12 +178,13 @@
           </a>
         </div>
 
-        <section class="playground" id="playground" aria-label="Live Wesley WASM Playground">
+        <section class="playground" id="playground" aria-label="Live Wesley WASM Workbench">
           <div class="section-head">
             <h2>Try it right here. Right now.</h2>
             <p class="section-lead">
-              Edit GraphQL SDL on the left—real <code>wesley-core</code> WASM compiles it in your
-              browser, and <code>PGLite</code> runs the generated Postgres DDL live.
+              Edit <code>schema.graphql</code> on the left, inspect the generated
+              <code>build/</code> artifacts, and run real <code>wesley</code> commands against
+              in-browser <code>PGLite</code> on the right.
             </p>
           </div>
 
@@ -192,93 +193,129 @@
             <span class="pg-hash">Registry Hash: <code id="pg-hash-badge">—</code></span>
           </div>
 
-          <div class="inspector-grid inspector-grid--three">
-            <div class="code-card">
-              <div class="code-card-bar">
-                <span>schema.graphql</span>
-                <span class="code-badge">LIVE EDITOR</span>
+          <div class="workbench-grid">
+            <!-- LEFT HALF: Tabbed code editor (schema.graphql RW + build/* RO) -->
+            <div class="code-card workbench-editor">
+              <div class="code-card-bar workbench-tabs" role="tablist" aria-label="Workspace files">
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-wb-file="schema"
+                  aria-selected="true"
+                >
+                  schema.graphql <span class="file-mode">RW</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-wb-file="ir"
+                  aria-selected="false"
+                >
+                  build/wesley.ir.json <span class="file-mode">RO</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-wb-file="sql"
+                  aria-selected="false"
+                >
+                  build/schema.sql <span class="file-mode">RO</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-wb-file="ts"
+                  aria-selected="false"
+                >
+                  build/types.ts <span class="file-mode">RO</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-wb-file="rs"
+                  aria-selected="false"
+                >
+                  build/models.rs <span class="file-mode">RO</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  role="tab"
+                  data-wb-file="zod"
+                  aria-selected="false"
+                >
+                  build/schemas.zod.ts <span class="file-mode">RO</span>
+                </button>
               </div>
               <textarea
                 id="pg-sdl-editor"
-                class="pg-editor"
+                class="pg-editor workbench-pane"
                 spellcheck="false"
                 aria-label="GraphQL SDL editor"
               ></textarea>
+              <pre class="pg-pre workbench-pane" id="pg-readonly-view" hidden></pre>
             </div>
 
-            <div class="code-card">
-              <div class="code-card-bar">
-                <span>wesley.ir.json</span>
-                <span class="code-badge code-badge--ir">REAL WASM IR</span>
+            <!-- RIGHT HALF: Interactive Wesley CLI Terminal + PGLite Database Viewer -->
+            <div class="workbench-right">
+              <div class="code-card terminal-card">
+                <div class="code-card-bar">
+                  <span>wesley-cli &middot; interactive</span>
+                  <div class="term-chips">
+                    <button type="button" class="chip-btn" data-cmd="wesley schema lower">
+                      schema lower
+                    </button>
+                    <button type="button" class="chip-btn" data-cmd="wesley schema hash">
+                      schema hash
+                    </button>
+                    <button type="button" class="chip-btn" data-cmd="wesley db apply">
+                      db apply
+                    </button>
+                    <button type="button" class="chip-btn" data-cmd="help">help</button>
+                  </div>
+                </div>
+                <div class="term-output" id="pg-term-output" aria-live="polite"></div>
+                <form class="term-input-row" id="pg-term-form">
+                  <span class="term-prompt">wesley$</span>
+                  <input
+                    type="text"
+                    id="pg-term-input"
+                    class="term-input"
+                    placeholder="Type a command (e.g. wesley schema lower, wesley db apply, help)..."
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </form>
               </div>
-              <pre class="pg-pre" id="pg-ir-output"></pre>
-            </div>
 
-            <div class="code-card">
-              <div class="code-card-bar">
-                <span>Generated</span>
-                <div class="tab-group" role="tablist" aria-label="Playground output target">
-                  <button
-                    type="button"
-                    class="tab-btn"
-                    role="tab"
-                    data-pg-tab="sql"
-                    aria-selected="true"
-                  >
-                    Postgres
+              <div class="db-panel">
+                <div class="db-toolbar">
+                  <button type="button" class="btn btn-primary" id="pg-boot-db">
+                    Boot PGLite &amp; Apply Schema
                   </button>
-                  <button
-                    type="button"
-                    class="tab-btn"
-                    role="tab"
-                    data-pg-tab="ts"
-                    aria-selected="false"
-                  >
-                    TypeScript
-                  </button>
-                  <button
-                    type="button"
-                    class="tab-btn"
-                    role="tab"
-                    data-pg-tab="rs"
-                    aria-selected="false"
-                  >
-                    Rust
-                  </button>
-                  <button
-                    type="button"
-                    class="tab-btn"
-                    role="tab"
-                    data-pg-tab="zod"
-                    aria-selected="false"
-                  >
-                    Zod
+                  <input
+                    type="text"
+                    id="pg-sql-query"
+                    class="db-query-input"
+                    value='SELECT * FROM "Post";'
+                    aria-label="Postgres SQL query"
+                  />
+                  <button type="button" class="btn btn-ghost" id="pg-run-sql" disabled>
+                    Run SQL
                   </button>
                 </div>
+                <div class="db-result" id="pg-db-result">
+                  <p class="db-empty">
+                    Click &ldquo;Boot PGLite &amp; Apply Schema&rdquo; or run
+                    <code>wesley db apply</code> in the terminal.
+                  </p>
+                </div>
               </div>
-              <pre class="pg-pre" id="pg-target-output"></pre>
-            </div>
-          </div>
-
-          <div class="db-panel">
-            <div class="db-toolbar">
-              <button type="button" class="btn btn-primary" id="pg-boot-db">
-                Boot PGLite &amp; Apply Schema
-              </button>
-              <input
-                type="text"
-                id="pg-sql-query"
-                class="db-query-input"
-                value='SELECT * FROM "Post";'
-                aria-label="Postgres SQL query"
-              />
-              <button type="button" class="btn btn-ghost" id="pg-run-sql" disabled>Run SQL</button>
-            </div>
-            <div class="db-result" id="pg-db-result">
-              <p class="db-empty">
-                Click &ldquo;Boot PGLite &amp; Apply Schema&rdquo; to spin up Postgres in
-                WebAssembly.
-              </p>
             </div>
           </div>
         </section>
