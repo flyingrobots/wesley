@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. Existing links to regular files retain their target. A dangling output link is rejected. Each file is committed separately.
+
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
