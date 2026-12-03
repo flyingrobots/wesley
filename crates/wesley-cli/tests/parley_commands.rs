@@ -501,3 +501,31 @@ fn failed_descriptor_preserves_diagnostic_codes_before_the_final_failure() {
     assert_eq!(codes, ["target.name.path_unsafe", "command.invalid"]);
     check(output, 2);
 }
+
+#[test]
+fn breaking_diff_returns_a_result_and_end_status_one_without_an_error() {
+    let work = fixture();
+    fs::write(
+        work.path().join("new.graphql"),
+        "type Query { title: String }",
+    )
+    .unwrap();
+    let output = invoke(
+        work.path(),
+        &[
+            "schema",
+            "diff",
+            "--old",
+            "s.graphql",
+            "--new",
+            "new.graphql",
+            "--format",
+            "summary",
+            "--exit-code",
+        ],
+    );
+    assert!(output.stderr.is_empty());
+    let stdout = check(output, 1);
+    assert_eq!(stdout[1]["_schema"]["id"], "wesley.schema_diff.result");
+    assert_eq!(stdout[1]["value"], "1 breaking, 1 safe");
+}
