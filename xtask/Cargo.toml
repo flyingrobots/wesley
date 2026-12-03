@@ -10,7 +10,7 @@ publish = false
 jsonschema = { version = "0.63", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
 ninelives = "0.2"
-num-traits = "0.2"
+num-traits = { version = "0.2", default-features = false }
 semver = "1.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0"
