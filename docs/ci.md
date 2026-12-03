@@ -52,6 +52,7 @@ The autotag workflow tags a merged release PR. Scorecard runs weekly or on manua
 
 A test executes something and checks what happened. Tests do not search documentation, workflow files, or source code for strings.
 
+- Rust file sizes and names: run `cargo xtask rust-file-limits` from the repository root. Product preflight runs the same check on tracked and untracked, nonignored Rust sources. See [the Rust standard](rust-standard.md#24-ci-gates) for thresholds and historical allowances.
 - Rust: `cargo xtask preflight` runs the debug workspace tests. The hosted product job also runs `cargo test --release --workspace --all-features --locked` to exercise optimized code and Rust documentation examples. Run this command separately to reproduce that step locally or inside the contributor container. Its artifacts use the release profile.
 - Node: `pnpm test`.
 - bats: the suites under `test/` run the CLI, the fixture generators, and the static file server, and check their output. To run them all:
