@@ -99,7 +99,7 @@ _Listing 6. Lower the SDL into a versioned JSON document._
 
 _Listing 7. This excerpt retains the identity field and its required type._
 
-The listing above is shortened to one field. Directives in your schema are carried through as data, with their arguments, under the names you wrote. A directive must be declared in the schema, be a GraphQL built-in, or be in the reserved `wes_` namespace; [Architecture](architecture.md) has the rules.
+The excerpt shows one field. For the directive and wire-version rules in the source checkout, see the [architecture guide](architecture.md).
 
 `schema operations` lists the fields of `Query`, `Mutation`, and `Subscription` with their arguments and result types:
 
