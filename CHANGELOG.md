@@ -12,6 +12,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
+
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
 
 - Cargo declares Rust 1.88 as the workspace minimum for the locked dependencies. The standalone IR library retains its Rust 1.85 minimum. CI exercises both compilers.
