@@ -1,5 +1,7 @@
 use async_trait::async_trait;
-use std::time::{Duration, Instant};
+use std::sync::{mpsc, Mutex};
+use std::time::Duration;
+use tokio::time::Instant;
 use wesley_core::{
     ApolloLoweringAdapter, LoweringPort, ResiliencePolicy, ResilientLoweringPort, WesleyError,
     WesleyIR,
@@ -15,13 +17,20 @@ impl LoweringPort for PendingLowerer {
     }
 }
 
-#[derive(Clone)]
-struct BlockingLowerer;
+struct BlockingLowerer {
+    entered: tokio::sync::mpsc::UnboundedSender<()>,
+    release: Mutex<mpsc::Receiver<()>>,
+}
 
 #[async_trait]
 impl LoweringPort for BlockingLowerer {
     async fn lower_sdl(&self, _sdl: &str) -> Result<WesleyIR, WesleyError> {
-        std::thread::sleep(Duration::from_millis(20));
+        self.entered.send(()).expect("test waits for this poll");
+        self.release
+            .lock()
+            .expect("test channel is available")
+            .recv_timeout(Duration::from_secs(5))
+            .expect("test releases the synchronous poll");
         Ok(WesleyIR {
             version: "1.0.0".to_string(),
             metadata: None,
@@ -53,19 +62,37 @@ async fn resilient_lowering_port_maps_timeout_to_resilience_error() {
     assert!(diagnostic.message.contains("timed out"));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn resilient_lowering_port_does_not_preempt_synchronous_poll_work() {
     let policy = ResiliencePolicy::cooperative_lowering_timeout(Duration::from_millis(1))
         .expect("valid timeout");
-    let lowerer = ResilientLoweringPort::new(BlockingLowerer, policy);
+    let (entered, mut poll_started) = tokio::sync::mpsc::unbounded_channel();
+    let (release, wait_for_release) = mpsc::channel();
+    let lowerer = ResilientLoweringPort::new(
+        BlockingLowerer {
+            entered,
+            release: Mutex::new(wait_for_release),
+        },
+        policy,
+    );
+    let runtime = tokio::runtime::Handle::current();
+    let work = tokio::task::spawn_blocking(move || {
+        runtime.block_on(lowerer.lower_sdl("type Query { id: ID }"))
+    });
 
-    let started = Instant::now();
-    let ir = lowerer
-        .lower_sdl("type Query { id: ID }")
+    // Class 1: a cooperative deadline cannot preempt an inner future before it yields.
+    poll_started
+        .recv()
         .await
-        .expect("cooperative timeout should not claim hard preemption");
-
+        .expect("the synchronous poll started");
+    let started = Instant::now();
+    tokio::time::advance(Duration::from_millis(20)).await;
     assert!(started.elapsed() >= Duration::from_millis(20));
+    release.send(()).expect("release the synchronous poll");
+    let ir = work
+        .await
+        .expect("worker completed")
+        .expect("the synchronous poll finished after the deadline");
     assert_eq!(ir.version, "1.0.0");
 }
 
