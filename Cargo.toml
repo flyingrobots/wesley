@@ -18,6 +18,7 @@ rust-version = "1.88"
 [workspace.lints.rust]
 missing_docs = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
+rust_2024_compatibility = { level = "deny", priority = -1 }
 unreachable_pub = "deny"
 unsafe_code = "forbid"
 unexpected_cfgs = "deny"

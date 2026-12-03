@@ -19,6 +19,7 @@ wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2", default-fea
 [lints.rust]
 missing_docs = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
+rust_2024_compatibility = { level = "deny", priority = -1 }
 unreachable_pub = "deny"
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
