@@ -4,7 +4,9 @@ use std::error::Error;
 
 use serde::Serialize;
 use thiserror::Error;
-use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError, WesleyIR};
+use wesley_ir::{
+    DirectiveApplication, SemanticIrV1, SemanticProfileId, SemanticShapeError, WesleyIR,
+};
 
 mod references;
 
@@ -30,6 +32,22 @@ pub trait SemanticProfile {
     ///
     /// Returns the profile's diagnostic for unsupported or invalid semantics.
     fn normalize(&self, ir: &WesleyIR) -> Result<Self::Model, Self::Error>;
+
+    /// Resolves the consumer's semantics with applications on the schema itself.
+    ///
+    /// The slice carries applications from schema definitions and extensions in SDL
+    /// order. The default implementation delegates to [`Self::normalize`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the profile's diagnostic for unsupported or invalid semantics.
+    fn normalize_schema(
+        &self,
+        ir: &WesleyIR,
+        _schema_directives: &[DirectiveApplication],
+    ) -> Result<Self::Model, Self::Error> {
+        self.normalize(ir)
+    }
 }
 
 /// Failure in one of the stages of semantic lowering.
