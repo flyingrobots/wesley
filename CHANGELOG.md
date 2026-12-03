@@ -10,6 +10,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - Packages that inherit workspace lints now check cast families, unreachable code macros, documented exceptions, and public errors and panics. Rust also checks public documentation and visibility across their targets (#837).
 
+- Workspace Clippy checks the five-argument function limit in Rust product and test targets (#837).
+
+- Repository hygiene now checks local Markdown heading and explicit-anchor links, including repository-root paths. YAML metadata does not contribute headings.
+
 ## [0.4.0-alpha.2] - 2026-12-03
 
 This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alpha.4. The attempted 0.3.0-alpha.5 release stopped before tagging or publication because the changes below break compatibility.

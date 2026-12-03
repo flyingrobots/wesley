@@ -457,7 +457,7 @@ not count. Integration tests have a 750-line limit and other Rust files have a
 500-line limit. The two marked Rust emitter golden outputs are generated fixtures.
 Existing oversized files have individual ceilings in `xtask/rust-file-limits.toml`.
 When a file shrinks, lower its ceiling to match or remove it once the file fits.
-Function size, complexity and committed generated-code cleanliness still rely on review. Before trusting any gate, know what it looks at: a gate that examined
+Workspace Clippy enforces a five-argument threshold for functions covered by `too_many_arguments`, including functions in test targets. Function size, complexity and committed generated-code cleanliness still rely on review. Before trusting any gate, know what it looks at: a gate that examined
 one crate, or no suites, reports success too.
 
 ## 25. Forbidden patterns
