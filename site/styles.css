@@ -66,7 +66,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  background: radial-gradient(circle at 50% 48%, rgba(10, 14, 24, 0.72) 0%, rgba(4, 5, 8, 0.94) 75%);
+  background: radial-gradient(circle at 50% 48%, rgba(10, 14, 24, 0.42) 0%, rgba(4, 5, 8, 0.72) 78%);
   transition:
     opacity 500ms ease,
     visibility 500ms ease;

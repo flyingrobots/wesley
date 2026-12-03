@@ -890,7 +890,8 @@ function initHero() {
     wordmarkZ: 70,
     wordmarkSettle: 0,
     wordmarkSheen: -0.3,
-    replayFlare: 0
+    replayFlare: 0,
+    camShake: 0
   };
 
   function resize() {
@@ -1721,6 +1722,15 @@ function initHero() {
       ctx.beginPath();
       ctx.arc(0, 0, haloR, 0, Math.PI * 2);
       ctx.fill();
+
+      // Subtle anamorphic horizontal flare bar behind WESLEY
+      const barW = clamp(width * 0.62, 320, 820) * state.wordmarkSettle;
+      const barGrad = ctx.createLinearGradient(-barW * 0.5, 0, barW * 0.5, 0);
+      barGrad.addColorStop(0, 'rgba(255, 138, 36, 0)');
+      barGrad.addColorStop(0.5, `rgba(255, 196, 120, ${0.32 * state.wordmarkSettle})`);
+      barGrad.addColorStop(1, 'rgba(255, 138, 36, 0)');
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(-barW * 0.5, -1, barW, 2);
     }
 
     ctx.font = `800 ${fontSize.toFixed(2)}px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
@@ -1788,13 +1798,25 @@ function initHero() {
     ctx.restore();
   }
 
+  function triggerShake(amount = 6) {
+    state.camShake = amount;
+    gsap.to(state, { camShake: 0, duration: 0.32, ease: 'power3.out', overwrite: 'auto' });
+  }
+
   function render(dt) {
     if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    if (state.camShake > 0.05) {
+      const sx = (Math.random() - 0.5) * 2 * state.camShake;
+      const sy = (Math.random() - 0.5) * 2 * state.camShake;
+      ctx.translate(sx, sy);
+    }
     renderStars(state.starTime);
     renderCodePlane(dt);
     renderWordmark();
     renderReplayFlare();
+    ctx.restore();
   }
 
   function startCompileCarousel(instantFinal = false) {
@@ -1838,6 +1860,7 @@ function initHero() {
         const ey = rect.top + rect.height * 0.5;
         spawnSparks(ex, ey, 46);
         playExplosion();
+        triggerShake(5.5);
         targetEl.textContent = 'ANYTHING.';
         targetEl.dataset.anything = 'true';
         gsap.set(targetEl, { rotationX: 0, scale: 0.55, opacity: 0 });
@@ -1947,7 +1970,10 @@ function initHero() {
     .to(state, { irDissolve: 1, planeAlpha: 0, duration: 0.08, ease: 'none' }, 'lower-burst+=0.22')
     .to(state, { crateRumble: 1, duration: 0.25, ease: 'power2.in' }, 'lower-burst+=0.85')
     .to(state, { crateRumble: 0, duration: 0.2, ease: 'power2.out' }, 'lower-burst+=1.15')
-    .call(() => playCratePopAndRain(), [], 'lower-burst+=1.1')
+    .call(() => {
+      playCratePopAndRain();
+      triggerShake(6.5);
+    }, [], 'lower-burst+=1.1')
     .to(state, { popProgress: 1, duration: 0.7, ease: 'power2.out' }, 'lower-burst+=1.1')
     .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
     .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
@@ -1962,6 +1988,7 @@ function initHero() {
     .call(() => {
       playWesleyDrop();
       playEagleScreech(1.1);
+      triggerShake(7.5);
     }, [], 'wesley-enter+=0.25')
     .to(state, { wordmarkZ: 420, duration: 2.8, ease: 'power4.out' }, 'wesley-enter')
     .to(state, { wordmarkSettle: 1, duration: 0.9, ease: 'power2.out' }, 'wesley-enter+=1.9')
