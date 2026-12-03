@@ -11,6 +11,13 @@ const typescriptPath = '/workspace/build/types.ts';
 async function startWorkbench(loadModelEmitter) {
   const document = createDocument({ withJim: true });
   const element = (id) => document.getElementById(id);
+  const tabs = ['schema', 'rs'].map((key) => {
+    const tab = element(`pg-tab-${key}`);
+    tab.dataset.wbFile = key;
+    tab.setAttribute('aria-controls', `pg-panel-${key}`);
+    return tab;
+  });
+  document.querySelectorAll = (selector) => (selector === '[data-wb-file]' ? tabs : []);
   const artifacts = new Map();
   let save;
   await initPlayground({
@@ -72,7 +79,7 @@ test('the terminal and Jim files render models from both external modules', asyn
   );
 });
 
-test('earlier model generation does not overwrite the latest Jim files', async () => {
+test('earlier model generation does not overwrite the latest model preview', async () => {
   const earlier = Promise.withResolvers();
   const workbench = await startWorkbench(async (key) => (_json, ir) => {
     const [model] = ir.types;
@@ -86,6 +93,8 @@ test('earlier model generation does not overwrite the latest Jim files', async (
   await firstCommand;
 
   assert.equal(workbench.artifacts.get(rustPath), 'External rust model Latest');
+  workbench.element('pg-tab-rs').dispatch('click');
+  assert.equal(workbench.element('pg-panel-rs').textContent, 'External rust model Latest');
 });
 
 test('a failed emitter can recover on the next compile while other models remain available', async () => {
