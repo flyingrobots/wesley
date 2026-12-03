@@ -49,12 +49,16 @@ async function loadWesleyWasm() {
   }
   const bytes = await response.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, {});
+  return bindWesleyCompiler(instance.exports);
+}
+
+export function bindWesleyCompiler(exports) {
   const {
     memory,
     wesley_alloc: alloc,
     wesley_free: free,
     wesley_compile: compile
-  } = instance.exports;
+  } = exports;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 

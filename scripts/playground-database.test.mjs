@@ -46,20 +46,22 @@ function createDocument() {
   return document;
 }
 
-async function startPlayground(databases) {
+function compileFixture(table) {
+  return {
+    ok: true,
+    registryHash: 'fixture',
+    irJson: JSON.stringify({
+      types: [{ name: table, kind: 'OBJECT', fields: [{ name: 'name', type: { base: 'String' } }] }]
+    })
+  };
+}
+
+async function startPlayground(databases, compile = compileFixture) {
   const document = createDocument();
   const element = (id) => document.getElementById(id);
   await initPlayground({
     document,
-    loadCompiler: async () => (table) => ({
-      ok: true,
-      registryHash: 'fixture',
-      irJson: JSON.stringify({
-        types: [
-          { name: table, kind: 'OBJECT', fields: [{ name: 'name', type: { base: 'String' } }] }
-        ]
-      })
-    }),
+    loadCompiler: async () => compile,
     openDatabase: async () => {
       assert.notEqual(databases.length, 0, 'each apply must open its own expected database');
       return databases.shift();
@@ -130,4 +132,19 @@ test('a query from the previous database cannot repopulate the viewer after rese
   await pending;
 
   assert.equal(viewer.textContent, 'Schema applied. Run a query to view rows.');
+});
+
+test('a compiler trap clears the previous schema hash and reports the error', async () => {
+  const { element, command } = await startPlayground([], (sdl) => {
+    if (sdl === 'Broken') throw new Error('compiler trap');
+    return compileFixture(sdl);
+  });
+  const hash = element('pg-hash-badge');
+  assert.equal(hash.textContent, 'fixture');
+  element('pg-sdl-editor').value = 'Broken';
+
+  await command('wesley db apply');
+
+  assert.equal(element('pg-status').textContent, 'compiler trap');
+  assert.equal(hash.textContent, '—');
 });
