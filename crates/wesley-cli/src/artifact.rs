@@ -7,16 +7,26 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
+    #[cfg(target_os = "linux")]
+    let open = opened_entry_path;
+    #[cfg(not(target_os = "linux"))]
+    let open = |_: &Path| None;
+    compare_output_entries(left, right, comparable_path, open)
+}
+
+fn compare_output_entries(
+    left: &Path,
+    right: &Path,
+    resolve: impl Fn(&Path) -> Option<PathBuf>,
+    _open: impl Fn(&Path) -> Option<PathBuf>,
+) -> bool {
     #[cfg(unix)]
     if requires_directory(left) || requires_directory(right) {
         return false;
     }
 
-    if left == right
-        || comparable_path(left)
-            .zip(comparable_path(right))
-            .is_some_and(|(left, right)| left == right)
-    {
+    let resolved = resolve(left).zip(resolve(right));
+    if left == right || resolved.as_ref().is_some_and(|(left, right)| left == right) {
         return true;
     }
 
@@ -32,16 +42,16 @@ pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
                 return true;
             }
             // Procfs reports the directory entry opened by each lookup.
-            #[cfg(target_os = "linux")]
-            if let Some((left, right)) = opened_entry_path(left).zip(opened_entry_path(right)) {
+            if let Some((left, right)) = _open(left).zip(_open(right)) {
                 return left == right;
             }
 
-            let left = comparable_path(left).unwrap_or_else(|| left.to_owned());
-            let right = comparable_path(right).unwrap_or_else(|| right.to_owned());
+            let (left, right) = resolved.as_ref().map_or((left, right), |(left, right)| {
+                (left.as_path(), right.as_path())
+            });
             // Preserve an existing artifact if the names cannot be resolved
             // to two distinct directory entries.
-            return !distinct_directory_entries(&left, &right);
+            return !distinct_directory_entries(left, right);
         }
     }
 
@@ -257,6 +267,45 @@ mod tests {
             &artifact,
             &directory.path().join("model.rs")
         ));
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unavailable_entry_paths_refuse_an_unverifiable_output_before_writing() -> io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let artifact = directory.path().join("Model.rs");
+        let alias = directory.path().join("alias.rs");
+        let backup = directory.path().join("backup.rs");
+        fs::write(&artifact, "prior contents")?;
+        fs::hard_link(&artifact, &backup)?;
+        std::os::unix::fs::symlink(&artifact, &alias)?;
+
+        let resolve = |path: &Path| {
+            Some(if path == alias {
+                directory.path().join("model.rs")
+            } else {
+                path.to_owned()
+            })
+        };
+        let check = || {
+            if compare_output_entries(&artifact, &alias, resolve, |_| None) {
+                return Err(CliError::usage(
+                    "--out and --metadata-out must name different output files",
+                ));
+            }
+            Ok(())
+        };
+        let error = write_file_checked(&artifact, "new contents", "output", check)
+            .expect_err("ambiguous aliases must be refused");
+
+        assert_eq!(fs::read(&artifact)?, b"prior contents");
+        assert_eq!(fs::read(&backup)?, b"prior contents");
+        assert!(
+            error
+                .to_string()
+                .contains("could not be verified as distinct")
+        );
         Ok(())
     }
 
