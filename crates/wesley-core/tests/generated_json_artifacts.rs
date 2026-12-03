@@ -72,11 +72,8 @@ fn schema_draft(schema_path: &str, schema: &serde_json::Value) -> Draft {
 fn collect_refs(schema: &serde_json::Value, draft: Draft, refs: &mut Vec<String>) {
     if let Some(reference) = schema.get("$ref").and_then(serde_json::Value::as_str) {
         refs.push(reference.to_owned());
-        if draft == Draft::Draft7 {
-            // Draft 7 ignores siblings of a reference.
-            return;
-        }
     }
+    // Inventory declared references, including definitions selected by a local pointer.
     for subschema in draft.subresources_of(schema) {
         collect_refs(subschema, draft, refs);
     }
@@ -193,6 +190,17 @@ fn schema_references_follow_only_subschemas_of_the_declared_draft() {
         collect_refs(&schema, schema_draft("fixture", &schema), &mut refs);
         assert_eq!(refs, ["target.schema.json#"], "{dialect}");
     }
+}
+
+#[test]
+fn references_in_definitions_sibling_to_a_reference_are_checked() {
+    let schema = json!({
+        "$ref": "#/definitions/selected",
+        "definitions": {"selected": {"$ref": "b.schema.json"}},
+    });
+    let mut refs = Vec::new();
+    collect_refs(&schema, Draft::Draft7, &mut refs);
+    assert_eq!(refs, ["#/definitions/selected", "b.schema.json"]);
 }
 
 #[test]
