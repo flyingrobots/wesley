@@ -4,7 +4,46 @@ mod access;
 use crate::error::CliError;
 use std::fs::{self, File};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
+    if left == right
+        || comparable_path(left)
+            .zip(comparable_path(right))
+            .is_some_and(|(left, right)| left == right)
+    {
+        return true;
+    }
+
+    // Some Unix filesystems keep the spelling used to open a file. One link
+    // means matching file identities still designate the same directory entry.
+    #[cfg(unix)]
+    if let (Ok(left), Ok(right)) = (left.metadata(), right.metadata()) {
+        use std::os::unix::fs::MetadataExt;
+        return left.is_file()
+            && right.is_file()
+            && left.nlink() == 1
+            && right.nlink() == 1
+            && (left.dev(), left.ino()) == (right.dev(), right.ino());
+    }
+
+    false
+}
+
+fn comparable_path(path: &Path) -> Option<PathBuf> {
+    let absolute = std::path::absolute(path).ok()?;
+    // Canonicalize the existing ancestor when the output or its parent has
+    // yet to be created. Retain unresolved components in filesystem order.
+    for ancestor in absolute.ancestors() {
+        match ancestor.canonicalize() {
+            Ok(resolved) if ancestor == absolute => return Some(resolved),
+            Ok(resolved) => return Some(resolved.join(absolute.strip_prefix(ancestor).ok()?)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
 
 pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
     if let Some(parent) = path.parent()

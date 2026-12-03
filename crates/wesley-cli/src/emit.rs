@@ -1,6 +1,6 @@
 //! Generate a target artifact and report its destination after the writes succeed.
 
-use crate::artifact::write_file;
+use crate::artifact::{same_output_entry, write_file};
 use crate::error::{CliError, at_input_path};
 use crate::help::print_emit_help;
 use crate::parley::Output;
@@ -52,7 +52,12 @@ fn emit_rust_command(args: &[String], output: &mut Output) -> Result<u8, CliErro
         list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
     let rust = emit_rust_with_operations(&ir, &operations);
 
-    write_file(&out_path, &rust, "Rust output")?;
+    write_emit_artifact(
+        &out_path,
+        &rust,
+        "Rust output",
+        options.metadata_out.as_deref(),
+    )?;
     write_emit_metadata_if_requested(
         options.metadata_out.as_deref(),
         &ir,
@@ -75,7 +80,12 @@ fn emit_typescript_command(args: &[String], output: &mut Output) -> Result<u8, C
         list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
     let typescript = emit_typescript_with_operations(&ir, &operations);
 
-    write_file(&out_path, &typescript, "TypeScript output")?;
+    write_emit_artifact(
+        &out_path,
+        &typescript,
+        "TypeScript output",
+        options.metadata_out.as_deref(),
+    )?;
     write_emit_metadata_if_requested(
         options.metadata_out.as_deref(),
         &ir,
@@ -102,7 +112,12 @@ fn emit_le_binary_typescript_command(args: &[String], output: &mut Output) -> Re
         .unwrap_or(DEFAULT_CODEC_IMPORT);
     let typescript = emit_le_binary_typescript(&ir, &operations, codec_import);
 
-    write_file(&out_path, &typescript, "LE binary TypeScript output")?;
+    write_emit_artifact(
+        &out_path,
+        &typescript,
+        "LE binary TypeScript output",
+        options.metadata_out.as_deref(),
+    )?;
     write_emit_metadata_if_requested(
         options.metadata_out.as_deref(),
         &ir,
@@ -129,7 +144,12 @@ fn emit_le_binary_rust_command(args: &[String], output: &mut Output) -> Result<u
         .unwrap_or(LE_BINARY_RUST_DEFAULT_CODEC_IMPORT);
     let rust = emit_le_binary_rust(&ir, &operations, codec_import);
 
-    write_file(&out_path, &rust, "LE binary Rust output")?;
+    write_emit_artifact(
+        &out_path,
+        &rust,
+        "LE binary Rust output",
+        options.metadata_out.as_deref(),
+    )?;
     write_emit_metadata_if_requested(
         options.metadata_out.as_deref(),
         &ir,
@@ -140,6 +160,31 @@ fn emit_le_binary_rust_command(args: &[String], output: &mut Output) -> Result<u
         output.json(&serde_json::json!({"path":out_path,"metadata":options.metadata_out}))?;
     }
     Ok(EXIT_OK)
+}
+
+fn write_emit_artifact(
+    path: &Path,
+    content: &str,
+    label: &str,
+    metadata_path: Option<&Path>,
+) -> Result<(), CliError> {
+    let Some(metadata_path) = metadata_path else {
+        return write_file(path, content, label);
+    };
+
+    let ensure_distinct_destinations = || {
+        if same_output_entry(path, metadata_path) {
+            return Err(CliError::usage(
+                "--out and --metadata-out must name different output files",
+            ));
+        }
+        Ok(())
+    };
+
+    ensure_distinct_destinations()?;
+    write_file(path, content, label)?;
+    // Creating the artifact can make another spelling or a symbolic link resolve.
+    ensure_distinct_destinations()
 }
 
 fn write_emit_metadata_if_requested(
