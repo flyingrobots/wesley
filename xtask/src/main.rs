@@ -1,6 +1,8 @@
 //! Repository automation for Wesley.
 
+mod bench_ir;
 mod preflight;
+mod release_guard;
 mod release_version;
 mod rust_file_limits;
 use release_version::{version_from_release_arg, version_from_tag};
@@ -8,7 +10,6 @@ mod autotag;
 mod built_cli;
 mod cli_result;
 mod cli_result_schemas;
-use cli_result::run_wesley_schema_lower;
 mod docs_replay;
 mod lean_core;
 mod package_readme;
@@ -24,7 +25,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const EXIT_OK: u8 = 0;
 const EXIT_FAILURE: u8 = 1;
@@ -65,18 +66,20 @@ fn main() -> ExitCode {
 }
 
 fn run(args: Vec<OsString>) -> Result<(), Error> {
-    let Some(command) = args.first().and_then(|arg| arg.to_str()) else {
+    let mut words = args.iter();
+    let Some(command) = words.next().and_then(|word| word.to_str()) else {
         print_help();
         return Ok(());
     };
 
+    let rest = words.as_slice();
     match command {
         "--help" | "-h" | "help" => {
             print_help();
             Ok(())
         }
         "test" => run_command("cargo", &["test", "--workspace"]),
-        "bench-ir" => run_bench_ir(&args[1..]),
+        "bench-ir" => bench_ir::run(rest),
         "preflight" | "strict-preflight" => preflight::run(),
         "docs-check" => run_docs_check(),
         "rust-file-limits" => rust_file_limits::run(),
@@ -84,13 +87,11 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "built-cli" => built_cli::print_path(),
         "docs-replay" => docs_replay::run(),
         "release-autotag-plan" => autotag::run_release_autotag_plan(),
-        "package-crates" => run_package_crates(&args[1..]),
-        "publish-alpha" => {
-            run_publish_crates(&args[1..], Some(ALPHA_VERSION), "publish-alpha", true)
-        }
-        "publish-crates" => run_publish_crates(&args[1..], None, "publish-crates", false),
-        "release-prep-guard" => run_release_prep_guard(&args[1..]),
-        "release-guard" => run_release_guard(&args[1..]),
+        "package-crates" => run_package_crates(rest),
+        "publish-alpha" => run_publish_crates(rest, Some(ALPHA_VERSION), "publish-alpha", true),
+        "publish-crates" => run_publish_crates(rest, None, "publish-crates", false),
+        "release-prep-guard" => release_guard::run_release_prep_guard(rest),
+        "release-guard" => release_guard::run_release_guard(rest),
         "check-release-ci" => release_ci::require_checks(release_ci::PendingPolicy::Reject),
         "wait-release-ci" => release_ci::require_checks(release_ci::PendingPolicy::Wait),
         "release-artifacts" => run_release_artifact_check(),
@@ -101,339 +102,6 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "legacy-preflight" => run_command("pnpm", &["run", "legacy-preflight"]),
         other => Err(Error::Usage(format!("unknown xtask command `{other}`"))),
     }
-}
-
-fn run_bench_ir(args: &[OsString]) -> Result<(), Error> {
-    let options = BenchIrOptions::parse(args)?;
-
-    let root = env::current_dir()
-        .map_err(|source| Error::Usage(format!("failed to resolve current directory: {source}")))?;
-    let wesley_bin = build_wesley_for_bench(options.json)?;
-    let bench_root = env::temp_dir().join(format!(
-        "wesley-bench-ir-{}-{}",
-        std::process::id(),
-        git_output(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|_| "unknown".to_string())
-    ));
-    if bench_root.exists() {
-        fs::remove_dir_all(&bench_root).map_err(|source| {
-            Error::Usage(format!(
-                "failed to remove stale benchmark dir `{}`: {source}",
-                bench_root.display()
-            ))
-        })?;
-    }
-    fs::create_dir_all(&bench_root).map_err(|source| {
-        Error::Usage(format!(
-            "failed to create benchmark dir `{}`: {source}",
-            bench_root.display()
-        ))
-    })?;
-
-    let mut fixture_reports = Vec::new();
-    for fixture in bench_ir_fixtures() {
-        let schema_path = bench_root.join(format!("{}.graphql", fixture.name));
-        fs::write(&schema_path, &fixture.schema).map_err(|source| {
-            Error::Usage(format!(
-                "failed to write benchmark fixture `{}`: {source}",
-                schema_path.display()
-            ))
-        })?;
-
-        for _ in 0..options.warmups {
-            run_wesley_schema_lower(&wesley_bin, &schema_path)?;
-        }
-
-        let mut output_bytes = 0usize;
-        let mut counts = IrMetricCounts::default();
-        let mut samples_ms = Vec::new();
-        for _ in 0..options.iterations {
-            let start = Instant::now();
-            let output = run_wesley_schema_lower(&wesley_bin, &schema_path)?;
-            let elapsed = start.elapsed();
-            output_bytes = output.len();
-            let ir: serde_json::Value = serde_json::from_slice(&output).map_err(|source| {
-                Error::Usage(format!(
-                    "benchmark output for `{}` is not valid JSON: {source}",
-                    fixture.name
-                ))
-            })?;
-            counts = ir_metric_counts(&ir);
-            samples_ms.push(duration_ms(elapsed));
-        }
-
-        let summary = sample_summary(&samples_ms)?;
-        fixture_reports.push(serde_json::json!({
-            "name": fixture.name,
-            "schemaBytes": fixture.schema.len(),
-            "outputBytes": output_bytes,
-            "typeCount": counts.type_count,
-            "fieldCount": counts.field_count,
-            "directiveCount": counts.directive_count,
-            "operationCount": counts.operation_count,
-            "samplesMs": samples_ms,
-            "minMs": summary.min,
-            "medianMs": summary.median,
-            "meanMs": summary.mean,
-            "maxMs": summary.max
-        }));
-    }
-
-    let _ = fs::remove_dir_all(&bench_root);
-
-    let report = serde_json::json!({
-        "apiVersion": "wesley.ir-benchmark/v1",
-        "advisory": true,
-        "gitHead": git_output(&["rev-parse", "HEAD"]).unwrap_or_else(|_| "unknown".to_string()),
-        "command": "cargo xtask bench-ir",
-        "lowerer": display_path(&root, &wesley_bin),
-        "warmups": options.warmups,
-        "iterations": options.iterations,
-        "memory": {
-            "peakRss": "not-captured"
-        },
-        "fixtures": fixture_reports
-    });
-
-    if let Some(output_path) = &options.output {
-        if let Some(parent) = output_path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            fs::create_dir_all(parent).map_err(|source| {
-                Error::Usage(format!(
-                    "failed to create benchmark output dir `{}`: {source}",
-                    parent.display()
-                ))
-            })?;
-        }
-        fs::write(output_path, serde_json::to_vec_pretty(&report).unwrap()).map_err(|source| {
-            Error::Usage(format!(
-                "failed to write benchmark report `{}`: {source}",
-                output_path.display()
-            ))
-        })?;
-    }
-
-    if options.json {
-        println!("{}", serde_json::to_string_pretty(&report).unwrap());
-    } else {
-        print_bench_ir_summary(&report);
-        if let Some(output_path) = &options.output {
-            println!("report: {}", output_path.display());
-        }
-    }
-
-    Ok(())
-}
-
-fn build_wesley_for_bench(json_output: bool) -> Result<PathBuf, Error> {
-    // Stdout is the JSON report in that mode, so nothing else may be printed there.
-    built_cli::build_wesley(if json_output {
-        built_cli::Stdout::Silent
-    } else {
-        built_cli::Stdout::Announce
-    })
-}
-
-fn print_bench_ir_summary(report: &serde_json::Value) {
-    println!("Wesley IR benchmark advisory report");
-    println!(
-        "apiVersion: {}",
-        report["apiVersion"].as_str().unwrap_or("")
-    );
-    println!("memory.peakRss: not-captured");
-    println!();
-    println!(
-        "{:<28} {:>7} {:>7} {:>7} {:>7} {:>9} {:>9}",
-        "fixture", "types", "fields", "dirs", "ops", "median", "output"
-    );
-    for fixture in report["fixtures"].as_array().into_iter().flatten() {
-        println!(
-            "{:<28} {:>7} {:>7} {:>7} {:>7} {:>8.3}ms {:>9}",
-            fixture["name"].as_str().unwrap_or(""),
-            fixture["typeCount"].as_u64().unwrap_or(0),
-            fixture["fieldCount"].as_u64().unwrap_or(0),
-            fixture["directiveCount"].as_u64().unwrap_or(0),
-            fixture["operationCount"].as_u64().unwrap_or(0),
-            fixture["medianMs"].as_f64().unwrap_or(0.0),
-            fixture["outputBytes"].as_u64().unwrap_or(0)
-        );
-    }
-}
-
-fn duration_ms(duration: Duration) -> f64 {
-    duration.as_secs_f64() * 1000.0
-}
-
-fn sample_summary(samples: &[f64]) -> Result<SampleSummary, Error> {
-    let mut sorted = samples.to_vec();
-    sorted.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
-    let count = num_traits::ToPrimitive::to_f64(&sorted.len())
-        .ok_or_else(|| Error::Usage("benchmark sample count cannot fit in f64".to_owned()))?;
-    let sum: f64 = sorted.iter().sum();
-    let median = match sorted.len() {
-        0 => 0.0,
-        len if len % 2 == 1 => sorted[len / 2],
-        len => (sorted[(len / 2) - 1] + sorted[len / 2]) / 2.0,
-    };
-    Ok(SampleSummary {
-        min: sorted.first().copied().unwrap_or(0.0),
-        median,
-        mean: if sorted.is_empty() { 0.0 } else { sum / count },
-        max: sorted.last().copied().unwrap_or(0.0),
-    })
-}
-
-fn ir_metric_counts(ir: &serde_json::Value) -> IrMetricCounts {
-    let mut counts = IrMetricCounts::default();
-    let Some(types) = ir.get("types").and_then(serde_json::Value::as_array) else {
-        return counts;
-    };
-
-    counts.type_count = types.len();
-    for type_def in types {
-        counts.directive_count += directive_count(type_def);
-        let fields = type_def
-            .get("fields")
-            .and_then(serde_json::Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        counts.field_count += fields.len();
-
-        let type_name = type_def
-            .get("name")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
-        if matches!(type_name, "Query" | "Mutation" | "Subscription") {
-            counts.operation_count += fields.len();
-        }
-
-        for field in fields {
-            counts.directive_count += directive_count(field);
-            for argument in field
-                .get("arguments")
-                .and_then(serde_json::Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or(&[])
-            {
-                counts.directive_count += directive_count(argument);
-            }
-        }
-    }
-
-    counts
-}
-
-fn directive_count(value: &serde_json::Value) -> usize {
-    value
-        .get("directives")
-        .and_then(serde_json::Value::as_object)
-        .map(|directives| {
-            directives
-                .values()
-                .map(|directive| directive.as_array().map(Vec::len).unwrap_or(1))
-                .sum()
-        })
-        .unwrap_or(0)
-}
-
-fn bench_ir_fixtures() -> Vec<BenchIrFixture> {
-    vec![
-        BenchIrFixture {
-            name: "wide-schema",
-            schema: wide_schema_fixture(),
-        },
-        BenchIrFixture {
-            name: "deep-input-schema",
-            schema: deep_input_schema_fixture(),
-        },
-        BenchIrFixture {
-            name: "directive-heavy-schema",
-            schema: directive_heavy_schema_fixture(),
-        },
-        BenchIrFixture {
-            name: "operation-heavy-schema",
-            schema: operation_heavy_schema_fixture(),
-        },
-        BenchIrFixture {
-            name: "extension-folding-schema",
-            schema: extension_folding_schema_fixture(),
-        },
-    ]
-}
-
-fn wide_schema_fixture() -> String {
-    let mut sdl = String::new();
-    sdl.push_str("type Query {\n");
-    for index in 0..75 {
-        sdl.push_str(&format!("  item{index}(id: ID!): Item{index}\n"));
-    }
-    sdl.push_str("}\n\n");
-    for index in 0..75 {
-        sdl.push_str(&format!("type Item{index} {{\n"));
-        sdl.push_str("  id: ID!\n");
-        for field in 0..8 {
-            sdl.push_str(&format!("  field{field}: String\n"));
-        }
-        sdl.push_str("}\n\n");
-    }
-    sdl
-}
-
-fn deep_input_schema_fixture() -> String {
-    let mut sdl = String::from("type Query {\n  search(input: Input0): String\n}\n\n");
-    for index in 0..32 {
-        sdl.push_str(&format!("input Input{index} {{\n"));
-        sdl.push_str("  value: String\n");
-        if index < 31 {
-            sdl.push_str(&format!("  next: Input{}\n", index + 1));
-        }
-        sdl.push_str("}\n\n");
-    }
-    sdl
-}
-
-fn directive_heavy_schema_fixture() -> String {
-    let mut sdl = String::from(
-        "directive @tag(value: String) repeatable on OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION\n\n",
-    );
-    sdl.push_str("type Query @tag(value: \"root\") {\n");
-    for index in 0..120 {
-        sdl.push_str(&format!(
-            "  field{index}(arg: String @tag(value: \"arg{index}\")): String @tag(value: \"field{index}\")\n"
-        ));
-    }
-    sdl.push_str("}\n");
-    sdl
-}
-
-fn operation_heavy_schema_fixture() -> String {
-    let mut sdl = String::from("type Query {\n");
-    for index in 0..160 {
-        sdl.push_str(&format!(
-            "  queryOp{index}(id: ID!, filter: String): String\n"
-        ));
-    }
-    sdl.push_str("}\n\n");
-    sdl.push_str("type Mutation {\n");
-    for index in 0..80 {
-        sdl.push_str(&format!("  mutationOp{index}(input: String!): Boolean!\n"));
-    }
-    sdl.push_str("}\n");
-    sdl
-}
-
-fn extension_folding_schema_fixture() -> String {
-    let mut sdl =
-        String::from("directive @tag(value: String) repeatable on OBJECT | FIELD_DEFINITION\n\n");
-    sdl.push_str("type Query {\n  thing: Thing\n}\n\n");
-    sdl.push_str("type Thing @tag(value: \"base\") {\n  id: ID!\n}\n\n");
-    for index in 0..90 {
-        sdl.push_str(&format!(
-            "extend type Thing {{\n  extField{index}: String @tag(value: \"ext{index}\")\n}}\n\n"
-        ));
-    }
-    sdl
 }
 
 fn run_release_artifact_check() -> Result<(), Error> {
@@ -522,7 +190,7 @@ fn run_publish_crates(
         assert_clean_worktree()?;
         if !options.skip_checks {
             if let Some(tag) = &options.tag {
-                run_release_guard_for_tag(tag)?;
+                release_guard::run_release_guard_for_tag(tag)?;
             }
             // The release guard runs the strict preflight. Only run the artifact checks here.
             run_release_artifact_check()?;
@@ -737,43 +405,6 @@ fn assert_clean_worktree() -> Result<(), Error> {
     }
 }
 
-fn run_release_guard(args: &[OsString]) -> Result<(), Error> {
-    let options = ReleaseGuardOptions::parse(args)?;
-    run_release_guard_for_tag(&options.tag)
-}
-
-fn run_release_prep_guard(args: &[OsString]) -> Result<(), Error> {
-    let options = ReleasePrepOptions::parse(args)?;
-    let tag = format!("v{}", options.version);
-    check_git_identity_guard()?;
-    check_publish_manifest_versions(&options.version)?;
-    check_release_required_files(&options.version)?;
-    check_release_tracker_clear(&tag, &options.version)?;
-    check_package_file_sets()?;
-    println!("xtask: release prep guard passed for {}", options.version);
-    Ok(())
-}
-
-fn run_release_guard_for_tag(tag: &str) -> Result<(), Error> {
-    let version = version_from_tag(tag)?;
-    check_git_identity_guard()?;
-    check_release_tag_points_to_head(tag)?;
-    check_release_tag_is_annotated(tag)?;
-    check_release_tag_is_on_main(tag)?;
-    assert_clean_worktree()?;
-    check_publish_manifest_versions(&version)?;
-    check_release_required_files(&version)?;
-    check_release_tracker_clear(tag, &version)?;
-    check_no_wip_fixup_commits(tag)?;
-    check_breaking_change_version_bump(tag, &version)?;
-    preflight::run()?;
-    release_ci::require_checks(release_ci::PendingPolicy::Reject)?;
-    check_cargo_audit_clean()?;
-    check_cargo_doc_clean()?;
-    println!("xtask: release guard passed for {tag}");
-    Ok(())
-}
-
 fn check_git_identity_guard() -> Result<(), Error> {
     let local_name = git_local_config_value("user.name")?;
     let local_email = git_local_config_value("user.email")?;
@@ -901,65 +532,6 @@ fn git_head_identity() -> Result<HeadGitIdentity, Error> {
 
 fn non_empty_string(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_string())
-}
-
-fn check_release_tag_points_to_head(tag: &str) -> Result<(), Error> {
-    let tag_ref = format!("{tag}^{{commit}}");
-    let tag_commit = git_output(&["rev-parse", "--verify", &tag_ref])?;
-    let head = git_output(&["rev-parse", "HEAD"])?;
-    if tag_commit == head {
-        Ok(())
-    } else {
-        Err(Error::CheckFailed {
-            check: "release tag".to_string(),
-            failures: vec![format!(
-                "tag `{tag}` points at {tag_commit}, but workflow HEAD is {head}"
-            )],
-        })
-    }
-}
-
-/// Why a release tag's object type is unacceptable, or `None` when it is an
-/// annotated tag. `object_type` is what `git cat-file -t refs/tags/<tag>` prints.
-fn release_tag_object_failure(tag: &str, object_type: &str) -> Option<String> {
-    match object_type {
-        "tag" => None,
-        "commit" => Some(format!(
-            "tag `{tag}` is a lightweight tag; release tags are annotated"
-        )),
-        other => Some(format!(
-            "tag `{tag}` names a `{other}` object; release tags are annotated tags"
-        )),
-    }
-}
-
-/// Release tags are annotated: autotag creates them with `git tag -a`, and the
-/// manual fallback signs them. A lightweight tag peels to the same commit, so
-/// every other tag check would pass it.
-fn check_release_tag_is_annotated(tag: &str) -> Result<(), Error> {
-    let reference = format!("refs/tags/{tag}");
-    let object_type = git_output(&["cat-file", "-t", reference.as_str()])?;
-    release_tag_object_failure(tag, object_type.trim()).map_or(Ok(()), |failure| {
-        Err(Error::CheckFailed {
-            check: "release tag".to_string(),
-            failures: vec![failure],
-        })
-    })
-}
-
-fn check_release_tag_is_on_main(tag: &str) -> Result<(), Error> {
-    let tag_ref = format!("{tag}^{{commit}}");
-    let tag_commit = git_output(&["rev-parse", "--verify", &tag_ref])?;
-    if git_status_success(&["merge-base", "--is-ancestor", &tag_commit, "origin/main"])? {
-        Ok(())
-    } else {
-        Err(Error::CheckFailed {
-            check: "release tag".to_string(),
-            failures: vec![format!(
-                "tag `{tag}` points at {tag_commit}, which is not reachable from origin/main"
-            )],
-        })
-    }
 }
 
 fn check_publish_manifest_versions(version: &str) -> Result<(), Error> {
@@ -2534,122 +2106,6 @@ Publish options:
     );
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct BenchIrOptions {
-    iterations: usize,
-    warmups: usize,
-    json: bool,
-    output: Option<PathBuf>,
-}
-
-impl BenchIrOptions {
-    fn parse(args: &[OsString]) -> Result<Self, Error> {
-        let mut options = Self {
-            iterations: 5,
-            warmups: 1,
-            json: false,
-            output: None,
-        };
-
-        let mut index = 0;
-        while index < args.len() {
-            let Some(arg) = args[index].to_str() else {
-                return Err(Error::Usage("bench-ir options must be UTF-8".to_string()));
-            };
-
-            match arg {
-                "--json" => options.json = true,
-                "--iterations" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .and_then(|arg| arg.to_str())
-                        .ok_or_else(|| {
-                            Error::Usage("bench-ir --iterations requires a UTF-8 value".to_string())
-                        })?;
-                    options.iterations = parse_positive_usize("bench-ir --iterations", value)?;
-                }
-                value if value.starts_with("--iterations=") => {
-                    let value = value.trim_start_matches("--iterations=");
-                    options.iterations = parse_positive_usize("bench-ir --iterations", value)?;
-                }
-                "--warmups" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .and_then(|arg| arg.to_str())
-                        .ok_or_else(|| {
-                            Error::Usage("bench-ir --warmups requires a UTF-8 value".to_string())
-                        })?;
-                    options.warmups = parse_usize("bench-ir --warmups", value)?;
-                }
-                value if value.starts_with("--warmups=") => {
-                    let value = value.trim_start_matches("--warmups=");
-                    options.warmups = parse_usize("bench-ir --warmups", value)?;
-                }
-                "--output" => {
-                    index += 1;
-                    let value = args.get(index).ok_or_else(|| {
-                        Error::Usage("bench-ir --output requires a path value".to_string())
-                    })?;
-                    options.output = Some(PathBuf::from(value));
-                }
-                value if value.starts_with("--output=") => {
-                    options.output = Some(PathBuf::from(value.trim_start_matches("--output=")));
-                }
-                "--help" | "-h" => {
-                    print_help();
-                    return Err(Error::Usage(
-                        "bench-ir help requested; see usage above".to_string(),
-                    ));
-                }
-                other => {
-                    return Err(Error::Usage(format!("unknown bench-ir option `{other}`")));
-                }
-            }
-
-            index += 1;
-        }
-
-        Ok(options)
-    }
-}
-
-struct BenchIrFixture {
-    name: &'static str,
-    schema: String,
-}
-
-#[derive(Default)]
-struct IrMetricCounts {
-    type_count: usize,
-    field_count: usize,
-    directive_count: usize,
-    operation_count: usize,
-}
-
-struct SampleSummary {
-    min: f64,
-    median: f64,
-    mean: f64,
-    max: f64,
-}
-
-fn parse_positive_usize(label: &str, value: &str) -> Result<usize, Error> {
-    let parsed = parse_usize(label, value)?;
-    if parsed == 0 {
-        Err(Error::Usage(format!("{label} must be greater than zero")))
-    } else {
-        Ok(parsed)
-    }
-}
-
-fn parse_usize(label: &str, value: &str) -> Result<usize, Error> {
-    value
-        .parse::<usize>()
-        .map_err(|source| Error::Usage(format!("{label} must be an integer: {source}")))
-}
-
 #[derive(Default)]
 struct PublishOptions {
     execute: bool,
@@ -2739,109 +2195,6 @@ impl PublishOptions {
     }
 }
 
-struct ReleaseGuardOptions {
-    tag: String,
-}
-
-struct ReleasePrepOptions {
-    version: String,
-}
-
-impl ReleasePrepOptions {
-    fn parse(args: &[OsString]) -> Result<Self, Error> {
-        let mut version = None;
-        let mut index = 0;
-        while index < args.len() {
-            let Some(arg) = args[index].to_str() else {
-                return Err(Error::Usage(
-                    "release-prep-guard options must be UTF-8".to_string(),
-                ));
-            };
-            match arg {
-                "--version" => {
-                    index += 1;
-                    let Some(value) = args.get(index).and_then(|arg| arg.to_str()) else {
-                        return Err(Error::Usage(
-                            "release-prep-guard --version requires a UTF-8 value".to_string(),
-                        ));
-                    };
-                    version = Some(version_from_release_arg(value)?);
-                }
-                value if value.starts_with("--version=") => {
-                    let value = value.trim_start_matches("--version=");
-                    version = Some(version_from_release_arg(value)?);
-                }
-                "--help" | "-h" => {
-                    print_help();
-                    return Err(Error::Usage(
-                        "release-prep-guard help requested; see usage above".to_string(),
-                    ));
-                }
-                other => {
-                    return Err(Error::Usage(format!(
-                        "unknown release-prep-guard option `{other}`"
-                    )));
-                }
-            }
-            index += 1;
-        }
-
-        let Some(version) = version else {
-            return Err(Error::Usage(
-                "release-prep-guard requires --version X.Y.Z".to_string(),
-            ));
-        };
-        Ok(Self { version })
-    }
-}
-
-impl ReleaseGuardOptions {
-    fn parse(args: &[OsString]) -> Result<Self, Error> {
-        let mut tag = None;
-        let mut index = 0;
-        while index < args.len() {
-            let Some(arg) = args[index].to_str() else {
-                return Err(Error::Usage(
-                    "release-guard options must be UTF-8".to_string(),
-                ));
-            };
-            match arg {
-                "--tag" => {
-                    index += 1;
-                    let Some(value) = args.get(index).and_then(|arg| arg.to_str()) else {
-                        return Err(Error::Usage(
-                            "release-guard --tag requires a UTF-8 value".to_string(),
-                        ));
-                    };
-                    tag = Some(value.to_string());
-                }
-                value if value.starts_with("--tag=") => {
-                    tag = Some(value.trim_start_matches("--tag=").to_string());
-                }
-                "--help" | "-h" => {
-                    print_help();
-                    return Err(Error::Usage(
-                        "release-guard help requested; see usage above".to_string(),
-                    ));
-                }
-                other => {
-                    return Err(Error::Usage(format!(
-                        "unknown release-guard option `{other}`"
-                    )));
-                }
-            }
-            index += 1;
-        }
-
-        let Some(tag) = tag else {
-            return Err(Error::Usage(
-                "release-guard requires --tag vX.Y.Z".to_string(),
-            ));
-        };
-        Ok(Self { tag })
-    }
-}
-
 #[derive(Debug)]
 struct IndexPollError {
     crate_name: String,
@@ -2876,131 +2229,6 @@ enum Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn os_args(args: &[&str]) -> Vec<OsString> {
-        args.iter().map(OsString::from).collect()
-    }
-
-    #[test]
-    fn bench_ir_options_use_advisory_defaults() {
-        assert_eq!(
-            BenchIrOptions::parse(&[]).unwrap(),
-            BenchIrOptions {
-                iterations: 5,
-                warmups: 1,
-                json: false,
-                output: None
-            }
-        );
-    }
-
-    #[test]
-    fn bench_ir_options_parse_report_flags() {
-        let args = os_args(&[
-            "--json",
-            "--iterations=7",
-            "--warmups",
-            "0",
-            "--output",
-            "out/bench.json",
-        ]);
-
-        assert_eq!(
-            BenchIrOptions::parse(&args).unwrap(),
-            BenchIrOptions {
-                iterations: 7,
-                warmups: 0,
-                json: true,
-                output: Some(PathBuf::from("out/bench.json"))
-            }
-        );
-    }
-
-    #[test]
-    fn bench_ir_options_reject_zero_iterations() {
-        let args = os_args(&["--iterations", "0"]);
-
-        assert!(matches!(
-            BenchIrOptions::parse(&args),
-            Err(Error::Usage(message)) if message == "bench-ir --iterations must be greater than zero"
-        ));
-    }
-
-    #[test]
-    fn bench_ir_fixture_corpus_covers_scale_shapes() {
-        let fixtures = bench_ir_fixtures();
-        let names = fixtures
-            .iter()
-            .map(|fixture| fixture.name)
-            .collect::<Vec<_>>();
-
-        assert_eq!(
-            names,
-            vec![
-                "wide-schema",
-                "deep-input-schema",
-                "directive-heavy-schema",
-                "operation-heavy-schema",
-                "extension-folding-schema"
-            ]
-        );
-        assert!(
-            fixtures
-                .iter()
-                .any(|fixture| fixture.schema.contains("extend type Thing"))
-        );
-        assert!(
-            fixtures
-                .iter()
-                .any(|fixture| fixture.schema.contains("directive @tag"))
-        );
-    }
-
-    #[test]
-    fn ir_metric_counts_include_fields_directives_and_operations() {
-        let ir = serde_json::json!({
-            "types": [
-                {
-                    "name": "Query",
-                    "directives": { "tag": {} },
-                    "fields": [
-                        {
-                            "name": "user",
-                            "directives": { "cache": {} },
-                            "arguments": [
-                                { "name": "id", "directives": { "arg": {} } }
-                            ]
-                        },
-                        { "name": "search" }
-                    ]
-                },
-                {
-                    "name": "User",
-                    "directives": { "tag": [{}, {}] },
-                    "fields": [
-                        { "name": "id", "directives": { "id": {} } }
-                    ]
-                }
-            ]
-        });
-
-        let counts = ir_metric_counts(&ir);
-
-        assert_eq!(counts.type_count, 2);
-        assert_eq!(counts.field_count, 3);
-        assert_eq!(counts.directive_count, 6);
-        assert_eq!(counts.operation_count, 2);
-    }
-
-    #[test]
-    fn sample_summary_uses_true_even_sample_median() {
-        let summary = sample_summary(&[12.0, 2.0, 6.0, 4.0]).expect("sample count fits");
-
-        assert_eq!(summary.min, 2.0);
-        assert_eq!(summary.median, 5.0);
-        assert_eq!(summary.mean, 6.0);
-        assert_eq!(summary.max, 12.0);
-    }
 
     #[test]
     fn official_dry_run_reports_missing_internal_dependency_as_failure() {
@@ -3644,34 +2872,6 @@ mod tests {
     }
 
     // --- release tag object type ---
-
-    #[test]
-    fn an_annotated_release_tag_is_accepted() {
-        assert_eq!(release_tag_object_failure("v1.2.3", "tag"), None);
-    }
-
-    #[test]
-    fn a_lightweight_release_tag_is_refused() {
-        // `git cat-file -t refs/tags/<tag>` reports `commit` for a lightweight
-        // tag, because the ref names the commit directly.
-        let failure = release_tag_object_failure("v1.2.3", "commit")
-            .expect("a lightweight tag should be refused");
-
-        assert!(failure.contains("lightweight"), "{failure}");
-        assert!(failure.contains("v1.2.3"), "{failure}");
-    }
-
-    #[test]
-    fn a_release_tag_naming_any_other_object_is_refused() {
-        let failure = release_tag_object_failure("v1.2.3", "blob")
-            .expect("a tag ref naming a blob should be refused");
-
-        assert!(failure.contains("`blob`"), "{failure}");
-    }
-
-    // --- looks_like_file_path ---
-
-    // --- looks_like_commit_sha ---
 
     #[test]
     fn git_revision_exists_requires_commit_objects() {

@@ -6,4 +6,4 @@
 "crates/wesley-emit-rust/src/lib.rs" = 804
 "crates/wesley-emit-typescript/src/le_binary.rs" = 1153
 "crates/wesley-emit-typescript/src/lib.rs" = 754
-"xtask/src/main.rs" = 3327
+"xtask/src/main.rs" = 2608
