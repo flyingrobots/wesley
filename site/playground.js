@@ -1,6 +1,11 @@
 import { irToPostgresSql } from './playground-sql.js';
 import { irToZod } from './playground-zod.js';
 
+const LEGACY_PLAYGROUND_COMMANDS = new Map([
+  ['wesley db apply', 'db apply'],
+  ['wesley emit postgres', 'preview sql']
+]);
+
 const DEFAULT_SDL = `scalar DateTime
 
 type User @wes_table {
@@ -276,11 +281,14 @@ export function initPlayground({
   }
 
   async function execCommand(rawCmd) {
-    const cmd = rawCmd.trim();
-    if (!cmd) return;
-    cmdHistory.push(cmd);
+    const entered = rawCmd.trim();
+    if (!entered) return;
+    const cmd =
+      LEGACY_PLAYGROUND_COMMANDS.get(entered) ??
+      (entered.startsWith('wesley db query ') ? entered.slice('wesley '.length) : entered);
+    cmdHistory.push(entered);
     historyIdx = cmdHistory.length;
-    appendTerm(`wesley$ ${cmd}`, 'term-line--cmd');
+    appendTerm(`playground> ${entered}`, 'term-line--cmd');
 
     if (cmd === 'clear') {
       termOutEl.replaceChildren();
@@ -289,15 +297,15 @@ export function initPlayground({
     if (cmd === 'help') {
       appendTerm(
         [
-          'Available commands:',
+          'Playground commands:',
           '  wesley doctor             Check WASM compiler & PGLite status',
           '  wesley schema lower       Lower schema.graphql to L1 IR JSON',
           '  wesley schema hash        Print L1 registry SHA-256 hash',
           '  wesley emit rust          Emit Rust models from schema.graphql',
           '  wesley emit typescript    Emit TypeScript declarations',
-          '  wesley emit postgres      Emit Postgres DDL from L1 IR',
-          '  wesley db apply           Create a fresh PGLite database from the schema',
-          '  wesley db query <SQL>     Run SQL against in-browser PGLite',
+          '  preview sql               Show the playground’s Postgres DDL',
+          '  db apply                  Create a fresh PGLite database from the schema',
+          '  db query <SQL>            Run SQL against in-browser PGLite',
           '  clear                     Clear terminal output'
         ].join('\n')
       );
@@ -305,7 +313,7 @@ export function initPlayground({
     }
     if (cmd === 'wesley doctor') {
       appendTerm(
-        `wasm-compiler: ${compileWasm ? 'ready (wesley_wasm.wasm)' : 'loading'}\npglite-db:     ${db ? 'running' : 'idle (run wesley db apply)'}`,
+        `wasm-compiler: ${compileWasm ? 'ready (wesley_wasm.wasm)' : 'loading'}\npglite-db:     ${db ? 'running' : 'idle (run db apply)'}`,
         'term-line--ok'
       );
       return;
@@ -314,7 +322,7 @@ export function initPlayground({
       appendTerm('wesley_wasm.wasm is still loading...', 'term-line--err');
       return;
     }
-    if (!lastCompiled.ok && cmd.startsWith('wesley ') && cmd !== 'wesley db apply') {
+    if (!lastCompiled.ok && (cmd.startsWith('wesley ') || cmd === 'preview sql')) {
       appendTerm(`error: ${lastCompiled.error}`, 'term-line--err');
       return;
     }
@@ -327,17 +335,17 @@ export function initPlayground({
       appendTerm(lastCompiled.rust);
     } else if (cmd.startsWith('wesley emit typescript')) {
       appendTerm(lastCompiled.typescript);
-    } else if (cmd.startsWith('wesley emit postgres')) {
+    } else if (cmd === 'preview sql') {
       appendTerm(lastCompiled.sql);
-    } else if (cmd === 'wesley db apply') {
+    } else if (cmd === 'db apply') {
       try {
         await ensureDbAndApply();
         appendTerm('Applied Postgres DDL to a fresh PGLite database.', 'term-line--ok');
       } catch (err) {
         appendTerm(`db error: ${err}`, 'term-line--err');
       }
-    } else if (cmd.startsWith('wesley db query ')) {
-      const sql = cmd.slice('wesley db query '.length).trim();
+    } else if (cmd.startsWith('db query ')) {
+      const sql = cmd.slice('db query '.length).trim();
       try {
         if (applyingSchema) await applyingSchema;
         if (!db) await ensureDbAndApply();

@@ -183,8 +183,8 @@
             <h2>Try it right here. Right now.</h2>
             <p class="section-lead">
               Edit <code>schema.graphql</code> on the left, inspect the generated
-              <code>build/</code> artifacts, and run real <code>wesley</code> commands against
-              in-browser <code>PGLite</code> on the right.
+              <code>build/</code> artifacts, and query an in-browser <code>PGLite</code> database
+              from the playground terminal.
             </p>
           </div>
 
@@ -328,7 +328,7 @@
             <div class="workbench-right">
               <div class="code-card terminal-card">
                 <div class="code-card-bar">
-                  <span>wesley-cli &middot; interactive</span>
+                  <span>Playground terminal</span>
                   <div class="term-chips">
                     <button type="button" class="chip-btn" data-cmd="wesley schema lower">
                       schema lower
@@ -336,20 +336,18 @@
                     <button type="button" class="chip-btn" data-cmd="wesley schema hash">
                       schema hash
                     </button>
-                    <button type="button" class="chip-btn" data-cmd="wesley db apply">
-                      db apply
-                    </button>
+                    <button type="button" class="chip-btn" data-cmd="db apply">db apply</button>
                     <button type="button" class="chip-btn" data-cmd="help">help</button>
                   </div>
                 </div>
                 <div class="term-output" id="pg-term-output" aria-live="polite"></div>
                 <form class="term-input-row" id="pg-term-form">
-                  <span class="term-prompt">wesley$</span>
+                  <span class="term-prompt">playground&gt;</span>
                   <input
                     type="text"
                     id="pg-term-input"
                     class="term-input"
-                    placeholder="Type a command (e.g. wesley schema lower, wesley db apply, help)..."
+                    placeholder="Type a playground command (e.g. db apply or help)"
                     autocomplete="off"
                     spellcheck="false"
                   />
@@ -376,7 +374,7 @@
                 <div class="db-result" id="pg-db-result">
                   <p class="db-empty">
                     Click &ldquo;Boot PGLite &amp; Apply Schema&rdquo; or run
-                    <code>wesley db apply</code> in the terminal.
+                    <code>db apply</code> in the playground terminal.
                   </p>
                 </div>
               </div>

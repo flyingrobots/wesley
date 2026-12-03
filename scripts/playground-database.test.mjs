@@ -121,7 +121,7 @@ test('the database announces a row count without copying table contents', async 
   };
   const { element, command } = await startPlayground([database]);
   element('pg-sdl-editor').value = 'Search';
-  await command('wesley db query SELECT name FROM "Search"');
+  await command('db query SELECT name FROM "Search"');
 
   assert.equal(element('pg-db-status').textContent, '1 row returned.');
   assert.match(element('pg-db-result').textContent, /First result/);
