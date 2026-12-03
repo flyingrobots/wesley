@@ -418,7 +418,7 @@ export function initPlayground({
       }
       jimHostEl.hidden = false;
       editorEl.hidden = true;
-      jimHandle = mountJimBrowser(jimHostEl, {
+      jimHandle = await mountJimBrowser(jimHostEl, {
         workingDirectory: '/workspace',
         initialFile: WORKSPACE_SCHEMA,
         storage: document.defaultView?.localStorage,
@@ -441,6 +441,7 @@ export function initPlayground({
       }
     } catch (error) {
       jimHandle = null;
+      jimFailed = true;
       jimHostEl.hidden = true;
       editorEl.hidden = false;
       appendTerm(`Jim editor unavailable: ${error}`, 'term-line--err');
@@ -513,68 +514,6 @@ export function initPlayground({
   });
 
   appendTerm('Wesley browser workbench ready. Type "help" or click a command above.');
-
-  if (jimHostEl) {
-    let jimCompileTimer = null;
-    import('./jim-web.js')
-      .then(async ({ mountJimBrowser }) => {
-        jimHandle = await mountJimBrowser(jimHostEl, {
-          workingDirectory: '/workspace',
-          initialFile: '/workspace/schema.graphql',
-          storage: window.localStorage,
-          files: {
-            '/workspace/schema.graphql': { content: editorEl.value, readOnly: false },
-            '/workspace/build/wesley.ir.json': {
-              content: '// Compile to generate IR',
-              readOnly: true
-            },
-            '/workspace/build/schema.sql': {
-              content: '-- Compile to generate SQL',
-              readOnly: true
-            },
-            '/workspace/build/types.ts': {
-              content: '// Compile to generate TypeScript',
-              readOnly: true
-            },
-            '/workspace/build/models.rs': {
-              content: '// Compile to generate Rust',
-              readOnly: true
-            },
-            '/workspace/build/schemas.zod.ts': {
-              content: '// Compile to generate Zod',
-              readOnly: true
-            }
-          },
-          onChange: (filePath, content) => {
-            if (filePath === '/workspace/schema.graphql') {
-              editorEl.value = content;
-              window.clearTimeout(jimCompileTimer);
-              jimCompileTimer = window.setTimeout(runCompile, 220);
-            }
-          },
-          onSave: (filePath, content) => {
-            if (filePath === '/workspace/schema.graphql') {
-              editorEl.value = content;
-              runCompile();
-            }
-          }
-        });
-        const persisted = jimHandle.getFile('/workspace/schema.graphql');
-        if (typeof persisted === 'string' && persisted.length > 0) {
-          editorEl.value = persisted;
-        }
-        renderWorkbench();
-        appendTerm('jim-web canvas editor mounted (localStorage-backed).', 'term-line--ok');
-        return jimHandle;
-      })
-      .catch((err) => {
-        jimHandle = null;
-        jimFailed = true;
-        if (jimHostEl) jimHostEl.hidden = true;
-        editorEl.hidden = false;
-        appendTerm(`jim-web fallback to textarea: ${err.message}`, 'term-line--err');
-      });
-  }
 
   const initializeCompiler = loadCompiler()
     .then((fn) => {
