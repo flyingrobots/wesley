@@ -7,6 +7,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
+    #[cfg(unix)]
+    if requires_directory(left) || requires_directory(right) {
+        return false;
+    }
+
     if left == right
         || comparable_path(left)
             .zip(comparable_path(right))
@@ -15,19 +20,45 @@ pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
         return true;
     }
 
-    // Some Unix filesystems keep the spelling used to open a file. One link
-    // means matching file identities still designate the same directory entry.
+    // Some Unix filesystems keep the spelling used for lookup.
     #[cfg(unix)]
-    if let (Ok(left), Ok(right)) = (left.metadata(), right.metadata()) {
+    if let (Ok(left_file), Ok(right_file)) = (left.metadata(), right.metadata()) {
         use std::os::unix::fs::MetadataExt;
-        return left.is_file()
-            && right.is_file()
-            && left.nlink() == 1
-            && right.nlink() == 1
-            && (left.dev(), left.ino()) == (right.dev(), right.ino());
+        let same_file = left_file.is_file()
+            && right_file.is_file()
+            && (left_file.dev(), left_file.ino()) == (right_file.dev(), right_file.ino());
+        if same_file {
+            if left_file.nlink() == 1 && right_file.nlink() == 1 {
+                return true;
+            }
+            // Procfs reports the directory entry opened by each lookup.
+            #[cfg(target_os = "linux")]
+            return opened_entry_path(left)
+                .zip(opened_entry_path(right))
+                .is_some_and(|(left, right)| left == right);
+        }
     }
 
     false
+}
+
+#[cfg(unix)]
+fn requires_directory(path: &Path) -> bool {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    // Path equality discards a trailing separator or dot.
+    matches!(
+        bytes.rsplit(|byte| *byte == b'/').next(),
+        Some(b"" | b"." | b"..")
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn opened_entry_path(path: &Path) -> Option<PathBuf> {
+    use std::os::fd::AsRawFd;
+    let file = File::open(path)
+        .or_else(|_| File::options().write(true).open(path))
+        .ok()?;
+    fs::read_link(Path::new("/proc/self/fd").join(file.as_raw_fd().to_string())).ok()
 }
 
 fn comparable_path(path: &Path) -> Option<PathBuf> {
@@ -46,6 +77,15 @@ fn comparable_path(path: &Path) -> Option<PathBuf> {
 }
 
 pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
+    write_file_checked(path, content, label, || Ok(()))
+}
+
+pub(crate) fn write_file_checked(
+    path: &Path,
+    content: &str,
+    label: &str,
+    check: impl FnOnce() -> Result<(), CliError>,
+) -> Result<(), CliError> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -56,6 +96,7 @@ pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), 
         })?;
     }
 
+    check()?;
     replace(path, |file| {
         std::io::Write::write_all(file, content.as_bytes())
     })

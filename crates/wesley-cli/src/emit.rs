@@ -1,6 +1,6 @@
 //! Generate a target artifact and report its destination after the writes succeed.
 
-use crate::artifact::{same_output_entry, write_file};
+use crate::artifact::{same_output_entry, write_file, write_file_checked};
 use crate::error::{CliError, at_input_path};
 use crate::help::print_emit_help;
 use crate::parley::Output;
@@ -59,6 +59,7 @@ fn emit_rust_command(args: &[String], output: &mut Output) -> Result<u8, CliErro
         options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
+        &out_path,
         options.metadata_out.as_deref(),
         &ir,
         RUST_GENERATOR_NAME,
@@ -87,6 +88,7 @@ fn emit_typescript_command(args: &[String], output: &mut Output) -> Result<u8, C
         options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
+        &out_path,
         options.metadata_out.as_deref(),
         &ir,
         TYPESCRIPT_GENERATOR_NAME,
@@ -119,6 +121,7 @@ fn emit_le_binary_typescript_command(args: &[String], output: &mut Output) -> Re
         options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
+        &out_path,
         options.metadata_out.as_deref(),
         &ir,
         LE_BINARY_TYPESCRIPT_GENERATOR_NAME,
@@ -151,6 +154,7 @@ fn emit_le_binary_rust_command(args: &[String], output: &mut Output) -> Result<u
         options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
+        &out_path,
         options.metadata_out.as_deref(),
         &ir,
         LE_BINARY_RUST_GENERATOR_NAME,
@@ -172,22 +176,22 @@ fn write_emit_artifact(
         return write_file(path, content, label);
     };
 
-    let ensure_distinct_destinations = || {
-        if same_output_entry(path, metadata_path) {
-            return Err(CliError::usage(
-                "--out and --metadata-out must name different output files",
-            ));
-        }
-        Ok(())
-    };
+    let check = || ensure_distinct_destinations(path, metadata_path);
+    check()?;
+    write_file_checked(path, content, label, check)
+}
 
-    ensure_distinct_destinations()?;
-    write_file(path, content, label)?;
-    // Creating the artifact can make another spelling or a symbolic link resolve.
-    ensure_distinct_destinations()
+fn ensure_distinct_destinations(artifact: &Path, metadata: &Path) -> Result<(), CliError> {
+    if same_output_entry(artifact, metadata) {
+        return Err(CliError::usage(
+            "--out and --metadata-out must name different output files",
+        ));
+    }
+    Ok(())
 }
 
 fn write_emit_metadata_if_requested(
+    artifact: &Path,
     path: Option<&Path>,
     ir: &WesleyIR,
     generator: &'static str,
@@ -210,7 +214,10 @@ fn write_emit_metadata_if_requested(
     let mut json = serde_json::to_string_pretty(&metadata)?;
     json.push('\n');
 
-    write_file(path, &json, "emit metadata")
+    // Creating either output's parent can make an alias resolve.
+    write_file_checked(path, &json, "emit metadata", || {
+        ensure_distinct_destinations(artifact, path)
+    })
 }
 
 #[derive(serde::Serialize)]
