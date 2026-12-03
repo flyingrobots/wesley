@@ -552,6 +552,8 @@ Row 2.3 completed after adoption. The workspace now declares the four stable for
 
 All seven members now inherit the workspace lint table. Cargo forbids `unsafe_code` for their targets, including examples and integration tests. The remaining Rust and Clippy lints in rule 3.1 are tracked in [#837](https://github.com/flyingrobots/wesley/issues/837).
 
+The Rust product preflight also runs the workspace tests and documentation examples in the release profile with all features enabled (rule 24).
+
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
 contract and are not debts.

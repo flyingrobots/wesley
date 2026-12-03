@@ -20,7 +20,7 @@ The two required validation workflows cover the product and repository tooling. 
 
 | Workflow                | What it runs                                                         |
 | ----------------------- | -------------------------------------------------------------------- |
-| `rust-native.yml`       | Native preflight and every Bats suite                                |
+| `rust-native.yml`       | Native preflight, every Bats suite, release tests and doctests       |
 | `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests |
 | `dependency-review.yml` | Review of new dependencies                                           |
 | `codeql.yml`            | Rust and JavaScript/TypeScript analysis                              |
@@ -52,7 +52,7 @@ The autotag workflow tags a merged release PR. Scorecard runs weekly or on manua
 
 A test executes something and checks what happened. Tests do not search documentation, workflow files, or source code for strings.
 
-- Rust: `cargo test --workspace`. `cargo xtask preflight` runs it.
+- Rust: `cargo xtask preflight` runs the debug workspace tests. The hosted product job also runs `cargo test --release --workspace --all-features --locked` to exercise optimized code and Rust documentation examples. Run this command separately to reproduce that step locally or inside the contributor container. Its artifacts use the release profile.
 - Node: `pnpm test`.
 - bats: the suites under `test/` run the CLI, the fixture generators, and the static file server, and check their output. To run them all:
 

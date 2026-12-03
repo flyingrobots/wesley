@@ -66,6 +66,9 @@ jobs:
           fi
           echo "Ran $ran Bats suites."
 
+      - name: Test the release profile including documentation examples
+        run: cargo test --release --workspace --all-features --locked
+
   minimum-rust:
     name: Minimum supported Rust
     runs-on: ubuntu-latest
