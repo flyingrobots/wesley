@@ -1,0 +1,361 @@
+//! Normalize SDL, inspect schemas and compare schema revisions.
+
+use crate::config::schema_path_or_manifest_default;
+use crate::error::{CliError, at_input_path};
+use crate::help::print_schema_help;
+use crate::parley::Output;
+use crate::schema_sdl_input::SchemaSdlInput;
+use crate::{
+    EXIT_FAILURE, EXIT_OK, OutputFormat, ParsedOptions, command_and_args, parse_options, read_file,
+    wants_help,
+};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::{env, fs};
+use wesley_core::{
+    SchemaDelta, compute_content_hash, compute_registry_hash, diff_schema_ir,
+    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
+};
+
+pub(super) fn run_normalize_sdl_command(
+    args: &[String],
+    output: &mut Output,
+) -> Result<u8, CliError> {
+    let options = parse_options(args, "normalize-sdl")?;
+    let schema_path = options.required_schema("normalize-sdl")?;
+    let sdl = read_file(output, &schema_path, "schema")?;
+    let normalized =
+        normalize_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+
+    if options.hash {
+        output.text(compute_content_hash(&normalized));
+    } else {
+        output.text(normalized);
+    }
+
+    Ok(EXIT_OK)
+}
+
+pub(super) fn run_schema_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
+    let (command, args) = command_and_args(args);
+    match command {
+        None | Some("--help") | Some("-h") => {
+            output.text(print_schema_help());
+            Ok(EXIT_OK)
+        }
+        Some("lower" | "hash" | "operations" | "diff") if wants_help(args) => {
+            output.text(print_schema_help());
+            Ok(EXIT_OK)
+        }
+        Some("lower") => lower(args, output),
+        Some("hash") => hash(args, output),
+        Some("operations") => operations(args, output),
+        Some("diff") => diff(args, output),
+        Some(command) => Err(CliError::usage(format!(
+            "unknown schema command '{command}'"
+        ))),
+    }
+}
+
+fn lower(args: &[String], output: &mut Output) -> Result<u8, CliError> {
+    let options = parse_options(args, "schema lower")?;
+    let schema_path = schema_path_or_manifest_default(output, &options, "schema lower")?;
+    let sdl = read_file(output, &schema_path, "schema")?;
+    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+    output.json(&ir)?;
+    Ok(EXIT_OK)
+}
+
+fn hash(args: &[String], output: &mut Output) -> Result<u8, CliError> {
+    let options = parse_options(args, "schema hash")?;
+    let schema_path = schema_path_or_manifest_default(output, &options, "schema hash")?;
+    let sdl = read_file(output, &schema_path, "schema")?;
+    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+    let schema_hash = compute_registry_hash(&ir)?;
+
+    if options.json || output.machine {
+        output.json(&serde_json::json!({ "schemaHash": schema_hash }))?;
+    } else {
+        output.text(schema_hash);
+    }
+
+    Ok(EXIT_OK)
+}
+
+fn operations(args: &[String], output: &mut Output) -> Result<u8, CliError> {
+    let options = parse_options(args, "schema operations")?;
+    let schema_path = schema_path_or_manifest_default(output, &options, "schema operations")?;
+    let sdl = read_file(output, &schema_path, "schema")?;
+    let operations =
+        list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+
+    output.json(&operations)?;
+    Ok(EXIT_OK)
+}
+
+fn diff(args: &[String], output: &mut Output) -> Result<u8, CliError> {
+    let options = parse_options(args, "schema diff")?;
+    let (old_input, new_input) = read_schema_diff_inputs(output, &options)?;
+    let old_ir =
+        lower_schema_sdl(&old_input.sdl).map_err(|error| at_input_path(&old_input.path, error))?;
+    let new_ir =
+        lower_schema_sdl(&new_input.sdl).map_err(|error| at_input_path(&new_input.path, error))?;
+    let delta = diff_schema_ir(&old_ir, &new_ir);
+    let output_format = options.output_format()?;
+
+    print_schema_delta(output, &delta, output_format, options.breaking_only)?;
+
+    if options.exit_code && delta.has_breaking_changes() {
+        Ok(EXIT_FAILURE)
+    } else {
+        Ok(EXIT_OK)
+    }
+}
+
+fn read_schema_diff_inputs(
+    output: &mut Output,
+    options: &ParsedOptions,
+) -> Result<(SchemaSdlInput, SchemaSdlInput), CliError> {
+    let explicit_mode = options.old_schema.is_some() || options.new_schema.is_some();
+    let git_mode = options.schema.is_some() || options.revision.is_some();
+
+    match (explicit_mode, git_mode) {
+        (true, true) => Err(CliError::usage(
+            "`schema diff` accepts either --old/--new or --schema with --against/--base",
+        )),
+        (true, false) => {
+            let old_schema_path = options
+                .old_schema
+                .clone()
+                .ok_or_else(|| CliError::usage("missing --old for `schema diff`"))?;
+            let new_schema_path = options
+                .new_schema
+                .clone()
+                .ok_or_else(|| CliError::usage("missing --new for `schema diff`"))?;
+
+            Ok((
+                SchemaSdlInput {
+                    path: old_schema_path.clone(),
+                    sdl: read_file(output, &old_schema_path, "old schema")?,
+                },
+                SchemaSdlInput {
+                    path: new_schema_path.clone(),
+                    sdl: read_file(output, &new_schema_path, "new schema")?,
+                },
+            ))
+        }
+        (false, true) => {
+            let schema_path = options
+                .schema
+                .clone()
+                .ok_or_else(|| CliError::usage("missing --schema for `schema diff`"))?;
+            let revision = options
+                .revision
+                .as_deref()
+                .ok_or_else(|| CliError::usage("missing --against or --base for `schema diff`"))?;
+
+            let (revision_spec, old_sdl) = read_git_file(output, revision, &schema_path)?;
+            Ok((
+                SchemaSdlInput {
+                    // The Git object expression that was read, so the label in a
+                    // diagnostic can be passed to `git show` as is.
+                    path: PathBuf::from(revision_spec),
+                    sdl: old_sdl,
+                },
+                SchemaSdlInput {
+                    path: schema_path.clone(),
+                    sdl: read_file(output, &schema_path, "schema")?,
+                },
+            ))
+        }
+        (false, false) => Err(CliError::usage(
+            "`schema diff` needs --old/--new or --schema with --against/--base",
+        )),
+    }
+}
+
+/// Reads `schema_path` at `revision`. Returns the Git object expression that was
+/// read (`<revision>:<repository-relative path>`) and the file contents.
+fn read_git_file(
+    output: &mut Output,
+    revision: &str,
+    schema_path: &Path,
+) -> Result<(String, String), CliError> {
+    let absolute_schema_path = absolute_path(schema_path)?;
+    let search_dir = absolute_schema_path
+        .parent()
+        .ok_or_else(|| CliError::Git("schema path has no parent directory".to_string()))?;
+    let repo_root_text = git_stdout(search_dir, ["rev-parse", "--show-toplevel"])?;
+    let repo_root = fs::canonicalize(repo_root_text.trim()).map_err(|source| {
+        CliError::Git(format!(
+            "failed to resolve Git repository root `{}`: {source}",
+            repo_root_text.trim()
+        ))
+    })?;
+    let relative_path = absolute_schema_path.strip_prefix(&repo_root).map_err(|_| {
+        CliError::Git(format!(
+            "schema file `{}` is outside Git repository `{}`",
+            absolute_schema_path.display(),
+            repo_root.display()
+        ))
+    })?;
+    let git_path = relative_path.to_string_lossy().replace('\\', "/");
+    let revision_spec = format!("{revision}:{git_path}");
+
+    let result = git_stdout(&repo_root, ["show", revision_spec.as_str()]);
+    output.input(Path::new(&revision_spec), "historical schema", &result)?;
+    let contents = result?;
+    Ok((revision_spec, contents))
+}
+
+fn absolute_path(path: &Path) -> Result<PathBuf, CliError> {
+    let path = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        env::current_dir()
+            .map_err(|source| CliError::Git(format!("failed to read current directory: {source}")))?
+            .join(path)
+    };
+
+    fs::canonicalize(&path).map_err(|source| CliError::Io {
+        label: "schema".to_string(),
+        path,
+        source: source.to_string(),
+    })
+}
+
+fn git_stdout<const N: usize>(working_dir: &Path, args: [&str; N]) -> Result<String, CliError> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(working_dir)
+        .args(args)
+        .output()
+        .map_err(|source| CliError::Git(format!("failed to run git: {source}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let detail = if !stderr.is_empty() { stderr } else { stdout };
+        return Err(CliError::Git(format!(
+            "git command failed in `{}`: {detail}",
+            working_dir.display()
+        )));
+    }
+
+    String::from_utf8(output.stdout)
+        .map_err(|source| CliError::Git(format!("git output was not UTF-8: {source}")))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FlatChange {
+    breaking: bool,
+    description: String,
+}
+
+fn print_schema_delta(
+    output: &mut Output,
+    delta: &SchemaDelta,
+    output_format: OutputFormat,
+    breaking_only: bool,
+) -> Result<(), CliError> {
+    let changes = flattened_schema_changes(delta, breaking_only);
+
+    match output_format {
+        OutputFormat::Text if !output.machine => output.text(format_delta_text(&changes)),
+        OutputFormat::Text | OutputFormat::Json if breaking_only => {
+            output.json(&serde_json::json!({ "changes": changes }))?;
+        }
+        OutputFormat::Text | OutputFormat::Json => {
+            output.json(delta)?;
+        }
+        OutputFormat::Summary => output.text(format_delta_summary(&changes)),
+    }
+
+    Ok(())
+}
+
+fn flattened_schema_changes(delta: &SchemaDelta, breaking_only: bool) -> Vec<FlatChange> {
+    let mut changes = Vec::new();
+
+    for change in &delta.removed_types {
+        changes.push(flat_change(change.breaking, &change.description));
+    }
+
+    for modification in &delta.modified_types {
+        if let Some(kind_change) = &modification.kind_change {
+            changes.push(flat_change(kind_change.breaking, &kind_change.description));
+        }
+
+        for change in &modification.field_changes {
+            changes.push(flat_change(change.breaking, &change.description));
+        }
+        for change in &modification.enum_value_changes {
+            changes.push(flat_change(change.breaking, &change.description));
+        }
+        for change in &modification.union_member_changes {
+            changes.push(flat_change(change.breaking, &change.description));
+        }
+        for change in &modification.implements_changes {
+            changes.push(flat_change(change.breaking, &change.description));
+        }
+        for change in &modification.directive_changes {
+            changes.push(flat_change(change.breaking, &change.description));
+        }
+    }
+
+    for change in &delta.added_types {
+        changes.push(flat_change(change.breaking, &change.description));
+    }
+
+    if breaking_only {
+        changes.retain(|change| change.breaking);
+    }
+
+    changes
+}
+
+fn flat_change(breaking: bool, description: &str) -> FlatChange {
+    FlatChange {
+        breaking,
+        description: description.to_string(),
+    }
+}
+
+fn format_delta_text(changes: &[FlatChange]) -> String {
+    if changes.is_empty() {
+        return "No changes detected.".to_string();
+    }
+
+    changes
+        .iter()
+        .map(|change| {
+            let tag = if change.breaking {
+                "BREAKING"
+            } else {
+                "safe    "
+            };
+            format!("{tag}  {}", change.description)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn format_delta_summary(changes: &[FlatChange]) -> String {
+    if changes.is_empty() {
+        return "No changes detected.".to_string();
+    }
+
+    let breaking = changes.iter().filter(|change| change.breaking).count();
+    let safe = changes.len() - breaking;
+    let mut parts = Vec::new();
+
+    if breaking > 0 {
+        parts.push(format!("{breaking} breaking"));
+    }
+    if safe > 0 {
+        parts.push(format!("{safe} safe"));
+    }
+
+    parts.join(", ")
+}

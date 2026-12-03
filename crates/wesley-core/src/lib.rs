@@ -1,5 +1,6 @@
 #![deny(warnings)]
 #![deny(missing_docs)]
+#![deny(clippy::missing_errors_doc)]
 
 //! Wesley Rust Core
 //!

@@ -45,6 +45,11 @@ pub struct GenerationArtifactReferenceV1 {
 
 impl GenerationArtifactReferenceV1 {
     /// Constructs a reference by hashing exact artifact bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an invalid-coordinate error if the coordinate is empty, has leading or
+    /// trailing whitespace, or contains a control character.
     pub fn for_bytes(
         coordinate: impl Into<String>,
         bytes: &[u8],
@@ -110,6 +115,12 @@ impl ExtensionGenerationInputV1 {
     ///
     /// This function performs no filesystem, registry, network, clock, process,
     /// or environment access.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for malformed digests, invalid coordinates or projection roles,
+    /// duplicate operation coordinates or argument names, conflicting digests at one owner
+    /// coordinate, or a failure encoding the shape IR.
     pub fn new(
         shape_ir: WesleyIR,
         operations: Vec<SchemaOperation>,
@@ -135,11 +146,22 @@ impl ExtensionGenerationInputV1 {
     }
 
     /// Returns canonical JSON bytes after revalidating every embedded digest.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an unsupported API version, a stored shape digest that differs from the
+    /// recomputed digest, or any input rejected by [`Self::new`]. JSON encoding errors also
+    /// propagate.
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, GenerationContractError> {
         canonical_json_bytes(&self.normalized()?)
     }
 
     /// Computes the domain-separated digest of canonical generation input bytes.
+    ///
+    /// # Errors
+    ///
+    /// Propagates validation and encoding errors from [`Self::canonical_bytes`], or fails
+    /// if a length cannot be encoded in the digest’s 64-bit framing.
     pub fn digest(&self) -> Result<String, GenerationContractError> {
         domain_digest(INPUT_HASH_DOMAIN, &self.canonical_bytes()?)
     }
