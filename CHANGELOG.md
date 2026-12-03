@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.
+
 - The core API reference documents when public operations return errors. Core Clippy checks now require an Errors section on public functions returning `Result`.
 
 - The CLI command, schema diagnostic and Windows artifact tests now keep receipts in their temporary fixtures, including when a local receipt directory is unavailable (#916).
