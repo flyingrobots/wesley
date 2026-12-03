@@ -10,16 +10,24 @@ const browser = process.env.CHROME_BIN || 'google-chrome';
 const directory = await mkdtemp(join(tmpdir(), 'wesley-playground-a11y-'));
 
 try {
-  const fixture = join(directory, 'site');
+  for (const mode of ['textarea', 'jim']) {
+    await checkEditor(mode);
+  }
+} finally {
+  await rm(directory, { recursive: true, force: true });
+}
+
+async function checkEditor(mode) {
+  const fixture = join(directory, mode);
   await cp(assets, fixture, {
     recursive: true,
-    filter: (source) => basename(source) !== 'jim-web.js'
+    filter: (source) => mode === 'jim' || basename(source) !== 'jim-web.js'
   });
   const page = join(fixture, 'index.html');
   const html = (await readFile(page, 'utf8'))
     .replaceAll(/<script\b[^>]*src="(?!\.\/playground\.js)[^"]+"[^>]*><\/script>/g, '')
     .replaceAll(/<link\b[^>]*href="https:[^"]*"[^>]*>/g, '');
-  await writeFile(page, html.replace('</body>', `${browserChecks()}\n</body>`));
+  await writeFile(page, html.replace('</body>', `${browserChecks(mode)}\n</body>`));
 
   const result = spawnSync(
     browser,
@@ -29,7 +37,7 @@ try {
       '--disable-extensions',
       '--disable-background-networking',
       '--allow-file-access-from-files',
-      `--user-data-dir=${join(directory, 'profile')}`,
+      `--user-data-dir=${join(directory, `${mode}-profile`)}`,
       '--dump-dom',
       '--virtual-time-budget=4000',
       pathToFileURL(page).href
@@ -42,12 +50,12 @@ try {
   const verdict = result.stdout.match(/data-a11y-smoke="([^"]+)"/)?.[1];
   assert.equal(verdict, 'passed', verdict ?? 'Browser checks did not run');
   const focusContrast = result.stdout.match(/data-focus-contrast="([^"]+)"/)?.[1];
-  console.log(`Playground accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`);
-} finally {
-  await rm(directory, { recursive: true, force: true });
+  console.log(
+    `Playground ${mode} accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`
+  );
 }
 
-function browserChecks() {
+function browserChecks(mode) {
   return `
 <script type="module">
 function check(condition, label) {
@@ -102,7 +110,26 @@ try {
   tabs[last].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   check(document.activeElement === tabs[0] && !panels[0].hidden, 'Right should wrap to the first tab');
   check(tabs.filter(tab => tab.tabIndex === 0).length === 1, 'the tab list should have one tab stop');
-  const editor = document.getElementById('pg-sdl-editor');
+  let editor = document.getElementById('pg-sdl-editor');
+  if (${JSON.stringify(mode)} === 'jim') {
+    const host = document.getElementById('pg-jim-host');
+    const deadline = performance.now() + 1000;
+    while (!host.querySelector('canvas') && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    editor = host.querySelector('canvas');
+    check(editor && !host.hidden, 'Jim should mount the canvas');
+    for (const shiftKey of [false, true]) {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey,
+        bubbles: true,
+        cancelable: true
+      });
+      editor.dispatchEvent(event);
+      check(!event.defaultPrevented, 'Jim should allow ' + (shiftKey ? 'Shift+Tab' : 'Tab') + ' to leave');
+    }
+  }
   editor.focus();
   const outline = getComputedStyle(editor);
   check(editor.matches(':focus-visible') && outline.outlineStyle === 'solid' &&

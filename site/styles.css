@@ -546,7 +546,8 @@ body {
   line-height: 1.6;
 }
 
-.pg-editor:focus-visible {
+.pg-editor:focus-visible,
+.jim-host canvas:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -609,7 +610,6 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  outline: none;
 }
 
 .workbench-right {

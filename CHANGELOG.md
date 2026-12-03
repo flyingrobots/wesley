@@ -8,7 +8,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
-- The Wesley website includes an interactive playground. Edit GraphQL SDL to inspect compiler output, then start or reset an in-browser PGLite database from the generated PostgreSQL schema. Resetting replaces the database and its rows (#963).
+- The Wesley website includes an interactive playground. Edit GraphQL SDL to inspect compiler output, then start or reset an in-browser PGLite database from the generated PostgreSQL schema. Resetting replaces the database and its rows. The workspace tabs and both schema editors support keyboard focus traversal (#963, #968).
 
 - The documentation gate resolves local README links against the files Cargo would package for each published crate. Core tests replay checked-in parser examples and generated lowering and hashing cases. CLI and release tests allocate owned scratch directories (#916).
 

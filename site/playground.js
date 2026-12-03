@@ -390,6 +390,14 @@ export function initPlayground({
 
   async function mountEditor() {
     if (!jimHostEl) return;
+    // Keep native focus traversal when the canvas consumes editor keystrokes.
+    jimHostEl.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Tab') event.stopPropagation();
+      },
+      { capture: true }
+    );
     try {
       const { mountJimBrowser } = await loadEditor();
       const files = { [WORKSPACE_SCHEMA]: { content: editorEl.value, readOnly: false } };
