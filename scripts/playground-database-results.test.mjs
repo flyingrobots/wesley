@@ -76,3 +76,10 @@ test('query results keep the full precision of bigint array elements', async () 
   const cell = await queryCell('SELECT ARRAY[9007199254740993, NULL]::bigint[] AS value');
   assert.equal(cell, '["9007199254740993",null]');
 });
+
+test('query results distinguish non-finite floating-point values from SQL NULL', async () => {
+  const cell = await queryCell(
+    "SELECT ARRAY['NaN'::float8, 'Infinity'::float8, '-Infinity'::float8, NULL, 1] AS value"
+  );
+  assert.equal(cell, '["NaN","Infinity","-Infinity",null,1]');
+});

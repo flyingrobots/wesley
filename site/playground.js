@@ -70,6 +70,13 @@ export function bindWesleyCompiler(exports) {
   };
 }
 
+function serializeDatabaseArrayValue(_key, item) {
+  if (typeof item === 'bigint' || (typeof item === 'number' && !Number.isFinite(item))) {
+    return String(item);
+  }
+  return item;
+}
+
 function renderTableResult(container, result) {
   const document = container.ownerDocument;
   container.replaceChildren();
@@ -102,7 +109,7 @@ function renderTableResult(container, result) {
       const td = document.createElement('td');
       const val = rows[r][fields[c].name];
       td.textContent = Array.isArray(val)
-        ? JSON.stringify(val, (_key, item) => (typeof item === 'bigint' ? String(item) : item))
+        ? JSON.stringify(val, serializeDatabaseArrayValue)
         : String(val ?? 'NULL');
       tr.appendChild(td);
     }
