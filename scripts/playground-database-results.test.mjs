@@ -34,7 +34,7 @@ if (nodeModule.registerHooks) {
   nodeModule.register(`data:text/javascript,${encodeURIComponent(loader)}`, import.meta.url);
 }
 
-async function queryCell(sql) {
+async function queryResult(sql) {
   const document = createDocument();
   const element = (id) => document.getElementById(id);
   await initPlayground({
@@ -54,7 +54,20 @@ async function queryCell(sql) {
     '1 row returned.',
     element('pg-term-output').textContent
   );
-  return element('pg-db-result').textContent.slice('value'.length);
+  return element('pg-db-result');
+}
+
+async function queryCell(sql) {
+  const result = await queryResult(sql);
+  return result.textContent.slice('value'.length);
+}
+
+export async function queryRow(sql) {
+  const result = await queryResult(sql);
+  const [table] = result.children;
+  const [, body] = table.children;
+  const [row] = body.children;
+  return row.children.map(({ textContent, className }) => ({ textContent, className }));
 }
 
 test('query results distinguish SQL NULL from literal text in text arrays', async () => {

@@ -9,6 +9,7 @@ export function createDocument({ withJim = false } = {}) {
       return {
         ownerDocument: document,
         dataset: {},
+        children,
         value: '',
         get textContent() {
           return content + children.map((child) => child.textContent).join('');
