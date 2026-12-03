@@ -1,8 +1,7 @@
 //! Run native product checks in dependency order.
-use super::{
-    Error, check_git_identity_guard, docs_replay, lean_core, run_command, run_docs_check,
-    rust_file_limits,
-};
+use crate::docs_check::run_docs_check;
+use crate::git_checks::check_git_identity_guard;
+use crate::{Error, docs_replay, lean_core, run_command, rust_file_limits};
 
 pub(super) fn run() -> Result<(), Error> {
     check_git_identity_guard()?;

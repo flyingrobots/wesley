@@ -1,2 +1,1 @@
 # Historical ceilings. Lower a ceiling when its source shrinks; remove it at the standard limit.
-"xtask/src/main.rs" = 2608
