@@ -328,7 +328,7 @@ body {
 }
 
 .container {
-  max-width: 1080px;
+  max-width: 1240px;
   margin: 0 auto;
 }
 
@@ -374,6 +374,20 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 20px;
   margin-bottom: 48px;
+}
+
+.inspector-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 980px) {
+  .inspector-grid--three {
+    grid-template-columns: 1fr;
+  }
+}
+
+.code-badge--ir {
+  color: #ffb84d;
 }
 
 .code-card {

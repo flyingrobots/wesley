@@ -89,24 +89,29 @@
           </p>
         </header>
 
-        <div class="inspector-grid">
+        <div class="inspector-grid inspector-grid--three">
           <div class="code-card">
             <div class="code-card-bar">
               <span>schema.graphql</span>
-              <span class="code-badge">SOURCE</span>
+              <span class="code-badge">1. GRAPHQL SDL</span>
             </div>
             <div class="code-body" id="inspector-sdl"></div>
           </div>
 
           <div class="code-card">
             <div class="code-card-bar">
-              <span id="inspector-output-name">wesley.ir.json</span>
-              <div class="tab-group" role="tablist" aria-label="Generated output target">
-                <button type="button" class="tab-btn" role="tab" data-output-tab="ir" aria-selected="true">
-                  L1 IR
-                </button>
-                <button type="button" class="tab-btn" role="tab" data-output-tab="sql" aria-selected="false">
-                  Postgres SQL
+              <span>wesley.ir.json</span>
+              <span class="code-badge code-badge--ir">2. L1 IR</span>
+            </div>
+            <div class="code-body" id="inspector-ir"></div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-bar">
+              <span id="inspector-output-name">schema.sql</span>
+              <div class="tab-group" role="tablist" aria-label="Generated destination target">
+                <button type="button" class="tab-btn" role="tab" data-output-tab="sql" aria-selected="true">
+                  Postgres
                 </button>
                 <button type="button" class="tab-btn" role="tab" data-output-tab="ts" aria-selected="false">
                   TypeScript

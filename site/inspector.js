@@ -144,14 +144,15 @@ const SDL_VIEW_LINES = [
 
 function initInspector() {
   const sdlEl = document.getElementById('inspector-sdl');
+  const irEl = document.getElementById('inspector-ir');
   const outEl = document.getElementById('inspector-output');
   const outNameEl = document.getElementById('inspector-output-name');
   const badgeEl = document.getElementById('tracked-field-badge');
   const tabBtns = Array.from(document.querySelectorAll('[data-output-tab]'));
-  if (!sdlEl || !outEl || !outNameEl || !badgeEl || tabBtns.length === 0) return;
+  if (!sdlEl || !irEl || !outEl || !outNameEl || !badgeEl || tabBtns.length === 0) return;
 
   let activeField = 'Post.published';
-  let activeTab = 'ir';
+  let activeTab = 'sql';
 
   function renderLines(container, lines) {
     container.replaceChildren();
@@ -191,6 +192,7 @@ function initInspector() {
       btn.setAttribute('aria-selected', btn.dataset.outputTab === activeTab ? 'true' : 'false');
     }
     renderLines(sdlEl, SDL_VIEW_LINES);
+    renderLines(irEl, OUTPUT_TABS.ir.lines);
     renderLines(outEl, spec.lines);
   }
 
