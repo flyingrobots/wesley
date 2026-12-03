@@ -3,8 +3,8 @@
 use serde_json::{Value, json};
 use thiserror::Error;
 use wesley_core::{
-    DirectiveApplication, SemanticLoweringError, SemanticProfile, WesleyIR, compute_registry_hash,
-    lower_schema_sdl, lower_schema_sdl_with_profile,
+    SchemaDirectiveApplication, SemanticLoweringError, SemanticProfile, WesleyIR,
+    compute_registry_hash, lower_schema_sdl, lower_schema_sdl_with_profile,
 };
 use wesley_ir::SemanticProfileId;
 
@@ -38,8 +38,10 @@ impl Profile {
     }
 }
 
+type Applications = Vec<(String, Vec<(String, String)>)>;
+
 impl SemanticProfile for Profile {
-    type Model = Vec<DirectiveApplication>;
+    type Model = Applications;
     type Error = UnsupportedAnnotation;
 
     fn identity(&self) -> &SemanticProfileId {
@@ -53,13 +55,28 @@ impl SemanticProfile for Profile {
     fn normalize_schema(
         &self,
         _: &WesleyIR,
-        schema_directives: &[DirectiveApplication],
+        schema_directives: &[SchemaDirectiveApplication],
     ) -> Result<Self::Model, Self::Error> {
         match (&self.policy, schema_directives.first()) {
             (Policy::Reject, Some(application)) => {
-                Err(UnsupportedAnnotation(application.name.clone()))
+                Err(UnsupportedAnnotation(application.name().to_owned()))
             }
-            _ => Ok(schema_directives.to_vec()),
+            _ => Ok(schema_directives
+                .iter()
+                .map(|application| {
+                    let arguments = application
+                        .arguments()
+                        .iter()
+                        .map(|argument| {
+                            (
+                                argument.name().to_owned(),
+                                argument.literal_sdl().to_owned(),
+                            )
+                        })
+                        .collect();
+                    (application.name().to_owned(), arguments)
+                })
+                .collect()),
         }
     }
 }
@@ -69,8 +86,8 @@ fn records_schema_applications_and_arguments_in_source_order() {
     let source = format!(
         r#"{DECLARATIONS}
         extend schema @mark(rank: 1, label: "first")
-        schema @mark(rank: 2, label: "second") @flag {{ query: Query }}
-        extend schema @mark(rank: 3, label: "third")
+        schema @mark(label: "second", rank: 2) @flag @mark(rank: 3, label: "third") {{ query: Query }}
+        extend schema @mark(rank: 4, label: "fourth")
         "#,
     );
     let profile = Profile::new(Policy::Record);
@@ -82,10 +99,11 @@ fn records_schema_applications_and_arguments_in_source_order() {
     assert_eq!(
         serde_json::to_value(model).expect("model is serializable"),
         json!([
-            { "name": "mark", "arguments": { "rank": 1, "label": "first" } },
-            { "name": "mark", "arguments": { "rank": 2, "label": "second" } },
-            { "name": "flag", "arguments": {} },
-            { "name": "mark", "arguments": { "rank": 3, "label": "third" } },
+            ["mark", [["rank", "1"], ["label", "\"first\""]]],
+            ["mark", [["label", "\"second\""], ["rank", "2"]]],
+            ["flag", []],
+            ["mark", [["rank", "3"], ["label", "\"third\""]]],
+            ["mark", [["rank", "4"], ["label", "\"fourth\""]]],
         ]),
         "the profile receives each application at its position in the SDL"
     );
@@ -118,6 +136,57 @@ fn a_profile_can_refuse_an_unsupported_annotation_on_a_schema_extension() {
     expect_profile_refusal(
         &format!("{DECLARATIONS} extend schema @wesley_ignored"),
         "wesley_ignored",
+    );
+}
+
+const CUSTOM_SCALAR_SDL: &str = "
+    scalar BigNumber
+    directive @large(value: BigNumber!) on SCHEMA
+    schema @large(value: 9223372036854775808) { query: Query }
+    type Query { value: String }
+";
+
+struct LegacyProfile(SemanticProfileId);
+
+impl SemanticProfile for LegacyProfile {
+    type Model = ();
+    type Error = UnsupportedAnnotation;
+
+    fn identity(&self) -> &SemanticProfileId {
+        &self.0
+    }
+
+    fn normalize(&self, _: &WesleyIR) -> Result<Self::Model, Self::Error> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_legacy_profile_can_normalize_a_schema_with_a_large_custom_scalar_argument() {
+    let profile = LegacyProfile(
+        SemanticProfileId::try_from("sample.legacy/v1".to_owned()).expect("valid fixture ID"),
+    );
+    lower_schema_sdl_with_profile(CUSTOM_SCALAR_SDL, &profile)
+        .expect("the application does not interrupt a legacy profile");
+}
+
+#[test]
+fn a_profile_can_refuse_an_annotation_with_a_large_custom_scalar_argument() {
+    expect_profile_refusal(CUSTOM_SCALAR_SDL, "large");
+}
+
+#[test]
+fn a_profile_receives_the_exact_custom_scalar_literal() {
+    let profile = Profile::new(Policy::Record);
+    let envelope = lower_schema_sdl_with_profile(CUSTOM_SCALAR_SDL, &profile)
+        .expect("custom scalar arguments lower without narrowing");
+    let model = envelope
+        .model_for(profile.identity())
+        .expect("known profile");
+    assert_eq!(
+        serde_json::to_value(model).expect("model is serializable"),
+        json!([["large", [["value", "9223372036854775808"]]]]),
+        "the profile receives the complete SDL integer literal",
     );
 }
 

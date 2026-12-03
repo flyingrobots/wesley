@@ -9,6 +9,7 @@ use crate::domain::operation_artifact::{
     OperationRequirementsArtifact,
 };
 use crate::domain::schema_delta::{SchemaDelta, diff_schema_ir};
+use crate::domain::schema_directive::SchemaDirectiveApplication;
 #[cfg(feature = "resilience")]
 use crate::ports::lowering::LoweringPort;
 use apollo_parser::{Error as ApolloParserError, Parser, cst};
@@ -94,7 +95,7 @@ pub fn lower_schema_sdl(sdl: &str) -> Result<WesleyIR, WesleyError> {
 
 pub(crate) fn lower_schema_and_directives(
     sdl: &str,
-) -> Result<(WesleyIR, Vec<DirectiveApplication>), WesleyError> {
+) -> Result<(WesleyIR, Vec<SchemaDirectiveApplication>), WesleyError> {
     let document = parse_document(sdl)?;
     let shape = ApolloLoweringAdapter::new(0).lower_document(&document)?;
     let directives = schema_directives::schema_directive_applications(&document)?;

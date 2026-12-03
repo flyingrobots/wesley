@@ -4,14 +4,12 @@ use std::error::Error;
 
 use serde::Serialize;
 use thiserror::Error;
-use wesley_ir::{
-    DirectiveApplication, SemanticIrV1, SemanticProfileId, SemanticShapeError, WesleyIR,
-};
+use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError, WesleyIR};
 
 mod references;
 
-use crate::WesleyError;
 use crate::adapters::apollo::lower_schema_and_directives;
+use crate::{SchemaDirectiveApplication, WesleyError};
 
 /// An owner-supplied validator and normalizer for one versioned model.
 ///
@@ -46,7 +44,7 @@ pub trait SemanticProfile {
     fn normalize_schema(
         &self,
         ir: &WesleyIR,
-        _schema_directives: &[DirectiveApplication],
+        _schema_directives: &[SchemaDirectiveApplication],
     ) -> Result<Self::Model, Self::Error> {
         self.normalize(ir)
     }

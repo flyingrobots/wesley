@@ -9,3 +9,4 @@ pub mod operation;
 pub mod operation_artifact;
 pub mod project_manifest;
 pub mod schema_delta;
+pub mod schema_directive;

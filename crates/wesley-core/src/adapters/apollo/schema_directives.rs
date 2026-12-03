@@ -3,7 +3,8 @@
 use super::{ApolloLoweringAdapter, directive_application, lowering_error_value};
 use crate::domain::error::WesleyError;
 use crate::domain::ir::DirectiveApplication;
-use apollo_parser::cst;
+use crate::{SchemaDirectiveApplication, SchemaDirectiveArgument};
+use apollo_parser::cst::{self, CstNode};
 use indexmap::IndexMap;
 use std::collections::BTreeSet;
 
@@ -41,7 +42,7 @@ impl ApolloLoweringAdapter {
 
 pub(super) fn schema_directive_applications(
     doc: &cst::Document,
-) -> Result<Vec<DirectiveApplication>, WesleyError> {
+) -> Result<Vec<SchemaDirectiveApplication>, WesleyError> {
     doc.definitions()
         .filter_map(|definition| match definition {
             cst::Definition::SchemaDefinition(node) => node.directives(),
@@ -49,8 +50,45 @@ pub(super) fn schema_directive_applications(
             _ => None,
         })
         .flat_map(|directives| directives.directives())
-        .map(directive_application::parse)
+        .map(schema_directive_application)
         .collect()
+}
+
+fn schema_directive_application(
+    directive: cst::Directive,
+) -> Result<SchemaDirectiveApplication, WesleyError> {
+    let name = directive
+        .name()
+        .map(|name| name.text().to_string())
+        .ok_or_else(|| {
+            lowering_error_value("directive", "schema application is missing a name".into())
+        })?;
+    let arguments = directive
+        .arguments()
+        .iter()
+        .flat_map(cst::Arguments::arguments)
+        .map(schema_directive_argument)
+        .collect::<Result<_, _>>()?;
+    Ok(SchemaDirectiveApplication { name, arguments })
+}
+
+fn schema_directive_argument(
+    argument: cst::Argument,
+) -> Result<SchemaDirectiveArgument, WesleyError> {
+    let name = argument
+        .name()
+        .map(|name| name.text().to_string())
+        .ok_or_else(|| {
+            lowering_error_value("directive", "schema argument is missing a name".into())
+        })?;
+    let value = argument.value().ok_or_else(|| {
+        lowering_error_value(
+            "directive",
+            format!("schema argument '{name}' is missing a value"),
+        )
+    })?;
+    let literal_sdl = value.syntax().text().to_string();
+    Ok(SchemaDirectiveArgument { name, literal_sdl })
 }
 
 pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::Value, WesleyError> {
