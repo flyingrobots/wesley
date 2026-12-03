@@ -395,3 +395,59 @@ fn receipt_digests_match_the_input_the_command_actually_read() {
     );
     assert_eq!(receipt[0]["inputs"][0]["role"], "schema");
 }
+
+#[cfg(unix)]
+#[test]
+fn broken_bootstrap_still_starts_the_reserved_receipt_with_its_head() {
+    let work = fixture();
+    let handle = fs::File::open(work.path().join("s.graphql")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_wesley"))
+        .arg("version")
+        .current_dir(work.path())
+        .stdout(handle)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(4));
+    let file = fs::read_dir(work.path().join(".parley-vous/receipts"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let lines = records(&fs::read(file).unwrap());
+    let kinds: Vec<_> = lines.iter().map(|v| v["event"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["receipt.head", "error", "end"]);
+    assert_eq!(lines[0]["seq"], 1);
+    assert_eq!(lines[1], records(&output.stderr)[0]);
+    assert_eq!(lines[2]["status"], 4);
+}
+#[cfg(unix)]
+#[test]
+fn failed_startup_diagnostic_write_exits_four() {
+    let work = fixture();
+    let blocked = work.path().join(".parley-vous");
+    fs::write(&blocked, "file").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_wesley"))
+        .arg("version")
+        .current_dir(work.path())
+        .env("XDG_STATE_HOME", &blocked)
+        .env_remove("HOME")
+        .stderr(fs::File::open(&blocked).unwrap())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(4));
+}
+#[cfg(unix)]
+#[test]
+fn invalid_utf8_in_human_mode_reports_prose() {
+    use std::os::unix::ffi::OsStringExt;
+    let work = fixture();
+    let out = Command::new(env!("CARGO_BIN_EXE_wesley"))
+        .arg("--humanize")
+        .arg(std::ffi::OsString::from_vec(vec![0xff]))
+        .current_dir(work.path())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(out.stderr, b"argument is not UTF-8\n");
+}

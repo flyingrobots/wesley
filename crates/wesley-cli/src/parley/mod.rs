@@ -124,11 +124,11 @@ impl Run {
     }
     fn perform(&mut self, args: &[String], raw: &[String], cwd: &Path) -> io::Result<u8> {
         let (cmd, help, all) = invocation::route(args);
-        self.emit(
+        let bootstrap = self.emit(
             "run",
             "parley-vous.run.bootstrap",
             json!({"tool":"wesley","v":VERSION,"paths":{"receipt":self.path}}),
-        )?;
+        );
         let discovery = all || help;
         let inputs = if discovery {
             Vec::new()
@@ -144,6 +144,7 @@ impl Run {
                 "effects":catalog::effects(&cmd,discovery)
             }),
         )?;
+        bootstrap?;
         let mut out = Output {
             machine: self.machine,
             ..Default::default()
@@ -202,11 +203,13 @@ fn startup(id: &str, problem: String, machine: bool) -> u8 {
         "parley-vous.startup.failed",
         json!({"tool":"wesley","v":VERSION,"code":"startup.unavailable","problem":problem}),
     );
-    let written = if machine {
-        write_json(&mut io::stderr().lock(), &line)
-    } else {
-        writeln!(io::stderr().lock(), "{problem}")
-    };
+    let written = record::stderr().and_then(|mut dst| {
+        if machine {
+            write_json(&mut dst, &line)
+        } else {
+            writeln!(dst, "{problem}")
+        }
+    });
     if written.is_ok() {
         3
     } else {
@@ -215,19 +218,26 @@ fn startup(id: &str, problem: String, machine: bool) -> u8 {
 }
 
 pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
-    let id = match record::identity() {
-        Ok(v) => v,
-        Err(e) => return startup("identity-unavailable", e.to_string(), true),
-    };
-    let mut raw = vec![String::from("wesley")];
+    let mut raw = vec!["wesley".to_owned()];
+    let mut invalid_utf8 = false;
     for value in values {
         match value.into_string() {
             Ok(s) => raw.push(s),
-            Err(_) => return startup(&id, "argument is not UTF-8".into(), true),
+            Err(_) => {
+                invalid_utf8 = true;
+                raw.push(String::new());
+            }
         }
     }
     let (human, args) = invocation::options(&raw);
     let machine = !human;
+    let id = match record::identity() {
+        Ok(id) => id,
+        Err(error) => return startup("identity-unavailable", error.to_string(), machine),
+    };
+    if invalid_utf8 {
+        return startup(&id, "argument is not UTF-8".into(), machine);
+    }
     let cwd = match std::env::current_dir() {
         Ok(c) => c,
         Err(e) => return startup(&id, e.to_string(), machine),
@@ -255,7 +265,13 @@ pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
                     "parley-vous.error",
                     json!({"code":"output.unwritable","problem":e.to_string()}),
                 );
-                let _ = write_json(&mut io::stderr().lock(), &line);
+                let _ = record::stderr().and_then(|mut dst| {
+                    if machine {
+                        write_json(&mut dst, &line)
+                    } else {
+                        writeln!(dst, "{e}")
+                    }
+                });
                 let _ = write_json(&mut run.receipt, &line);
                 run.seq += 1;
                 let end = envelope(
@@ -267,7 +283,7 @@ pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
                 );
                 let _ = write_json(&mut run.receipt, &end);
                 if machine {
-                    let _ = write_json(&mut io::stdout().lock(), &end);
+                    let _ = record::stdout().and_then(|mut dst| write_json(&mut dst, &end));
                 }
             }
             4
