@@ -250,21 +250,13 @@ fn run_target_verify_command(args: &[String], output: &mut Output) -> Result<u8,
             "Target descriptor valid: {}",
             report.descriptor.name
         ));
-    } else {
-        output.diagnostic(format!(
-            "Target descriptor invalid: {}",
-            descriptor_path.display()
-        ));
-        for diagnostic in &report.diagnostics {
-            if let Some(subject) = diagnostic.subject.as_deref() {
-                output.diagnostic(format!(
-                    "{}: {} ({subject})",
-                    diagnostic.code, diagnostic.message
-                ));
-            } else {
-                output.diagnostic(format!("{}: {}", diagnostic.code, diagnostic.message));
-            }
-        }
+    }
+    for diagnostic in &report.diagnostics {
+        let message = match &diagnostic.subject {
+            Some(subject) => format!("{}: {} ({subject})", diagnostic.code, diagnostic.message),
+            None => format!("{}: {}", diagnostic.code, diagnostic.message),
+        };
+        output.diagnostic(&diagnostic.code, message);
     }
 
     if valid { Ok(EXIT_OK) } else { Ok(EXIT_FAILURE) }

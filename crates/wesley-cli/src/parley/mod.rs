@@ -21,15 +21,15 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) struct Output {
     pub(crate) machine: bool,
     values: Vec<Value>,
-    diagnostics: Vec<String>,
+    diagnostics: Vec<(String, String)>,
     inputs: Vec<Value>,
 }
 impl Output {
     pub(crate) fn text(&mut self, text: impl Into<String>) {
         self.values.push(Value::String(text.into()));
     }
-    pub(crate) fn diagnostic(&mut self, message: String) {
-        self.diagnostics.push(message);
+    pub(crate) fn diagnostic(&mut self, code: &str, message: String) {
+        self.diagnostics.push((code.to_owned(), message));
     }
     pub(crate) fn json(&mut self, value: &impl serde::Serialize) -> Result<(), CliError> {
         self.values.push(serde_json::to_value(value)?);
@@ -73,7 +73,7 @@ impl Run {
             return Ok(());
         }
         if self.machine {
-            if event == "error" {
+            if matches!(event, "error" | "warning") {
                 write_json(&mut record::stderr()?, &line)
             } else {
                 write_json(&mut record::stdout()?, &line)
@@ -88,7 +88,7 @@ impl Run {
                         serde_json::to_string_pretty(&line["value"])?
                     ),
                 },
-                "error" => writeln!(
+                "error" | "warning" => writeln!(
                     record::stderr()?,
                     "{}",
                     line["problem"].as_str().unwrap_or("command failed")
@@ -129,7 +129,13 @@ impl Run {
         }
         Ok(())
     }
-    fn perform(&mut self, args: &[String], raw: &[String], cwd: &str) -> io::Result<u8> {
+    fn perform(
+        &mut self,
+        args: &[String],
+        raw: &[String],
+        cwd: &str,
+        local_error: Option<io::Error>,
+    ) -> io::Result<u8> {
         let (cmd, help, all) = invocation::route(args);
         let bootstrap = self.emit(
             "run",
@@ -152,6 +158,9 @@ impl Run {
             }),
         )?;
         bootstrap?;
+        if let Some(error) = local_error {
+            self.common("warning", json!({"code":"receipt.local_unavailable","problem": format!("Using the state directory for the receipt: {error}")}))?;
+        }
         let mut out = Output {
             machine: self.machine,
             ..Default::default()
@@ -184,12 +193,12 @@ impl Run {
                 )),
                 Err(e) => Some((e.code(), e.to_string())),
             };
+            for (code, problem) in out.diagnostics {
+                self.common("error", json!({"code":code,"problem":problem}))?;
+            }
             if let Some((id, reason)) = error {
                 code = 2;
-                out.diagnostics.push(reason);
-                for message in out.diagnostics {
-                    self.common("error", json!({"code":id,"problem":message}))?;
-                }
+                self.common("error", json!({"code":id,"problem":reason}))?;
             }
         }
         self.ending = true;
@@ -248,7 +257,7 @@ pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
     let Some(cwd) = cwd.to_str() else {
         return startup(&id, "working directory is not UTF-8".into(), machine);
     };
-    let (path, receipt) = match storage::reserve(&id, Path::new(cwd)) {
+    let (path, receipt, local_error) = match storage::reserve(&id, Path::new(cwd)) {
         Ok(r) => r,
         Err(e) => return startup(&id, format!("cannot create receipt: {e}"), machine),
     };
@@ -260,7 +269,7 @@ pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
         machine,
         ending: false,
     };
-    match run.perform(&args, &raw, cwd) {
+    match run.perform(&args, &raw, cwd, local_error) {
         Ok(status) => status,
         Err(e) => {
             if !run.ending {

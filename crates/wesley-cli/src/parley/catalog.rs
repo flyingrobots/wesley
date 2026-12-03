@@ -70,6 +70,7 @@ pub(super) fn declarations() -> Result<Vec<(String, Value)>, serde_json::Error> 
         "receipt.inputs",
         "end",
         "error",
+        "warning",
         "startup.failed",
         "command",
         "schema"

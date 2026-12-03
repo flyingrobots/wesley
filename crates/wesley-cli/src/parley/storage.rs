@@ -5,13 +5,13 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(String, File)> {
+pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(String, File, Option<io::Error>)> {
     let local = cwd.join(".parley-vous");
-    if let Ok(receipt) =
-        hygienic_directory(&local).and_then(|()| create(&local.join("receipts"), run))
-    {
-        return Ok(receipt);
-    }
+    let local_error =
+        match hygienic_directory(&local).and_then(|()| create(&local.join("receipts"), run)) {
+            Ok((path, file)) => return Ok((path, file, None)),
+            Err(error) => error,
+        };
     let root = cwd
         .ancestors()
         .find(|path| path.join(".git").exists())
@@ -28,10 +28,11 @@ pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(String, File)> {
                 .map(|p| p.join(".local/state"))
         })
         .ok_or_else(|| io::Error::other("no usable state directory"))?;
-    create(
+    let (path, file) = create(
         &state.join("parley-vous").join(&key[..16]).join("receipts"),
         run,
-    )
+    )?;
+    Ok((path, file, Some(local_error)))
 }
 
 fn hygienic_directory(dir: &Path) -> io::Result<()> {

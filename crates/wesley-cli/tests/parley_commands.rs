@@ -321,6 +321,10 @@ fn rejected_local_ignore_uses_state_without_modifying_user_rules() {
         .arg("version")
         .output()
         .expect("run");
+    let diagnostics = records(&output.stderr);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0]["event"], "warning");
+    assert_eq!(diagnostics[0]["code"], "receipt.local_unavailable");
     let stdout = check(output, 0);
     assert!(
         Path::new(
@@ -482,4 +486,18 @@ fn advertised_hash_schema_refuses_arrays_that_coerce_to_a_digest_string() {
     let mut forged = lines[1].clone();
     forged["value"]["schemaHash"] = serde_json::json!([lines[1]["value"]["schemaHash"]]);
     assert!(!schemas()["wesley.schema_hash.result"].is_valid(&forged));
+}
+
+#[test]
+fn failed_descriptor_preserves_diagnostic_codes_before_the_final_failure() {
+    let work = fixture();
+    let path = work.path().join("target.json");
+    let mut descriptor: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    descriptor["name"] = "".into();
+    fs::write(&path, descriptor.to_string()).unwrap();
+    let output = invoke(work.path(), &["target", "verify", "target.json"]);
+    let errors = records(&output.stderr);
+    let codes: Vec<_> = errors.iter().map(|e| e["code"].as_str().unwrap()).collect();
+    assert_eq!(codes, ["target.name.path_unsafe", "command.invalid"]);
+    check(output, 2);
 }
