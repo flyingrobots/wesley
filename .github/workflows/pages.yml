@@ -17,6 +17,7 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - '.cargo/**'
+      - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -30,6 +31,7 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - '.cargo/**'
+      - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -44,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e76564a1ed4c
+        uses: step-security/harden-runner@4d991eb9b905ef189e4c376166672c3f2f230481 # v2.11.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -56,6 +58,8 @@ jobs:
           cp target/wasm32-unknown-unknown/release/wesley_wasm.wasm site/wesley_wasm.wasm
       - name: Exercise the Wasm compiler from JavaScript
         run: node scripts/playground-wasm-smoke.mjs site/wesley_wasm.wasm
+      - name: Verify playground accessibility in Chrome
+        run: node scripts/playground-accessibility-smoke.mjs
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
@@ -76,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e76564a1ed4c
+        uses: step-security/harden-runner@4d991eb9b905ef189e4c376166672c3f2f230481 # v2.11.0
         with:
           egress-policy: audit
       - name: Configure Pages

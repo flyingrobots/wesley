@@ -268,7 +268,6 @@ export function initPlayground({
       const count = returnsRows ? (result.rows?.length ?? 0) : (result.affectedRows ?? 0);
       dbStatusEl.textContent = `${count} ${count === 1 ? 'row' : 'rows'} ${returnsRows ? 'returned' : 'affected'}.`;
     }
-    return result;
   }
 
   function showDatabaseError(error) {
@@ -343,8 +342,8 @@ export function initPlayground({
         if (applyingSchema) await applyingSchema;
         if (!db) await ensureDbAndApply();
         sqlInputEl.value = sql;
-        const res = await showDatabaseQuery(sql);
-        appendTerm(JSON.stringify(res.rows || [], null, 2), 'term-line--ok');
+        await showDatabaseQuery(sql);
+        appendTerm('Query finished. Results are in the database viewer.', 'term-line--ok');
       } catch (err) {
         appendTerm(`sql error: ${err}`, 'term-line--err');
       }

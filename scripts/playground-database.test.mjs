@@ -125,6 +125,7 @@ test('the database announces a row count without copying table contents', async 
 
   assert.equal(element('pg-db-status').textContent, '1 row returned.');
   assert.match(element('pg-db-result').textContent, /First result/);
+  assert.doesNotMatch(element('pg-term-output').textContent, /First result/);
 });
 
 test('a second schema apply is refused while the first schema is applying', async () => {
