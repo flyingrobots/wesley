@@ -10,12 +10,14 @@ use wesley_ir::{
 
 mod references;
 
-use crate::{WesleyError, lower_schema_sdl};
+use crate::WesleyError;
+use crate::adapters::apollo::lower_schema_and_directives;
 
 /// An owner-supplied validator and normalizer for one versioned model.
 ///
-/// The profile receives the structurally validated shape IR. It owns its
-/// annotation vocabulary and rejects unsupported or invalid applications.
+/// The profile receives the structurally validated shape IR and can inspect
+/// directive applications on the schema itself through [`Self::normalize_schema`].
+/// It owns its annotation vocabulary and rejects unsupported or invalid applications.
 /// Targets consume its normalized model without interpreting those applications.
 pub trait SemanticProfile {
     /// One renderer-neutral model for the profile's accepted inputs.
@@ -75,8 +77,8 @@ pub enum SemanticLoweringError<E: Error + 'static> {
 ///
 /// The profile runs only after structural lowering succeeds. This entry point
 /// performs no filesystem access, process creation, or target invocation. It
-/// allocates the same shape IR as ordinary lowering and retains the model the
-/// profile creates.
+/// allocates the same shape IR as ordinary lowering, a list of schema directive
+/// applications, and the model the profile creates.
 ///
 /// # Errors
 ///
@@ -86,11 +88,11 @@ pub fn lower_schema_sdl_with_profile<P: SemanticProfile>(
     sdl: &str,
     profile: &P,
 ) -> Result<SemanticIrV1<P::Model>, SemanticLoweringError<P::Error>> {
-    let shape = lower_schema_sdl(sdl)?;
+    let (shape, schema_directives) = lower_schema_and_directives(sdl)?;
     references::validate(&shape)?;
     let identity = profile.identity();
     let model = profile
-        .normalize(&shape)
+        .normalize_schema(&shape, &schema_directives)
         .map_err(|source| SemanticLoweringError::Profile {
             profile: identity.clone(),
             source,

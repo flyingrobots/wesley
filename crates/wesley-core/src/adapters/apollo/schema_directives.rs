@@ -39,6 +39,20 @@ impl ApolloLoweringAdapter {
     }
 }
 
+pub(super) fn schema_directive_applications(
+    doc: &cst::Document,
+) -> Result<Vec<DirectiveApplication>, WesleyError> {
+    doc.definitions()
+        .filter_map(|definition| match definition {
+            cst::Definition::SchemaDefinition(node) => node.directives(),
+            cst::Definition::SchemaExtension(node) => node.directives(),
+            _ => None,
+        })
+        .flat_map(|directives| directives.directives())
+        .map(directive_application::parse)
+        .collect()
+}
+
 pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::Value, WesleyError> {
     match value {
         cst::Value::StringValue(value) => Ok(serde_json::Value::String(String::from(value))),

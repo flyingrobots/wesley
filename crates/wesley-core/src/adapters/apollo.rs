@@ -92,6 +92,15 @@ pub fn lower_schema_sdl(sdl: &str) -> Result<WesleyIR, WesleyError> {
     ApolloLoweringAdapter::new(0).parse_and_lower(sdl)
 }
 
+pub(crate) fn lower_schema_and_directives(
+    sdl: &str,
+) -> Result<(WesleyIR, Vec<DirectiveApplication>), WesleyError> {
+    let document = parse_document(sdl)?;
+    let shape = ApolloLoweringAdapter::new(0).lower_document(&document)?;
+    let directives = schema_directives::schema_directive_applications(&document)?;
+    Ok((shape, directives))
+}
+
 /// Renders GraphQL SDL as a deterministic Rust-core semantic view.
 ///
 /// # Errors

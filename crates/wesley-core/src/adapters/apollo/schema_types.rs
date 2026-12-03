@@ -91,8 +91,11 @@ impl TypeExtensionNode {
 
 impl ApolloLoweringAdapter {
     pub(super) fn parse_and_lower(&self, sdl: &str) -> Result<WesleyIR, WesleyError> {
-        let doc = parse_document(sdl)?;
-        let repeatable_directives = repeatable_directive_names_from_document(&doc)?;
+        self.lower_document(&parse_document(sdl)?)
+    }
+
+    pub(super) fn lower_document(&self, doc: &cst::Document) -> Result<WesleyIR, WesleyError> {
+        let repeatable_directives = repeatable_directive_names_from_document(doc)?;
         let mut aggregates: BTreeMap<String, TypeAggregate> = BTreeMap::new();
 
         for def in doc.definitions() {
@@ -173,8 +176,8 @@ impl ApolloLoweringAdapter {
         }
 
         let directive_definitions =
-            directive_definitions_from_document(&doc, &repeatable_directives)?;
-        check_directive_usages(&doc, &directive_definitions, &types)?;
+            directive_definitions_from_document(doc, &repeatable_directives)?;
+        check_directive_usages(doc, &directive_definitions, &types)?;
 
         Ok(WesleyIR {
             version: if enum_value_directives.is_empty() {
