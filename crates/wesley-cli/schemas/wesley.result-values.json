@@ -7,7 +7,18 @@
   },
   "wesley.doctor.result": {
     "type": "object",
-    "required": ["ok", "checks"]
+    "required": ["ok", "checks"],
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      },
+      "checks": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
   },
   "wesley.version.result": {
     "type": "string"
@@ -29,19 +40,99 @@
   },
   "wesley.config_validate.result": {
     "type": "object",
-    "required": ["manifestPath", "manifest", "valid", "resolvedSchemaPaths"]
+    "required": ["manifestPath", "manifest", "valid", "resolvedSchemaPaths"],
+    "properties": {
+      "manifestPath": {
+        "type": "string"
+      },
+      "manifest": {
+        "type": "object"
+      },
+      "valid": {
+        "type": "boolean"
+      },
+      "resolvedSchemaPaths": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
   },
   "wesley.config_inspect.result": {
     "type": "object",
-    "required": ["manifestPath", "manifest", "valid", "resolvedSchemaPaths"]
+    "required": ["manifestPath", "manifest", "valid", "resolvedSchemaPaths"],
+    "properties": {
+      "manifestPath": {
+        "type": "string"
+      },
+      "manifest": {
+        "type": "object"
+      },
+      "valid": {
+        "type": "boolean"
+      },
+      "resolvedSchemaPaths": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
   },
   "wesley.config_changed_schemas.result": {
     "type": "object",
-    "required": ["manifestPath", "changedFiles", "selectedSchemaPaths"]
+    "required": ["manifestPath", "changedFiles", "selectedSchemaPaths"],
+    "properties": {
+      "manifestPath": {
+        "type": "string"
+      },
+      "changedFiles": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "selectedSchemaPaths": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
   },
   "wesley.target_verify.result": {
     "type": "object",
-    "required": ["valid", "descriptorPath", "descriptor", "diagnostics"]
+    "required": ["valid", "descriptorPath", "descriptor", "diagnostics"],
+    "properties": {
+      "valid": {
+        "type": "boolean"
+      },
+      "descriptorPath": {
+        "type": "string"
+      },
+      "descriptor": {
+        "type": "object",
+        "required": ["apiVersion", "name", "protocol"],
+        "properties": {
+          "apiVersion": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          }
+        }
+      },
+      "diagnostics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
   },
   "wesley.schema_lower.result": {
     "type": "object",
@@ -57,7 +148,15 @@
   },
   "wesley.schema_hash.result": {
     "type": "object",
-    "required": ["schemaHash"]
+    "required": ["schemaHash"],
+    "properties": {
+      "schemaHash": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "minLength": 64,
+        "maxLength": 64
+      }
+    }
   },
   "wesley.schema_operations.result": {
     "type": "array",

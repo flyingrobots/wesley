@@ -132,3 +132,38 @@ test('valid optional metadata and allowed top-level extensions survive schema va
   lines[2].future = 'extra';
   assert.deepEqual(readResult(stream(lines), schema), lines[1].value);
 });
+
+function payloadResult(id, value) {
+  const lines = fixture();
+  lines[1]._schema.id = id;
+  lines[1].value = value;
+  return readResult(stream(lines), id);
+}
+test('the hash schema requires a digest string, without JS coercion', () => {
+  const hash = 'ab'.repeat(32);
+  const id = 'wesley.schema_hash.result';
+  assert.deepEqual(payloadResult(id, { schemaHash: hash }), { schemaHash: hash });
+  for (const invalid of [[hash], hash + '\n', hash.toUpperCase(), false]) {
+    assert.throws(() => payloadResult(id, { schemaHash: invalid }));
+  }
+});
+test('identity and status fields in other command results retain their native types', () => {
+  const config = {
+    valid: true,
+    manifestPath: 'wesley.json',
+    manifest: {},
+    resolvedSchemaPaths: []
+  };
+  assert.throws(() =>
+    payloadResult('wesley.config_inspect.result', { ...config, manifestPath: ['wesley.json'] })
+  );
+  assert.throws(() => payloadResult('wesley.config_validate.result', { ...config, valid: 'true' }));
+  const target = {
+    valid: true,
+    descriptorPath: 'target.json',
+    descriptor: { apiVersion: '1', name: ['target'], protocol: '1' },
+    diagnostics: []
+  };
+  assert.throws(() => payloadResult('wesley.target_verify.result', target));
+  assert.throws(() => payloadResult('wesley.doctor.result', { ok: 'true', checks: [] }));
+});

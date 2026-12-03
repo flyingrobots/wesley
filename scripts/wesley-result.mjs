@@ -39,12 +39,6 @@ export function readResult(processResult, expectedId) {
   ) {
     throw Error('mismatched Wesley run or terminal status');
   }
-  if (
-    expectedId === 'wesley.schema_hash.result' &&
-    !/^[0-9a-f]{64}$/.test(result.value?.schemaHash)
-  ) {
-    throw new Error('schema hash returned an invalid digest');
-  }
   return result.value;
 }
 

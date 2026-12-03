@@ -471,3 +471,15 @@ fn root_help_discovers_every_executable_route() {
     assert!(lines.iter().any(|r| r["name"] == "schema lower"));
     assert!(lines.iter().any(|r| r["name"] == "operation selections"));
 }
+
+#[test]
+fn advertised_hash_schema_refuses_arrays_that_coerce_to_a_digest_string() {
+    let work = fixture();
+    let lines = check(
+        invoke(work.path(), &["schema", "hash", "--schema", "s.graphql"]),
+        0,
+    );
+    let mut forged = lines[1].clone();
+    forged["value"]["schemaHash"] = serde_json::json!([lines[1]["value"]["schemaHash"]]);
+    assert!(!schemas()["wesley.schema_hash.result"].is_valid(&forged));
+}
