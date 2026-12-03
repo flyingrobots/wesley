@@ -200,10 +200,22 @@ mod tests {
         fs::write(repo.path().join(&target), "# Welcome\n").expect("write a root document");
         fs::write(
             guide.join("README.md"),
-            format!("[Welcome](/{target}#welcome)\n[External](//example.invalid/guide.md)\n"),
+            format!("[Welcome](/{target}#welcome)\n"),
         )
         .expect("write a root-relative link from a nested guide");
 
         check_doc_links(repo.path()).expect("root-relative link resolves");
+    }
+
+    #[test]
+    fn documentation_leaves_protocol_relative_urls_outside_local_checks() {
+        let repo = tempfile::tempdir().expect("open a temporary repository");
+        fs::write(
+            repo.path().join("README.md"),
+            "[Guide](//example.invalid/guide.md)\n",
+        )
+        .expect("write the protocol-relative link");
+
+        check_doc_links(repo.path()).expect("protocol-relative link is outside local checks");
     }
 }
