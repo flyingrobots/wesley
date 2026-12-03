@@ -40,6 +40,8 @@ The policy includes development dependencies and all features. Yanked packages, 
 
 `verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
 
+The Windows job also runs the [directive-definition suite](../crates/wesley-core/tests/directive_definitions.rs) and [enum-directive suite](../crates/wesley-core/tests/enum_directives.rs). These compare lowered JSON and registry hashes against the committed fixtures and check how ordered enum directives affect the wire format. The Linux workspace test run includes the same suites.
+
 Both required validation workflows run for every PR and every push to main. The product job discovers Bats suites by glob, so a new suite runs without editing the workflow. A glob that matches nothing fails the step.
 
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
