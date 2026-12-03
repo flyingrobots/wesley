@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+
+import { removeSmokeDirectory } from './playground-smoke-cleanup.mjs';
 
 const assets = new URL('../site/', import.meta.url);
 const browser = process.env.CHROME_BIN || 'google-chrome';
@@ -16,7 +18,7 @@ try {
     await checkEditor(mode);
   }
 } finally {
-  await rm(directory, { recursive: true, force: true });
+  await removeSmokeDirectory(directory);
 }
 
 async function checkEditor(mode) {
@@ -59,11 +61,12 @@ async function checkEditor(mode) {
     await command('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] }, sessionId);
     await command('Page.navigate', { url: pageUrl }, sessionId);
 
-    async function evaluate(expression) {
+    async function evaluate(expression, timeoutMs) {
       const response = await command(
         'Runtime.evaluate',
         { expression, awaitPromise: true, returnByValue: true },
-        sessionId
+        sessionId,
+        timeoutMs
       );
       assert.equal(response.exceptionDetails, undefined, response.exceptionDetails?.text);
       return response.result.value;
@@ -104,6 +107,11 @@ async function checkEditor(mode) {
         const active = await evaluate('document.activeElement.outerHTML.slice(0, 160)');
         assert.fail(`${mode}: ${direction} should focus ${selector}, got ${active}`);
       }
+    }
+
+    if (mode === 'jim') {
+      const result = await evaluate(`(${observeJimBehavior.toString()})()`, 12_000);
+      assert.deepEqual(result, { glyphs: true, quit: true, forcedQuit: true });
     }
 
     const focusContrast = await evaluate('document.body.dataset.focusContrast');
@@ -169,6 +177,66 @@ function browserCommands(chrome) {
       clearTimeout(deadline);
       requests.delete(id);
     }
+  };
+}
+
+async function observeJimBehavior() {
+  const { document, CanvasRenderingContext2D, KeyboardEvent, requestAnimationFrame } = globalThis;
+  const { mountJimBrowser } = await import('./jim-web.js');
+
+  async function checkEditor(command) {
+    const host = document.createElement('section');
+    host.style.cssText = 'width:720px;height:340px';
+    document.body.append(host);
+    const glyphs = new Set();
+    const changes = [];
+    const previousFillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (host.contains(this.canvas)) glyphs.add(text);
+      return previousFillText.call(this, text, ...args);
+    };
+    let app;
+    try {
+      app = await mountJimBrowser(host, {
+        files: { '/workspace/sample.graphql': { content: '# 字β', readOnly: false } },
+        onChange: (_path, content) => changes.push(content)
+      });
+      const input = host.querySelector('textarea');
+      if (!input) throw new Error('Jim did not create an editor input');
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const type = async (keys) => {
+        for (const key of keys) {
+          input.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+          );
+          await frame();
+        }
+      };
+      const observe = async (condition) => {
+        const deadline = performance.now() + 1500;
+        while (!condition() && performance.now() < deadline) await frame();
+        return condition();
+      };
+
+      await type([...':e /workspace/sample.graphql', 'Enter']);
+      if (command === undefined) {
+        return await observe(() => glyphs.has('字') && glyphs.has('β'));
+      }
+      await type([...command, 'Enter', 'i', 'x', 'Escape']);
+      return await observe(
+        () => changes.includes('x# 字β') && Boolean(host.querySelector('canvas'))
+      );
+    } finally {
+      await app?.stop();
+      CanvasRenderingContext2D.prototype.fillText = previousFillText;
+      host.remove();
+    }
+  }
+
+  return {
+    glyphs: await checkEditor(),
+    quit: await checkEditor(':quit'),
+    forcedQuit: await checkEditor(':q!')
   };
 }
 
