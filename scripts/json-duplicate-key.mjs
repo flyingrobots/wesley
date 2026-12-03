@@ -4,7 +4,7 @@
 // `text` must already be valid JSON: parse it first. In valid JSON a string
 // followed by a colon is always an object key, which is all this relies on.
 // Returns the first repeated key, unescaped, or null.
-export function duplicateKey(text) {
+export function duplicateKey(text, inspectKey) {
   const objects = [];
   let i = 0;
   while (i < text.length) {
@@ -21,6 +21,7 @@ export function duplicateKey(text) {
         const keys = objects[objects.length - 1];
         if (keys.has(key)) return key;
         keys.add(key);
+        inspectKey?.(key, objects.length, next + 1);
       }
     } else {
       if (char === '{') objects.push(new Set());
