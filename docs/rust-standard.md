@@ -542,6 +542,8 @@ exempt: each line below is a debt with a direction.
 | 24      | release-profile and doc tests in CI | not run                                                              |
 | 6, 24   | file, function, and filename limits | no check exists; enforced by review only                             |
 
+Row 2.1 completed after adoption. All seven members now use edition 2024, and the root toolchain pins Rust 1.100.1.
+
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
 contract and are not debts.

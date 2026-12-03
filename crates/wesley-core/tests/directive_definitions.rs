@@ -12,8 +12,8 @@ use std::path::PathBuf;
 use indexmap::IndexMap;
 use serde_json::json;
 use wesley_core::{
-    compute_registry_hash, lower_schema_sdl, to_canonical_json, DirectiveDefinition,
-    DirectiveLocation, FieldArgument, TypeReference, WesleyError, WesleyIR,
+    DirectiveDefinition, DirectiveLocation, FieldArgument, TypeReference, WesleyError, WesleyIR,
+    compute_registry_hash, lower_schema_sdl, to_canonical_json,
 };
 
 fn lower(sdl: &str) -> WesleyIR {

@@ -1,5 +1,7 @@
 //! Repository automation for Wesley.
 
+mod release_version;
+use release_version::{version_from_release_arg, version_from_tag};
 mod autotag;
 mod built_cli;
 mod cli_result;
@@ -9,7 +11,7 @@ mod release_ci;
 mod release_crates;
 
 use ninelives::{Backoff, Jitter, ResilienceError, RetryPolicy};
-use release_crates::{PublishCrate, PUBLISH_CRATES, VERIFIED_PACKAGE_ARGS};
+use release_crates::{PUBLISH_CRATES, PublishCrate, VERIFIED_PACKAGE_ARGS};
 use semver::Version;
 use std::collections::BTreeMap;
 use std::env;
@@ -786,35 +788,6 @@ fn run_release_guard_for_tag(tag: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn version_from_tag(tag: &str) -> Result<String, Error> {
-    let Some(version) = tag.strip_prefix('v') else {
-        return Err(Error::CheckFailed {
-            check: "release tag".to_string(),
-            failures: vec![format!("tag `{tag}` must start with `v`")],
-        });
-    };
-
-    version_from_release_arg(version)
-}
-
-fn version_from_release_arg(version: &str) -> Result<String, Error> {
-    let parsed = Version::parse(version).map_err(|source| Error::CheckFailed {
-        check: "release version".to_string(),
-        failures: vec![format!(
-            "version `{version}` must be valid SemVer without build metadata: {source}"
-        )],
-    })?;
-    if !parsed.build.is_empty() {
-        return Err(Error::CheckFailed {
-            check: "release version".to_string(),
-            failures: vec![format!(
-                "version `{version}` must not include build metadata"
-            )],
-        });
-    }
-    Ok(parsed.to_string())
-}
-
 fn check_git_identity_guard() -> Result<(), Error> {
     let local_name = git_local_config_value("user.name")?;
     let local_email = git_local_config_value("user.email")?;
@@ -850,35 +823,35 @@ struct HeadGitIdentity {
 
 fn git_identity_failures(input: GitIdentityInput<'_>) -> Vec<String> {
     let mut failures = Vec::new();
-    if let Some(name) = input.local_name {
-        if is_forbidden_git_identity(name) {
-            failures.push(format!("local git user.name is a test identity: {name}"));
-        }
+    if let Some(name) = input.local_name
+        && is_forbidden_git_identity(name)
+    {
+        failures.push(format!("local git user.name is a test identity: {name}"));
     }
-    if let Some(email) = input.local_email {
-        if is_forbidden_git_identity(email) {
-            failures.push(format!("local git user.email is a test identity: {email}"));
-        }
+    if let Some(email) = input.local_email
+        && is_forbidden_git_identity(email)
+    {
+        failures.push(format!("local git user.email is a test identity: {email}"));
     }
-    if let Some(name) = input.head_author_name {
-        if is_forbidden_git_identity(name) {
-            failures.push(format!("HEAD author name is a test identity: {name}"));
-        }
+    if let Some(name) = input.head_author_name
+        && is_forbidden_git_identity(name)
+    {
+        failures.push(format!("HEAD author name is a test identity: {name}"));
     }
-    if let Some(email) = input.head_author_email {
-        if is_forbidden_git_identity(email) {
-            failures.push(format!("HEAD author email is a test identity: {email}"));
-        }
+    if let Some(email) = input.head_author_email
+        && is_forbidden_git_identity(email)
+    {
+        failures.push(format!("HEAD author email is a test identity: {email}"));
     }
-    if let Some(name) = input.head_committer_name {
-        if is_forbidden_git_identity(name) {
-            failures.push(format!("HEAD committer name is a test identity: {name}"));
-        }
+    if let Some(name) = input.head_committer_name
+        && is_forbidden_git_identity(name)
+    {
+        failures.push(format!("HEAD committer name is a test identity: {name}"));
     }
-    if let Some(email) = input.head_committer_email {
-        if is_forbidden_git_identity(email) {
-            failures.push(format!("HEAD committer email is a test identity: {email}"));
-        }
+    if let Some(email) = input.head_committer_email
+        && is_forbidden_git_identity(email)
+    {
+        failures.push(format!("HEAD committer email is a test identity: {email}"));
     }
     failures
 }
@@ -1845,18 +1818,17 @@ fn parse_prior_version_issue_lanes(
             .get("milestone")
             .and_then(|milestone| milestone.get("title"))
             .and_then(serde_json::Value::as_str)
+            && version_lane_is_prior(title, &current)
         {
-            if version_lane_is_prior(title, &current) {
-                lanes.push(format!("milestone `{title}`"));
-            }
+            lanes.push(format!("milestone `{title}`"));
         }
 
         if let Some(labels) = issue.get("labels").and_then(serde_json::Value::as_array) {
             for label in labels {
-                if let Some(name) = label.get("name").and_then(serde_json::Value::as_str) {
-                    if version_lane_is_prior(name, &current) {
-                        lanes.push(format!("label `{name}`"));
-                    }
+                if let Some(name) = label.get("name").and_then(serde_json::Value::as_str)
+                    && version_lane_is_prior(name, &current)
+                {
+                    lanes.push(format!("label `{name}`"));
                 }
             }
         }
@@ -1899,10 +1871,10 @@ fn is_missing_issue_selector_error(stderr: &str) -> bool {
 }
 
 fn release_github_repository() -> Result<String, Error> {
-    if let Ok(repository) = env::var("GITHUB_REPOSITORY") {
-        if parse_github_repository_path(&repository).is_some() {
-            return Ok(repository);
-        }
+    if let Ok(repository) = env::var("GITHUB_REPOSITORY")
+        && parse_github_repository_path(&repository).is_some()
+    {
+        return Ok(repository);
     }
 
     let remote = git_output(&["remote", "get-url", "origin"])?;
@@ -3085,12 +3057,16 @@ mod tests {
                 "extension-folding-schema"
             ]
         );
-        assert!(fixtures
-            .iter()
-            .any(|fixture| fixture.schema.contains("extend type Thing")));
-        assert!(fixtures
-            .iter()
-            .any(|fixture| fixture.schema.contains("directive @tag")));
+        assert!(
+            fixtures
+                .iter()
+                .any(|fixture| fixture.schema.contains("extend type Thing"))
+        );
+        assert!(
+            fixtures
+                .iter()
+                .any(|fixture| fixture.schema.contains("directive @tag"))
+        );
     }
 
     #[test]
@@ -3380,15 +3356,17 @@ mod tests {
     #[test]
     fn git_identity_guard_accepts_unset_or_collaborator_identities() {
         assert!(git_identity_failures(GitIdentityInput::default()).is_empty());
-        assert!(git_identity_failures(GitIdentityInput {
-            local_name: Some("Example Contributor"),
-            local_email: Some("contributor@company.dev"),
-            head_author_name: Some("Another Contributor"),
-            head_author_email: Some("another@company.dev"),
-            head_committer_name: Some("Release Operator"),
-            head_committer_email: Some("release@company.dev"),
-        })
-        .is_empty());
+        assert!(
+            git_identity_failures(GitIdentityInput {
+                local_name: Some("Example Contributor"),
+                local_email: Some("contributor@company.dev"),
+                head_author_name: Some("Another Contributor"),
+                head_author_email: Some("another@company.dev"),
+                head_committer_name: Some("Release Operator"),
+                head_committer_email: Some("release@company.dev"),
+            })
+            .is_empty()
+        );
     }
 
     #[test]

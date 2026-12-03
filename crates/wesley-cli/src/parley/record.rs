@@ -1,5 +1,5 @@
 //! Assign one identity to every copy of a record.
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 

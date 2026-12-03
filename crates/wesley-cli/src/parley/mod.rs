@@ -5,9 +5,9 @@ mod record;
 mod storage;
 
 use crate::error::CliError;
-use catalog::{result_id, COMMANDS};
+use catalog::{COMMANDS, result_id};
 use record::{envelope, write_json};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     ffi::OsString,
     fs::File,
@@ -210,11 +210,7 @@ fn startup(id: &str, problem: String, machine: bool) -> u8 {
             writeln!(dst, "{problem}")
         }
     });
-    if written.is_ok() {
-        3
-    } else {
-        4
-    }
+    if written.is_ok() { 3 } else { 4 }
 }
 
 pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {

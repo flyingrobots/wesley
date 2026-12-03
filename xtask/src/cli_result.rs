@@ -136,19 +136,23 @@ mod tests {
     );
     #[test]
     fn duplicate_nested_member_is_refused() {
-        assert!(lower(
-            RAW.replace("\"types\":[]", r#""types":7,"typ\u0065s":[]"#)
-                .as_bytes()
-        )
-        .is_err());
+        assert!(
+            lower(
+                RAW.replace("\"types\":[]", r#""types":7,"typ\u0065s":[]"#)
+                    .as_bytes()
+            )
+            .is_err()
+        );
     }
     #[test]
     fn conflicting_terminal_status_is_refused() {
-        assert!(lower(
-            RAW.replace("\"status\":0", "\"status\":4,\"status\":0")
-                .as_bytes()
-        )
-        .is_err());
+        assert!(
+            lower(
+                RAW.replace("\"status\":0", "\"status\":4,\"status\":0")
+                    .as_bytes()
+            )
+            .is_err()
+        );
     }
     #[test]
     fn protocol_integer_lexemes_are_checked_before_extracting_ir() {

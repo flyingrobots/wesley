@@ -1,5 +1,5 @@
 //! Versioned declarations embedded in the published crate.
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("wesley", "Compile a GraphQL schema"),
     ("normalize-sdl", "Normalize SDL or hash its normalized text"),

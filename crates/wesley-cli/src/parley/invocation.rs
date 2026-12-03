@@ -1,7 +1,7 @@
 //! Resolve protocol options without consuming a command option's value.
 use super::catalog::COMMANDS;
 use crate::canonical_option;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::Path;
 
 fn takes_value(flag: &str) -> bool {

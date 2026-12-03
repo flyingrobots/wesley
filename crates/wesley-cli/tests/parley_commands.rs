@@ -85,31 +85,7 @@ fn fixture() -> tempfile::TempDir {
     fs::write(dir.join("wesley.config.json"),r#"{"apiVersion":"wesley.project-manifest/v1","schemaPaths":[{"id":"core","path":"s.graphql","rebuildOnGlobs":["*.graphql"]}],"targets":[]}"#).expect("manifest");
     fs::write(
         dir.join("target.json"),
-        r#"{
-  "apiVersion": "wesley.target-descriptor/v1",
-  "name": "hello-wesley-target",
-  "protocol": {
-    "kind": "external-process",
-    "version": "wesley.target-process/v1"
-  },
-  "command": {
-    "program": "./bin/hello-wesley-target",
-    "args": ["--request-stdin"]
-  },
-  "execution": {
-    "timeoutMs": 30000
-  },
-  "capabilities": {
-    "inputs": ["wesley.l1-ir/v1", "wesley.schema-operations/v1"],
-    "outputs": ["wesley.target-artifact-manifest/v1"],
-    "requiresNetwork": false,
-    "requiresAmbientFilesystem": false
-  },
-  "outputs": {
-    "defaultOutDir": "generated/hello"
-  }
-}
-"#,
+        include_str!("fixtures/valid_target_descriptor.json"),
     )
     .expect("target");
     work
@@ -255,12 +231,16 @@ fn nested_help_identifies_the_specific_command_and_lists_failure_schemas() {
     let dir = fixture();
     let stdout = check(invoke(dir.path(), &["schema", "lower", "--help"]), 0);
     assert_eq!(stdout[1]["name"], "schema lower");
-    assert!(stdout
-        .iter()
-        .any(|s| s["id"] == "wesley.schema_lower.result"));
-    assert!(stdout
-        .iter()
-        .any(|s| s["id"] == "parley-vous.startup.failed"));
+    assert!(
+        stdout
+            .iter()
+            .any(|s| s["id"] == "wesley.schema_lower.result")
+    );
+    assert!(
+        stdout
+            .iter()
+            .any(|s| s["id"] == "parley-vous.startup.failed")
+    );
 }
 #[test]
 fn bad_sdl_produces_a_diagnostic_and_a_failed_receipt() {
@@ -342,14 +322,16 @@ fn rejected_local_ignore_uses_state_without_modifying_user_rules() {
         .output()
         .expect("run");
     let stdout = check(output, 0);
-    assert!(Path::new(
-        stdout[0]["paths"]["receipt"]
-            .as_str()
-            .expect("receipt path")
-    )
-    .canonicalize()
-    .expect("canonical receipt")
-    .starts_with(state.canonicalize().expect("state path")));
+    assert!(
+        Path::new(
+            stdout[0]["paths"]["receipt"]
+                .as_str()
+                .expect("receipt path")
+        )
+        .canonicalize()
+        .expect("canonical receipt")
+        .starts_with(state.canonicalize().expect("state path"))
+    );
     assert_eq!(
         fs::read_to_string(local.join(".gitignore")).expect("user rules"),
         "*\n!receipts/\n"

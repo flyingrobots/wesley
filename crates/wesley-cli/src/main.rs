@@ -8,7 +8,7 @@ mod parley;
 use parley::Output;
 mod schema_sdl_input;
 
-use error::{at_input_path, CliError};
+use error::{CliError, at_input_path};
 use help::{
     print_config_help, print_doctor_help, print_emit_help, print_help, print_normalize_sdl_help,
     print_operation_help, print_schema_help, print_target_help,
@@ -20,21 +20,23 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use wesley_core::{
-    compute_content_hash, compute_registry_hash, diff_schema_ir, extract_operation_directive_args,
+    DetailedSchemaPathConfig, ProjectManifest, ResolvedSchemaPath, SchemaDelta, SchemaPathConfig,
+    SelectedSchemaPath, SelectionInput, WesleyError, WesleyIR, compute_content_hash,
+    compute_registry_hash, diff_schema_ir, extract_operation_directive_args,
     list_schema_operations_sdl, load_project_manifest, lower_schema_sdl, normalize_schema_sdl,
     resolve_operation_selections, resolve_operation_selections_with_schema_input,
-    select_changed_schema_paths, DetailedSchemaPathConfig, ProjectManifest, ResolvedSchemaPath,
-    SchemaDelta, SchemaPathConfig, SelectedSchemaPath, SelectionInput, WesleyError, WesleyIR,
+    select_changed_schema_paths,
 };
 use wesley_emit_rust::{
-    emit_le_binary_rust, emit_rust_with_operations, GENERATOR_NAME as RUST_GENERATOR_NAME,
-    GENERATOR_VERSION as RUST_GENERATOR_VERSION, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT,
-    LE_BINARY_RUST_GENERATOR_NAME,
+    GENERATOR_NAME as RUST_GENERATOR_NAME, GENERATOR_VERSION as RUST_GENERATOR_VERSION,
+    LE_BINARY_RUST_DEFAULT_CODEC_IMPORT, LE_BINARY_RUST_GENERATOR_NAME, emit_le_binary_rust,
+    emit_rust_with_operations,
 };
 use wesley_emit_typescript::{
-    emit_le_binary_typescript, emit_typescript_with_operations, DEFAULT_CODEC_IMPORT,
-    GENERATOR_NAME as TYPESCRIPT_GENERATOR_NAME, GENERATOR_VERSION as TYPESCRIPT_GENERATOR_VERSION,
-    LE_BINARY_GENERATOR_NAME as LE_BINARY_TYPESCRIPT_GENERATOR_NAME,
+    DEFAULT_CODEC_IMPORT, GENERATOR_NAME as TYPESCRIPT_GENERATOR_NAME,
+    GENERATOR_VERSION as TYPESCRIPT_GENERATOR_VERSION,
+    LE_BINARY_GENERATOR_NAME as LE_BINARY_TYPESCRIPT_GENERATOR_NAME, emit_le_binary_typescript,
+    emit_typescript_with_operations,
 };
 
 const EXIT_OK: u8 = 0;
@@ -265,11 +267,7 @@ fn run_target_verify_command(args: &[String], output: &mut Output) -> Result<u8,
         }
     }
 
-    if valid {
-        Ok(EXIT_OK)
-    } else {
-        Ok(EXIT_FAILURE)
-    }
+    if valid { Ok(EXIT_OK) } else { Ok(EXIT_FAILURE) }
 }
 
 fn run_schema_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
@@ -1063,14 +1061,14 @@ fn read_file(output: &mut Output, path: &PathBuf, label: &str) -> Result<String,
 }
 
 fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent).map_err(|source| CliError::Io {
-                label: format!("{label} directory"),
-                path: parent.to_path_buf(),
-                source: source.to_string(),
-            })?;
-        }
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|source| CliError::Io {
+            label: format!("{label} directory"),
+            path: parent.to_path_buf(),
+            source: source.to_string(),
+        })?;
     }
 
     fs::write(path, content).map_err(|source| CliError::Io {

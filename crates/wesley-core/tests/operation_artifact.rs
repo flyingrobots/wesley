@@ -1,15 +1,18 @@
 use sha2::{Digest, Sha256};
 use wesley_core::{
-    compile_operation_artifact, compile_operation_artifact_registration, compile_runtime_optic,
-    compile_runtime_optic_registration, CodecField, DirectiveRecord,
-    InMemoryOperationArtifactRegistry, OperationArtifactResolver, OperationKind, PermissionAction,
-    ResolveError, OPERATION_REQUIREMENTS_ARTIFACT_CODEC,
+    CodecField, DirectiveRecord, InMemoryOperationArtifactRegistry,
+    OPERATION_REQUIREMENTS_ARTIFACT_CODEC, OperationArtifactResolver, OperationKind,
+    PermissionAction, ResolveError, compile_operation_artifact,
+    compile_operation_artifact_registration, compile_runtime_optic,
+    compile_runtime_optic_registration,
 };
+
+const WORKSPACE_SCHEMA: &str =
+    include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
 
 #[test]
 fn compiles_runtime_operation_into_domain_empty_operation_artifact() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -91,8 +94,7 @@ fn compiles_runtime_operation_into_domain_empty_operation_artifact() {
 #[test]
 #[allow(deprecated)]
 fn runtime_optic_public_aliases_preserve_v0_1_api() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -113,8 +115,7 @@ fn runtime_optic_public_aliases_preserve_v0_1_api() {
 
 #[test]
 fn resolves_artifact_by_registration_descriptor_and_rejects_tampering() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
     let artifact = compile_operation_artifact(schema, operation, Some("RenameSymbol"))
@@ -170,8 +171,7 @@ fn resolves_artifact_by_registration_descriptor_and_rejects_tampering() {
 
 #[test]
 fn registry_insert_normalizes_embedded_registration_descriptor() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
     let mut artifact = compile_operation_artifact(schema, operation, Some("RenameSymbol"))
@@ -195,8 +195,7 @@ fn registry_insert_normalizes_embedded_registration_descriptor() {
 
 #[test]
 fn artifact_hashes_are_stable_and_sensitive_to_shape_and_directives() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -245,8 +244,7 @@ fn artifact_hashes_are_stable_and_sensitive_to_shape_and_directives() {
 
 #[test]
 fn canonical_requirements_bytes_are_deterministic() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -267,8 +265,7 @@ fn canonical_requirements_bytes_are_deterministic() {
 
 #[test]
 fn canonical_requirements_digest_matches_bytes() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -285,8 +282,7 @@ fn canonical_requirements_digest_matches_bytes() {
 
 #[test]
 fn canonical_requirements_codec_is_explicit() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -301,8 +297,7 @@ fn canonical_requirements_codec_is_explicit() {
 
 #[test]
 fn canonical_requirements_bytes_are_stable_across_repeated_compile() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -323,8 +318,7 @@ fn canonical_requirements_bytes_are_stable_across_repeated_compile() {
 
 #[test]
 fn canonical_requirements_json_keys_are_ordered_if_json_codec_is_used() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -355,8 +349,7 @@ fn canonical_requirements_json_keys_are_ordered_if_json_codec_is_used() {
 
 #[test]
 fn operation_artifact_exposes_requirements_artifact() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
 
@@ -376,8 +369,7 @@ fn operation_artifact_exposes_requirements_artifact() {
 
 #[test]
 fn operation_artifact_rejects_invalid_root_argument_bindings() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let missing_required = r#"
         mutation RenameSymbol($input: RenameSymbolInput!) {
           renameSymbol {
@@ -904,8 +896,7 @@ fn operation_artifact_rejects_nullable_leaf_nested_list_variables() {
 
 #[test]
 fn operation_artifact_rejects_duplicate_directive_arguments() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let duplicate_directive_argument = r#"
         mutation RenameSymbol($input: RenameSymbolInput!) {
           renameSymbol(input: $input)
@@ -1046,8 +1037,7 @@ fn selection_field_arguments_affect_operation_identity() {
 
 #[test]
 fn operation_artifact_preserves_operation_nested_and_fragment_directives() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation = r#"
         mutation RenameSymbol($input: RenameSymbolInput!)
           @audit(id: "operation.audit.v1") {
@@ -1096,8 +1086,7 @@ fn operation_artifact_preserves_operation_nested_and_fragment_directives() {
 
 #[test]
 fn payload_shape_uses_response_aliases() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation = r#"
         mutation RenameSymbol($input: RenameSymbolInput!) {
           renameSymbol(input: $input) {
@@ -1239,8 +1228,7 @@ fn nested_payload_requiredness_respects_nullable_ancestors() {
 
 #[test]
 fn operation_artifact_preserves_variable_backed_executable_directives() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation = r#"
         mutation RenameSymbol($input: RenameSymbolInput!, $includeDigest: Boolean!) {
           renameSymbol(input: $input) {
@@ -1264,8 +1252,7 @@ fn operation_artifact_preserves_variable_backed_executable_directives() {
 
 #[test]
 fn operation_artifact_wire_shapes_serialize_with_stable_field_names() {
-    let schema =
-        include_str!("../../../test/fixtures/operation-artifacts/workspace_schema.graphql");
+    let schema = WORKSPACE_SCHEMA;
     let operation =
         include_str!("../../../test/fixtures/operation-artifacts/rename_symbol.graphql");
     let artifact = compile_operation_artifact(schema, operation, Some("RenameSymbol"))

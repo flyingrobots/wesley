@@ -1,11 +1,12 @@
 //! Generate a target artifact and report its destination after the writes succeed.
 use super::{
-    at_input_path, emit_le_binary_rust, emit_le_binary_typescript, emit_rust_with_operations,
-    emit_typescript_with_operations, list_schema_operations_sdl, lower_schema_sdl, parse_options,
-    print_emit_help, read_file, wants_help, write_emit_metadata_if_requested, write_file, CliError,
-    Output, DEFAULT_CODEC_IMPORT, EXIT_OK, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT,
-    LE_BINARY_RUST_GENERATOR_NAME, LE_BINARY_TYPESCRIPT_GENERATOR_NAME, RUST_GENERATOR_NAME,
-    RUST_GENERATOR_VERSION, TYPESCRIPT_GENERATOR_NAME, TYPESCRIPT_GENERATOR_VERSION,
+    CliError, DEFAULT_CODEC_IMPORT, EXIT_OK, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT,
+    LE_BINARY_RUST_GENERATOR_NAME, LE_BINARY_TYPESCRIPT_GENERATOR_NAME, Output,
+    RUST_GENERATOR_NAME, RUST_GENERATOR_VERSION, TYPESCRIPT_GENERATOR_NAME,
+    TYPESCRIPT_GENERATOR_VERSION, at_input_path, emit_le_binary_rust, emit_le_binary_typescript,
+    emit_rust_with_operations, emit_typescript_with_operations, list_schema_operations_sdl,
+    lower_schema_sdl, parse_options, print_emit_help, read_file, wants_help,
+    write_emit_metadata_if_requested, write_file,
 };
 
 pub(super) fn run_emit_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
