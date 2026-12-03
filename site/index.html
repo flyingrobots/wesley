@@ -178,6 +178,111 @@
           </a>
         </div>
 
+        <section class="playground" id="playground" aria-label="Live Wesley WASM Playground">
+          <div class="section-head">
+            <h2>Try it right here. Right now.</h2>
+            <p class="section-lead">
+              Edit GraphQL SDL on the left—real <code>wesley-core</code> WASM compiles it in your
+              browser, and <code>PGLite</code> runs the generated Postgres DDL live.
+            </p>
+          </div>
+
+          <div class="pg-status-bar">
+            <span id="pg-status" data-error="false">Loading wesley_wasm.wasm...</span>
+            <span class="pg-hash">Registry Hash: <code id="pg-hash-badge">—</code></span>
+          </div>
+
+          <div class="inspector-grid inspector-grid--three">
+            <div class="code-card">
+              <div class="code-card-bar">
+                <span>schema.graphql</span>
+                <span class="code-badge">LIVE EDITOR</span>
+              </div>
+              <textarea
+                id="pg-sdl-editor"
+                class="pg-editor"
+                spellcheck="false"
+                aria-label="GraphQL SDL editor"
+              ></textarea>
+            </div>
+
+            <div class="code-card">
+              <div class="code-card-bar">
+                <span>wesley.ir.json</span>
+                <span class="code-badge code-badge--ir">REAL WASM IR</span>
+              </div>
+              <pre class="pg-pre" id="pg-ir-output"></pre>
+            </div>
+
+            <div class="code-card">
+              <div class="code-card-bar">
+                <span>Generated</span>
+                <div class="tab-group" role="tablist" aria-label="Playground output target">
+                  <button
+                    type="button"
+                    class="tab-btn"
+                    role="tab"
+                    data-pg-tab="sql"
+                    aria-selected="true"
+                  >
+                    Postgres
+                  </button>
+                  <button
+                    type="button"
+                    class="tab-btn"
+                    role="tab"
+                    data-pg-tab="ts"
+                    aria-selected="false"
+                  >
+                    TypeScript
+                  </button>
+                  <button
+                    type="button"
+                    class="tab-btn"
+                    role="tab"
+                    data-pg-tab="rs"
+                    aria-selected="false"
+                  >
+                    Rust
+                  </button>
+                  <button
+                    type="button"
+                    class="tab-btn"
+                    role="tab"
+                    data-pg-tab="zod"
+                    aria-selected="false"
+                  >
+                    Zod
+                  </button>
+                </div>
+              </div>
+              <pre class="pg-pre" id="pg-target-output"></pre>
+            </div>
+          </div>
+
+          <div class="db-panel">
+            <div class="db-toolbar">
+              <button type="button" class="btn btn-primary" id="pg-boot-db">
+                Boot PGLite &amp; Apply Schema
+              </button>
+              <input
+                type="text"
+                id="pg-sql-query"
+                class="db-query-input"
+                value='SELECT * FROM "Post";'
+                aria-label="Postgres SQL query"
+              />
+              <button type="button" class="btn btn-ghost" id="pg-run-sql" disabled>Run SQL</button>
+            </div>
+            <div class="db-result" id="pg-db-result">
+              <p class="db-empty">
+                Click &ldquo;Boot PGLite &amp; Apply Schema&rdquo; to spin up Postgres in
+                WebAssembly.
+              </p>
+            </div>
+          </div>
+        </section>
+
         <footer class="site-footer">
           <p>
             Copyright 2026 &middot;
@@ -190,5 +295,6 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
     <script type="module" src="./hero.js"></script>
     <script type="module" src="./inspector.js"></script>
+    <script type="module" src="./playground.js"></script>
   </body>
 </html>
