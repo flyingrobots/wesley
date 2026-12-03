@@ -386,12 +386,14 @@ function drawFilledQuad(ctx, p0, p1, p2, p3, fillStyle) {
 
 function initHero() {
   const canvas = document.getElementById('hero-canvas');
+  const launchGate = document.getElementById('launch-gate');
+  const launchBtn = document.getElementById('launch-btn');
   const overlay = document.getElementById('hero-overlay');
   const targetEl = document.getElementById('compile-target');
   const soundBtn = document.getElementById('sound-btn');
   const skipBtn = document.getElementById('skip-btn');
   const replayBtn = document.getElementById('replay-btn');
-  if (!canvas || !overlay || !targetEl || !soundBtn || !skipBtn || !replayBtn) return;
+  if (!canvas || !launchGate || !launchBtn || !overlay || !targetEl || !soundBtn || !skipBtn || !replayBtn) return;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -588,30 +590,100 @@ function initHero() {
     if (!ac || ac.state !== 'running') return;
     const now = ac.currentTime;
 
-    // Power-up hum
-    const osc = ac.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(95, now);
-    osc.frequency.exponentialRampToValueAtTime(145, now + 0.35);
-    osc.frequency.linearRampToValueAtTime(118, now + duration);
+    // Low robotic vocoder voice: "WEEEEZZZZZ LEEEEEEE"
+    const master = ac.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.linearRampToValueAtTime(0.32, now + 0.12);
+    master.gain.setValueAtTime(0.3, now + duration - 0.5);
+    master.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    master.connect(ac.destination);
 
-    const filter = ac.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(420, now);
-    filter.frequency.exponentialRampToValueAtTime(1600, now + 0.4);
-    filter.frequency.exponentialRampToValueAtTime(320, now + duration);
+    // Canyon echo for the robotic voice
+    const delay = ac.createDelay(0.6);
+    delay.delayTime.setValueAtTime(0.22, now);
+    const fb = ac.createGain();
+    fb.gain.setValueAtTime(0.32, now);
+    delay.connect(fb);
+    fb.connect(delay);
+    delay.connect(master);
 
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.14, now + 0.15);
-    g.gain.setValueAtTime(0.12, now + duration - 0.45);
-    g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    // Deep robotic chordal carrier (C2 + G2)
+    const osc1 = ac.createOscillator();
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(68, now);
+    osc1.frequency.linearRampToValueAtTime(64, now + 1.5);
+    osc1.frequency.linearRampToValueAtTime(55, now + duration);
 
-    osc.connect(filter);
-    filter.connect(g);
-    g.connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.05);
+    const osc2 = ac.createOscillator();
+    osc2.type = 'sawtooth';
+    osc2.frequency.setValueAtTime(102, now);
+    osc2.frequency.linearRampToValueAtTime(96, now + 1.5);
+    osc2.frequency.linearRampToValueAtTime(82.5, now + duration);
+
+    // Formant 1 ("W" -> "EE" -> "Z" -> "L" -> "EE")
+    const f1 = ac.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.Q.setValueAtTime(5.5, now);
+    f1.frequency.setValueAtTime(260, now);
+    f1.frequency.exponentialRampToValueAtTime(320, now + 0.35);
+    f1.frequency.setValueAtTime(320, now + 1.45);
+    f1.frequency.exponentialRampToValueAtTime(380, now + 1.65);
+    f1.frequency.exponentialRampToValueAtTime(290, now + 2.1);
+
+    // Formant 2
+    const f2 = ac.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.Q.setValueAtTime(6.5, now);
+    f2.frequency.setValueAtTime(650, now);
+    f2.frequency.exponentialRampToValueAtTime(2150, now + 0.38);
+    f2.frequency.exponentialRampToValueAtTime(1750, now + 1.45);
+    f2.frequency.exponentialRampToValueAtTime(1150, now + 1.62);
+    f2.frequency.exponentialRampToValueAtTime(2250, now + 2.05);
+
+    const f1Gain = ac.createGain();
+    f1Gain.gain.setValueAtTime(0.85, now);
+    const f2Gain = ac.createGain();
+    f2Gain.gain.setValueAtTime(0.55, now);
+
+    osc1.connect(f1);
+    osc2.connect(f1);
+    osc1.connect(f2);
+    osc2.connect(f2);
+    f1.connect(f1Gain);
+    f2.connect(f2Gain);
+    f1Gain.connect(master);
+    f2Gain.connect(master);
+    f1Gain.connect(delay);
+    f2Gain.connect(delay);
+
+    // Voiced "ZZZZZ" sibilance during middle syllable (0.55s -> 1.55s)
+    const zLen = Math.floor(ac.sampleRate * 1.1);
+    const zBuf = ac.createBuffer(1, zLen, ac.sampleRate);
+    const zData = zBuf.getChannelData(0);
+    for (let i = 0; i < zLen; i += 1) {
+      zData[i] = Math.random() * 2 - 1;
+    }
+    const zSrc = ac.createBufferSource();
+    zSrc.buffer = zBuf;
+    const zFilter = ac.createBiquadFilter();
+    zFilter.type = 'bandpass';
+    zFilter.frequency.setValueAtTime(3600, now + 0.55);
+    zFilter.Q.setValueAtTime(3.2, now + 0.55);
+    const zGain = ac.createGain();
+    zGain.gain.setValueAtTime(0.001, now + 0.55);
+    zGain.gain.linearRampToValueAtTime(0.14, now + 0.72);
+    zGain.gain.setValueAtTime(0.13, now + 1.35);
+    zGain.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+    zSrc.connect(zFilter);
+    zFilter.connect(zGain);
+    zGain.connect(master);
+
+    osc1.start(now);
+    osc2.start(now);
+    zSrc.start(now + 0.55);
+    osc1.stop(now + duration + 0.05);
+    osc2.stop(now + duration + 0.05);
+    zSrc.stop(now + 1.65);
 
     // Crystalline compilation sparkles along the wavefront
     for (let i = 0; i < 16; i += 1) {
@@ -621,7 +693,7 @@ function initHero() {
       chime.frequency.setValueAtTime(880 + (i % 6) * 220, t);
       const cg = ac.createGain();
       cg.gain.setValueAtTime(0.001, t);
-      cg.gain.linearRampToValueAtTime(0.045, t + 0.01);
+      cg.gain.linearRampToValueAtTime(0.04, t + 0.01);
       cg.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
       chime.connect(cg);
       cg.connect(ac.destination);
@@ -1761,27 +1833,45 @@ function initHero() {
     }
   }
 
-  function unlockAudioOnGesture() {
-    if (soundEnabled) {
-      ensureAudio();
-    }
+  let started = false;
+  function startShow() {
+    if (started) return;
+    started = true;
+    launchGate.dataset.hidden = 'true';
+    ensureAudio();
+    tl.play(0);
   }
 
   window.addEventListener('resize', resize);
-  window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true });
+  launchBtn.addEventListener('click', startShow);
   soundBtn.addEventListener('click', toggleSound);
-  skipBtn.addEventListener('click', skip);
+  skipBtn.addEventListener('click', () => {
+    started = true;
+    launchGate.dataset.hidden = 'true';
+    skip();
+  });
   replayBtn.addEventListener('click', () => {
-    unlockAudioOnGesture();
+    started = true;
+    launchGate.dataset.hidden = 'true';
+    ensureAudio();
     replay();
   });
   window.addEventListener('keydown', (event) => {
-    unlockAudioOnGesture();
+    if (!started && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      startShow();
+      return;
+    }
     if (event.key === 'r' || event.key === 'R') {
+      started = true;
+      launchGate.dataset.hidden = 'true';
+      ensureAudio();
       replay();
     } else if (event.key === 'm' || event.key === 'M') {
       toggleSound();
     } else if (event.key === 'Escape' && !overlayShown) {
+      started = true;
+      launchGate.dataset.hidden = 'true';
       skip();
     }
   });
@@ -1789,16 +1879,18 @@ function initHero() {
   resize();
 
   if (reducedMotion) {
+    started = true;
+    launchGate.dataset.hidden = 'true';
     skip();
   } else if (seekTime !== null) {
+    started = true;
+    launchGate.dataset.hidden = 'true';
     state.starTime = seekTime;
     tl.seek(seekTime);
     if (seekTime >= 26.65) {
       showOverlay(true);
     }
     render(0.016);
-  } else {
-    tl.play(0);
   }
 }
 
