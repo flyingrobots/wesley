@@ -16,8 +16,6 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - The normalized SDL CLI tests now verify the digest against the reviewed text and require the exact hash output line, including its trailing newline (#916).
 
-||||||| 302ced20
-
 - The CLI reference explains how to read human help alongside the default JSON Lines protocol. The CI guide lists the Git identity and Rust file-size checks run by local preflight.
 
 - The core API reference documents when public operations return errors. Core Clippy checks now require an Errors section on public functions returning `Result`.
