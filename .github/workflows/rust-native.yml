@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           submodules: recursive
+          fetch-depth: 0
       - name: Verify Rust toolchain
         run: |
           rustc --version
@@ -42,6 +43,8 @@ jobs:
       - name: Verify lockfile unchanged
         run: git diff --exit-code -- pnpm-lock.yaml
       - name: Run Rust-native preflight
+        env:
+          WESLEY_FILE_LIMITS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: cargo xtask preflight
       - name: Install Bats
         uses: ./.github/actions/install-bats
