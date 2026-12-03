@@ -1,3 +1,5 @@
+//! Exercise selection resolution, fragments and operation directive arguments.
+
 use indexmap::IndexMap;
 use wesley_core::{
     OperationDirectiveArgs, OperationType, WesleyError, extract_operation_directive_args,

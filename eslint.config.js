@@ -19,7 +19,8 @@ export default [
       'test/browser/**',
       'test/contracts/**',
       'test/hosts/**',
-      'tests/generated/**'
+      'tests/generated/**',
+      'site/jim-web.js'
     ]
   },
 

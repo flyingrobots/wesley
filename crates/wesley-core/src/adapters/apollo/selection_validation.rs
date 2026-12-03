@@ -56,156 +56,154 @@ pub(super) fn validate_operation_artifact_executable_selection(
     schema: &SchemaIndex<'_>,
     fragments: &BTreeMap<String, cst::FragmentDefinition>,
 ) -> Result<(), WesleyError> {
-    validate_operation_artifact_field_selection(
-        root_field,
-        root_type,
+    SelectionValidator {
         schema,
         fragments,
-        &mut Vec::new(),
-    )
+        active_fragments: Vec::new(),
+    }
+    .field(root_field, root_type)
 }
 
-fn validate_operation_artifact_selection_set(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    schema: &SchemaIndex<'_>,
-    fragments: &BTreeMap<String, cst::FragmentDefinition>,
-    active_fragments: &mut Vec<String>,
-) -> Result<(), WesleyError> {
-    let mut response_signatures = BTreeMap::new();
-    validate_operation_artifact_selection_set_into(
-        selection_set,
-        parent_type,
-        schema,
-        fragments,
-        active_fragments,
-        &mut response_signatures,
-    )
+struct SelectionValidator<'a> {
+    schema: &'a SchemaIndex<'a>,
+    fragments: &'a BTreeMap<String, cst::FragmentDefinition>,
+    active_fragments: Vec<String>,
 }
 
-fn validate_operation_artifact_selection_set_into(
-    selection_set: &cst::SelectionSet,
-    parent_type: &str,
-    schema: &SchemaIndex<'_>,
-    fragments: &BTreeMap<String, cst::FragmentDefinition>,
-    active_fragments: &mut Vec<String>,
-    response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
-) -> Result<(), WesleyError> {
-    for selection in selection_set.selections() {
-        match selection {
-            cst::Selection::Field(field) => {
-                let (response_name, signature) =
-                    operation_artifact_field_signature(&field, parent_type, schema)?;
-                if let Some(existing) = response_signatures.get(&response_name) {
-                    if existing != &signature {
-                        return operation_error(format!(
-                            "Operation artifact response name '{response_name}' has conflicting field selections"
-                        ));
-                    }
-                } else {
-                    response_signatures.insert(response_name, signature);
+impl SelectionValidator<'_> {
+    fn selection_set(
+        &mut self,
+        selection_set: &cst::SelectionSet,
+        parent_type: &str,
+    ) -> Result<(), WesleyError> {
+        let mut response_signatures = BTreeMap::new();
+        self.merge_selections(selection_set, parent_type, &mut response_signatures)
+    }
+
+    fn merge_selections(
+        &mut self,
+        selection_set: &cst::SelectionSet,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        for selection in selection_set.selections() {
+            match selection {
+                cst::Selection::Field(field) => {
+                    self.merge_field(&field, parent_type, response_signatures)?;
                 }
-
-                validate_operation_artifact_field_selection(
-                    &field,
-                    parent_type,
-                    schema,
-                    fragments,
-                    active_fragments,
-                )?;
-            }
-            cst::Selection::FragmentSpread(spread) => {
-                let name = spread
-                    .fragment_name()
-                    .and_then(|fragment_name| fragment_name.name())
-                    .map(|name| name.text().to_string())
-                    .ok_or_else(|| {
-                        operation_error_value("Fragment spread missing name".to_string())
-                    })?;
-
-                if active_fragments.contains(&name) {
-                    return operation_error(format!(
-                        "Cyclic fragment spread detected for fragment '{name}'"
-                    ));
+                cst::Selection::FragmentSpread(spread) => {
+                    self.spread(&spread, parent_type, response_signatures)?;
                 }
-
-                let fragment = fragments.get(&name).ok_or_else(|| {
-                    operation_error_value(format!("Unknown fragment spread '{name}'"))
-                })?;
-                let fragment_parent = fragment_type_condition(fragment)?;
-                validate_fragment_type_condition(parent_type, &fragment_parent, schema, &name)?;
-
-                active_fragments.push(name);
-                if let Some(fragment_selection_set) = fragment.selection_set() {
-                    validate_operation_artifact_selection_set_into(
-                        &fragment_selection_set,
-                        &fragment_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        response_signatures,
-                    )?;
-                }
-                active_fragments.pop();
-            }
-            cst::Selection::InlineFragment(fragment) => {
-                let inline_parent = if let Some(type_condition) = fragment.type_condition() {
-                    named_type_name(type_condition.named_type(), "Inline fragment missing type")?
-                } else {
-                    parent_type.to_string()
-                };
-                validate_fragment_type_condition(parent_type, &inline_parent, schema, "inline")?;
-
-                if let Some(inline_selection_set) = fragment.selection_set() {
-                    validate_operation_artifact_selection_set_into(
-                        &inline_selection_set,
-                        &inline_parent,
-                        schema,
-                        fragments,
-                        active_fragments,
-                        response_signatures,
-                    )?;
+                cst::Selection::InlineFragment(fragment) => {
+                    self.inline_fragment(&fragment, parent_type, response_signatures)?;
                 }
             }
         }
+
+        Ok(())
     }
 
-    Ok(())
-}
-
-fn validate_operation_artifact_field_selection(
-    field: &cst::Field,
-    parent_type: &str,
-    schema: &SchemaIndex<'_>,
-    fragments: &BTreeMap<String, cst::FragmentDefinition>,
-    active_fragments: &mut Vec<String>,
-) -> Result<(), WesleyError> {
-    let field_name = required_name(field.name(), "Field selection missing name")?;
-    reject_operation_artifact_unsupported_field_name(&field_name)?;
-    let schema_field = schema.field(parent_type, &field_name)?;
-    let has_selection_set = field.selection_set().is_some();
-    let is_composite = is_composite_output_type(&schema_field.r#type, schema)?;
-
-    match (is_composite, has_selection_set) {
-        (true, false) => operation_error(format!(
-            "Operation artifact field '{parent_type}.{field_name}' returns composite type '{}' and requires a subselection",
-            schema_field.r#type.base
-        )),
-        (false, true) => operation_error(format!(
-            "Operation artifact field '{parent_type}.{field_name}' returns leaf type '{}' and must not have a subselection",
-            schema_field.r#type.base
-        )),
-        _ => {
-            if let Some(selection_set) = field.selection_set() {
-                validate_operation_artifact_selection_set(
-                    &selection_set,
-                    &schema_field.r#type.base,
-                    schema,
-                    fragments,
-                    active_fragments,
-                )?;
+    fn merge_field(
+        &mut self,
+        field: &cst::Field,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        let (response_name, signature) =
+            operation_artifact_field_signature(field, parent_type, self.schema)?;
+        match response_signatures.get(&response_name) {
+            Some(existing) if existing != &signature => {
+                return operation_error(format!(
+                    "Operation artifact response name '{response_name}' has conflicting field selections"
+                ));
             }
-            Ok(())
+            Some(_) => {}
+            None => {
+                response_signatures.insert(response_name, signature);
+            }
+        }
+
+        self.field(field, parent_type)
+    }
+
+    fn spread(
+        &mut self,
+        spread: &cst::FragmentSpread,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        let name = spread
+            .fragment_name()
+            .and_then(|fragment_name| fragment_name.name())
+            .map(|name| name.text().to_string())
+            .ok_or_else(|| operation_error_value("Fragment spread missing name".to_string()))?;
+
+        if self.active_fragments.contains(&name) {
+            return operation_error(format!(
+                "Cyclic fragment spread detected for fragment '{name}'"
+            ));
+        }
+
+        let fragment = self
+            .fragments
+            .get(&name)
+            .ok_or_else(|| operation_error_value(format!("Unknown fragment spread '{name}'")))?;
+        let fragment_parent = fragment_type_condition(fragment)?;
+        validate_fragment_type_condition(parent_type, &fragment_parent, self.schema, &name)?;
+
+        self.active_fragments.push(name);
+        if let Some(fragment_selection_set) = fragment.selection_set() {
+            self.merge_selections(
+                &fragment_selection_set,
+                &fragment_parent,
+                response_signatures,
+            )?;
+        }
+        self.active_fragments.pop();
+        Ok(())
+    }
+
+    fn inline_fragment(
+        &mut self,
+        fragment: &cst::InlineFragment,
+        parent_type: &str,
+        response_signatures: &mut BTreeMap<String, OperationArtifactFieldSignature>,
+    ) -> Result<(), WesleyError> {
+        let inline_parent = if let Some(type_condition) = fragment.type_condition() {
+            named_type_name(type_condition.named_type(), "Inline fragment missing type")?
+        } else {
+            parent_type.to_string()
+        };
+        validate_fragment_type_condition(parent_type, &inline_parent, self.schema, "inline")?;
+
+        if let Some(inline_selection_set) = fragment.selection_set() {
+            self.merge_selections(&inline_selection_set, &inline_parent, response_signatures)?;
+        }
+        Ok(())
+    }
+
+    fn field(&mut self, field: &cst::Field, parent_type: &str) -> Result<(), WesleyError> {
+        let field_name = required_name(field.name(), "Field selection missing name")?;
+        reject_operation_artifact_unsupported_field_name(&field_name)?;
+        let schema_field = self.schema.field(parent_type, &field_name)?;
+        let has_selection_set = field.selection_set().is_some();
+        let is_composite = is_composite_output_type(&schema_field.r#type, self.schema)?;
+
+        match (is_composite, has_selection_set) {
+            (true, false) => operation_error(format!(
+                "Operation artifact field '{parent_type}.{field_name}' returns composite type '{}' and requires a subselection",
+                schema_field.r#type.base
+            )),
+            (false, true) => operation_error(format!(
+                "Operation artifact field '{parent_type}.{field_name}' returns leaf type '{}' and must not have a subselection",
+                schema_field.r#type.base
+            )),
+            _ => {
+                if let Some(selection_set) = field.selection_set() {
+                    self.selection_set(&selection_set, &schema_field.r#type.base)?;
+                }
+                Ok(())
+            }
         }
     }
 }

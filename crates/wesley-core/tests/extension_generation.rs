@@ -1,3 +1,5 @@
+//! Check extension generation manifests, digests and verification failures.
+
 use std::fs;
 use std::path::PathBuf;
 
