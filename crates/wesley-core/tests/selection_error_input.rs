@@ -1,6 +1,6 @@
 //! Input provenance follows the origin of the unresolved name.
 
-use wesley_core::{resolve_operation_selections_with_schema_input, SelectionInput};
+use wesley_core::{SelectionInput, resolve_operation_selections_with_schema_input};
 
 fn reported_input(schema: &str, operation: &str) -> SelectionInput {
     resolve_operation_selections_with_schema_input(schema, operation)

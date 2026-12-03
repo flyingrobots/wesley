@@ -1,0 +1,11 @@
+mutation AdmitChange {
+  admitChange(input: { id: "change-1" }) {
+    receipt {
+      id
+      status
+    }
+  }
+  viewer {
+    id
+  }
+}

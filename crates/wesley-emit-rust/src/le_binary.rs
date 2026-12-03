@@ -17,7 +17,7 @@
 use std::fmt::Write as _;
 
 use wesley_core::{OperationType, SchemaOperation, WesleyIR};
-use wesley_emit_codec::{plan, CodecDef, CodecOp, FieldPlan, ScalarKind};
+use wesley_emit_codec::{CodecDef, CodecOp, FieldPlan, ScalarKind, plan};
 
 use crate::{
     operation_scope_name, rust_field_name, rust_type_name, rust_variant_name, to_snake_case,

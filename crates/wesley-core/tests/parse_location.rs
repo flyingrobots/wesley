@@ -1,6 +1,6 @@
 //! Parse-error line/column through the crate-root `lower_schema_sdl` contract.
 
-use wesley_core::{lower_schema_sdl, WesleyError};
+use wesley_core::{WesleyError, lower_schema_sdl};
 
 #[test]
 fn missing_field_colon_parse_error_keeps_line_and_column() {
@@ -64,7 +64,7 @@ fn parse_error_line_advances_past_blank_lines() {
 
 #[test]
 fn selection_resolution_reports_which_input_failed() {
-    use wesley_core::{resolve_operation_selections_with_schema_input, SelectionInput};
+    use wesley_core::{SelectionInput, resolve_operation_selections_with_schema_input};
 
     let undefined_root = "schema { query: Missing }\n\ntype Query { ok: String }\n";
     let failure = resolve_operation_selections_with_schema_input(undefined_root, "query Q { ok }")

@@ -1,9 +1,9 @@
 //! Resolve operation selections to coordinates, retaining the origin of failures.
 
 use super::{
-    extract_root_types, fragment_type_condition, is_builtin_scalar, lowering_error_value,
-    named_type_name, operation_error_value, parse_operation_document, push_unique, required_name,
-    validate_fragment_type_condition, ApolloLoweringAdapter, SchemaIndex,
+    ApolloLoweringAdapter, SchemaIndex, extract_root_types, fragment_type_condition,
+    is_builtin_scalar, lowering_error_value, named_type_name, operation_error_value,
+    parse_operation_document, push_unique, required_name, validate_fragment_type_condition,
 };
 use crate::domain::error::WesleyError;
 use apollo_parser::cst;

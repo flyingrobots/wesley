@@ -1,6 +1,6 @@
 //! Lower enum member names and their directive applications together.
 
-use super::{directive_application, lowering_error_value, push_unique, TypeBuildAccumulator};
+use super::{TypeBuildAccumulator, directive_application, lowering_error_value, push_unique};
 use crate::WesleyError;
 use apollo_parser::cst;
 
