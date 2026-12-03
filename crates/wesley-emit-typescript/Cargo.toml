@@ -19,3 +19,6 @@ wesley-emit-codec = { path = "../wesley-emit-codec", version = "=0.4.0-alpha.1" 
 
 [dev-dependencies]
 pretty_assertions = "1.4"
+
+[lints]
+workspace = true

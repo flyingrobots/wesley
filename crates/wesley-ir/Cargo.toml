@@ -15,3 +15,6 @@ categories = ["data-structures"]
 indexmap = { version = "2.0", default-features = false, features = ["std", "serde"] }
 serde = { version = "1.0", default-features = false, features = ["alloc", "derive"] }
 serde_json = { version = "1.0", default-features = false, features = ["preserve_order"] }
+
+[lints]
+workspace = true
