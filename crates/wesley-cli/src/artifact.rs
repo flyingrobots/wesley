@@ -33,9 +33,15 @@ pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
             }
             // Procfs reports the directory entry opened by each lookup.
             #[cfg(target_os = "linux")]
-            return opened_entry_path(left)
-                .zip(opened_entry_path(right))
-                .is_some_and(|(left, right)| left == right);
+            if let Some((left, right)) = opened_entry_path(left).zip(opened_entry_path(right)) {
+                return left == right;
+            }
+
+            let left = comparable_path(left).unwrap_or_else(|| left.to_owned());
+            let right = comparable_path(right).unwrap_or_else(|| right.to_owned());
+            // Preserve an existing artifact if the names cannot be resolved
+            // to two distinct directory entries.
+            return !distinct_directory_entries(&left, &right);
         }
     }
 
@@ -50,6 +56,43 @@ fn requires_directory(path: &Path) -> bool {
         bytes.rsplit(|byte| *byte == b'/').next(),
         Some(b"" | b"." | b"..")
     )
+}
+
+#[cfg(unix)]
+fn distinct_directory_entries(left: &Path, right: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    let (Some(left_parent), Some(right_parent)) = (left.parent(), right.parent()) else {
+        return false;
+    };
+    let (Ok(left_dir), Ok(right_dir)) = (left_parent.metadata(), right_parent.metadata()) else {
+        return false;
+    };
+    if (left_dir.dev(), left_dir.ino()) != (right_dir.dev(), right_dir.ino()) {
+        return true;
+    }
+
+    let (Some(left_name), Some(right_name)) = (left.file_name(), right.file_name()) else {
+        return false;
+    };
+    if left_name == right_name {
+        return false;
+    }
+
+    let Ok(entries) = fs::read_dir(left_parent) else {
+        return false;
+    };
+    let mut left_found = false;
+    let mut right_found = false;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        left_found |= name == left_name;
+        right_found |= name == right_name;
+        if left_found && right_found {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(target_os = "linux")]
@@ -188,11 +231,6 @@ fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> i
     fs::rename(&staging, destination)?;
     staging.disable_cleanup(true);
     Ok(())
-}
-
-#[cfg(all(test, unix))]
-fn distinct_directory_entries(left: &Path, right: &Path) -> bool {
-    left != right
 }
 
 #[cfg(test)]
