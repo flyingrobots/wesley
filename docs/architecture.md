@@ -76,7 +76,7 @@ The core knows no directive families of its own. Every directive is recorded und
 
 #### Semantic profiles
 
-Call `lower_schema_sdl_with_profile` from a Rust application to apply a consumer-owned `SemanticProfile`. Wesley first lowers the SDL through its usual GraphQL path. A successful shape reaches the profile exactly once. The profile validates the annotations it supports and resolves one model that all targets can consume. It reports unsupported annotations and invalid values with their schema coordinates. An error from either stage yields no semantic envelope.
+Call `lower_schema_sdl_with_profile` from a Rust application to apply a consumer-owned `SemanticProfile`. Wesley first lowers the SDL through its usual GraphQL path and checks named shape references. A successful shape reaches the profile exactly once. The profile validates the annotations it supports and resolves one model that all targets can consume. It reports unsupported annotations and invalid values with their schema coordinates. An error from either stage yields no semantic envelope.
 
 Targets read a [versioned semantic IR envelope](../schemas/wesley-semantic-ir-v1.schema.json) through `wesley-ir`. The envelope contains the original shape IR, a versioned profile identity, and the normalized model. A target calls `model_for` with the identity it implements. Envelope and shape versions are checked independently. Each profile defines and versions its own model and controls deterministic encoding of that model. JSON object member order has no meaning on the wire. Existing shape-only lowering, CLI output, and registry hashing continue to use the L1 IR contract.
 

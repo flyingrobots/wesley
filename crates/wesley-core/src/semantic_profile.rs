@@ -4,7 +4,9 @@ use std::error::Error;
 
 use serde::Serialize;
 use thiserror::Error;
-use wesley_ir::{SemanticIrV1, SemanticProfileId, UnsupportedSemanticShapeVersion, WesleyIR};
+use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError, WesleyIR};
+
+mod references;
 
 use crate::{WesleyError, lower_schema_sdl};
 
@@ -46,9 +48,9 @@ pub enum SemanticLoweringError<E: Error + 'static> {
         #[source]
         source: E,
     },
-    /// The shape compiler produced an unsupported version.
+    /// The shape compiler produced data incompatible with its wire version.
     #[error(transparent)]
-    Version(#[from] UnsupportedSemanticShapeVersion),
+    ShapeContract(#[from] SemanticShapeError),
 }
 
 /// Lowers SDL and invokes the selected semantic profile once before producing an envelope.
@@ -61,12 +63,13 @@ pub enum SemanticLoweringError<E: Error + 'static> {
 /// # Errors
 ///
 /// Returns a shape error, a diagnostic supplied by the selected profile, or an
-/// unsupported shape-IR version. No envelope is returned on failure.
+/// incompatible shape-IR version. No envelope is returned on failure.
 pub fn lower_schema_sdl_with_profile<P: SemanticProfile>(
     sdl: &str,
     profile: &P,
 ) -> Result<SemanticIrV1<P::Model>, SemanticLoweringError<P::Error>> {
     let shape = lower_schema_sdl(sdl)?;
+    references::validate(&shape)?;
     let identity = profile.identity();
     let model = profile
         .normalize(&shape)

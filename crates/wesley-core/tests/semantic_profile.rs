@@ -10,7 +10,7 @@ use wesley_core::{
     Field, SemanticLoweringError, SemanticProfile, WesleyError, WesleyIR, compute_registry_hash,
     lower_schema_sdl, lower_schema_sdl_with_profile,
 };
-use wesley_ir::{SemanticIrV1, SemanticProfileId};
+use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError};
 
 const SAMPLE_SDL: &str = r#"
 directive @sample_contract(required: Boolean!, pattern: String) on FIELD_DEFINITION
@@ -49,6 +49,10 @@ type SampleModel = BTreeMap<String, FieldRule>;
 enum SampleError {
     #[error("{field} uses unsupported annotation @{annotation}")]
     Unsupported { field: String, annotation: String },
+    #[error("{field} uses unsupported argument '{argument}'")]
+    UnsupportedArgument { field: String, argument: String },
+    #[error("{field} argument 'pattern' expects a string")]
+    PatternType { field: String },
     #[error("{field} has invalid pattern: {problem}")]
     Pattern { field: String, problem: String },
     #[error("{field} is missing its required presence rule")]
@@ -102,13 +106,22 @@ fn sample_rule(coordinate: &str, field: &Field) -> Result<FieldRule, SampleError
             annotation: annotation.clone(),
         });
     }
-    let rule =
-        field
-            .directives
-            .get("sample_contract")
-            .ok_or_else(|| SampleError::MissingPresence {
-                field: coordinate.to_owned(),
-            })?;
+    let rule = field
+        .directives
+        .get("sample_contract")
+        .and_then(Value::as_object)
+        .ok_or_else(|| SampleError::MissingPresence {
+            field: coordinate.to_owned(),
+        })?;
+    if let Some(argument) = rule
+        .keys()
+        .find(|name| !matches!(name.as_str(), "required" | "pattern"))
+    {
+        return Err(SampleError::UnsupportedArgument {
+            field: coordinate.to_owned(),
+            argument: argument.clone(),
+        });
+    }
     let presence = match rule.get("required").and_then(Value::as_bool) {
         Some(true) => Presence::Required,
         Some(false) => Presence::Optional,
@@ -120,8 +133,12 @@ fn sample_rule(coordinate: &str, field: &Field) -> Result<FieldRule, SampleError
     };
     let pattern = rule
         .get("pattern")
-        .and_then(Value::as_str)
-        .map(|source| sample_pattern(coordinate, source))
+        .map(|value| {
+            let source = value.as_str().ok_or_else(|| SampleError::PatternType {
+                field: coordinate.to_owned(),
+            })?;
+            sample_pattern(coordinate, source)
+        })
         .transpose()?;
     Ok(FieldRule {
         presence,
@@ -215,9 +232,8 @@ fn publishes_one_versioned_model_consumable_from_json() {
         document["model"],
         "both targets receive the same already resolved model"
     );
-    let pattern = &document["model"]["Sample.requiredNullable"]["pattern"]["source"];
-    let predicate = jsonschema::draft202012::new(&json!({ "type": "string", "pattern": pattern }))
-        .expect("decoded pattern has usable matching semantics");
+    let pattern = &document["model"]["Sample.requiredNullable"]["pattern"];
+    let predicate = target_matcher(pattern);
     for (value, expected) in [("Q.23", true), ("Qx23", false), ("prefix Q.23", false)] {
         assert_eq!(
             predicate.is_valid(&json!(value)),
@@ -282,11 +298,7 @@ fn invalid_graphql_never_reaches_the_profile() {
     );
 }
 
-#[test]
-fn refuses_unreadable_envelope_versions_and_profile_identities() {
-    let profile = SampleProfile::new();
-    let envelope = lower_schema_sdl_with_profile(SAMPLE_SDL, &profile).expect("profile succeeds");
-    let document = serde_json::to_value(envelope).expect("envelope serializes");
+fn envelope_schema_validator() -> jsonschema::Validator {
     let shape: Value = serde_json::from_str(include_str!("../../../schemas/ir.schema.json"))
         .expect("shape schema parses");
     let schema: Value = serde_json::from_str(include_str!(
@@ -298,10 +310,18 @@ fn refuses_unreadable_envelope_versions_and_profile_identities() {
         .expect("known shape schema URI")
         .prepare()
         .expect("registered shape schema compiles");
-    let validator = jsonschema::options()
+    jsonschema::options()
         .with_registry(&registry)
         .build(&schema)
-        .expect("the public envelope schema compiles with the published shape schema");
+        .expect("the public envelope schema compiles with the published shape schema")
+}
+
+#[test]
+fn refuses_unreadable_envelope_versions_and_profile_identities() {
+    let profile = SampleProfile::new();
+    let envelope = lower_schema_sdl_with_profile(SAMPLE_SDL, &profile).expect("profile succeeds");
+    let document = serde_json::to_value(envelope).expect("envelope serializes");
+    let validator = envelope_schema_validator();
     validator
         .validate(&document)
         .expect("successful lowering conforms to the public envelope");
@@ -335,7 +355,9 @@ fn refuses_an_unsupported_shape_version_at_envelope_construction() {
         .expect("the plain reader leaves version checking to its caller");
     let error = SemanticIrV1::new(profile.identity.clone(), shape, json!({}))
         .expect_err("a profiled envelope must carry a supported shape version");
-    assert_eq!(error.received(), "9.0.0");
+    assert!(matches!(
+        error, SemanticShapeError::UnsupportedVersion { received } if received == "9.0.0"
+    ));
 }
 
 #[test]
@@ -346,6 +368,8 @@ fn missing_model_is_refused_even_when_the_model_type_is_nullable() {
         "shapeIr": { "version": "1.0.0", "types": [] },
         "model": null
     });
+    let validator = envelope_schema_validator();
+    assert!(validator.is_valid(&document), "schema admits explicit null");
     let explicit: SemanticIrV1<Option<String>> =
         serde_json::from_value(document.clone()).expect("nullable model admits explicit null");
     assert_eq!(
@@ -358,6 +382,7 @@ fn missing_model_is_refused_even_when_the_model_type_is_nullable() {
         .as_object_mut()
         .expect("envelope object")
         .remove("model");
+    assert!(!validator.is_valid(&document), "schema requires the member");
     assert!(
         serde_json::from_value::<SemanticIrV1<Option<String>>>(document).is_err(),
         "a missing model is distinct from an explicit null model"
@@ -374,10 +399,19 @@ fn embedded_enum_directives_require_shape_version_one_one() {
             .expect("shape version 1.1.0 can have enum annotations"),
     )
     .expect("envelope serializes");
+    let validator = envelope_schema_validator();
+    assert!(
+        validator.is_valid(&document),
+        "the schema admits version 1.1.0 directives"
+    );
     serde_json::from_value::<SemanticIrV1<Value>>(document.clone()).expect("1.1.0 decodes");
     *document
         .pointer_mut("/shapeIr/version")
         .expect("shape version exists") = json!("1.0.0");
+    assert!(
+        !validator.is_valid(&document),
+        "schema forbids directives under 1.0.0"
+    );
     assert!(
         serde_json::from_value::<SemanticIrV1<Value>>(document.clone()).is_err(),
         "1.0.0 does not allow enum directives on the wire"
@@ -385,6 +419,10 @@ fn embedded_enum_directives_require_shape_version_one_one() {
     *document
         .pointer_mut("/shapeIr/enumValueDirectives")
         .expect("directives present") = json!({});
+    assert!(
+        !validator.is_valid(&document),
+        "schema forbids an empty map too"
+    );
     assert!(
         serde_json::from_value::<SemanticIrV1<Value>>(document).is_err(),
         "1.0.0 rejects even an explicitly empty enum directive map"
@@ -436,4 +474,31 @@ fn declared_pattern_with_the_wrong_profile_type_is_not_ignored() {
         .expect_err("the profile must require a pattern string");
     assert!(error.to_string().contains("Sample.requiredNullable"));
     assert!(error.to_string().contains("pattern"));
+}
+
+fn target_matcher(pattern: &Value) -> jsonschema::Validator {
+    match pattern.get("matching").and_then(Value::as_str) {
+        Some("json-schema-2020-12-pattern") => {
+            jsonschema::draft202012::new(&json!({ "type": "string", "pattern": pattern["source"] }))
+                .expect("decoded JSON Schema pattern compiles")
+        }
+        other => panic!("target does not implement pattern matching mode {other:?}"),
+    }
+}
+
+#[test]
+fn preserves_unanchored_search_as_distinct_from_whole_string_matching() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL.replace(r"^[A-Z]\\.[0-9]{2}$", r"[A-Z]\\.[0-9]{2}");
+    let envelope =
+        lower_schema_sdl_with_profile(&source, &profile).expect("profile accepts search pattern");
+    let model = serde_json::to_value(envelope).expect("envelope serializes");
+    let matcher = target_matcher(&model["model"]["Sample.requiredNullable"]["pattern"]);
+    for (value, expected) in [("prefix Q.23 suffix", true), ("prefix Qx23 suffix", false)] {
+        assert_eq!(
+            matcher.is_valid(&json!(value)),
+            expected,
+            "search matching {value:?}"
+        );
+    }
 }

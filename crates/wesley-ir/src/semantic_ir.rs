@@ -2,9 +2,12 @@
 
 use std::fmt;
 
+use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use crate::{UnsupportedIrVersion, WesleyIR};
+use crate::{EnumMemberDirectives, IR_SCHEMA_VERSION_1_0, UnsupportedIrVersion, WesleyIR};
+
+type EnumDirectiveMap = IndexMap<String, EnumMemberDirectives>;
 
 /// The owner-defined, versioned identity of a semantic model.
 ///
@@ -73,6 +76,11 @@ pub struct SemanticIrV1<M> {
     profile: SemanticProfileId,
     #[serde(deserialize_with = "deserialize_shape_ir")]
     shape_ir: WesleyIR,
+    // A model whose own type admits null still requires an explicit wire member.
+    #[serde(
+        deserialize_with = "deserialize_model",
+        bound(deserialize = "M: Deserialize<'de>")
+    )]
     model: M,
 }
 
@@ -81,15 +89,16 @@ impl<M> SemanticIrV1<M> {
     ///
     /// # Errors
     ///
-    /// Returns an error if the shape IR version is unsupported.
+    /// Returns an error if the shape IR version is unsupported or its
+    /// enum directives require a newer shape version.
     pub fn new(
         profile: SemanticProfileId,
         shape_ir: WesleyIR,
         model: M,
-    ) -> Result<Self, UnsupportedSemanticShapeVersion> {
-        shape_ir
-            .ensure_supported_version()
-            .map_err(|error| UnsupportedSemanticShapeVersion(error.received.to_owned()))?;
+    ) -> Result<Self, SemanticShapeError> {
+        let enum_directives =
+            (!shape_ir.enum_value_directives.is_empty()).then_some(&shape_ir.enum_value_directives);
+        validate_shape_version(&shape_ir, enum_directives)?;
         Ok(Self {
             api_version: SemanticIrVersion::V1,
             profile,
@@ -147,33 +156,83 @@ impl fmt::Display for SemanticProfileMismatch {
 
 impl std::error::Error for SemanticProfileMismatch {}
 
-/// The shape IR version was unsupported when constructing an owned envelope.
+/// The embedded shape data is incompatible with its wire version.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct UnsupportedSemanticShapeVersion(String);
-
-impl UnsupportedSemanticShapeVersion {
-    /// Returns the version that was refused.
-    pub fn received(&self) -> &str {
-        &self.0
-    }
+#[non_exhaustive]
+pub enum SemanticShapeError {
+    /// This reader does not support the declared shape version.
+    UnsupportedVersion {
+        /// Shape version that was refused.
+        received: String,
+    },
+    /// IR 1.0.0 does not allow an enum-directives member.
+    EnumDirectivesRequireVersionOneOne,
 }
 
-impl fmt::Display for UnsupportedSemanticShapeVersion {
+impl fmt::Display for SemanticShapeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        UnsupportedIrVersion {
-            received: self.received(),
+        match self {
+            Self::UnsupportedVersion { received } => {
+                UnsupportedIrVersion { received }.fmt(formatter)
+            }
+            Self::EnumDirectivesRequireVersionOneOne => {
+                formatter.write_str("enumValueDirectives requires shape IR version 1.1.0")
+            }
         }
-        .fmt(formatter)
     }
 }
 
-impl std::error::Error for UnsupportedSemanticShapeVersion {}
+impl std::error::Error for SemanticShapeError {}
+
+fn validate_shape_version(
+    ir: &WesleyIR,
+    directives: Option<&EnumDirectiveMap>,
+) -> Result<(), SemanticShapeError> {
+    ir.ensure_supported_version()
+        .map_err(|error| SemanticShapeError::UnsupportedVersion {
+            received: error.received.to_owned(),
+        })?;
+    if directives.is_some() && ir.version == IR_SCHEMA_VERSION_1_0 {
+        return Err(SemanticShapeError::EnumDirectivesRequireVersionOneOne);
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct EmbeddedShapeIr {
+    #[serde(flatten)]
+    ir: WesleyIR,
+    #[serde(
+        rename = "enumValueDirectives",
+        default,
+        deserialize_with = "deserialize_directives"
+    )]
+    directives: Option<EnumDirectiveMap>,
+}
+
+fn deserialize_directives<'de, D>(deserializer: D) -> Result<Option<EnumDirectiveMap>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    EnumDirectiveMap::deserialize(deserializer).map(Some)
+}
 
 fn deserialize_shape_ir<'de, D>(deserializer: D) -> Result<WesleyIR, D::Error>
 where
     D: Deserializer<'de>,
 {
-    let ir = WesleyIR::deserialize(deserializer)?;
-    ir.ensure_supported_version().map_err(de::Error::custom)?;
+    let EmbeddedShapeIr { mut ir, directives } = EmbeddedShapeIr::deserialize(deserializer)?;
+    validate_shape_version(&ir, directives.as_ref()).map_err(de::Error::custom)?;
+    if let Some(directives) = directives {
+        ir.enum_value_directives = directives;
+    }
     Ok(ir)
+}
+
+fn deserialize_model<'de, D, M>(deserializer: D) -> Result<M, D::Error>
+where
+    D: Deserializer<'de>,
+    M: Deserialize<'de>,
+{
+    M::deserialize(deserializer)
 }

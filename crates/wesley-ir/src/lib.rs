@@ -25,6 +25,6 @@ pub use ir::{
 };
 pub use semantic_ir::{
     InvalidSemanticProfileId, SemanticIrV1, SemanticProfileId, SemanticProfileMismatch,
-    UnsupportedSemanticShapeVersion,
+    SemanticShapeError,
 };
 pub use version::{IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, UnsupportedIrVersion};
