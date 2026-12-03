@@ -66,62 +66,10 @@ pub fn compile_sdl(sdl: &str) -> String {
 }
 
 #[cfg(target_arch = "wasm32")]
-const MAX_SCHEMA_BYTES: usize = 1_048_576;
+mod abi;
 
-/// Allocate `len` bytes in WASM linear memory for host writes.
-///
-/// Returns a null pointer if the one MiB input limit is exceeded or allocation fails.
 #[cfg(target_arch = "wasm32")]
-#[allow(unsafe_code, reason = "C ABI export required by wasm32 host")]
-#[unsafe(no_mangle)]
-pub extern "C" fn wesley_alloc(len: usize) -> *mut u8 {
-    let mut buffer = Vec::new();
-    if len > MAX_SCHEMA_BYTES || buffer.try_reserve_exact(len).is_err() {
-        return std::ptr::null_mut();
-    }
-    buffer.resize(len, 0_u8);
-    Box::into_raw(buffer.into_boxed_slice()).cast::<u8>()
-}
-
-/// Free a buffer previously allocated by `wesley_alloc` or returned by `wesley_compile`.
-///
-/// # Safety
-/// `ptr` must have been allocated by this module with exact length `len`.
-#[cfg(target_arch = "wasm32")]
-#[allow(unsafe_code, reason = "C ABI deallocation for wasm32 host")]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wesley_free(ptr: *mut u8, len: usize) {
-    if ptr.is_null() || len == 0 {
-        return;
-    }
-    let slice = std::ptr::slice_from_raw_parts_mut(ptr, len);
-    // SAFETY: Caller guarantees `ptr` and `len` came from `Box::into_raw` on a boxed `[u8]`.
-    drop(unsafe { Box::from_raw(slice) });
-}
-
-/// Compile UTF-8 SDL at `(ptr, len)` and return packed `(out_ptr << 32) | out_len`.
-/// Returns zero if the input pointer is null or its length exceeds the one MiB limit.
-///
-/// # Safety
-/// `(ptr, len)` must point to a valid UTF-8 byte slice in WASM linear memory.
-#[cfg(target_arch = "wasm32")]
-#[allow(unsafe_code, reason = "C ABI entry point for wasm32 host")]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wesley_compile(ptr: *const u8, len: usize) -> u64 {
-    if ptr.is_null() || len > MAX_SCHEMA_BYTES {
-        return 0;
-    }
-    // SAFETY: Caller guarantees `(ptr, len)` is valid for reads of `len` bytes.
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
-    let result = match std::str::from_utf8(bytes) {
-        Ok(sdl) => compile_sdl(sdl),
-        Err(err) => serialize_err(format!("invalid UTF-8 input: {err}")),
-    };
-    let out = result.into_bytes().into_boxed_slice();
-    let out_len = out.len();
-    let out_ptr = Box::into_raw(out).cast::<u8>().addr();
-    u64::try_from(out_ptr).unwrap_or(0).wrapping_shl(32) | u64::try_from(out_len).unwrap_or(0)
-}
+pub use abi::{wesley_alloc, wesley_compile, wesley_free};
 
 #[cfg(test)]
 mod tests {
