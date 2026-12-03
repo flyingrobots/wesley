@@ -3,9 +3,6 @@
 use std::path::{Path, PathBuf};
 use wesley_core::{ProjectManifestError, WesleyError};
 
-const EXIT_FAILURE: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-
 #[derive(Debug)]
 pub(crate) enum CliError {
     Usage(String),
@@ -42,16 +39,15 @@ impl CliError {
         Self::Usage(message.into())
     }
 
-    pub(crate) fn exit_code(&self) -> u8 {
+    pub(crate) fn code(&self) -> &'static str {
         match self {
-            Self::Usage(_) => EXIT_USAGE,
-            Self::Io { .. }
-            | Self::Core(_)
-            | Self::AtInputPath { .. }
-            | Self::Config(_)
-            | Self::Git(_)
-            | Self::Json(_)
-            | Self::JsonInput { .. } => EXIT_FAILURE,
+            Self::Usage(_) => "command.usage",
+            Self::Io { .. } => "file.access",
+            Self::Core(_) | Self::AtInputPath { .. } => "compiler.invalid",
+            Self::Config(_) => "config.invalid",
+            Self::Git(_) => "git.failed",
+            Self::Json(_) => "output.serialization",
+            Self::JsonInput { .. } => "input.invalid_json",
         }
     }
 }

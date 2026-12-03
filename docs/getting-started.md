@@ -2,13 +2,15 @@
 
 This walkthrough uses the CLI built from this checkout (0.3.0-alpha.5). You will compile a schema in an empty directory and run a breaking-change check suitable for CI.
 
+This walkthrough selects human output to show the command results directly. For automation, [extract the result from a successful run](../crates/wesley-cli/README.md#raw-ir-for-external-targets).
+
 ## 1. Install
 
-From the root of this repository, install the CLI with Cargo. For the published 0.3.0-alpha.4 CLI, use `cargo install wesley-cli --version 0.3.0-alpha.4` instead. Its version lines differ from those shown below.
+Install the CLI from this checkout to run the examples below. They use `--human` to show the command output without the surrounding JSON Lines records.
 
 ```bash
 cargo install --locked --path crates/wesley-cli
-wesley doctor
+wesley doctor --human
 ```
 
 _Listing 1.1. Install the checkout and check its components._
@@ -56,7 +58,7 @@ Keep this file as the baseline for the hash and comparison steps.
 Calculate the digest for the initial schema before changing it.
 
 ```bash
-wesley schema hash --schema shop.graphql
+wesley schema hash --schema shop.graphql --human
 ```
 
 _Listing 3.1. Compute a hash from the lowered schema._
@@ -74,7 +76,7 @@ The hash is computed from the lowered schema, not from the file's bytes. Changin
 `schema lower` prints the intermediate representation: what the hash, the diff, and the emitters work from. The operation listing in the next step is the one exception: it reads the SDL again, on its own. The IR is JSON, versioned, and deterministic:
 
 ```bash
-wesley schema lower --schema shop.graphql --json
+wesley schema lower --schema shop.graphql --json --human
 ```
 
 _Listing 4.1. Lower the SDL into a versioned JSON document._
@@ -108,7 +110,7 @@ The excerpt shows one field. For the directive and wire-version rules in the sou
 `schema operations` lists the fields of `Query`, `Mutation`, and `Subscription` with their arguments and result types:
 
 ```bash
-wesley schema operations --schema shop.graphql
+wesley schema operations --schema shop.graphql --human
 ```
 
 _Listing 4.3. Read the two root operations from the schema._
@@ -143,8 +145,8 @@ This listing is shortened too: the real output also has an entry for `products`.
 The bundled emitters share the same schema input. Give each its own output file.
 
 ```bash
-wesley emit rust --schema shop.graphql --out shop.rs
-wesley emit typescript --schema shop.graphql --out shop.ts
+wesley emit rust --schema shop.graphql --out shop.rs --human
+wesley emit typescript --schema shop.graphql --out shop.ts --human
 ```
 
 _Listing 5.1. Write a Rust file and a TypeScript file from the same input._
@@ -247,7 +249,7 @@ _Listing 6.1. The revised shop schema adds a description and removes the tags fi
 Then compare the two:
 
 ```bash
-wesley schema diff --old shop.graphql --new shop-v2.graphql
+wesley schema diff --old shop.graphql --new shop-v2.graphql --human
 ```
 
 _Listing 6.2. Compare both versions in the order in which they were written._
@@ -264,7 +266,7 @@ With `--exit-code` the command exits 1 when the change is breaking, which is wha
 <!-- exit: 1 -->
 
 ```bash
-wesley schema diff --old shop.graphql --new shop-v2.graphql --format summary --exit-code
+wesley schema diff --old shop.graphql --new shop-v2.graphql --format summary --exit-code --human
 ```
 
 _Listing 6.4. Ask for a summary and a failing exit status on breaking changes._
@@ -280,7 +282,7 @@ The steps above work in an empty directory. This last form does not: it is for a
 <!-- norun: needs a Git history -->
 
 ```bash
-wesley schema diff --schema shop.graphql --against origin/main --exit-code
+wesley schema diff --schema shop.graphql --against origin/main --exit-code --human
 ```
 
 _Listing 6.6. Compare a tracked schema with its version on the remote main branch._
