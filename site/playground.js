@@ -185,18 +185,14 @@ export function initPlayground({
     });
 
     const file = fileTabs[activeFile]?.dataset.wbFile;
-    if (file === 'schema') {
-      if (!jimFailed && jimHostEl) {
-        jimHostEl.hidden = false;
-        editorEl.hidden = true;
-      } else {
-        if (jimHostEl) jimHostEl.hidden = true;
-        editorEl.hidden = false;
+    if (!file || file === 'schema') {
+      if (jimHostEl && jimHandle) {
+        jimHostEl.hidden = jimFailed;
+        editorEl.hidden = !jimFailed;
       }
       return;
     }
     if (jimHostEl) jimHostEl.hidden = true;
-    if (!file) return;
     filePanels[activeFile].textContent = artifactText(WORKSPACE_ARTIFACTS[file].key);
   }
 
@@ -434,6 +430,10 @@ export function initPlayground({
           runCompile();
         }
       });
+      const canvas = jimHostEl.querySelector?.('canvas');
+      const hiddenTextarea = jimHostEl.querySelector?.('textarea');
+      if (hiddenTextarea) hiddenTextarea.tabIndex = -1;
+      if (canvas) canvas.tabIndex = 0;
       const persisted = jimHandle.getFile(WORKSPACE_SCHEMA);
       if (typeof persisted === 'string' && persisted !== editorEl.value) {
         editorEl.value = persisted;
