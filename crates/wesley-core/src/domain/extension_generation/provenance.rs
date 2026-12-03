@@ -45,6 +45,11 @@ pub struct GeneratorIdentityV1 {
 
 impl GeneratorIdentityV1 {
     /// Constructs a generator identity from exact executable or component bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an invalid-coordinate error if the coordinate or version is empty, has
+    /// surrounding whitespace, or contains a control character.
     pub fn for_bytes(
         coordinate: impl Into<String>,
         version: impl Into<String>,
@@ -110,6 +115,12 @@ pub struct GenerationProvenanceManifestV1 {
 
 impl GenerationProvenanceManifestV1 {
     /// Builds a provenance manifest from canonical input and explicit outputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input fails validation or hashing, the generator identity or
+    /// an output reference is malformed, or references assign conflicting digests to a
+    /// shared coordinate.
     pub fn new(
         input: &ExtensionGenerationInputV1,
         generator: GeneratorIdentityV1,
@@ -135,16 +146,34 @@ impl GenerationProvenanceManifestV1 {
     }
 
     /// Returns canonical JSON bytes for deterministic publication.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for unsupported API or contract versions, malformed identities or
+    /// digests, inconsistent artifact references, or a failure encoding the normalized
+    /// manifest.
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, GenerationContractError> {
         canonical_json_bytes(&self.normalized()?)
     }
 
     /// Computes the domain-separated manifest digest.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::canonical_bytes`] or returns a canonicalization error
+    /// if a length cannot be encoded in the digest’s 64-bit framing.
     pub fn digest(&self) -> Result<String, GenerationContractError> {
         domain_digest(PROVENANCE_HASH_DOMAIN, &self.canonical_bytes()?)
     }
 
     /// Verifies the generator and every referenced source and emitted artifact.
+    ///
+    /// # Errors
+    ///
+    /// Rejects invalid input or manifest data, mismatched input or settings digests, and
+    /// source declarations that differ from the input. The supplied generator and artifacts
+    /// must match their recorded digests. Missing, unexpected or conflicting artifact
+    /// coordinates also fail verification.
     pub fn verify(
         &self,
         input: &ExtensionGenerationInputV1,
@@ -284,6 +313,12 @@ impl GenerationReviewV1 {
     }
 
     /// Derives a non-authoritative review projection from validated input and provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input or manifest cannot be validated or hashed, or the
+    /// manifest’s input digest, settings digest or source declarations differ from the
+    /// supplied input.
     pub fn from_manifest(
         input: &ExtensionGenerationInputV1,
         manifest: &GenerationProvenanceManifestV1,
@@ -326,6 +361,12 @@ impl GenerationReviewV1 {
     }
 
     /// Returns canonical JSON bytes for deterministic human review tooling.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an unsupported review version, an authority claim, malformed generator
+    /// identity, digests or projection roles, and inconsistent artifact references. Errors
+    /// encoding the review also propagate.
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, GenerationContractError> {
         if self.api_version != WESLEY_GENERATION_REVIEW_API_VERSION {
             return Err(GenerationContractError::mismatch(

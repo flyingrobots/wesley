@@ -83,6 +83,11 @@ pub struct ModuleTargetRegistry {
 
 impl ModuleTargetRegistry {
     /// Builds a registry from module target descriptors.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModuleCapabilityError::DuplicateTarget`] when two descriptors register
+    /// the same target name, including descriptors from the same module.
     pub fn from_targets(
         targets: impl IntoIterator<Item = ModuleTargetDescriptor>,
     ) -> Result<Self, ModuleCapabilityError> {
@@ -95,6 +100,11 @@ impl ModuleTargetRegistry {
     }
 
     /// Registers one target descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModuleCapabilityError::DuplicateTarget`] if the target name is already
+    /// registered. The original descriptor stays in the registry.
     pub fn register(
         &mut self,
         target: ModuleTargetDescriptor,
@@ -112,6 +122,12 @@ impl ModuleTargetRegistry {
     }
 
     /// Resolves an explicit target, or the single default target when none is requested.
+    ///
+    /// # Errors
+    ///
+    /// An empty registry yields [`ModuleCapabilityError::NoTargets`]. An explicit name
+    /// must exist. Without a name, zero or multiple defaults produce an error listing the
+    /// available or competing targets.
     pub fn resolve_target(
         &self,
         requested: Option<&str>,
@@ -240,6 +256,12 @@ impl HostCapabilityContract {
     }
 
     /// Rejects a target before execution when the capability contract is incompatible.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModuleCapabilityError::IncompatibleCapabilityContract`] if the ABI name
+    /// differs or the host version falls outside the target’s half-open compatibility
+    /// range.
     pub fn reject_incompatible_contract_before_execution(
         &self,
         target: &ModuleTargetDescriptor,
@@ -345,6 +367,11 @@ impl HostFunctionPolicy {
     }
 
     /// Rejects a target before execution when required host imports are unavailable.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModuleCapabilityError::DeniedHostImports`] with the requested import
+    /// names absent from the host allowlist.
     pub fn reject_unavailable_imports_before_execution(
         &self,
         target: &ModuleTargetDescriptor,
@@ -427,6 +454,12 @@ impl RuntimeResourcePolicy {
     }
 
     /// Rejects a target before execution when required resource handles are unavailable.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModuleCapabilityError::DeniedResourceHandles`] for any requested handle
+    /// when the policy is stateless, or for handles missing from a resource-handle
+    /// policy’s allowlist.
     pub fn reject_resource_handles_before_execution(
         &self,
         target: &ModuleTargetDescriptor,
@@ -490,6 +523,11 @@ impl HermeticCapabilityFixture {
     }
 
     /// Verifies that all fixtures for one target/input agree across hosts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an empty fixture set, mixed targets or input digests, or
+    /// different output digests for the same target and input.
     pub fn verify_cross_host_outputs(
         fixtures: impl IntoIterator<Item = HermeticCapabilityFixture>,
     ) -> Result<HermeticCapabilityReport, ModuleCapabilityError> {
