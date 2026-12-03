@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The browser compiler returns L1 IR JSON and its registry hash. The separate browser emitters generate Rust and TypeScript models from that IR (#882).
+
 - The playground generates Rust and TypeScript workbench files and terminal output with the external browser emitters. Their printers control spacing and indentation (#882).
 
 - Workspace Clippy requires explicit clones in Rust code, including the Wasm browser bridge (#837).
