@@ -57,12 +57,18 @@ fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::
         builder
     };
     let mut temporary = builder.tempfile_in(parent)?;
-    if let Some(original) = &existing {
-        access::prepare(&destination, original, &temporary)?;
+    let replacing = existing.is_some();
+    if let Some(original) = existing {
+        access::prepare(&destination, &original, &temporary)?;
+        #[cfg(windows)]
+        {
+            drop(original);
+            temporary = copy_windows_streams(&destination, temporary)?;
+        }
     }
     write(temporary.as_file_mut())?;
     temporary.as_file().sync_all()?;
-    if existing.is_none() {
+    if !replacing {
         // A concurrently created destination has never had its access checked.
         temporary.persist_noclobber(destination)?;
     } else {
@@ -78,25 +84,28 @@ fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> i
 }
 
 #[cfg(windows)]
+fn copy_windows_streams(
+    destination: &Path,
+    temporary: tempfile::NamedTempFile,
+) -> io::Result<tempfile::NamedTempFile> {
+    // Windows CopyFileEx copies all NTFS data streams. Close the original
+    // staging handle for the copy, then truncate only the unnamed stream.
+    let path = temporary.into_temp_path();
+    fs::copy(destination, &path)?;
+    let file = File::options().read(true).write(true).open(&path)?;
+    let staging = tempfile::NamedTempFile::from_parts(file, path);
+    let original = File::open(destination)?;
+    access::prepare(destination, &original, &staging)?;
+    staging.as_file().set_len(0)?;
+    Ok(staging)
+}
+
+#[cfg(windows)]
 fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
-    // ReplaceFile preserves the destination's named streams and merges security
-    // information. Zero flags require Windows to report metadata merge errors.
-    let path_text = |path: &Path| {
-        path.to_str()
-            .map(str::to_owned)
-            .ok_or_else(|| io::Error::other("output path is not valid Unicode"))
-    };
+    // A same-directory rename publishes a single complete entry. ReplaceFileW
+    // can remove the old destination even when it reports a failed installation.
     let mut staging = temporary.into_temp_path();
-    let staging_name = path_text(&staging)?;
-    winsafe::SetFileAttributes(&staging_name, winsafe::co::FILE_ATTRIBUTE::NORMAL)
-        .map_err(io::Error::other)?;
-    winsafe::ReplaceFile(
-        &path_text(destination)?,
-        &staging_name,
-        None,
-        Default::default(),
-    )
-    .map_err(io::Error::other)?;
+    fs::rename(&staging, destination)?;
     staging.disable_cleanup(true);
     Ok(())
 }

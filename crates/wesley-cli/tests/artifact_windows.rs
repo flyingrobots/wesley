@@ -52,3 +52,22 @@ fn failed_install_retains_original_path_and_every_stream() -> io::Result<()> {
     assert_eq!(fs::read(stream)?, b"[ZoneTransfer]\r\nZoneId=3\r\n");
     Ok(())
 }
+
+#[test]
+fn a_custom_windows_acl_survives_generation() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("secured.rs");
+    fs::write(&path, b"previous")?;
+    let acl = |args: &[&str]| Command::new("icacls").arg(&path).args(args).output();
+    // S-1-5-7 is Anonymous Logon regardless of the installed display language.
+    assert!(acl(&["/deny", "*S-1-5-7:(R)"])?.status.success());
+    let before = acl(&[])?;
+    assert!(before.status.success());
+    let result = emit(&path)?;
+    let after = acl(&[])?;
+    assert!(after.status.success());
+    assert_eq!(before.stdout, after.stdout);
+    assert!(!result.status.success());
+    assert_eq!(fs::read(path)?, b"previous");
+    Ok(())
+}

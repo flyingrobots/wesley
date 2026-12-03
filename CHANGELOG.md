@@ -14,9 +14,9 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
-- The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. A symbolic link to a regular file stays in place and its target receives the new content. Other hard links to the previous file retain its previous content. A dangling output link is rejected. Each file is committed separately.
+- The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. A symbolic link to a regular file stays in place and its target receives the new content. Other hard links to the previous file retain its previous content. A dangling output link is rejected. Each file is committed separately. Changes made concurrently to an existing destination’s identity or metadata are outside this guarantee.
 
-- Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. Replacement refuses files with user extended attributes or a macOS resource fork, keeping both the existing contents and the extra data. A mismatch in other checked access restrictions fails before publication. Windows uses native file replacement when the staging and output security descriptors agree; encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
+- Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. Replacement refuses files with user extended attributes or a macOS resource fork, keeping both the existing contents and the extra data. A mismatch in other checked access restrictions fails before publication. Windows copies the existing NTFS streams to staging and renames the completed file when the security descriptors agree. This requires read access and temporary space for the existing file and its streams. Encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
 
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 

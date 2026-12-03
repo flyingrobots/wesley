@@ -32,4 +32,3 @@ xattr = "1.7"
 
 [target.'cfg(windows)'.dependencies]
 windows-permissions = "0.2.4"
-winsafe = { version = "0.0.29", features = ["kernel"] }
