@@ -1,5 +1,7 @@
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+#[path = "support/scratch.rs"]
+mod scratch;
+use scratch::temp_dir;
 
 const VALID_TARGET_DESCRIPTOR: &str = include_str!("fixtures/valid_target_descriptor.json");
 
@@ -28,7 +30,7 @@ fn help_exits_zero_without_footprint_command() {
 #[test]
 fn target_verify_accepts_descriptor_without_execution() {
     let dir = temp_dir("target-verify-valid");
-    let descriptor = dir.join("target-descriptor.json");
+    let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(&descriptor, VALID_TARGET_DESCRIPTOR).expect("descriptor should write");
 
     let output = wesley()
@@ -49,16 +51,14 @@ fn target_verify_accepts_descriptor_without_execution() {
         "wesley.target-descriptor/v1"
     );
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 0);
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn target_verify_does_not_execute_descriptor_program() {
     let dir = temp_dir("target-verify-no-exec");
-    let bin_dir = dir.join("bin");
+    let bin_dir = dir.path().join("bin");
     std::fs::create_dir_all(&bin_dir).expect("bin dir should create");
-    let marker = dir.join("should-not-exist");
+    let marker = dir.path().join("should-not-exist");
     let program = bin_dir.join("hello-wesley-target");
     std::fs::write(&program, format!("#!/bin/sh\ntouch {}\n", marker.display()))
         .expect("program should write");
@@ -72,7 +72,7 @@ fn target_verify_does_not_execute_descriptor_program() {
         permissions.set_mode(0o755);
         std::fs::set_permissions(&program, permissions).expect("program mode should update");
     }
-    let descriptor = dir.join("target-descriptor.json");
+    let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(&descriptor, VALID_TARGET_DESCRIPTOR).expect("descriptor should write");
 
     let output = wesley()
@@ -86,14 +86,12 @@ fn target_verify_does_not_execute_descriptor_program() {
         !marker.exists(),
         "target verify must not execute descriptor command programs"
     );
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor() {
     let dir = temp_dir("target-verify-unsafe");
-    let descriptor = dir.join("target-descriptor.json");
+    let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(
         &descriptor,
         r#"
@@ -151,14 +149,12 @@ fn target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor() {
     assert!(codes.contains(&"target.capability.network_denied"));
     assert!(codes.contains(&"target.capability.ambient_filesystem_denied"));
     assert!(codes.contains(&"target.output.default_dir_unsafe"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn target_verify_rejects_windows_drive_like_paths() {
     let dir = temp_dir("target-verify-windows-drive");
-    let descriptor = dir.join("target-descriptor.json");
+    let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(
         &descriptor,
         r#"
@@ -208,14 +204,12 @@ fn target_verify_rejects_windows_drive_like_paths() {
     assert!(codes.contains(&"target.name.path_unsafe"));
     assert!(codes.contains(&"target.command.program_unsafe"));
     assert!(codes.contains(&"target.output.default_dir_unsafe"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn target_verify_reports_descriptor_parse_errors() {
     let dir = temp_dir("target-verify-malformed");
-    let descriptor = dir.join("target-descriptor.json");
+    let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(&descriptor, "{").expect("descriptor should write");
 
     let output = wesley()
@@ -233,26 +227,24 @@ fn target_verify_reports_descriptor_parse_errors() {
     assert!(stderr.contains("failed to parse target descriptor"));
     assert!(stderr.contains("target-descriptor.json"));
     assert!(!stderr.contains("failed to serialize JSON output"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn config_validate_and_changed_schemas_emit_domain_free_manifest_reports() {
     let dir = temp_dir("config-manifest");
-    std::fs::create_dir_all(dir.join("schemas/core")).expect("schema dir should create");
-    std::fs::create_dir_all(dir.join("schemas/audit")).expect("schema dir should create");
+    std::fs::create_dir_all(dir.path().join("schemas/core")).expect("schema dir should create");
+    std::fs::create_dir_all(dir.path().join("schemas/audit")).expect("schema dir should create");
     std::fs::write(
-        dir.join("schemas/core/schema.graphql"),
+        dir.path().join("schemas/core/schema.graphql"),
         "type Query { core: String }\n",
     )
     .expect("core schema should write");
     std::fs::write(
-        dir.join("schemas/audit/schema.graphql"),
+        dir.path().join("schemas/audit/schema.graphql"),
         "type Query { audit: String }\n",
     )
     .expect("audit schema should write");
-    let config = dir.join("wesley.config.json");
+    let config = dir.path().join("wesley.config.json");
     std::fs::write(
         &config,
         r#"
@@ -326,19 +318,21 @@ fn config_validate_and_changed_schemas_emit_domain_free_manifest_reports() {
 #[test]
 fn config_yaml_manifest_changed_schemas_selects_matching_schema() {
     let dir = temp_dir("config-yaml-manifest");
-    std::fs::create_dir_all(dir.join("schemas/core")).expect("core schema dir should create");
-    std::fs::create_dir_all(dir.join("schemas/audit")).expect("audit schema dir should create");
+    std::fs::create_dir_all(dir.path().join("schemas/core"))
+        .expect("core schema dir should create");
+    std::fs::create_dir_all(dir.path().join("schemas/audit"))
+        .expect("audit schema dir should create");
     std::fs::write(
-        dir.join("schemas/core/schema.graphql"),
+        dir.path().join("schemas/core/schema.graphql"),
         "type Query { core: String }\n",
     )
     .expect("core schema should write");
     std::fs::write(
-        dir.join("schemas/audit/schema.graphql"),
+        dir.path().join("schemas/audit/schema.graphql"),
         "type Query { audit: String }\n",
     )
     .expect("audit schema should write");
-    let config = dir.join("wesley.config.yaml");
+    let config = dir.path().join("wesley.config.yaml");
     std::fs::write(
         &config,
         r#"
@@ -404,7 +398,7 @@ targets:
 #[test]
 fn config_changed_schemas_resolves_manifest_relative_paths_before_selection() {
     let dir = temp_dir("config-manifest-relative");
-    let project_dir = dir.join("project");
+    let project_dir = dir.path().join("project");
     std::fs::create_dir_all(project_dir.join("schema")).expect("schema dir should create");
     std::fs::write(
         project_dir.join("schema/schema.graphql"),
@@ -462,7 +456,7 @@ fn config_changed_schemas_resolves_manifest_relative_paths_before_selection() {
 #[test]
 fn schema_lower_reports_missing_schema_path() {
     let dir = temp_dir("missing-schema-path");
-    let missing_schema = dir.join("missing-schema.graphql");
+    let missing_schema = dir.path().join("missing-schema.graphql");
 
     let output = wesley()
         .args(["schema", "lower", "--schema"])
@@ -477,8 +471,6 @@ fn schema_lower_reports_missing_schema_path() {
     assert!(stdout.is_empty());
     assert!(stderr.contains("failed to access schema"));
     assert!(stderr.contains("missing-schema.graphql"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -593,7 +585,7 @@ fn every_option_a_usage_line_names_is_described_under_options() -> Result<(), St
 fn schema_help_documents_the_manifest_option_the_schema_commands_accept() -> Result<(), String> {
     let dir = temp_dir("schema-help-config");
     let write = |name: &str, content: &str| {
-        std::fs::write(dir.join(name), content).map_err(|source| source.to_string())
+        std::fs::write(dir.path().join(name), content).map_err(|source| source.to_string())
     };
     std::fs::create_dir_all(&dir).map_err(|source| source.to_string())?;
     write("schema.graphql", "type Query { health: Boolean }\n")?;
@@ -846,9 +838,9 @@ fn schema_diff_emits_l1_delta_as_json() {
 
     let output = wesley()
         .args(["schema", "diff", "--old"])
-        .arg(&old_schema)
+        .arg(old_schema.as_os_str())
         .arg("--new")
-        .arg(&new_schema)
+        .arg(new_schema.as_os_str())
         .arg("--json")
         .output()
         .expect("wesley should run");
@@ -863,9 +855,6 @@ fn schema_diff_emits_l1_delta_as_json() {
         json["modifiedTypes"][0]["fieldChanges"][0]["name"],
         "handle"
     );
-
-    let _ = std::fs::remove_file(old_schema);
-    let _ = std::fs::remove_file(new_schema);
 }
 
 #[test]
@@ -906,9 +895,9 @@ fn schema_diff_exit_code_reports_breaking_changes() {
             "--exit-code",
             "--old",
         ])
-        .arg(&old_schema)
+        .arg(old_schema.as_os_str())
         .arg("--new")
-        .arg(&new_schema)
+        .arg(new_schema.as_os_str())
         .output()
         .expect("wesley should run");
 
@@ -917,19 +906,16 @@ fn schema_diff_exit_code_reports_breaking_changes() {
     let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
     assert_eq!(stdout.trim(), "1 breaking");
     assert!(stderr.is_empty());
-
-    let _ = std::fs::remove_file(old_schema);
-    let _ = std::fs::remove_file(new_schema);
 }
 
 #[test]
 fn schema_diff_can_compare_worktree_schema_against_git_revision() {
     let repo = temp_dir("schema-diff-git-against");
-    run_git(&repo, ["init"]);
-    run_git(&repo, ["config", "user.email", "wesley@example.test"]);
-    run_git(&repo, ["config", "user.name", "Wesley CLI Test"]);
+    run_git(repo.path(), ["init"]);
+    run_git(repo.path(), ["config", "user.email", "wesley@example.test"]);
+    run_git(repo.path(), ["config", "user.name", "Wesley CLI Test"]);
 
-    let schema = repo.join("schema.graphql");
+    let schema = repo.path().join("schema.graphql");
     std::fs::write(
         &schema,
         r#"
@@ -944,8 +930,8 @@ fn schema_diff_can_compare_worktree_schema_against_git_revision() {
         "#,
     )
     .expect("schema should write");
-    run_git(&repo, ["add", "schema.graphql"]);
-    run_git(&repo, ["commit", "-m", "initial schema"]);
+    run_git(repo.path(), ["add", "schema.graphql"]);
+    run_git(repo.path(), ["commit", "-m", "initial schema"]);
 
     std::fs::write(
         &schema,
@@ -980,18 +966,16 @@ fn schema_diff_can_compare_worktree_schema_against_git_revision() {
     assert_success(&output);
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     assert_eq!(stdout.trim(), "1 breaking, 1 safe");
-
-    let _ = std::fs::remove_dir_all(repo);
 }
 
 #[test]
 fn schema_diff_base_alias_accepts_absolute_schema_paths() {
     let repo = temp_dir("schema-diff-git-base");
-    run_git(&repo, ["init"]);
-    run_git(&repo, ["config", "user.email", "wesley@example.test"]);
-    run_git(&repo, ["config", "user.name", "Wesley CLI Test"]);
+    run_git(repo.path(), ["init"]);
+    run_git(repo.path(), ["config", "user.email", "wesley@example.test"]);
+    run_git(repo.path(), ["config", "user.name", "Wesley CLI Test"]);
 
-    let schema = repo.join("schema.graphql");
+    let schema = repo.path().join("schema.graphql");
     std::fs::write(
         &schema,
         r#"
@@ -1005,8 +989,8 @@ fn schema_diff_base_alias_accepts_absolute_schema_paths() {
         "#,
     )
     .expect("schema should write");
-    run_git(&repo, ["add", "schema.graphql"]);
-    run_git(&repo, ["commit", "-m", "initial schema"]);
+    run_git(repo.path(), ["add", "schema.graphql"]);
+    run_git(repo.path(), ["commit", "-m", "initial schema"]);
 
     std::fs::write(
         &schema,
@@ -1026,8 +1010,9 @@ fn schema_diff_base_alias_accepts_absolute_schema_paths() {
     )
     .expect("schema should write");
 
+    let outside_repository = temp_dir("outside-repo");
     let output = wesley()
-        .current_dir(std::env::temp_dir())
+        .current_dir(outside_repository.path())
         .args(["schema", "diff", "--schema"])
         .arg(&schema)
         .args(["--base", "HEAD", "--json"])
@@ -1038,15 +1023,13 @@ fn schema_diff_base_alias_accepts_absolute_schema_paths() {
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
     assert_eq!(json["addedTypes"][0]["name"], "Team");
-
-    let _ = std::fs::remove_dir_all(repo);
 }
 
 #[test]
 fn emit_typescript_writes_ast_generated_declarations() {
     let dir = temp_dir("emit-typescript");
-    let schema = dir.join("schema.graphql");
-    let out = dir.join("generated").join("types.ts");
+    let schema = dir.path().join("schema.graphql");
+    let out = dir.path().join("generated").join("types.ts");
 
     std::fs::write(
         &schema,
@@ -1088,15 +1071,13 @@ fn emit_typescript_writes_ast_generated_declarations() {
     assert!(generated.contains("  id: string;"));
     assert!(generated.contains("  name: string | null;"));
     assert!(generated.contains("  createdAt: DateTime;"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn emit_rust_writes_ast_generated_models() {
     let dir = temp_dir("emit-rust");
-    let schema = dir.join("schema.graphql");
-    let out = dir.join("generated").join("model.rs");
+    let schema = dir.path().join("schema.graphql");
+    let out = dir.path().join("generated").join("model.rs");
 
     std::fs::write(
         &schema,
@@ -1137,18 +1118,16 @@ fn emit_rust_writes_ast_generated_models() {
     assert!(generated.contains("#[serde(rename = \"displayName\")]"));
     assert!(generated.contains("pub display_name: Option<String>,"));
     assert!(generated.contains("pub roles: Vec<Role>,"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn emit_commands_write_deterministic_metadata_sidecars() {
     let dir = temp_dir("emit-metadata");
-    let schema = dir.join("schema.graphql");
-    let rust_out = dir.join("generated").join("model.rs");
-    let typescript_out = dir.join("generated").join("types.ts");
-    let rust_metadata = dir.join("generated").join("model.metadata.json");
-    let typescript_metadata = dir.join("generated").join("types.metadata.json");
+    let schema = dir.path().join("schema.graphql");
+    let rust_out = dir.path().join("generated").join("model.rs");
+    let typescript_out = dir.path().join("generated").join("types.ts");
+    let rust_metadata = dir.path().join("generated").join("model.metadata.json");
+    let typescript_metadata = dir.path().join("generated").join("types.metadata.json");
 
     std::fs::write(
         &schema,
@@ -1228,15 +1207,13 @@ fn emit_commands_write_deterministic_metadata_sidecars() {
     );
     assert_eq!(rust_json["executionMode"], "rust-native");
     assert_eq!(typescript_json["executionMode"], "rust-native");
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn emit_commands_include_collection_operation_bindings() {
     let dir = temp_dir("emit-collection-operation-bindings");
-    let rust_out = dir.join("generated").join("model.rs");
-    let typescript_out = dir.join("generated").join("types.ts");
+    let rust_out = dir.path().join("generated").join("model.rs");
+    let typescript_out = dir.path().join("generated").join("types.ts");
     let schema = fixture("test/fixtures/consumer-models/collections.graphql");
 
     let rust_output = wesley()
@@ -1281,8 +1258,6 @@ fn emit_commands_include_collection_operation_bindings() {
     assert!(generated_typescript.contains("  operationType: \"MUTATION\","));
     assert!(generated_typescript.contains("  fieldName: \"createCollection\","));
     assert!(!generated_typescript.contains("export interface Mutation {"));
-
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1303,7 +1278,7 @@ fn operation_selections_emit_response_paths_as_json() {
 
     let output = wesley()
         .args(["operation", "selections", "--operation"])
-        .arg(&operation)
+        .arg(operation.as_os_str())
         .arg("--json")
         .output()
         .expect("wesley should run");
@@ -1321,8 +1296,6 @@ fn operation_selections_emit_response_paths_as_json() {
             "viewer.profile.handle".to_string(),
         ]
     );
-
-    let _ = std::fs::remove_file(operation);
 }
 
 #[test]
@@ -1360,9 +1333,9 @@ fn operation_selections_can_use_schema_coordinates() {
 
     let output = wesley()
         .args(["operation", "selections", "--schema"])
-        .arg(&schema)
+        .arg(schema.as_os_str())
         .arg("--operation")
-        .arg(&operation)
+        .arg(operation.as_os_str())
         .arg("--json")
         .output()
         .expect("wesley should run");
@@ -1380,9 +1353,6 @@ fn operation_selections_can_use_schema_coordinates() {
             "Profile.handle".to_string(),
         ]
     );
-
-    let _ = std::fs::remove_file(schema);
-    let _ = std::fs::remove_file(operation);
 }
 
 #[test]
@@ -1422,8 +1392,6 @@ fn operation_directive_args_emit_generic_directive_data() {
         serde_json::json!(["viewer", "viewer.id"])
     );
     assert_eq!(directives[0]["arguments"]["writes"], serde_json::json!([]));
-
-    let _ = std::fs::remove_file(operation);
 }
 
 fn wesley() -> Command {
@@ -1471,30 +1439,44 @@ fn fixture(relative: impl AsRef<std::path::Path>) -> std::path::PathBuf {
         .join(relative)
 }
 
-fn temp_file(name: &str, content: &str) -> std::path::PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "wesley-cli-test-{}-{nanos}-{name}",
-        std::process::id()
-    ));
-    std::fs::write(&path, content).expect("temp file should write");
-    path
+#[test]
+fn scratch_directory_is_removed_when_its_owner_leaves_scope() {
+    let path = {
+        let directory = temp_dir("cleanup");
+        let path = directory.path().to_owned();
+        assert!(
+            path.is_dir(),
+            "scratch directory missing while owned: {path:?}"
+        );
+        path
+    };
+    assert!(
+        !path.exists(),
+        "scratch directory survived its owner: {path:?}"
+    );
 }
 
-fn temp_dir(name: &str) -> std::path::PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "wesley-cli-test-{}-{nanos}-{name}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("temp directory should create");
-    path
+#[test]
+fn scratch_file_is_removed_when_its_owner_leaves_scope() {
+    let path = {
+        let file = temp_file("cleanup.graphql", "type Query { ok: Boolean }");
+        let path = file.to_path_buf();
+        assert!(path.is_file(), "scratch file missing while owned: {path:?}");
+        path
+    };
+    assert!(!path.exists(), "scratch file survived its owner: {path:?}");
+}
+
+fn temp_file(name: &str, content: &str) -> tempfile::TempPath {
+    use std::io::Write;
+
+    let mut file = tempfile::Builder::new()
+        .suffix(name)
+        .tempfile()
+        .expect("create an owned test file");
+    file.write_all(content.as_bytes())
+        .expect("write test input");
+    file.into_temp_path()
 }
 
 fn run_git<const N: usize>(repo: &std::path::Path, args: [&str; N]) {

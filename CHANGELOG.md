@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- The documentation gate resolves local README links against the files Cargo would package for each published crate. Core tests replay checked-in parser examples and generated lowering and hashing cases. CLI and release tests allocate owned scratch directories (#916).
+
 - The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
 
 ### Changed

@@ -1,0 +1,16 @@
+{
+  "schemas": [
+    { "source": "type Query { café: String }", "accepted": false },
+    { "source": "type Query { title: String } # café", "accepted": true },
+    { "source": "type Query { flags: [[Boolean!]!] }", "accepted": true }
+  ],
+  "operations": [
+    { "source": "query { viewer { name } }", "paths": ["viewer", "viewer.name"] },
+    { "source": "query { viewer {", "paths": null }
+  ],
+  "manifests": [
+    { "source": "schemaPaths:\n  - schema.graphql\n", "path": "schema.graphql" },
+    { "source": "{\"schemaPaths\":[\"other.graphql\"]}", "path": "other.graphql" },
+    { "source": "{\"apiVersion\":\"unknown/v0\"}", "path": null }
+  ]
+}
