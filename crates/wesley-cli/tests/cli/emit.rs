@@ -235,25 +235,27 @@ fn emit_commands_include_collection_operation_bindings() {
     assert!(!generated_typescript.contains("export interface Mutation {"));
 }
 
-fn emit_with_metadata(
+fn emit_metadata_command(
     dir: &std::path::Path,
     emitter: &str,
     artifact: &std::path::Path,
     metadata: &std::path::Path,
-) -> std::process::Output {
+) -> std::process::Command {
     std::fs::write(
         dir.join("schema.graphql"),
         "type Query { greeting: String }\n",
     )
     .expect("schema should write");
-    wesley()
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_wesley"));
+    super::clear_git_repository_environment(&mut command);
+    command
         .current_dir(dir)
+        .env("XDG_STATE_HOME", dir.join("state"))
         .args(["emit", emitter, "--schema", "schema.graphql", "--out"])
         .arg(artifact)
         .arg("--metadata-out")
-        .arg(metadata)
-        .output()
-        .expect("wesley should run")
+        .arg(metadata);
+    command
 }
 
 fn assert_destination_collision(
@@ -263,7 +265,9 @@ fn assert_destination_collision(
     metadata: &std::path::Path,
 ) {
     let before = std::fs::read(dir.join(artifact)).expect("existing artifact should read");
-    let output = emit_with_metadata(dir, emitter, artifact, metadata);
+    let output = emit_metadata_command(dir, emitter, artifact, metadata)
+        .output()
+        .expect("wesley should run");
     let after = std::fs::read(dir.join(artifact)).expect("artifact should still read");
     let contains_json = serde_json::from_slice::<serde_json::Value>(&after).is_ok();
     let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
@@ -273,7 +277,14 @@ fn assert_destination_collision(
         "{emitter} must refuse colliding destinations (artifact now parses as JSON: {contains_json}): {stderr}"
     );
     assert!(
-        stderr.contains("--out") && stderr.contains("--metadata-out"),
+        stderr.lines().any(|line| {
+            let event: serde_json::Value = serde_json::from_str(line).expect("diagnostic JSON");
+            event["event"] == "error"
+                && event["code"] == "command.usage"
+                && event["problem"].as_str().is_some_and(|problem| {
+                    problem.contains("--out") && problem.contains("--metadata-out")
+                })
+        }),
         "the collision diagnostic should identify both flags: {stderr}"
     );
     assert_eq!(
@@ -357,7 +368,10 @@ fn emit_destination_allows_distinct_hard_link_names() {
         .expect("existing artifact should write");
     std::fs::hard_link(dir.path().join(artifact), dir.path().join(metadata))
         .expect("metadata hard link should be created");
-    assert_success(&emit_with_metadata(dir.path(), "rust", artifact, metadata));
+    let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+        .output()
+        .expect("wesley should run");
+    assert_success(&output);
 
     let generated =
         std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
@@ -367,4 +381,70 @@ fn emit_destination_allows_distinct_hard_link_names() {
     )
     .expect("metadata should be JSON");
     assert_eq!(sidecar["generator"], "wesley-emit-rust");
+}
+
+#[test]
+fn emit_destination_collision_is_refused_for_missing_relative_and_absolute_paths() {
+    let dir = temp_dir("emit-collision-relative-absolute");
+    let artifact = std::path::Path::new("generated/model.rs");
+    let metadata = dir.path().join(artifact);
+    let output = emit_metadata_command(dir.path(), "rust", artifact, &metadata)
+        .arg("--human")
+        .output()
+        .expect("wesley should run");
+
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.starts_with("--out") && stderr.contains("--metadata-out"),
+        "{stderr}"
+    );
+    assert!(
+        !metadata.exists(),
+        "a known collision must not create the artifact"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn emit_destination_collision_is_refused_once_a_dangling_symlink_resolves() {
+    let dir = temp_dir("emit-collision-dangling-link");
+    let artifact = std::path::Path::new("model.rs");
+    let metadata = std::path::Path::new("metadata.json");
+    std::os::unix::fs::symlink(artifact, dir.path().join(metadata))
+        .expect("metadata link should be created");
+
+    let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+        .output()
+        .expect("wesley should run");
+    let generated =
+        std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
+    assert_eq!(output.status.code(), Some(2), "{generated}");
+    assert!(generated.contains("pub struct Query"), "{generated}");
+}
+
+#[test]
+fn emit_destination_respects_volume_case_sensitivity() {
+    let dir = temp_dir("emit-collision-case");
+    let artifact = std::path::Path::new("Model.rs");
+    let metadata = std::path::Path::new("model.rs");
+    std::fs::write(dir.path().join(artifact), "prior generated output")
+        .expect("existing artifact should write");
+
+    if dir.path().join(metadata).exists() {
+        assert_destination_collision(dir.path(), "rust", artifact, metadata);
+        std::fs::remove_file(dir.path().join(artifact)).expect("artifact should be removed");
+        let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+            .output()
+            .expect("wesley should run");
+        assert_eq!(output.status.code(), Some(2));
+    } else {
+        let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+            .output()
+            .expect("wesley should run");
+        assert_success(&output);
+    }
+    let generated =
+        std::fs::read_to_string(dir.path().join(artifact)).expect("artifact should read");
+    assert!(generated.contains("pub struct Query"), "{generated}");
 }
