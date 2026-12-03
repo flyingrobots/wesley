@@ -22,7 +22,7 @@ use std::{
     env,
     ffi::OsString,
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -31,60 +31,13 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
 
     let root = env::current_dir()
         .map_err(|source| Error::Usage(format!("failed to resolve current directory: {source}")))?;
-    let wesley_bin = build_wesley_for_bench(options.json)?;
-    let bench_root = create_benchmark_directory(&env::temp_dir())?;
-
-    let mut fixture_reports = Vec::new();
-    for fixture in bench_ir_fixtures() {
-        let schema_path = bench_root.path().join(format!("{}.graphql", fixture.name));
-        fs::write(&schema_path, &fixture.schema).map_err(|source| {
-            Error::Usage(format!(
-                "failed to write benchmark fixture `{}`: {source}",
-                schema_path.display()
-            ))
-        })?;
-
-        for _ in 0..options.warmups {
-            run_wesley_schema_lower(&wesley_bin, &schema_path)?;
-        }
-
-        let mut output_bytes = 0usize;
-        let mut counts = IrMetricCounts::default();
-        let mut samples_ms = Vec::new();
-        for _ in 0..options.iterations {
-            let start = Instant::now();
-            let output = run_wesley_schema_lower(&wesley_bin, &schema_path)?;
-            let elapsed = start.elapsed();
-            output_bytes = output.len();
-            let ir: serde_json::Value = serde_json::from_slice(&output).map_err(|source| {
-                Error::Usage(format!(
-                    "benchmark output for `{}` is not valid JSON: {source}",
-                    fixture.name
-                ))
-            })?;
-            counts = ir_metric_counts(&ir);
-            samples_ms.push(duration_ms(elapsed));
-        }
-
-        let summary = sample_summary(&samples_ms)?;
-        fixture_reports.push(serde_json::json!({
-            "name": fixture.name,
-            "schemaBytes": fixture.schema.len(),
-            "outputBytes": output_bytes,
-            "typeCount": counts.type_count,
-            "fieldCount": counts.field_count,
-            "directiveCount": counts.directive_count,
-            "operationCount": counts.operation_count,
-            "samplesMs": samples_ms,
-            "minMs": summary.min,
-            "medianMs": summary.median,
-            "meanMs": summary.mean,
-            "maxMs": summary.max
-        }));
-    }
-
-    drop(bench_root);
-
+    let stdout = if options.json {
+        built_cli::Stdout::Silent
+    } else {
+        built_cli::Stdout::Announce
+    };
+    let wesley_bin = built_cli::build_wesley(stdout)?;
+    let fixture_reports = measure_fixtures(&wesley_bin, &options)?;
     let report = serde_json::json!({
         "apiVersion": "wesley.ir-benchmark/v1",
         "advisory": true,
@@ -99,8 +52,73 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
         "fixtures": fixture_reports
     });
 
+    publish_report(&report, &options)
+}
+
+fn measure_fixtures(wesley_bin: &Path, options: &BenchIrOptions) -> Result<Vec<Value>, Error> {
+    let directory = create_benchmark_directory(&env::temp_dir())?;
+    bench_ir_fixtures()
+        .into_iter()
+        .map(|fixture| measure_fixture(&fixture, directory.path(), wesley_bin, options))
+        .collect()
+}
+
+fn measure_fixture(
+    fixture: &fixtures::BenchIrFixture,
+    bench_root: &Path,
+    wesley_bin: &Path,
+    options: &BenchIrOptions,
+) -> Result<Value, Error> {
+    let schema_path = bench_root.join(format!("{}.graphql", fixture.name));
+    fs::write(&schema_path, &fixture.schema).map_err(|source| {
+        Error::Usage(format!(
+            "failed to write benchmark fixture `{}`: {source}",
+            schema_path.display()
+        ))
+    })?;
+
+    for _ in 0..options.warmups {
+        run_wesley_schema_lower(wesley_bin, &schema_path)?;
+    }
+
+    let mut output_bytes = 0usize;
+    let mut counts = IrMetricCounts::default();
+    let mut samples_ms = Vec::new();
+    for _ in 0..options.iterations {
+        let start = Instant::now();
+        let output = run_wesley_schema_lower(wesley_bin, &schema_path)?;
+        let elapsed = start.elapsed();
+        output_bytes = output.len();
+        let ir: serde_json::Value = serde_json::from_slice(&output).map_err(|source| {
+            Error::Usage(format!(
+                "benchmark output for `{}` is not valid JSON: {source}",
+                fixture.name
+            ))
+        })?;
+        counts = ir_metric_counts(&ir);
+        samples_ms.push(duration_ms(elapsed));
+    }
+
+    let summary = sample_summary(&samples_ms)?;
+    Ok(serde_json::json!({
+        "name": fixture.name,
+        "schemaBytes": fixture.schema.len(),
+        "outputBytes": output_bytes,
+        "typeCount": counts.type_count,
+        "fieldCount": counts.field_count,
+        "directiveCount": counts.directive_count,
+        "operationCount": counts.operation_count,
+        "samplesMs": samples_ms,
+        "minMs": summary.min,
+        "medianMs": summary.median,
+        "meanMs": summary.mean,
+        "maxMs": summary.max
+    }))
+}
+
+fn publish_report(report: &Value, options: &BenchIrOptions) -> Result<(), Error> {
     let encode_report = || {
-        serde_json::to_string_pretty(&report).map_err(|source| {
+        serde_json::to_string_pretty(report).map_err(|source| {
             Error::Usage(format!("failed to serialize benchmark report: {source}"))
         })
     };
@@ -128,7 +146,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
     if options.json {
         println!("{}", encode_report()?);
     } else {
-        print_bench_ir_summary(&report);
+        print_bench_ir_summary(report);
         if let Some(output_path) = &options.output {
             println!("report: {}", output_path.display());
         }
@@ -147,15 +165,6 @@ fn create_benchmark_directory(parent: &std::path::Path) -> Result<tempfile::Temp
                 parent.display()
             ))
         })
-}
-
-fn build_wesley_for_bench(json_output: bool) -> Result<PathBuf, Error> {
-    // Stdout is the JSON report in that mode, so nothing else may be printed there.
-    built_cli::build_wesley(if json_output {
-        built_cli::Stdout::Silent
-    } else {
-        built_cli::Stdout::Announce
-    })
 }
 
 fn print_bench_ir_summary(report: &serde_json::Value) {
