@@ -91,13 +91,15 @@ targets one lint, in the smallest scope, with a `reason` that says why the code
 is clearer or safer with it. An exception without a reason fails CI
 (`allow_attributes_without_reason`).
 
-**3.3 Invocation.** CI runs clippy twice, because "all features pass" does not
+**3.3 Invocation.** The full target matrix calls for two Clippy invocations, because "all features pass" does not
 prove the lean build compiles, and Wesley ships a lean build:
 
 ```bash
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
 ```
+
+The native preflight currently lints the default workspace and separately selects the shipped lean kernel with `cargo clippy -p wesley-core --all-targets --no-default-features --locked -- -D warnings`. Other workspace packages depend on the core with its defaults enabled. A workspace-wide run alone can therefore miss warnings specific to the lean kernel.
 
 ## 4. Unsafe Rust
 
@@ -547,6 +549,8 @@ Row 2.1 completed after adoption. All seven members now use edition 2024, and th
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
 contract and are not debts.
+
+Since adoption, rule 3.3 gained a second Clippy check. The native preflight still lints the default workspace and now lints all targets of `wesley-core` alone with `--no-default-features --locked`. Selecting the core package in its own invocation keeps workspace consumers from enabling its default features.
 
 **The ratchet.** Until a row is cleared:
 
