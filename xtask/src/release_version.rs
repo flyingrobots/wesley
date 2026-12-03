@@ -29,3 +29,23 @@ pub(super) fn version_from_release_arg(version: &str) -> Result<String, Error> {
     }
     Ok(parsed.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn release_prep_version_does_not_require_existing_git_tag() {
+        assert_eq!(version_from_release_arg("0.0.1").unwrap(), "0.0.1");
+        assert_eq!(
+            version_from_release_arg("0.0.1-alpha.1").unwrap(),
+            "0.0.1-alpha.1"
+        );
+    }
+
+    #[test]
+    fn semver_rejects_leading_zeroes_and_empty_prereleases() {
+        assert!(version_from_tag("v01.2.3").is_err());
+        assert!(version_from_tag("v1.2.3-").is_err());
+    }
+}

@@ -9,14 +9,16 @@
     )
 )]
 //! Enforce the release preparation and tag policy in their existing order.
-use crate::{
-    Error, assert_clean_worktree, check_breaking_change_version_bump, check_cargo_audit_clean,
-    check_cargo_doc_clean, check_git_identity_guard, check_no_wip_fixup_commits,
-    check_package_file_sets, check_publish_manifest_versions, check_release_required_files,
-    check_release_tracker_clear, git_output, git_status_success, preflight, print_help, release_ci,
-    version_from_release_arg, version_from_tag,
-};
-use std::ffi::OsString;
+use crate::git_checks::{assert_clean_worktree, check_git_identity_guard};
+use crate::package_archives::check_package_file_sets;
+use crate::release_files::check_release_required_files;
+use crate::release_history::{check_breaking_change_version_bump, check_no_wip_fixup_commits};
+use crate::release_issues::check_release_tracker_clear;
+use crate::release_manifests::check_publish_manifest_versions;
+use crate::release_version::{version_from_release_arg, version_from_tag};
+use crate::{EXIT_FAILURE, run_command};
+use crate::{Error, git_output, git_status_success, preflight, print_help, release_ci};
+use std::{ffi::OsString, process::Command};
 
 pub(super) fn run_release_guard(args: &[OsString]) -> Result<(), Error> {
     let options = ReleaseGuardOptions::parse(args)?;
@@ -214,6 +216,28 @@ impl ReleaseGuardOptions {
             ));
         };
         Ok(Self { tag })
+    }
+}
+
+fn check_cargo_audit_clean() -> Result<(), Error> {
+    run_command("cargo", &["audit"])
+}
+
+fn check_cargo_doc_clean() -> Result<(), Error> {
+    println!("xtask: cargo doc --workspace --no-deps");
+    let status = Command::new("cargo")
+        .env("RUSTDOCFLAGS", "-D warnings")
+        .args(["doc", "--workspace", "--no-deps"])
+        .status()
+        .map_err(|source| Error::Usage(format!("failed to spawn `cargo doc`: {source}")))?;
+
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::CommandFailed {
+            command: "cargo doc --workspace --no-deps".to_string(),
+            code: status.code().unwrap_or(i32::from(EXIT_FAILURE)),
+        })
     }
 }
 
