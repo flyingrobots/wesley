@@ -89,3 +89,11 @@ jobs:
           cargo "+${workspace_msrv}.0" check --workspace --all-targets --all-features --locked
           rustup toolchain install "${ir_msrv}.0" --profile minimal
           cargo "+${ir_msrv}.0" check -p wesley-ir --lib --locked
+
+  windows-artifact:
+    name: Windows artifact replacement
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify the native emitter on NTFS
+        run: cargo test --locked -p wesley-cli --test artifact_windows
