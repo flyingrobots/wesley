@@ -2,7 +2,6 @@
 "crates/wesley-cli/src/main.rs" = 1481
 "crates/wesley-cli/tests/cli.rs" = 1351
 "crates/wesley-core/src/adapters/apollo.rs" = 3068
-"crates/wesley-core/src/domain/capability.rs" = 537
 "crates/wesley-core/src/domain/extension_generation.rs" = 736
 "crates/wesley-core/tests/operation_artifact.rs" = 1249
 "crates/wesley-emit-rust/src/lib.rs" = 804
