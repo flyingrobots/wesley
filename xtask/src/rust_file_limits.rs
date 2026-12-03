@@ -166,10 +166,13 @@ fn integration_test(path: &str) -> bool {
 fn source_lines(source: &str) -> Result<usize, String> {
     // Rust accepts a BOM and an executable-script shebang before the first token.
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let source = if source
-        .strip_prefix("#!")
-        .is_some_and(|rest| !rest.trim_start().starts_with('['))
-    {
+    let has_shebang = source.starts_with("#!")
+        && !source.starts_with("#![")
+        && syn::parse_file(source)
+            .map_err(|e| e.to_string())?
+            .shebang
+            .is_some();
+    let source = if has_shebang {
         source.split_once('\n').map_or("", |(_, tail)| tail)
     } else {
         source

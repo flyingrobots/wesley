@@ -159,3 +159,14 @@ fn prior_ceilings_cannot_be_raised_or_extended() {
         "{msg}"
     );
 }
+
+#[test]
+fn inner_attributes_after_comments_count_at_the_production_limit() {
+    let fixture = fixture();
+    let source = format!(
+        "#! /* comment /* nested */ */ [deny(dead_code)]\n{}",
+        "const _: () = ();\n".repeat(500)
+    );
+    put(fixture.path(), "lib.rs", &source);
+    assert!(check(fixture.path(), false).contains("lib.rs: 501 lines"));
+}
