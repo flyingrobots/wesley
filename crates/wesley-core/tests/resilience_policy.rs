@@ -18,14 +18,14 @@ impl LoweringPort for PendingLowerer {
 }
 
 struct BlockingLowerer {
-    entered: tokio::sync::mpsc::UnboundedSender<()>,
+    entered: tokio::sync::mpsc::Sender<()>,
     release: Mutex<mpsc::Receiver<()>>,
 }
 
 #[async_trait]
 impl LoweringPort for BlockingLowerer {
     async fn lower_sdl(&self, _sdl: &str) -> Result<WesleyIR, WesleyError> {
-        self.entered.send(()).expect("test waits for this poll");
+        self.entered.try_send(()).expect("test waits for this poll");
         self.release
             .lock()
             .expect("test channel is available")
@@ -66,8 +66,8 @@ async fn resilient_lowering_port_maps_timeout_to_resilience_error() {
 async fn resilient_lowering_port_does_not_preempt_synchronous_poll_work() {
     let policy = ResiliencePolicy::cooperative_lowering_timeout(Duration::from_millis(1))
         .expect("valid timeout");
-    let (entered, mut poll_started) = tokio::sync::mpsc::unbounded_channel();
-    let (release, wait_for_release) = mpsc::channel();
+    let (entered, mut poll_started) = tokio::sync::mpsc::channel(1);
+    let (release, wait_for_release) = mpsc::sync_channel(1);
     let lowerer = ResilientLoweringPort::new(
         BlockingLowerer {
             entered,
@@ -88,7 +88,7 @@ async fn resilient_lowering_port_does_not_preempt_synchronous_poll_work() {
     let started = Instant::now();
     tokio::time::advance(Duration::from_millis(20)).await;
     assert!(started.elapsed() >= Duration::from_millis(20));
-    release.send(()).expect("release the synchronous poll");
+    release.try_send(()).expect("release the synchronous poll");
     let ir = work
         .await
         .expect("worker completed")
