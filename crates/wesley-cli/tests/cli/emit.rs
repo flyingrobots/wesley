@@ -488,13 +488,15 @@ fn emit_destination_keeps_directory_requirements_for_metadata_paths() {
     let metadata = std::path::Path::new("model.rs/.");
 
     let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
-        .arg("--human")
         .output()
         .expect("wesley should run");
     let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(
-        stderr.contains("failed to access emit metadata directory"),
+        stderr.lines().any(|line| {
+            let event: serde_json::Value = serde_json::from_str(line).expect("diagnostic JSON");
+            event["event"] == "error" && event["code"] == "file.access"
+        }),
         "{stderr}"
     );
     let generated =
@@ -526,4 +528,26 @@ fn emit_destination_collision_is_refused_for_an_ntfs_junction() {
     std::fs::write(dir.path().join(artifact), "prior generated output")
         .expect("existing artifact should write");
     assert_destination_collision(dir.path(), "rust", artifact, metadata);
+}
+
+#[cfg(unix)]
+#[test]
+fn emit_destination_preserves_an_existing_artifact_after_its_parent_is_created() {
+    let dir = temp_dir("emit-stdout-parent-creation");
+    let artifact = std::path::Path::new("missing/../model.rs");
+    let metadata = std::path::Path::new("model.rs");
+    let existing = dir.path().join(metadata);
+    std::fs::write(&existing, "prior generated output").expect("existing artifact should write");
+
+    let output = emit_metadata_command(dir.path(), "rust", artifact, metadata)
+        .arg("--human")
+        .output()
+        .expect("wesley should run");
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(stderr.starts_with("--out") && stderr.contains("--metadata-out"));
+    assert_eq!(
+        std::fs::read_to_string(existing).expect("artifact should read"),
+        "prior generated output"
+    );
 }
