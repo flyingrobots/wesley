@@ -266,3 +266,37 @@ fn project_manifest_rejects_unknown_schema_path_fields() {
         "{message}"
     );
 }
+
+#[test]
+fn changed_schema_selection_accepts_both_separator_styles() {
+    let manifest = load_project_manifest(
+        r#"{"schemaPaths":[{"id":"shop","path":"schemas/shop.graphql","rebuildOnGlobs":["inputs/**/part-?.graphql"]}]}"#,
+    ).expect("manifest should load");
+    for (slash, backslash, reason) in [
+        (
+            "schemas/shop.graphql",
+            r".\schemas\shop.graphql",
+            "matched schema path `schemas/shop.graphql`",
+        ),
+        (
+            "inputs/part-a.graphql",
+            r"inputs\part-a.graphql",
+            "matched schema rebuild glob `inputs/**/part-?.graphql`",
+        ),
+        (
+            "inputs/sub/deep/part-z.graphql",
+            r"inputs\sub\deep\part-z.graphql",
+            "matched schema rebuild glob `inputs/**/part-?.graphql`",
+        ),
+    ] {
+        let selected = select_changed_schema_paths(&manifest, [slash]);
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].id, "shop");
+        assert_eq!(selected[0].reason, reason);
+        assert_eq!(
+            select_changed_schema_paths(&manifest, [backslash]),
+            selected
+        );
+    }
+    assert!(select_changed_schema_paths(&manifest, [r"inputs\part-ab.graphql"]).is_empty());
+}
