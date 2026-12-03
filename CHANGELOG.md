@@ -6,7 +6,13 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
-## [0.3.0-alpha.5] - 2026-12-03
+## [0.4.0-alpha.1] - 2026-12-03
+
+This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alpha.4. The attempted 0.3.0-alpha.5 release stopped before tagging or publication because the changes below break compatibility.
+
+When upgrading, declare custom directives outside the reserved Wesley namespace and check their arguments, allowed locations and repeatability. Replace legacy database aliases with the spelling your database target expects. Migrate Weslaw logic and footprint interpretation to the consuming application or target. Regenerate stored operation artifacts and their digests. Rust callers constructing IR literals must initialize the new directive fields, and external readers must support IR 1.1.0 to consume enum-value directive applications.
+
+The exact prerelease install command is `cargo install wesley-cli --version 0.4.0-alpha.1`. Downstream Cargo projects using several Wesley crates should update their pins together.
 
 ### Added
 
@@ -37,12 +43,12 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - **Breaking:** the core no longer knows any database directives. `@wes_table`, `@wes_pk`, `@wes_fk`, `@wes_unique`, `@wes_index`, `@wes_tenant`, `@wes_default`, and `@wes_rls` belong to wesley-postgres. Lowering used to fold their aliases into one canonical name (`@table`, `@wesley_table`, and `@wes_table` all became `wes_table`; `@primaryKey` became `wes_pk`, `@foreignKey` became `wes_fk`), treat them as never repeatable, and reject an alias used beside its canonical spelling. Now every directive is recorded under the name it was written with, and follows its own definition on repetition. A schema that writes `@wes_*` spellings lowers to the same IR and hash as before. A schema that wrote `@wesley_*` spellings hashes differently, and one that used bare aliases such as `@table` or `@pk` without declaring them is rejected as unknown: write `@wes_table`, or declare the directive. Their 26 definitions (the eight in three spellings, plus `@primaryKey` and `@foreignKey`) left `schemas/directives.graphql`, with the `legacy-alias-schema` and `duplicate-directive-alias` fixtures that tested the folding.
 - Weslaw, Wesley's semantic-law layer, is gone. Wesley is a structural compiler: GraphQL SDL defines shape, and application semantics belong to Edict and to each runtime. Removed: the `weslaw/v1` authoring format, the Law IR and its hash, contract-bundle manifests, the semantic law diff, `@wes_channel` lowering, and every law API in `wesley-core`; the `wesley law` commands (`validate`, `lint`, `diff`, `explain`, `rebind`, `capabilities`, `coverage`), `wesley init-law`, and `--law` on every `emit` command, which now fail as an unknown command or option; `emit_rust_with_operations_and_law` and `emit_rust_with_operations_and_hashes` in `wesley-emit-rust`, so generated Rust no longer carries `WESLAW_HASH` or law-backed validators; and the `weslaw-v1`, `wesley-law-ir-v1`, `wesley-law-diff-v1`, and `wesley-contract-bundle-manifest-v1` JSON Schemas with their fixtures.
-- The `wesley-holmes` and `wesley-holmes-domain` crates, which only checked law evidence, and `cargo xtask holmes-domain-check`. Neither crate was published. The Node package `@wesley/holmes`, which scores this repository's SHA-lock evidence, is unchanged.
+- The `wesley-holmes` and `wesley-holmes-domain` crates, which only checked law evidence, and `cargo xtask holmes-domain-check`. Neither crate was published. The private Node package `@wesley/holmes` and its commands were also retired from this repository.
 - Operation artifacts no longer carry `operation.lawClaims`, and `LawClaimTemplate`, `EvidenceKind`, `LawWitness`, `LawVerdict`, and `ReplayHint` are gone from `wesley-core`. The law claims were part of the canonical requirements bytes, so **every operation's `requirementsDigest` and `artifactHash` change**. A consumer that stores or compares them, such as Echo, must regenerate what it holds.
 - **Breaking:** the core no longer interprets `@wes_footprint`, which is Echo vocabulary, not Wesley's (#891). Operation artifacts lose `operation.declaredFootprint`, and `Footprint` is gone from `wesley-core`. `requirements.requiredPermissions` and `requirements.forbiddenResources`, which were derived from the directive's `reads`, `writes` and `forbids`, are now always empty. An operation that writes `@wes_footprint` keeps it as an ordinary directive record under that name, and the refusals that came with the interpretation are gone: a footprint without `reads` or `writes`, an argument that is not a list of strings, a repeated label, one off the selected root field, or two on one operation now lower. `declaredFootprint` was part of the canonical requirements bytes, so **every operation's `requirementsDigest` and `artifactHash` change again**. With nothing derived, the requirements body is the same for every operation, so every operation now has the same `requirementsDigest`. A consumer that read the derived fields, such as Echo's generator, reads the directive record instead, or takes footprints from where they are declared.
 - The extension-generation input loses its optional `law` member, and `ExtensionGenerationInputV1::new` its Law IR parameter. An input with a `law` member is rejected. An input without one encodes to the same bytes and digest as before.
 
-The L1 IR and the schema registry hash are unchanged: no schema hashes differently, and emitted TypeScript, emitted Rust without `--law`, and emit metadata without `--law` are byte for byte what they were.
+The removal of Weslaw alone did not change ordinary schema hashes or emission without a law input. Other changes in this release affect directive validation, the IR, and hashes for affected schemas as described above.
 
 ### Fixed
 
@@ -1973,8 +1979,8 @@ kind` instead of being silently accepted via structural duck-typing. All
 
 - Initial public repository layout
 
-[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.5...HEAD
-[0.3.0-alpha.5]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
+[Unreleased]: https://github.com/flyingrobots/wesley/compare/v0.4.0-alpha.1...HEAD
+[0.4.0-alpha.1]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.4...v0.4.0-alpha.1
 [0.3.0-alpha.4]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/flyingrobots/wesley/compare/v0.3.0-alpha.1...v0.3.0-alpha.2

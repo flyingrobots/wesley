@@ -1,6 +1,6 @@
 [package]
 name = "wesley-core"
-version = "0.3.0-alpha.5"
+version = "0.4.0-alpha.1"
 edition = "2021"
 description = "Wesley Rust Core - Deterministic compiler kernel"
 license = "Apache-2.0"
@@ -20,7 +20,7 @@ default = ["resilience"]
 resilience = ["dep:async-trait", "dep:ninelives"]
 
 [dependencies]
-wesley-ir = { path = "../wesley-ir", version = "=0.3.0-alpha.5" }
+wesley-ir = { path = "../wesley-ir", version = "=0.4.0-alpha.1" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order"] }
 sha2 = "0.11"

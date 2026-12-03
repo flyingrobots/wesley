@@ -1,7 +1,7 @@
 # CLI reference
 
 This page is the output of `wesley --help` and of each command group's
-`--help`, captured from version 0.3.0-alpha.5. It is generated, not written:
+`--help`, captured from version 0.4.0-alpha.1. It is generated, not written:
 if it disagrees with the binary, the binary is right. Regenerate it with
 `node scripts/generate-cli-reference.mjs --wesley "$(cargo xtask built-cli)"`.
 
