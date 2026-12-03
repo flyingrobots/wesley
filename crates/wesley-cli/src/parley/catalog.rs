@@ -74,35 +74,9 @@ pub(super) fn declarations() -> Result<Vec<(String, Value)>, serde_json::Error> 
         "command",
         "schema"
     );
-    for cmd in COMMANDS.iter().map(|(name, _)| *name).chain(["human"]) {
-        let id = result_id(cmd);
-        let value = match cmd {
-            "schema lower" => {
-                json!({"type":"object","required":["version","types"],"properties":{"types":{"type":"array"},"version":{"type":"string"}}})
-            }
-            "version" | "normalize-sdl" => json!({"type":"string"}),
-            "schema hash" => json!({"type":"object","required":["schemaHash"]}),
-            "schema operations" | "operation directive-args" => {
-                json!({"type":"array","items":{"type":"object"}})
-            }
-            "operation selections" => json!({"type":"array","items":{"type":"string"}}),
-            "doctor" => json!({"type":"object","required":["ok","checks"]}),
-            "config inspect" | "config validate" => {
-                json!({"type":"object","required":["manifestPath","manifest","valid","resolvedSchemaPaths"]})
-            }
-            "config changed-schemas" => {
-                json!({"type":"object","required":["manifestPath","changedFiles","selectedSchemaPaths"]})
-            }
-            "target verify" => {
-                json!({"type":"object","required":["valid","descriptorPath","descriptor","diagnostics"]})
-            }
-            cmd if cmd.starts_with("emit ") => {
-                json!({"type":"object","required":["path"],"properties":{"path":{"type":"string"}}})
-            }
-            "human" => json!({}),
-            "schema diff" => json!({"type":["string","object"]}),
-            _ => json!({"type":"string"}),
-        };
+    let payloads: serde_json::Map<String, Value> =
+        serde_json::from_str(include_str!("../../schemas/wesley.result-values.json"))?;
+    for (id, value) in payloads {
         let mut schema: Value =
             serde_json::from_str(include_str!("../../schemas/wesley.result.schema.json"))?;
         schema["$id"] = json!(format!(

@@ -60,42 +60,25 @@ fn lower(stdout: &[u8]) -> Result<Vec<u8>, Error> {
     let [start, result, end] = lines.as_slice() else {
         return Err(invalid());
     };
-    let ids = [
-        "parley-vous.run.bootstrap",
-        "wesley.schema_lower.result",
-        "parley-vous.end",
-    ];
+    // A JSON Schema integer accepts 1.0 and 1e0. Parley-vous requires digits.
     let mut previous = None;
-    for (line, id) in lines.iter().zip(ids) {
+    for line in &lines {
         let seq = line["seq"].as_u64().ok_or_else(invalid)?;
-        if line["_schema"]["id"] != id
-            || line["_schema"]["version"] != "1.0.0"
-            || seq > 9_007_199_254_740_991
-            || !line["t"]
-                .as_u64()
-                .is_some_and(|n| n <= 9_007_199_254_740_991)
-            || line["run"] != start["run"]
+        if line["t"].as_u64().is_none()
             || previous.is_some_and(|p| p >= seq)
+            || line["run"] != start["run"]
         {
             return Err(invalid());
         }
         previous = Some(seq);
     }
-    if start["event"] != "run"
+    if end["status"].as_u64() != Some(0)
         || start["tool"] != "wesley"
-        || start["seq"] != 0
-        || start["run"].as_str().is_none_or(str::is_empty)
-        || start["paths"]["receipt"]
-            .as_str()
-            .is_none_or(|p| !p.starts_with('/'))
         || end["receipt"] != start["paths"]["receipt"]
-        || result["event"] != "result"
-        || !result["value"]["types"].is_array()
-        || end["event"] != "end"
-        || end["status"].as_u64() != Some(0)
     {
         return Err(invalid());
     }
+    super::cli_result_schemas::validate([start, result, end])?;
     serde_json::to_vec(&result["value"]).map_err(|_| invalid())
 }
 
@@ -130,9 +113,9 @@ pub(super) fn run_wesley_schema_lower(
 mod tests {
     use super::lower;
     const RAW: &str = concat!(
-        "{\"event\":\"run\",\"seq\":0,\"t\":1,\"run\":\"a\",\"tool\":\"wesley\",\"paths\":{\"receipt\":\"/r\"},\"_schema\":{\"id\":\"parley-vous.run.bootstrap\",\"version\":\"1.0.0\"}}\n",
+        "{\"event\":\"run\",\"seq\":0,\"t\":1,\"run\":\"a\",\"tool\":\"wesley\",\"v\":\"1\",\"paths\":{\"receipt\":\"/r\"},\"_schema\":{\"id\":\"parley-vous.run.bootstrap\",\"version\":\"1.0.0\"}}\n",
         "{\"event\":\"result\",\"seq\":3,\"t\":1,\"run\":\"a\",\"value\":{\"version\":\"1.0.0\",\"types\":[],\"sample\":1.5},\"_schema\":{\"id\":\"wesley.schema_lower.result\",\"version\":\"1.0.0\"}}\n",
-        "{\"event\":\"end\",\"seq\":4,\"t\":1,\"run\":\"a\",\"receipt\":\"/r\",\"status\":0,\"_schema\":{\"id\":\"parley-vous.end\",\"version\":\"1.0.0\"}}\n"
+        "{\"event\":\"end\",\"seq\":4,\"t\":1,\"run\":\"a\",\"receipt\":\"/r\",\"redacted\":false,\"status\":0,\"_schema\":{\"id\":\"parley-vous.end\",\"version\":\"1.0.0\"}}\n"
     );
     #[test]
     fn duplicate_nested_member_is_refused() {
@@ -160,6 +143,49 @@ mod tests {
         assert!(lower(RAW.replace("\"t\":1", "\"t\":1e0").as_bytes()).is_err());
         assert!(lower(RAW.replace("\"t\":1", "\"t\":9007199254740992").as_bytes()).is_err());
         assert!(lower(RAW.replace("\"status\":0", "\"status\":-0").as_bytes()).is_err());
+    }
+    #[test]
+    fn declared_schemas_refuse_malformed_records_before_ir_is_exposed() {
+        for (field, from, to) in [
+            ("bootstrap version", r#""v":"1","#, ""),
+            (
+                "bootstrap invocation",
+                r#""v":"1""#,
+                r#""v":"1","inv":null"#,
+            ),
+            ("bootstrap empty version", r#""v":"1""#, r#""v":"""#),
+            (
+                "bootstrap identity extensions",
+                r#""id":"parley-vous.run.bootstrap""#,
+                r#""id":"parley-vous.run.bootstrap","extra":1"#,
+            ),
+            (
+                "IR version",
+                r#""version":"1.0.0","types""#,
+                r#""version":false,"types""#,
+            ),
+            ("terminal redaction", r#""redacted":false,"#, ""),
+            (
+                "terminal identity extensions",
+                r#""id":"parley-vous.end""#,
+                r#""id":"parley-vous.end","extra":false"#,
+            ),
+        ] {
+            let mutated = RAW.replace(from, to);
+            assert_ne!(mutated, RAW, "fixture must change");
+            assert!(
+                lower(mutated.as_bytes()).is_err(),
+                "accepted malformed {field}"
+            );
+        }
+    }
+    #[test]
+    fn declared_optional_fields_and_forward_extensions_are_accepted() {
+        let input = RAW.replace(
+            r#""v":"1""#,
+            r#""v":"1","inv":"content","session":"session","future":false"#,
+        );
+        assert!(lower(input.as_bytes()).is_ok());
     }
     #[test]
     fn legal_payload_fraction_survives() {

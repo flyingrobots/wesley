@@ -5,6 +5,7 @@ use release_version::{version_from_release_arg, version_from_tag};
 mod autotag;
 mod built_cli;
 mod cli_result;
+mod cli_result_schemas;
 use cli_result::run_wesley_schema_lower;
 mod docs_replay;
 mod release_ci;

@@ -59,9 +59,9 @@ not establish replay equivalence. Wesley omits the optional invocation digest.
 
 The IR format is independent of the stdout envelope. A generator that
 previously redirected `schema lower --json` into an IR file must extract the
-result before passing the file to its target. From the Wesley checkout, this
-example runs the compiler, checks its exit status, verifies one complete run
-with the expected versioned result and matching terminal record, and writes
+result before passing the file to its target. From the Wesley checkout, install the reader dependencies with
+`pnpm install --frozen-lockfile`. This
+example runs the compiler, checks its exit status, validates the bootstrap, result and terminal records against the schemas the CLI advertises, verifies that all records belong to the same complete successful run, and writes
 the result value only after those checks succeed.
 
 ```sh

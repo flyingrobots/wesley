@@ -73,3 +73,62 @@ test('non-integer data inside a payload stays legal', () => {
   lines[1].value.types = [{ sample: { seq: 1.5, status: 3.25 } }];
   assert.deepEqual(readResult(stream(lines), schema), lines[1].value);
 });
+for (const [name, mutate] of [
+  [
+    'empty producer version',
+    ([start]) => {
+      start.v = '';
+    }
+  ],
+  [
+    'null invocation identifier',
+    ([start]) => {
+      start.inv = null;
+    }
+  ],
+  [
+    'wrong session type',
+    ([start]) => {
+      start.session = 3;
+    }
+  ],
+  [
+    'undeclared schema reference key',
+    ([start]) => {
+      start._schema.other = true;
+    }
+  ],
+  [
+    'invalid IR version',
+    ([, result]) => {
+      result.value.version = false;
+    }
+  ],
+  [
+    'missing terminal redaction',
+    ([, , end]) => {
+      delete end.redacted;
+    }
+  ],
+  [
+    'extra terminal schema reference field',
+    ([, , end]) => {
+      end._schema.extra = true;
+    }
+  ]
+]) {
+  test('the declared schemas refuse ' + name, () => {
+    const lines = fixture();
+    mutate(lines);
+    assert.throws(() => readResult(stream(lines), schema));
+  });
+}
+test('valid optional metadata and allowed top-level extensions survive schema validation', () => {
+  const lines = fixture();
+  lines[0].inv = 'content-id';
+  lines[0].session = 'session';
+  lines[0].paths.audit = '/a';
+  lines[1].future = true;
+  lines[2].future = 'extra';
+  assert.deepEqual(readResult(stream(lines), schema), lines[1].value);
+});

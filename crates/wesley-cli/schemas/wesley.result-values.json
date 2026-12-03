@@ -1,0 +1,120 @@
+{
+  "wesley.wesley.result": {
+    "type": "string"
+  },
+  "wesley.normalize_sdl.result": {
+    "type": "string"
+  },
+  "wesley.doctor.result": {
+    "type": "object",
+    "required": ["ok", "checks"]
+  },
+  "wesley.version.result": {
+    "type": "string"
+  },
+  "wesley.config.result": {
+    "type": "string"
+  },
+  "wesley.target.result": {
+    "type": "string"
+  },
+  "wesley.schema.result": {
+    "type": "string"
+  },
+  "wesley.emit.result": {
+    "type": "string"
+  },
+  "wesley.operation.result": {
+    "type": "string"
+  },
+  "wesley.config_validate.result": {
+    "type": "object",
+    "required": ["manifestPath", "manifest", "valid", "resolvedSchemaPaths"]
+  },
+  "wesley.config_inspect.result": {
+    "type": "object",
+    "required": ["manifestPath", "manifest", "valid", "resolvedSchemaPaths"]
+  },
+  "wesley.config_changed_schemas.result": {
+    "type": "object",
+    "required": ["manifestPath", "changedFiles", "selectedSchemaPaths"]
+  },
+  "wesley.target_verify.result": {
+    "type": "object",
+    "required": ["valid", "descriptorPath", "descriptor", "diagnostics"]
+  },
+  "wesley.schema_lower.result": {
+    "type": "object",
+    "required": ["version", "types"],
+    "properties": {
+      "types": {
+        "type": "array"
+      },
+      "version": {
+        "type": "string"
+      }
+    }
+  },
+  "wesley.schema_hash.result": {
+    "type": "object",
+    "required": ["schemaHash"]
+  },
+  "wesley.schema_operations.result": {
+    "type": "array",
+    "items": {
+      "type": "object"
+    }
+  },
+  "wesley.schema_diff.result": {
+    "type": ["string", "object"]
+  },
+  "wesley.emit_rust.result": {
+    "type": "object",
+    "required": ["path"],
+    "properties": {
+      "path": {
+        "type": "string"
+      }
+    }
+  },
+  "wesley.emit_typescript.result": {
+    "type": "object",
+    "required": ["path"],
+    "properties": {
+      "path": {
+        "type": "string"
+      }
+    }
+  },
+  "wesley.emit_le_binary_rust.result": {
+    "type": "object",
+    "required": ["path"],
+    "properties": {
+      "path": {
+        "type": "string"
+      }
+    }
+  },
+  "wesley.emit_le_binary_typescript.result": {
+    "type": "object",
+    "required": ["path"],
+    "properties": {
+      "path": {
+        "type": "string"
+      }
+    }
+  },
+  "wesley.operation_selections.result": {
+    "type": "array",
+    "items": {
+      "type": "string"
+    }
+  },
+  "wesley.operation_directive_args.result": {
+    "type": "array",
+    "items": {
+      "type": "object"
+    }
+  },
+  "wesley.human.result": {}
+}

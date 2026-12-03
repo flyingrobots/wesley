@@ -1,5 +1,6 @@
 // Consume a single-result Wesley run after the process exits. Reject a partial
 // stream even when its result record was already readable.
+import { validateSuccessRecords } from './wesley-result-schemas.mjs';
 import { duplicateKey } from './json-duplicate-key.mjs';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -25,43 +26,18 @@ export function readResult(processResult, expectedId) {
   if (!text.endsWith('\n')) throw new Error('incomplete Wesley output');
   const lines = text.slice(0, -1).split('\n').map(record);
   const [start, result, end] = lines;
+  if (lines.length !== 3) throw Error('expected a single-result Wesley run');
+  validateSuccessRecords(start, result, end, expectedId);
   if (
-    lines.length !== 3 ||
-    start.event !== 'run' ||
-    start.seq !== 0 ||
     start.tool !== 'wesley' ||
-    typeof start.v !== 'string' ||
-    typeof end.redacted !== 'boolean' ||
-    typeof start.paths?.receipt !== 'string' ||
-    !start.paths.receipt.startsWith('/') ||
-    typeof start.run !== 'string' ||
-    !start.run ||
-    result.event !== 'result' ||
-    !Object.hasOwn(result, 'value') ||
-    end.event !== 'end' ||
     end.status !== 0 ||
-    end.receipt !== start.paths.receipt ||
-    !lines.every(
-      (line) =>
-        line.run === start.run &&
-        Number.isSafeInteger(line.seq) &&
-        Number.isSafeInteger(line.t) &&
-        line.t >= 0 &&
-        line._schema?.version === '1.0.0'
-    ) ||
+    start.paths.receipt !== end.receipt ||
+    result.run !== start.run ||
+    end.run !== start.run ||
     result.seq <= start.seq ||
-    end.seq <= result.seq ||
-    start._schema.id !== 'parley-vous.run.bootstrap' ||
-    result._schema.id !== expectedId ||
-    end._schema.id !== 'parley-vous.end'
+    end.seq <= result.seq
   ) {
-    throw new Error('unexpected Wesley run, result schema or terminal status');
-  }
-  if (
-    expectedId === 'wesley.schema_lower.result' &&
-    (typeof result.value?.version !== 'string' || !Array.isArray(result.value.types))
-  ) {
-    throw new Error('schema lower returned an invalid IR document');
+    throw Error('mismatched Wesley run or terminal status');
   }
   if (
     expectedId === 'wesley.schema_hash.result' &&
