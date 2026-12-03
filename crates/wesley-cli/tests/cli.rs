@@ -86,7 +86,6 @@ fn nested_command_help_exits_zero() {
 }
 
 /// Runs `wesley <args>` and returns its stdout, or why it could not.
-
 fn help_text(args: &[&str]) -> Result<String, String> {
     let output = wesley()
         .args(args)
@@ -99,7 +98,6 @@ fn help_text(args: &[&str]) -> Result<String, String> {
 }
 
 /// The lines of one section of a help page, from its heading to the next blank line.
-
 fn help_section<'a>(help: &'a str, heading: &str) -> Vec<&'a str> {
     help.lines()
         .skip_while(|line| line.trim() != heading)
