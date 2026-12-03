@@ -1118,9 +1118,7 @@ fn quote_string(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wesley_core::{
-        TypeDefinition, TypeKind, TypeReference, list_schema_operations_sdl, lower_schema_sdl,
-    };
+    use wesley_core::{list_schema_operations_sdl, lower_schema_sdl};
 
     const SDL: &str = "
         enum Color { RED GREEN BLUE }
@@ -1270,35 +1268,20 @@ mod tests {
 
     #[test]
     fn bracket_accesses_non_identifier_input_object_fields_from_ast() {
-        let ir = WesleyIR {
-            version: "1.0.0".to_string(),
-            metadata: None,
-            types: vec![TypeDefinition {
-                name: "OddInput".to_string(),
-                kind: TypeKind::InputObject,
-                description: None,
-                directives: Default::default(),
-                implements: Vec::new(),
-                fields: vec![wesley_core::Field {
-                    name: "with space".to_string(),
-                    description: None,
-                    r#type: TypeReference {
-                        base: "String".to_string(),
-                        nullable: false,
-                        is_list: false,
-                        list_item_nullable: None,
-                        list_wrappers: Vec::new(),
-                        leaf_nullable: None,
-                    },
-                    arguments: Vec::new(),
-                    default_value: None,
-                    directives: Default::default(),
-                }],
-                enum_values: Vec::new(),
-                union_members: Vec::new(),
-            }],
-            directive_definitions: Vec::new(),
-        };
+        let ir = serde_json::from_value(serde_json::json!({
+            "version": "1.0.0",
+            "types": [{
+                "name": "OddInput",
+                "kind": "INPUT_OBJECT",
+                "directives": {},
+                "fields": [{
+                    "name": "with space",
+                    "type": {"base":"String", "nullable":false, "isList":false},
+                    "directives": {}
+                }]
+            }]
+        }))
+        .expect("the IR fixture describes the non-identifier field");
 
         let ts = emit_le_binary_typescript(&ir, &[], DEFAULT_CODEC_IMPORT);
 

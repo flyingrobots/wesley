@@ -1,4 +1,6 @@
-use crate::domain::ir::{Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR};
+use crate::domain::ir::{
+    EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR,
+};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,7 +22,12 @@ pub(crate) fn render_normalized_sdl(
     types
         .into_iter()
         .map(|definition| {
-            render_type_definition(definition, directive_argument_types, &enum_type_names)
+            render_type_definition(
+                definition,
+                ir.enum_value_directives.get(&definition.name),
+                directive_argument_types,
+                &enum_type_names,
+            )
         })
         .collect::<Vec<_>>()
         .join("\n\n")
@@ -28,6 +35,7 @@ pub(crate) fn render_normalized_sdl(
 
 fn render_type_definition(
     definition: &TypeDefinition,
+    enum_member_directives: Option<&EnumMemberDirectives>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
 ) -> String {
@@ -59,7 +67,19 @@ fn render_type_definition(
             let mut values = definition.enum_values.clone();
             values.sort();
             for value in values {
-                lines.push(format!("  {value}"));
+                let mut line = format!("  {value}");
+                if let Some(applications) = enum_member_directives.and_then(|m| m.get(&value)) {
+                    for application in applications {
+                        line.push(' ');
+                        line.push_str(&render_applied_directive(
+                            &application.name,
+                            &application.arguments,
+                            directive_argument_types,
+                            enum_type_names,
+                        ));
+                    }
+                }
+                lines.push(line);
             }
             lines.push("}".to_string());
         }
@@ -278,25 +298,8 @@ fn render_directive(
     let argument_types = directive_argument_types.get(name);
     match value {
         serde_json::Value::Bool(true) => format!("@{name}"),
-        serde_json::Value::Object(arguments) if arguments.is_empty() => format!("@{name}"),
         serde_json::Value::Object(arguments) => {
-            let mut keys = arguments.keys().collect::<Vec<_>>();
-            keys.sort();
-            let rendered_arguments = keys
-                .into_iter()
-                .map(|key| {
-                    let value = arguments
-                        .get(key)
-                        .expect("sorted directive argument should exist");
-                    let expected_type = argument_types.and_then(|types| types.get(key.as_str()));
-                    format!(
-                        "{key}: {}",
-                        render_graphql_value(value, expected_type, enum_type_names)
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!("@{name}({rendered_arguments})")
+            render_applied_directive(name, arguments, directive_argument_types, enum_type_names)
         }
         value => {
             let expected_type = argument_types.and_then(|types| types.get("value"));
@@ -306,6 +309,32 @@ fn render_directive(
             )
         }
     }
+}
+
+fn render_applied_directive(
+    name: &str,
+    arguments: &serde_json::Map<String, serde_json::Value>,
+    directive_argument_types: &DirectiveArgumentTypes,
+    enum_type_names: &BTreeSet<String>,
+) -> String {
+    if arguments.is_empty() {
+        return format!("@{name}");
+    }
+    let argument_types = directive_argument_types.get(name);
+    let mut entries = arguments.iter().collect::<Vec<_>>();
+    entries.sort_by_key(|(key, _)| *key);
+    let rendered = entries
+        .into_iter()
+        .map(|(key, value)| {
+            let expected_type = argument_types.and_then(|types| types.get(key));
+            format!(
+                "{key}: {}",
+                render_graphql_value(value, expected_type, enum_type_names)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("@{name}({rendered})")
 }
 
 fn render_graphql_value(
