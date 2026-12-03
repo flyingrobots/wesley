@@ -165,13 +165,19 @@ body {
   color: var(--text);
 }
 
-.skip-btn {
+.controls-corner {
   position: absolute;
   right: 24px;
   bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.corner-btn {
   padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(10, 13, 20, 0.55);
   color: var(--muted);
   font-family: var(--font-mono);
@@ -186,14 +192,19 @@ body {
     border-color 200ms ease;
 }
 
-.skip-btn:hover,
-.skip-btn:focus-visible {
+.corner-btn:hover,
+.corner-btn:focus-visible {
   color: var(--text);
   border-color: rgba(255, 255, 255, 0.28);
   outline: none;
 }
 
-.skip-btn[hidden] {
+.corner-btn[aria-pressed='true'] {
+  color: #ff9a3c;
+  border-color: rgba(255, 122, 26, 0.55);
+}
+
+.corner-btn[hidden] {
   display: none;
 }
 

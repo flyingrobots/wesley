@@ -43,14 +43,25 @@
         </nav>
       </div>
 
-      <button
-        type="button"
-        class="skip-btn"
-        id="skip-btn"
-        aria-label="Skip intro animation"
-      >
-        Skip
-      </button>
+      <div class="controls-corner">
+        <button
+          type="button"
+          class="corner-btn"
+          id="sound-btn"
+          aria-pressed="false"
+          title="Toggle sound effects (M)"
+        >
+          Sound: Off
+        </button>
+        <button
+          type="button"
+          class="corner-btn"
+          id="skip-btn"
+          aria-label="Skip intro animation"
+        >
+          Skip
+        </button>
+      </div>
 
       <h1 class="sr-only">Wesley — GraphQL Schema Compiler</h1>
     </main>

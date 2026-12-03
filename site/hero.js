@@ -388,9 +388,10 @@ function initHero() {
   const canvas = document.getElementById('hero-canvas');
   const overlay = document.getElementById('hero-overlay');
   const targetEl = document.getElementById('compile-target');
+  const soundBtn = document.getElementById('sound-btn');
   const skipBtn = document.getElementById('skip-btn');
   const replayBtn = document.getElementById('replay-btn');
-  if (!canvas || !overlay || !targetEl || !skipBtn || !replayBtn) return;
+  if (!canvas || !overlay || !targetEl || !soundBtn || !skipBtn || !replayBtn) return;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -415,6 +416,86 @@ function initHero() {
   let dpr = 1;
   let overlayShown = false;
   let carouselTl = null;
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      audioCtx = new AudioCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    if (audioCtx.state === 'running') {
+      soundBtn.setAttribute('aria-pressed', 'true');
+      soundBtn.textContent = 'Sound: On';
+    }
+    return audioCtx;
+  }
+
+  function playEagleScreech(gainScale = 1) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+
+    const now = ac.currentTime;
+    const master = ac.createGain();
+    master.gain.setValueAtTime(0.28 * gainScale, now);
+    master.connect(ac.destination);
+
+    // Canyon echo feedback loop
+    const delay = ac.createDelay(1.0);
+    delay.delayTime.setValueAtTime(0.27, now);
+    const fb = ac.createGain();
+    fb.gain.setValueAtTime(0.46, now);
+    const echoFilter = ac.createBiquadFilter();
+    echoFilter.type = 'lowpass';
+    echoFilter.frequency.setValueAtTime(2200, now);
+
+    delay.connect(echoFilter);
+    echoFilter.connect(fb);
+    fb.connect(delay);
+    delay.connect(master);
+
+    // Eagle cry: high-pitched piercing sweep down with harsh FM rasp
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(2150, now);
+    osc.frequency.exponentialRampToValueAtTime(2950, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(1420, now + 0.65);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.92);
+
+    const rasp = ac.createOscillator();
+    rasp.type = 'triangle';
+    rasp.frequency.setValueAtTime(48, now);
+    const raspGain = ac.createGain();
+    raspGain.gain.setValueAtTime(110, now);
+    rasp.connect(raspGain);
+    raspGain.connect(osc.frequency);
+
+    const bandpass = ac.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(2200, now);
+    bandpass.Q.setValueAtTime(2.6, now);
+
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(0.95, now + 0.05);
+    env.gain.setValueAtTime(0.85, now + 0.25);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+
+    osc.connect(bandpass);
+    bandpass.connect(env);
+    env.connect(master);
+    env.connect(delay);
+
+    osc.start(now);
+    rasp.start(now);
+    osc.stop(now + 0.98);
+    rasp.stop(now + 0.98);
+  }
 
   const tParam = Number.parseFloat(new URLSearchParams(window.location.search).get('t') || '');
   const seekTime = Number.isFinite(tParam) ? Math.max(0, tParam) : null;
@@ -1376,11 +1457,13 @@ function initHero() {
     .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
     .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
     // Fly into horizon: left banks left, center twinkles into vanishing point, right banks right
-    .to(state, { outSlabFlight: 1, duration: 1.55, ease: 'power2.in' }, 'lower-burst+=2.75');
+    .to(state, { outSlabFlight: 1, duration: 1.55, ease: 'power2.in' }, 'lower-burst+=2.75')
+    .call(() => playEagleScreech(0.9), [], 'lower-burst+=3.35');
 
   // 8. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (24.1s -> 26.9s)
   tl.addLabel('wesley-enter', 24.1);
   tl.to(state, { wordmarkAlpha: 1, duration: 0.55, ease: 'power2.out' }, 'wesley-enter')
+    .call(() => playEagleScreech(1.1), [], 'wesley-enter+=0.25')
     .to(state, { wordmarkZ: 420, duration: 2.8, ease: 'power4.out' }, 'wesley-enter')
     .to(state, { wordmarkSettle: 1, duration: 0.9, ease: 'power2.out' }, 'wesley-enter+=1.9')
     .call(showOverlay, [], 'wesley-enter+=2.55');
@@ -1416,12 +1499,38 @@ function initHero() {
     render(0.016);
   }
 
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    if (soundEnabled) {
+      ensureAudio();
+      soundBtn.setAttribute('aria-pressed', 'true');
+      soundBtn.textContent = 'Sound: On';
+    } else {
+      soundBtn.setAttribute('aria-pressed', 'false');
+      soundBtn.textContent = 'Sound: Off';
+    }
+  }
+
+  function unlockAudioOnGesture() {
+    if (soundEnabled) {
+      ensureAudio();
+    }
+  }
+
   window.addEventListener('resize', resize);
+  window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true });
+  soundBtn.addEventListener('click', toggleSound);
   skipBtn.addEventListener('click', skip);
-  replayBtn.addEventListener('click', replay);
+  replayBtn.addEventListener('click', () => {
+    unlockAudioOnGesture();
+    replay();
+  });
   window.addEventListener('keydown', (event) => {
+    unlockAudioOnGesture();
     if (event.key === 'r' || event.key === 'R') {
       replay();
+    } else if (event.key === 'm' || event.key === 'M') {
+      toggleSound();
     } else if (event.key === 'Escape' && !overlayShown) {
       skip();
     }
