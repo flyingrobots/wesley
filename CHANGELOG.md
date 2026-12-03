@@ -32,6 +32,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - The schema draft-boundary check now fails if it finds no schema documents or no cross-file references, and reports both counts on success (#916).
 
+- All workspace members now deny `as` conversions, debug and unfinished-code macros, forgotten values with destructors, and undocumented unsafe blocks in Clippy. Cargo also rejects unexpected conditional compilation settings and discarded must-use results.
+
 - Native preflight lints all targets of `wesley-core` with default features disabled as well as the default workspace build.
 
 - Cargo declares Rust 1.88 as the workspace minimum for the locked dependencies. The standalone IR library retains its Rust 1.85 minimum. CI exercises both compilers.
