@@ -300,3 +300,32 @@ fn changed_schema_selection_accepts_both_separator_styles() {
     }
     assert!(select_changed_schema_paths(&manifest, [r"inputs\part-ab.graphql"]).is_empty());
 }
+
+#[test]
+fn glob_wildcards_preserve_byte_matching_and_star_backtracking() {
+    let manifest = load_project_manifest(
+        r#"{"schemaPaths":[{"id":"shop","path":"shop.graphql","rebuildOnGlobs":["data/**/??-a*b*.graphql"]}]}"#,
+    ).expect("manifest should load");
+    for path in [
+        "data/é-axxbb.graphql",
+        r"data\nested\é-ab.graphql",
+        "data/ab-ab.graphql",
+    ] {
+        assert_eq!(
+            select_changed_schema_paths(&manifest, [path]).len(),
+            1,
+            "{path}"
+        );
+    }
+    for path in [
+        "data/a-ab.graphql",
+        "data/€-ab.graphql",
+        "data/é-ax.graphql",
+        "data",
+    ] {
+        assert!(
+            select_changed_schema_paths(&manifest, [path]).is_empty(),
+            "{path}"
+        );
+    }
+}

@@ -1,3 +1,4 @@
+#![deny(clippy::indexing_slicing)]
 //! Normalizes manifest path strings and matches rebuild globs against them.
 
 pub(super) fn normalize_path(path: &str) -> String {
@@ -45,7 +46,9 @@ fn match_glob_segments(pattern: &[&str], path: &[&str]) -> bool {
         None => path.is_empty(),
         Some((&"**", rest)) => {
             match_glob_segments(rest, path)
-                || (!path.is_empty() && match_glob_segments(pattern, &path[1..]))
+                || path
+                    .split_first()
+                    .is_some_and(|(_, tail)| match_glob_segments(pattern, tail))
         }
         Some((segment_pattern, rest)) => {
             if let Some((path_segment, path_rest)) = path.split_first() {
@@ -66,13 +69,12 @@ fn segment_matches(pattern: &str, value: &str) -> bool {
     let mut star_index = None;
     let mut star_value_index = 0;
 
-    while value_index < value.len() {
-        if pattern_index < pattern.len()
-            && (pattern[pattern_index] == b'?' || pattern[pattern_index] == value[value_index])
-        {
+    while let Some(value_byte) = value.get(value_index) {
+        let pattern_byte = pattern.get(pattern_index);
+        if pattern_byte == Some(&b'?') || pattern_byte == Some(value_byte) {
             pattern_index += 1;
             value_index += 1;
-        } else if pattern_index < pattern.len() && pattern[pattern_index] == b'*' {
+        } else if pattern.get(pattern_index) == Some(&b'*') {
             star_index = Some(pattern_index);
             star_value_index = value_index;
             pattern_index += 1;
@@ -85,7 +87,7 @@ fn segment_matches(pattern: &str, value: &str) -> bool {
         }
     }
 
-    while pattern_index < pattern.len() && pattern[pattern_index] == b'*' {
+    while pattern.get(pattern_index) == Some(&b'*') {
         pattern_index += 1;
     }
 
