@@ -51,7 +51,12 @@ pub enum SemanticLoweringError<E: Error + 'static> {
     Version(#[from] UnsupportedSemanticShapeVersion),
 }
 
-/// Lowers SDL and invokes the selected semantic profile before producing an envelope.
+/// Lowers SDL and invokes the selected semantic profile once before producing an envelope.
+///
+/// The profile runs only after structural lowering succeeds. This entry point
+/// performs no filesystem access, process creation, or target invocation. It
+/// allocates the same shape IR as ordinary lowering and retains the model the
+/// profile creates.
 ///
 /// # Errors
 ///
@@ -59,12 +64,15 @@ pub enum SemanticLoweringError<E: Error + 'static> {
 /// unsupported shape-IR version. No envelope is returned on failure.
 pub fn lower_schema_sdl_with_profile<P: SemanticProfile>(
     sdl: &str,
-    _profile: &P,
+    profile: &P,
 ) -> Result<SemanticIrV1<P::Model>, SemanticLoweringError<P::Error>> {
-    lower_schema_sdl(sdl)?;
-    Err(WesleyError::LoweringError {
-        area: "semantic profile".to_owned(),
-        message: "semantic normalization is unavailable".to_owned(),
-    }
-    .into())
+    let shape = lower_schema_sdl(sdl)?;
+    let identity = profile.identity();
+    let model = profile
+        .normalize(&shape)
+        .map_err(|source| SemanticLoweringError::Profile {
+            profile: identity.clone(),
+            source,
+        })?;
+    Ok(SemanticIrV1::new(identity.clone(), shape, model)?)
 }
