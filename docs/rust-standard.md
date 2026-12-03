@@ -69,8 +69,7 @@ manual alignment. The formatter wins.
 **3.1 Workspace lints.** Every crate inherits `[workspace.lints]`. The Rust
 lints forbid `unsafe_code` and deny `missing_docs`, `unused_must_use`,
 `unreachable_pub`, `unexpected_cfgs`, `rust_2018_idioms`, and
-`rust_2024_compatibility`. The clippy lints deny `all`, `pedantic`, and
-`nursery`, and specifically: `unwrap_used`, `expect_used`, `panic`, `todo`,
+`rust_2024_compatibility`. The Clippy policy calls for `all` and `pedantic`. The experimental `nursery` group stays disabled. The individually required lints are `unwrap_used`, `expect_used`, `panic`, `todo`,
 `unimplemented`, `dbg_macro`, `exit`, `indexing_slicing`, `integer_division`,
 `arithmetic_side_effects`, `as_conversions` and the `cast_*` family,
 `mem_forget`, `needless_pass_by_value`, `needless_collect`, `implicit_clone`,
@@ -556,7 +555,7 @@ Row 2.3 completed after adoption. The workspace now declares the four stable for
 
 Rule 10.2’s numeric casts have been removed from the compiler, emitters and repository tooling. Generation digests retain their two big-endian 64-bit length prefixes.
 
-All seven members inherit the workspace lint table, including their examples and integration tests. Cargo forbids `unsafe_code` and denies unexpected configuration names or values and discarded must-use results. Workspace Clippy denies `as_conversions`, `dbg_macro`, `mem_forget`, `todo`, `undocumented_unsafe_blocks`, and `unimplemented`. The core library also denies `clippy::missing_errors_doc` for its public fallible functions. The remaining Rust and Clippy lints in rule 3.1 are tracked in [#837](https://github.com/flyingrobots/wesley/issues/837).
+All seven members inherit the workspace lint table, including their examples and integration tests. Cargo forbids `unsafe_code` and denies missing public documentation, unreachable public items, Rust 2018 idiom violations, unexpected configuration names or values, and discarded must-use results. Workspace Clippy denies the `all` group, casts, cloning a reference-counted pointer through method syntax, enum wildcard imports, unexplained `allow` attributes, missing error and panic documentation, and `unreachable!`. It also denies `dbg_macro`, `mem_forget`, `todo`, `undocumented_unsafe_blocks` and `unimplemented`. The remaining rule 3.1 work is tracked in [#837](https://github.com/flyingrobots/wesley/issues/837).
 
 The Rust product preflight also runs the workspace tests and documentation examples in the release profile with all features enabled (rule 24).
 

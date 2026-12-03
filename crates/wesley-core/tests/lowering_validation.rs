@@ -1,3 +1,5 @@
+//! Exercise SDL lowering and diagnostics against the checked-in parser fixtures.
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use wesley_core::{
