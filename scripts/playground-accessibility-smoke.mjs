@@ -54,6 +54,10 @@ function check(condition, label) {
 try {
   const tabs = [...document.querySelectorAll('[data-wb-file]')];
   check(tabs.length > 1, 'missing workspace tabs');
+  const tabList = tabs[0].closest('[role="tablist"]');
+  check(tabList && tabs.every(tab =>
+    tab.getAttribute('role') === 'tab' && tab.closest('[role="tablist"]') === tabList
+  ), 'workspace buttons need tab roles in a shared tablist');
   const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
   check(new Set(panels).size === tabs.length && panels.every((panel, index) =>
     panel?.getAttribute('role') === 'tabpanel' && panel.getAttribute('aria-labelledby') === tabs[index].id
@@ -70,7 +74,13 @@ try {
   check(tabs.filter(tab => tab.tabIndex === 0).length === 1, 'the tab list should have one tab stop');
   const editor = document.getElementById('pg-sdl-editor');
   editor.focus();
-  check(editor.matches(':focus-visible') && getComputedStyle(editor).outlineStyle === 'solid', 'editor needs a visible keyboard focus outline');
+  const outline = getComputedStyle(editor);
+  const colorProbe = new OffscreenCanvas(1, 1).getContext('2d');
+  colorProbe.fillStyle = outline.outlineColor;
+  colorProbe.fillRect(0, 0, 1, 1);
+  const alpha = colorProbe.getImageData(0, 0, 1, 1).data[3];
+  check(editor.matches(':focus-visible') && outline.outlineStyle === 'solid' &&
+    Number.parseFloat(outline.outlineWidth) > 0 && alpha > 0, 'editor needs a visible keyboard focus outline');
   check(document.getElementById('pg-status')?.getAttribute('role') === 'status', 'compiler status needs a live region');
   check(document.getElementById('pg-db-status')?.getAttribute('role') === 'status', 'database summary needs a live region');
   document.body.dataset.a11ySmoke = 'passed';
