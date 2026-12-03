@@ -30,10 +30,13 @@ export function irToPostgresSql(ir) {
     const tableName = sqlIdentifier(table.name);
     const columns = (table.fields || []).map((field) => {
       const column = sqlIdentifier(field.name);
-      const parts = [`  ${column} ${mapPgType(field.type?.base || 'String')}`];
+      const type = field.type ?? {};
+      const rank = type.listWrappers?.length || (type.isList ? 1 : 0);
+      const columnType = mapPgType(type.base || 'String') + '[]'.repeat(rank);
+      const parts = [`  ${column} ${columnType}`];
       const directives = field.directives || {};
       if (directives.wes_pk) parts.push('PRIMARY KEY');
-      if (field.type?.nullable === false) parts.push('NOT NULL');
+      if (type.nullable === false) parts.push('NOT NULL');
       if (directives.wes_unique) parts.push('UNIQUE');
       if (directives.wes_default?.value) parts.push(`DEFAULT ${directives.wes_default.value}`);
       if (directives.wes_fk?.ref) {

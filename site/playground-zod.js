@@ -1,5 +1,5 @@
-function mapZodType(field) {
-  const base = field.type?.base || 'String';
+function mapZodType(type = {}) {
+  const base = type.base || 'String';
   let expr = 'z.string()';
   if (base === 'ID') expr = 'z.string().uuid()';
   else if (base === 'Int') expr = 'z.number().int()';
@@ -7,8 +7,19 @@ function mapZodType(field) {
   else if (base === 'Boolean') expr = 'z.boolean()';
   else if (base === 'DateTime') expr = 'z.string().datetime()';
 
-  if (field.type?.isList) expr = `z.array(${expr})`;
-  if (field.type?.nullable !== false) expr = `${expr}.nullable()`;
+  if (type.listWrappers?.length) {
+    const leaf = type.leafNullable === false ? expr : `${expr}.nullable()`;
+    return type.listWrappers.reduceRight(
+      (item, wrapper) => `z.array(${item})${wrapper.nullable ? '.nullable()' : ''}`,
+      leaf
+    );
+  }
+
+  if (type.isList) {
+    const item = type.listItemNullable === false ? expr : `${expr}.nullable()`;
+    expr = `z.array(${item})`;
+  }
+  if (type.nullable !== false) expr = `${expr}.nullable()`;
   return expr;
 }
 
@@ -19,7 +30,7 @@ export function irToZod(ir) {
 
   const header = `import { z } from 'zod';\n\n`;
   const blocks = objects.map((t) => {
-    const fields = (t.fields || []).map((f) => `  ${f.name}: ${mapZodType(f)},`);
+    const fields = (t.fields || []).map((f) => `  ${f.name}: ${mapZodType(f.type)},`);
     return `export const ${t.name}Schema = z.object({\n${fields.join('\n')}\n});`;
   });
   return header + blocks.join('\n\n');
