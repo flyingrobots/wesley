@@ -14,31 +14,39 @@ function mapPgType(base) {
       return 'TEXT';
   }
 }
+
+function sqlIdentifier(name) {
+  return `"${name.replaceAll('"', '""')}"`;
+}
+
 export function irToPostgresSql(ir) {
   const types = Array.isArray(ir.types) ? ir.types : [];
-  const tables = types.filter((t) => t.kind === 'OBJECT');
+  const tables = types.filter((type) => type.kind === 'OBJECT');
   if (tables.length === 0) return '-- Add an object type to generate Postgres DDL';
 
-  return tables
-    .map((t) => {
-      const cols = (t.fields || []).map((f) => {
-        const parts = [`  "${f.name}" ${mapPgType(f.type?.base || 'String')}`];
-        const dir = f.directives || {};
-        if (dir.wes_pk) parts.push('PRIMARY KEY');
-        if (f.type?.nullable === false) parts.push('NOT NULL');
-        if (dir.wes_unique) parts.push('UNIQUE');
-        if (dir.wes_default?.value) {
-          parts.push(`DEFAULT ${dir.wes_default.value}`);
+  // PostgreSQL must see every referenced table before it resolves constraints.
+  const foreignKeys = [];
+  const declarations = tables.map((table) => {
+    const tableName = sqlIdentifier(table.name);
+    const columns = (table.fields || []).map((field) => {
+      const column = sqlIdentifier(field.name);
+      const parts = [`  ${column} ${mapPgType(field.type?.base || 'String')}`];
+      const directives = field.directives || {};
+      if (directives.wes_pk) parts.push('PRIMARY KEY');
+      if (field.type?.nullable === false) parts.push('NOT NULL');
+      if (directives.wes_unique) parts.push('UNIQUE');
+      if (directives.wes_default?.value) parts.push(`DEFAULT ${directives.wes_default.value}`);
+      if (directives.wes_fk?.ref) {
+        const [refTable, refColumn] = String(directives.wes_fk.ref).split('.');
+        if (refTable && refColumn) {
+          foreignKeys.push(
+            `ALTER TABLE ${tableName} ADD FOREIGN KEY (${column}) REFERENCES ${sqlIdentifier(refTable)}(${sqlIdentifier(refColumn)});`
+          );
         }
-        if (dir.wes_fk?.ref) {
-          const [refTable, refCol] = String(dir.wes_fk.ref).split('.');
-          if (refTable && refCol) {
-            parts.push(`REFERENCES "${refTable}"("${refCol}")`);
-          }
-        }
-        return parts.join(' ');
-      });
-      return `CREATE TABLE IF NOT EXISTS "${t.name}" (\n${cols.join(',\n')}\n);`;
-    })
-    .join('\n\n');
+      }
+      return parts.join(' ');
+    });
+    return `CREATE TABLE IF NOT EXISTS ${tableName} (\n${columns.join(',\n')}\n);`;
+  });
+  return [...declarations, ...foreignKeys].join('\n\n');
 }

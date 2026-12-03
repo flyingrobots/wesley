@@ -148,6 +148,7 @@ function initPlayground() {
   let activeFile = 'schema';
   let lastCompiled = null;
   let db = null;
+  let applyingSchema = null;
   const cmdHistory = [];
   let historyIdx = -1;
 
@@ -203,7 +204,8 @@ function initPlayground() {
 
   function runCompile() {
     if (!compileWasm) return;
-    const res = compileWasm(editorEl.value);
+    const sdl = editorEl.value;
+    const res = compileWasm(sdl);
     if (!res.ok) {
       lastCompiled = res;
       renderWorkbench();
@@ -212,41 +214,61 @@ function initPlayground() {
     const irObj = JSON.parse(res.irJson);
     lastCompiled = {
       ...res,
+      sdl,
       sql: irToPostgresSql(irObj),
       zod: irToZod(irObj)
     };
     renderWorkbench();
   }
 
-  async function ensureDbAndApply() {
-    bootDbBtn.disabled = true;
-    bootDbBtn.textContent = 'Booting PGLite...';
+  async function replaceDatabase(compiled) {
+    const { PGlite } =
+      await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.15/dist/index.js');
+    const next = new PGlite();
     try {
-      if (!db) {
-        const { PGlite } =
-          await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.15/dist/index.js');
-        db = new PGlite();
-      }
-      if (lastCompiled?.ok && lastCompiled.sql) {
-        await db.exec(lastCompiled.sql);
-      }
-      try {
-        await db.exec(`
-          INSERT INTO "User" (email) VALUES ('ada@flyingrobots.dev') ON CONFLICT DO NOTHING;
+      await next.exec(compiled.sql);
+      if (compiled.sdl === DEFAULT_SDL) {
+        await next.exec(`
+          INSERT INTO "User" (email) VALUES ('ada@flyingrobots.dev');
           INSERT INTO "Post" (user_id, title, published)
           SELECT id, 'Hello from Wesley WASM', true FROM "User" LIMIT 1;
         `);
-      } catch {
-        // Ignore default seed if user customized schema columns
       }
-      const res = await db.query(sqlInputEl.value);
-      renderTableResult(dbOutEl, res);
-      runSqlBtn.disabled = false;
-      bootDbBtn.textContent = 'Re-apply Schema';
-      return res;
-    } finally {
-      bootDbBtn.disabled = false;
+    } catch (error) {
+      await next.close();
+      throw error;
     }
+
+    const previous = db;
+    db = next;
+    if (previous) await previous.close();
+  }
+
+  async function ensureDbAndApply() {
+    if (applyingSchema) return applyingSchema;
+    if (lastCompiled?.sdl !== editorEl.value) runCompile();
+    if (!lastCompiled?.ok) {
+      throw new Error(lastCompiled?.error || 'The schema compiler is still loading');
+    }
+
+    bootDbBtn.disabled = true;
+    runSqlBtn.disabled = true;
+    bootDbBtn.textContent = 'Applying schema…';
+    applyingSchema = replaceDatabase(lastCompiled);
+    try {
+      await applyingSchema;
+    } finally {
+      applyingSchema = null;
+      bootDbBtn.disabled = false;
+      runSqlBtn.disabled = !db;
+      bootDbBtn.textContent = db ? 'Reset database from schema' : 'Boot PGLite';
+    }
+  }
+
+  async function showDatabaseQuery(sql) {
+    const result = await db.query(sql);
+    renderTableResult(dbOutEl, result);
+    return result;
   }
 
   async function execCommand(rawCmd) {
@@ -270,7 +292,7 @@ function initPlayground() {
           '  wesley emit rust          Emit Rust models from schema.graphql',
           '  wesley emit typescript    Emit TypeScript declarations',
           '  wesley emit postgres      Emit Postgres DDL from L1 IR',
-          '  wesley db apply           Boot PGLite and apply generated DDL',
+          '  wesley db apply           Create a fresh PGLite database from the schema',
           '  wesley db query <SQL>     Run SQL against in-browser PGLite',
           '  clear                     Clear terminal output'
         ].join('\n')
@@ -305,21 +327,17 @@ function initPlayground() {
       appendTerm(lastCompiled.sql);
     } else if (cmd === 'wesley db apply') {
       try {
-        const res = await ensureDbAndApply();
-        appendTerm(
-          `Applied Postgres DDL to PGLite (${res.rows?.length ?? 0} rows in view).`,
-          'term-line--ok'
-        );
+        await ensureDbAndApply();
+        appendTerm('Applied Postgres DDL to a fresh PGLite database.', 'term-line--ok');
       } catch (err) {
         appendTerm(`db error: ${err}`, 'term-line--err');
       }
     } else if (cmd.startsWith('wesley db query ')) {
       const sql = cmd.slice('wesley db query '.length).trim();
       try {
-        if (!db) await ensureDbAndApply();
+        if (!db || applyingSchema) await ensureDbAndApply();
         sqlInputEl.value = sql;
-        const res = await db.query(sql);
-        renderTableResult(dbOutEl, res);
+        const res = await showDatabaseQuery(sql);
         appendTerm(JSON.stringify(res.rows || [], null, 2), 'term-line--ok');
       } catch (err) {
         appendTerm(`sql error: ${err}`, 'term-line--err');
@@ -367,17 +385,19 @@ function initPlayground() {
     });
   }
 
-  bootDbBtn.addEventListener('click', () => {
-    ensureDbAndApply().catch((err) => {
+  bootDbBtn.addEventListener('click', async () => {
+    try {
+      await ensureDbAndApply();
+      await showDatabaseQuery(sqlInputEl.value);
+    } catch (err) {
       dbOutEl.textContent = String(err);
-    });
+    }
   });
 
   runSqlBtn.addEventListener('click', async () => {
     if (!db) return;
     try {
-      const res = await db.query(sqlInputEl.value);
-      renderTableResult(dbOutEl, res);
+      await showDatabaseQuery(sqlInputEl.value);
     } catch (err) {
       dbOutEl.textContent = String(err);
     }
