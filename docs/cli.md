@@ -1,6 +1,6 @@
 # CLI reference
 
-Wesley 0.3.0-alpha.5 writes a sequence of JSON Lines records by default. Use `--human` to read command output in a terminal. The listings below show the human help for this version. See the [CLI output guide](../crates/wesley-cli/README.md) for machine-readable results and diagnostics.
+Wesley 0.4.0-alpha.2 writes a sequence of JSON Lines records by default. Use `--human` to read command output in a terminal. The listings below show the human help for this version. See the [CLI output guide](../crates/wesley-cli/README.md) for machine-readable results and diagnostics.
 
 ## wesley
 
