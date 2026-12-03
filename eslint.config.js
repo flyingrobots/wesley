@@ -76,6 +76,18 @@ export default [
     }
   },
 
+  // Browser scripts for the GitHub Pages hero site
+  {
+    files: ['site/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.es2022,
+        gsap: 'readonly'
+      }
+    }
+  },
+
   // Test files: relax rules that conflict with test patterns
   {
     files: ['**/test/**', '**/*.test.mjs', '**/*.test.js', '**/*.spec.mjs', '**/*.spec.js'],
