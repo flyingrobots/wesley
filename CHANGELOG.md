@@ -24,7 +24,7 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 
 - The README demonstrates schema lowering and links to the independent Rust and TypeScript targets. The documentation index includes a compiler contract and its test evidence. Historical machine journals remain available through Git history.
 
-- Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. Documents without enum-value applications keep their existing `1.0.0` bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
+- Lowered enum definitions and extensions retain directive applications on their members in IR `1.1.0`. The data contributes to the registry hash and appears in normalized SDL and schema diffs. The enum-value change leaves IR bytes and registry hashes unchanged for schemas without enum-value applications. The directive-definition change below can still change those bytes and hashes. Rust code that constructs a `WesleyIR` literal must initialize the new `enum_value_directives` field (#854).
 
 - External Rust targets can use the standalone `wesley-ir` crate to read the versioned L1 IR without depending on the compiler. The old `wesley-core` imports still work. CI validates lowered SDL against the IR JSON Schema and catches undeclared fields in Wesley's output. Rust targets retain explicit null defaults and can read older metadata that omits a unit's package (#881).
 
