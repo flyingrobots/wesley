@@ -1,7 +1,7 @@
 //! The release autotag decision: whether a push to `main` is a merged
 //! release-prep pull request, and if so which annotated tag it gets.
 
-use super::{command_label, git_output, version_from_release_arg, Error};
+use super::{Error, command_label, git_output, version_from_release_arg};
 use std::env;
 use std::fs;
 use std::process::Command;

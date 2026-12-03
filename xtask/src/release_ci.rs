@@ -1,6 +1,6 @@
 //! Require the latest main push for each release prerequisite at the tagged commit.
 
-use super::{git_output, Error};
+use super::{Error, git_output};
 use serde::Deserialize;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -42,8 +42,8 @@ fn pending_checks(
 
 fn latest_run(workflow: &str, head: &str) -> Result<Runs, Error> {
     let route = format!(
-            "repos/{{owner}}/{{repo}}/actions/workflows/{workflow}/runs?branch=main&event=push&head_sha={head}&per_page=1"
-        );
+        "repos/{{owner}}/{{repo}}/actions/workflows/{workflow}/runs?branch=main&event=push&head_sha={head}&per_page=1"
+    );
     let output = Command::new("gh")
         .args(["api", &route])
         .output()

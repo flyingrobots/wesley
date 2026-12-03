@@ -3,10 +3,10 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use wesley_core::{
-    compute_generation_artifact_digest_v1, list_schema_operations_sdl, lower_schema_sdl,
     ExtensionGenerationInputV1, GenerationArtifactContentV1, GenerationArtifactReferenceV1,
     GenerationContractErrorKind, GenerationProvenanceManifestV1, GenerationReviewV1,
-    GeneratorIdentityV1, Metadata, UnitMeta,
+    GeneratorIdentityV1, Metadata, UnitMeta, compute_generation_artifact_digest_v1,
+    list_schema_operations_sdl, lower_schema_sdl,
 };
 
 fn repo_path(path: &str) -> PathBuf {

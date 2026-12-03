@@ -18,11 +18,11 @@ pub use adapters::apollo::compile_operation_artifact as compile_runtime_optic;
 #[doc = "Deprecated compatibility alias for [`compile_operation_artifact_registration`]."]
 pub use adapters::apollo::compile_operation_artifact_registration as compile_runtime_optic_registration;
 pub use adapters::apollo::{
-    compile_operation_artifact, compile_operation_artifact_registration, diff_schema_sdl,
-    extract_operation_directive_args, list_schema_operations_sdl, lower_schema_sdl,
-    normalize_schema_sdl, resolve_operation_selections, resolve_operation_selections_with_schema,
-    resolve_operation_selections_with_schema_input, ApolloLoweringAdapter, SelectionInput,
-    SelectionResolutionError,
+    ApolloLoweringAdapter, SelectionInput, SelectionResolutionError, compile_operation_artifact,
+    compile_operation_artifact_registration, diff_schema_sdl, extract_operation_directive_args,
+    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
+    resolve_operation_selections, resolve_operation_selections_with_schema,
+    resolve_operation_selections_with_schema_input,
 };
 pub use domain::capability::*;
 pub use domain::error::*;

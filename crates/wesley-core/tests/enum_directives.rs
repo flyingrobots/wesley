@@ -1,7 +1,7 @@
 //! Enum-value directive uses as seen by a target consuming lowered JSON.
 
-use serde_json::{json, Value};
-use wesley_core::{compute_registry_hash, lower_schema_sdl, normalize_schema_sdl, WesleyIR};
+use serde_json::{Value, json};
+use wesley_core::{WesleyIR, compute_registry_hash, lower_schema_sdl, normalize_schema_sdl};
 
 const SDL: &str = r#"
 directive @table(text: String!) repeatable on ENUM_VALUE
@@ -66,7 +66,10 @@ fn an_unannotated_enum_keeps_its_original_registry_hash() {
 #[test]
 fn normalization_renders_the_directives_of_the_correct_enum_value() {
     let normalized = normalize_schema_sdl(SDL).expect("enum fixture normalizes");
-    assert_eq!(normalized, "enum Delivery {\n  BIKE @table(text: \"bike\") @marker @table(text: \"cycle\")\n  PICKUP\n  POST @table(text: \"by-mail\")\n}");
+    assert_eq!(
+        normalized,
+        "enum Delivery {\n  BIKE @table(text: \"bike\") @marker @table(text: \"cycle\")\n  PICKUP\n  POST @table(text: \"by-mail\")\n}"
+    );
 }
 
 #[test]
