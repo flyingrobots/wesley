@@ -49,13 +49,38 @@ _Listing 3. The IR records the field's base type and nullability separately._
 
 The [getting-started tutorial](docs/getting-started.md) takes a larger schema through hashing, operation discovery, code generation and a breaking-change check.
 
-## Generate code or build a target
+## Released crates
 
-The CLI in this checkout still includes the Rust and TypeScript emitters. For their command syntax, see the [CLI reference](docs/cli.md). The external language targets have their own repositories, [wesley-rust](https://github.com/flyingrobots/wesley-rust) and [wesley-typescript](https://github.com/flyingrobots/wesley-typescript). Their status sections identify which crates are available today and which parts of each emitter are still moving.
+The [0.4.0-alpha.2 prerelease](https://github.com/flyingrobots/wesley/releases/tag/v0.4.0-alpha.2) publishes all six crates below on crates.io. To install the released CLI, run `cargo install --locked wesley-cli --version 0.4.0-alpha.2`.
 
-For machine consumers, the default output is a versioned JSON Lines run. The examples above select human output so the IR can be read directly. [Extract the IR from a successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before handing it to an external generator.
+| Crate                                                                                     | What it provides                                                         |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`wesley-ir`](https://crates.io/crates/wesley-ir/0.4.0-alpha.2)                           | Versioned IR types and a check for supported wire versions.              |
+| [`wesley-core`](https://crates.io/crates/wesley-core/0.4.0-alpha.2)                       | GraphQL lowering, schema comparison and extension-generation APIs.       |
+| [`wesley-emit-codec`](https://crates.io/crates/wesley-emit-codec/0.4.0-alpha.2)           | Shared planning for little-endian binary codecs.                         |
+| [`wesley-emit-rust`](https://crates.io/crates/wesley-emit-rust/0.4.0-alpha.2)             | Rust models, operation bindings and binary codec generation.             |
+| [`wesley-emit-typescript`](https://crates.io/crates/wesley-emit-typescript/0.4.0-alpha.2) | TypeScript declarations, operation bindings and binary codec generation. |
+| [`wesley-cli`](https://crates.io/crates/wesley-cli/0.4.0-alpha.2)                         | The `wesley` executable for compiling schemas and generating code.       |
 
-For another target, start with the [compiler contract](docs/topics/compiler/README.md). The [worked generator](https://github.com/flyingrobots/wesley-brainfuck) demonstrates how an external program binds its inputs and output to a provenance manifest.
+_Table 1. Choose the CLI for shell workflows, the IR crate for reading the compiler's output, or a library for a specific compiler or emitter capability._
+
+The [CLI reference](docs/cli.md) shows how to run the built-in Rust and TypeScript emitters. The [external Rust target](https://github.com/flyingrobots/wesley-rust) and [external TypeScript target](https://github.com/flyingrobots/wesley-typescript) have their own release status.
+
+## Extend Wesley
+
+An external generator reads Wesley IR and decides what to produce. A Rust generator can deserialize the document with `wesley-ir` and check its wire version before using its types. If you invoke the CLI programmatically, [extract the IR from a successful JSON Lines run](crates/wesley-cli/README.md#raw-ir-for-external-targets). The [compiler contract](docs/topics/compiler/README.md) describes the IR a generator receives.
+
+The [wesley-brainfuck example](https://github.com/flyingrobots/wesley-brainfuck) uses the public `wesley-core` API to lower a bundled GraphQL schema, generate a Brainfuck program from the IR and run it. It also checks a provenance manifest that records the generation input and output. The example locks its own Wesley Git dependency.
+
+```sh
+git clone https://github.com/flyingrobots/wesley-brainfuck.git
+cd wesley-brainfuck
+cargo run --locked --quiet
+```
+
+_Listing 4. Run the standalone generator with its bundled schema and locked dependencies._
+
+Look for `OPERATIONS=QUERY.PONDER` in the program's output and `verified materials: 1 source / 1 output` in its verification report. The example's [source](https://github.com/flyingrobots/wesley-brainfuck/blob/9b664f82e9468807606a98d79bd834d7707be793/src/main.rs) shows where to plug in a different generator.
 
 ## Work on Wesley
 
