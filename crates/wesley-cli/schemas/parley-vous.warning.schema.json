@@ -4,15 +4,7 @@
   "title": "parley-vous warning",
   "description": "A recovered condition: the same shape as an error, on stderr and in the receipt, never changing the exit status (spec §6.1).",
   "type": "object",
-  "required": [
-    "event",
-    "t",
-    "seq",
-    "run",
-    "code",
-    "problem",
-    "_schema"
-  ],
+  "required": ["event", "t", "seq", "run", "code", "problem", "_schema"],
   "properties": {
     "event": {
       "const": "warning"
@@ -60,10 +52,7 @@
     },
     "_schema": {
       "type": "object",
-      "required": [
-        "id",
-        "version"
-      ],
+      "required": ["id", "version"],
       "additionalProperties": false,
       "properties": {
         "id": {
