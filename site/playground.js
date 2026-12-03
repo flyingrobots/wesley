@@ -270,7 +270,7 @@ export function initPlayground({
     if (applyingSchema) {
       throw new Error('A schema apply is already running. Try again when it finishes.');
     }
-    if (lastCompiled?.sdl !== editorEl.value) runCompile();
+    if (!lastCompiled?.ok || lastCompiled.sdl !== editorEl.value) runCompile();
     if (!lastCompiled?.ok) {
       throw new Error(lastCompiled?.error || 'The schema compiler is still loading');
     }
@@ -335,7 +335,7 @@ export function initPlayground({
       appendTerm('wesley_wasm.wasm is still loading...', 'term-line--err');
       return;
     }
-    if (!lastCompiled.ok && cmd.startsWith('wesley ')) {
+    if (!lastCompiled.ok && cmd.startsWith('wesley ') && cmd !== 'wesley db apply') {
       appendTerm(`error: ${lastCompiled.error}`, 'term-line--err');
       return;
     }
