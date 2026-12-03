@@ -1,0 +1,182 @@
+//! Reads schema directive arguments and enforces repeatability.
+
+use super::{ApolloLoweringAdapter, directive_application, lowering_error_value};
+use crate::domain::error::WesleyError;
+use crate::domain::ir::DirectiveApplication;
+use apollo_parser::cst;
+use indexmap::IndexMap;
+use std::collections::BTreeSet;
+
+impl ApolloLoweringAdapter {
+    pub(super) fn extract_optional_directives(
+        dirs: Option<cst::Directives>,
+        map: &mut IndexMap<String, serde_json::Value>,
+        repeatable_directives: &BTreeSet<String>,
+    ) -> Result<(), WesleyError> {
+        if let Some(dirs) = dirs {
+            Self::extract_directives_with_repeatability(dirs, map, repeatable_directives)?;
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn extract_directives_with_repeatability(
+        dirs: cst::Directives,
+        map: &mut IndexMap<String, serde_json::Value>,
+        repeatable_directives: &BTreeSet<String>,
+    ) -> Result<(), WesleyError> {
+        for dir in dirs.directives() {
+            let DirectiveApplication { name, arguments } = directive_application::parse(dir)?;
+            let repeatable = repeatable_directives.contains(&name);
+            let value = if arguments.is_empty() {
+                serde_json::Value::Bool(true)
+            } else {
+                serde_json::Value::Object(arguments)
+            };
+            insert_directive_value(map, name, value, repeatable)?;
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::Value, WesleyError> {
+    match value {
+        cst::Value::StringValue(value) => Ok(serde_json::Value::String(String::from(value))),
+        cst::Value::FloatValue(value) => {
+            let raw = value
+                .float_token()
+                .map(|token| token.text().to_string())
+                .unwrap_or_default();
+            let parsed = raw.parse::<f64>().map_err(|err| {
+                lowering_error_value(
+                    "directive",
+                    format!("Invalid float directive argument '{raw}': {err}"),
+                )
+            })?;
+            serde_json::Number::from_f64(parsed)
+                .map(serde_json::Value::Number)
+                .ok_or_else(|| {
+                    lowering_error_value(
+                        "directive",
+                        format!("Invalid finite float directive argument '{raw}'"),
+                    )
+                })
+        }
+        cst::Value::IntValue(value) => {
+            let raw = value
+                .int_token()
+                .map(|token| token.text().to_string())
+                .unwrap_or_default();
+            raw.parse::<i64>()
+                .map(|parsed| serde_json::Value::Number(parsed.into()))
+                .map_err(|err| {
+                    lowering_error_value(
+                        "directive",
+                        format!("Invalid integer directive argument '{raw}': {err}"),
+                    )
+                })
+        }
+        cst::Value::BooleanValue(value) => Ok(serde_json::Value::Bool(
+            value.true_token().is_some() && value.false_token().is_none(),
+        )),
+        cst::Value::NullValue(_) => Ok(serde_json::Value::Null),
+        cst::Value::EnumValue(value) => {
+            let name = value
+                .name()
+                .map(|name| name.text().to_string())
+                .ok_or_else(|| {
+                    lowering_error_value(
+                        "directive",
+                        "Enum directive value missing name".to_string(),
+                    )
+                })?;
+            Ok(serde_json::Value::String(name))
+        }
+        cst::Value::ListValue(list) => {
+            let mut values = Vec::new();
+            for value in list.values() {
+                values.push(directive_value_to_json(value)?);
+            }
+            Ok(serde_json::Value::Array(values))
+        }
+        cst::Value::ObjectValue(object) => {
+            let mut map = serde_json::Map::new();
+            for field in object.object_fields() {
+                let name = field
+                    .name()
+                    .map(|name| name.text().to_string())
+                    .ok_or_else(|| {
+                        lowering_error_value(
+                            "directive",
+                            "Object directive value field missing name".to_string(),
+                        )
+                    })?;
+                let value = field.value().ok_or_else(|| {
+                    lowering_error_value(
+                        "directive",
+                        format!("Object directive value field '{name}' missing value"),
+                    )
+                })?;
+                map.insert(name, directive_value_to_json(value)?);
+            }
+            Ok(serde_json::Value::Object(map))
+        }
+        cst::Value::Variable(variable) => Err(lowering_error_value(
+            "directive",
+            format!(
+                "Directive argument values cannot be variables: {}",
+                variable.text()
+            ),
+        )),
+    }
+}
+
+pub(super) fn repeatable_directive_names_from_document(
+    doc: &cst::Document,
+) -> Result<BTreeSet<String>, WesleyError> {
+    let mut repeatable = BTreeSet::new();
+    for definition in doc.definitions() {
+        let cst::Definition::DirectiveDefinition(directive) = definition else {
+            continue;
+        };
+        if directive.repeatable_token().is_none() {
+            continue;
+        }
+
+        let name = directive
+            .name()
+            .map(|name| name.text().to_string())
+            .ok_or_else(|| {
+                lowering_error_value("directive", "Directive definition missing name".to_string())
+            })?;
+        repeatable.insert(name);
+    }
+
+    Ok(repeatable)
+}
+
+fn insert_directive_value(
+    map: &mut IndexMap<String, serde_json::Value>,
+    name: String,
+    value: serde_json::Value,
+    repeatable: bool,
+) -> Result<(), WesleyError> {
+    match map.get_mut(&name) {
+        Some(_) if !repeatable => {
+            return Err(lowering_error_value(
+                "directive",
+                format!("Duplicate non-repeatable directive '@{name}'"),
+            ));
+        }
+        Some(serde_json::Value::Array(values)) => values.push(value),
+        Some(existing) => {
+            let first = std::mem::take(existing);
+            *existing = serde_json::Value::Array(vec![first, value]);
+        }
+        None => {
+            map.insert(name, value);
+        }
+    }
+
+    Ok(())
+}
