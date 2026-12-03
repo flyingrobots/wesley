@@ -159,6 +159,7 @@ export function initPlayground({
   editorEl.value = DEFAULT_SDL;
   let compileWasm = null;
   let jimHandle = null;
+  let jimFailed = false;
   let debounceTimer = null;
   let activeFile = 0;
   let lastCompiled = null;
@@ -184,7 +185,14 @@ export function initPlayground({
     });
 
     const file = fileTabs[activeFile]?.dataset.wbFile;
-    if (!file || file === 'schema') return;
+    if (!file || file === 'schema') {
+      if (jimHostEl && jimHandle) {
+        jimHostEl.hidden = jimFailed;
+        editorEl.hidden = !jimFailed;
+      }
+      return;
+    }
+    if (jimHostEl) jimHostEl.hidden = true;
     filePanels[activeFile].textContent = artifactText(WORKSPACE_ARTIFACTS[file].key);
   }
 
@@ -406,7 +414,7 @@ export function initPlayground({
       }
       jimHostEl.hidden = false;
       editorEl.hidden = true;
-      jimHandle = mountJimBrowser(jimHostEl, {
+      jimHandle = await mountJimBrowser(jimHostEl, {
         workingDirectory: '/workspace',
         initialFile: WORKSPACE_SCHEMA,
         storage: document.defaultView?.localStorage,
@@ -422,6 +430,10 @@ export function initPlayground({
           runCompile();
         }
       });
+      const canvas = jimHostEl.querySelector?.('canvas');
+      const hiddenTextarea = jimHostEl.querySelector?.('textarea');
+      if (hiddenTextarea) hiddenTextarea.tabIndex = -1;
+      if (canvas) canvas.tabIndex = 0;
       const persisted = jimHandle.getFile(WORKSPACE_SCHEMA);
       if (typeof persisted === 'string' && persisted !== editorEl.value) {
         editorEl.value = persisted;
@@ -429,6 +441,7 @@ export function initPlayground({
       }
     } catch (error) {
       jimHandle = null;
+      jimFailed = true;
       jimHostEl.hidden = true;
       editorEl.hidden = false;
       appendTerm(`Jim editor unavailable: ${error}`, 'term-line--err');

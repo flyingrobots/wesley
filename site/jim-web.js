@@ -4,6 +4,9480 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// node_modules/@flyingrobots/bijou-web/dist/global-host.js
+function globalFunction(name) {
+  const value = Reflect.get(globalThis, name);
+  if (typeof value !== "function")
+    return void 0;
+  return (...args) => {
+    const result = Reflect.apply(value, globalThis, args);
+    return result;
+  };
+}
+function globalFrameScheduler() {
+  const request = globalFunction("requestAnimationFrame");
+  const cancel = globalFunction("cancelAnimationFrame");
+  if (request === void 0 || cancel === void 0)
+    return void 0;
+  return (callback) => {
+    const id2 = request(callback);
+    return () => {
+      cancel(id2);
+    };
+  };
+}
+function globalClockHost() {
+  return {
+    now: () => Date.now(),
+    monotonicNow: () => globalThis.performance.now(),
+    setTimeout: (callback, ms) => {
+      const id2 = globalThis.setTimeout(callback, ms);
+      return () => {
+        globalThis.clearTimeout(id2);
+      };
+    },
+    setInterval: (callback, ms) => {
+      const id2 = globalThis.setInterval(callback, ms);
+      return () => {
+        globalThis.clearInterval(id2);
+      };
+    },
+    queueMicrotask: (callback) => {
+      globalThis.queueMicrotask(callback);
+    },
+    requestFrame: globalFrameScheduler()
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/clock.js
+function delay(ms) {
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+function resolveHost(overrides = {}) {
+  const base = globalClockHost();
+  return {
+    now: overrides.now ?? base.now,
+    monotonicNow: overrides.monotonicNow ?? base.monotonicNow,
+    setTimeout: overrides.setTimeout ?? base.setTimeout,
+    setInterval: overrides.setInterval ?? base.setInterval,
+    queueMicrotask: overrides.queueMicrotask ?? base.queueMicrotask,
+    requestFrame: "requestFrame" in overrides ? overrides.requestFrame : base.requestFrame
+  };
+}
+function createWebClock(options = {}) {
+  const host = resolveHost(options.host);
+  const frameIntervalMs = delay(options.frameIntervalMs ?? 16);
+  let pending = 0;
+  const track = (oneShot, schedule) => {
+    let live = true;
+    pending++;
+    const release = () => {
+      live = false;
+      pending--;
+    };
+    const cancel = schedule((act) => {
+      if (!live)
+        return;
+      if (oneShot)
+        release();
+      act();
+    });
+    return {
+      dispose() {
+        if (!live)
+          return;
+        release();
+        cancel();
+      }
+    };
+  };
+  return {
+    now: () => host.now(),
+    date: (ms) => new Date(ms ?? host.now()),
+    monotonicNow: () => host.monotonicNow(),
+    setTimeout: (callback, ms) => track(true, (run2) => host.setTimeout(() => {
+      run2(callback);
+    }, delay(ms))),
+    setInterval: (callback, ms) => track(false, (run2) => host.setInterval(() => {
+      run2(callback);
+    }, delay(ms))),
+    queueMicrotask(callback) {
+      host.queueMicrotask(callback);
+    },
+    requestFrame(callback) {
+      const requestFrame = host.requestFrame;
+      if (requestFrame !== void 0) {
+        return track(true, (run2) => requestFrame((timestampMs) => {
+          run2(() => {
+            callback(timestampMs);
+          });
+        }));
+      }
+      return track(true, (run2) => host.setTimeout(() => {
+        run2(() => {
+          callback(host.monotonicNow());
+        });
+      }, frameIntervalMs));
+    },
+    pendingHandles: () => pending
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/runtime.js
+var DEFAULT_COLUMNS = 80;
+var DEFAULT_ROWS = 24;
+var DEFAULT_REFRESH_RATE = 60;
+function clampDimension(value, fallback) {
+  if (value === void 0 || !Number.isFinite(value))
+    return fallback;
+  return Math.max(1, Math.floor(value));
+}
+function sanitizeRefreshRate(value) {
+  return value !== void 0 && Number.isFinite(value) && value > 0 ? value : DEFAULT_REFRESH_RATE;
+}
+function createWebRuntime(options = {}) {
+  const env = new Map(Object.entries(options.env ?? {}));
+  const listeners = /* @__PURE__ */ new Set();
+  let columns = clampDimension(options.columns, DEFAULT_COLUMNS);
+  let rows = clampDimension(options.rows, DEFAULT_ROWS);
+  let refreshRate = sanitizeRefreshRate(options.refreshRate);
+  const setSize = (nextColumns, nextRows) => {
+    const clampedColumns = clampDimension(nextColumns, DEFAULT_COLUMNS);
+    const clampedRows = clampDimension(nextRows, DEFAULT_ROWS);
+    if (clampedColumns === columns && clampedRows === rows)
+      return;
+    columns = clampedColumns;
+    rows = clampedRows;
+    for (const listener of [...listeners])
+      listener(columns, rows);
+  };
+  return {
+    env: (key) => env.get(key),
+    setEnv(key, value) {
+      if (value === void 0)
+        env.delete(key);
+      else
+        env.set(key, value);
+    },
+    stdoutIsTTY: options.stdoutIsTTY ?? true,
+    stdinIsTTY: options.stdinIsTTY ?? false,
+    get columns() {
+      return columns;
+    },
+    set columns(value) {
+      setSize(value, rows);
+    },
+    get rows() {
+      return rows;
+    },
+    set rows(value) {
+      setSize(columns, value);
+    },
+    get refreshRate() {
+      return refreshRate;
+    },
+    set refreshRate(value) {
+      refreshRate = sanitizeRefreshRate(value);
+    },
+    resize: setSize,
+    onResize(callback) {
+      listeners.add(callback);
+      return { dispose: () => {
+        listeners.delete(callback);
+      } };
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/ansi.js
+var ESC = "\x1B[";
+var FOREGROUND_OFF = `${ESC}39m`;
+var BACKGROUND_OFF = `${ESC}49m`;
+var LINE_BREAK = /\r?\n/gu;
+var HEX_COLOR = /^#?(?:([0-9a-f]{3})|([0-9a-f]{6}))$/iu;
+function channel(value) {
+  if (Number.isNaN(value))
+    return 0;
+  return Math.min(255, Math.max(0, Math.round(value)));
+}
+function foreground(r, g, b) {
+  return { open: `${ESC}38;2;${String(channel(r))};${String(channel(g))};${String(channel(b))}m`, close: FOREGROUND_OFF };
+}
+function background(r, g, b) {
+  return { open: `${ESC}48;2;${String(channel(r))};${String(channel(g))};${String(channel(b))}m`, close: BACKGROUND_OFF };
+}
+function sgr(open, close) {
+  return { open: `${ESC}${open}m`, close: `${ESC}${close}m` };
+}
+function parseHex(color2) {
+  const match = HEX_COLOR.exec(color2);
+  if (match === null)
+    return void 0;
+  const digits = match[2] ?? (match[1] ?? "").replace(/./gu, "$&$&");
+  const value = Number.parseInt(digits, 16);
+  return [value >> 16 & 255, value >> 8 & 255, value & 255];
+}
+function wrap(pair, text) {
+  if (text === "")
+    return text;
+  const reopened = text.replaceAll(pair.close, pair.close + pair.open);
+  const perLine = reopened.replace(LINE_BREAK, (lineBreak) => pair.close + lineBreak + pair.open);
+  return pair.open + perLine + pair.close;
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/style.js
+var BOLD = sgr("1", "22");
+var MODIFIERS = {
+  "bold": BOLD,
+  "dim": sgr("2", "22"),
+  "strikethrough": sgr("9", "29"),
+  "inverse": sgr("7", "27"),
+  "underline": sgr("4", "24"),
+  "curly-underline": sgr("4:3", "24"),
+  "dotted-underline": sgr("4:4", "24"),
+  "dashed-underline": sgr("4:5", "24")
+};
+function hexPair(color2, make) {
+  if (color2 === void 0 || color2 === "")
+    return void 0;
+  const channels = parseHex(color2);
+  return channels === void 0 ? void 0 : make(...channels);
+}
+function styleToken(token, text) {
+  let result = text;
+  for (const modifier of [...token.modifiers ?? []].reverse())
+    result = wrap(MODIFIERS[modifier], result);
+  const fg = hexPair(token.hex, foreground);
+  if (fg !== void 0)
+    result = wrap(fg, result);
+  const bg = hexPair(token.bg, background);
+  return bg === void 0 ? result : wrap(bg, result);
+}
+function createWebStyle(options = {}) {
+  const plain = () => options.noColor ?? options.runtime?.env("NO_COLOR") !== void 0;
+  const color2 = (pair, text) => pair === void 0 || plain() ? text : wrap(pair, text);
+  return {
+    styled: (token, text) => plain() ? text : styleToken(token, text),
+    rgb: (r, g, b, text) => color2(foreground(r, g, b), text),
+    hex: (value, text) => color2(hexPair(value, foreground), text),
+    bgRgb: (r, g, b, text) => color2(background(r, g, b), text),
+    bgHex: (value, text) => color2(hexPair(value, background), text),
+    bold: (text) => color2(BOLD, text)
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/errors.js
+var WEB_UNSUPPORTED_CAPABILITY = "BIJOU_WEB_UNSUPPORTED_CAPABILITY";
+var WebUnsupportedCapabilityError = class extends Error {
+  /** Stable machine-readable code. */
+  code = WEB_UNSUPPORTED_CAPABILITY;
+  /** The port capability that was requested. */
+  capability;
+  constructor(capability, guidance) {
+    super(`${capability} is not supported in a browser host. ${guidance}`);
+    this.name = "WebUnsupportedCapabilityError";
+    this.capability = capability;
+  }
+};
+
+// node_modules/@flyingrobots/bijou-web/dist/output-io.js
+var DEFAULT_BUFFER_LIMIT = 1048576;
+function createBuffer(limit) {
+  let text = "";
+  return {
+    append: (data) => {
+      text += data;
+      if (text.length > limit)
+        text = text.slice(text.length - limit);
+    },
+    read: () => text,
+    clear: () => {
+      text = "";
+    }
+  };
+}
+function byteCount(len, available) {
+  if (Number.isNaN(len))
+    return 0;
+  return Math.min(available, Math.max(0, Math.floor(len)));
+}
+function joinSegments(left, right) {
+  if (left === "")
+    return right;
+  return `${left.replace(/\/+$/u, "")}/${right.replace(/^\/+/u, "")}`;
+}
+function createWebOutputIO(options = {}) {
+  const limit = Math.max(0, Math.floor(options.bufferLimit ?? DEFAULT_BUFFER_LIMIT));
+  const out = createBuffer(limit);
+  const err = createBuffer(limit);
+  const clock = options.clock ?? createWebClock();
+  const decoder2 = new TextDecoder();
+  const write = options.write ?? out.append;
+  const writeError = options.writeError ?? err.append;
+  return {
+    write(data) {
+      write(data);
+    },
+    writeError(data) {
+      writeError(data);
+    },
+    writeBytes(buf, len) {
+      const bytes = buf.subarray(0, byteCount(len, buf.length));
+      if (bytes.length === 0)
+        return;
+      if (options.writeBytes !== void 0)
+        options.writeBytes(bytes);
+      else
+        write(decoder2.decode(bytes, { stream: true }));
+    },
+    output: out.read,
+    errorOutput: err.read,
+    clear() {
+      out.clear();
+      err.clear();
+    },
+    question: () => Promise.reject(new WebUnsupportedCapabilityError("QueryPort.question", "Collect the answer with a browser input and pass it to the application.")),
+    rawInput() {
+      throw new WebUnsupportedCapabilityError("InteractivePort.rawInput", "This port only writes output; attach a browser input adapter for keys.");
+    },
+    setInterval: (callback, ms) => clock.setInterval(callback, ms),
+    readFile() {
+      throw new WebUnsupportedCapabilityError("FilePort.readFile", "Fetch or import the content in the application and pass it in as data.");
+    },
+    readDir() {
+      throw new WebUnsupportedCapabilityError("FilePort.readDir", "A browser has no directory to list; pass a known list of entries instead.");
+    },
+    joinPath: (...segments) => segments.filter((segment) => segment !== "").reduce(joinSegments, ""),
+    onResize: (callback) => options.resize?.(callback) ?? { dispose: () => void 0 }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/key-encode.js
+var CSI = {
+  up: "\x1B[A",
+  down: "\x1B[B",
+  right: "\x1B[C",
+  left: "\x1B[D",
+  home: "\x1B[H",
+  end: "\x1B[F",
+  insert: "\x1B[2~",
+  delete: "\x1B[3~",
+  pageup: "\x1B[5~",
+  pagedown: "\x1B[6~"
+};
+var FUNCTION_CODES = {
+  f1: "11",
+  f2: "12",
+  f3: "13",
+  f4: "14",
+  f5: "15",
+  f6: "17",
+  f7: "18",
+  f8: "19",
+  f9: "20",
+  f10: "21",
+  f11: "23",
+  f12: "24"
+};
+var PLAIN = {
+  enter: "\r",
+  tab: "	",
+  backspace: "\x7F",
+  escape: "\x1B",
+  space: " "
+};
+function encodeFunction(code, msg) {
+  const modifier = 1 + (msg.shift ? 1 : 0) + (msg.alt ? 2 : 0) + (msg.ctrl ? 4 : 0);
+  return modifier === 1 ? `\x1B[${code}~` : `\x1B[${code};${String(modifier)}~`;
+}
+function encodeKey(msg) {
+  if (msg.text !== void 0)
+    return msg.text;
+  const code = FUNCTION_CODES[msg.key];
+  if (code !== void 0)
+    return encodeFunction(code, msg);
+  if (msg.key === "tab" && msg.shift)
+    return "\x1B[Z";
+  const sequence2 = CSI[msg.key] ?? PLAIN[msg.key];
+  if (sequence2 !== void 0)
+    return sequence2;
+  if (!/^[a-z]$/u.test(msg.key) || !msg.ctrl)
+    return msg.alt ? `\x1B${msg.key}` : msg.key;
+  return String.fromCharCode(msg.key.charCodeAt(0) - 96);
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/listeners.js
+function createListenerSet() {
+  const removers = [];
+  return {
+    add(target, type, listener, options) {
+      target.addEventListener(type, listener, options);
+      removers.push(() => {
+        target.removeEventListener(type, listener);
+      });
+    },
+    removeAll() {
+      for (const remove of removers.splice(0))
+        remove();
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/pointer.js
+function axisCell(offset, extent, count) {
+  const cells = Math.max(1, Math.floor(count));
+  if (!(extent > 0) || Number.isNaN(offset))
+    return 0;
+  return Math.min(cells - 1, Math.max(0, Math.floor(offset * cells / extent)));
+}
+function cellAt(rect, size, x, y) {
+  return {
+    col: axisCell(x - rect.left, rect.width, size.columns),
+    row: axisCell(y - rect.top, rect.height, size.rows)
+  };
+}
+var SGR_BUTTON = { left: 0, middle: 1, right: 2, none: 3 };
+function sgrPacket(msg) {
+  let code = SGR_BUTTON[msg.button];
+  if (msg.action === "scroll-up")
+    code = 64;
+  else if (msg.action === "scroll-down")
+    code = 65;
+  else if (msg.action === "move")
+    code += 32;
+  if (msg.shift)
+    code += 4;
+  if (msg.alt)
+    code += 8;
+  if (msg.ctrl)
+    code += 16;
+  return `\x1B[<${String(code)};${String(msg.col + 1)};${String(msg.row + 1)}${msg.action === "release" ? "m" : "M"}`;
+}
+function buttonOf(button) {
+  return button === 0 ? "left" : button === 1 ? "middle" : button === 2 ? "right" : void 0;
+}
+function heldButton(buttons) {
+  const mask = buttons ?? 0;
+  return (mask & 1) !== 0 ? "left" : (mask & 4) !== 0 ? "middle" : (mask & 2) !== 0 ? "right" : "none";
+}
+function bindPointer(surface, size, emit) {
+  const listeners = createListenerSet();
+  const send = (event, button, action) => {
+    const cell = cellAt(surface.getBoundingClientRect(), size(), event.clientX, event.clientY);
+    emit({
+      type: "mouse",
+      button,
+      action,
+      ...cell,
+      shift: event.shiftKey === true,
+      alt: event.altKey === true || event.metaKey === true,
+      ctrl: event.ctrlKey === true
+    });
+  };
+  const click = (action) => (event) => {
+    const button = buttonOf(event.button);
+    if (button !== void 0)
+      send(event, button, action);
+  };
+  listeners.add(surface, "pointerdown", click("press"));
+  listeners.add(surface, "pointerup", click("release"));
+  listeners.add(surface, "pointermove", (event) => {
+    send(event, heldButton(event.buttons), "move");
+  });
+  listeners.add(surface, "wheel", (event) => {
+    const delta = event.deltaY ?? 0;
+    if (delta === 0 || Number.isNaN(delta))
+      return;
+    event.preventDefault?.();
+    send(event, "none", delta < 0 ? "scroll-up" : "scroll-down");
+  }, { passive: false });
+  return () => {
+    listeners.removeAll();
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/shortcuts.js
+var MAC_BROWSER_KEYS = "rwtlcv";
+var MAC_DEVTOOLS_KEYS = "ijuc";
+var OTHER_PLAIN_KEYS = "tnv";
+var OTHER_SHIFTED_KEYS = "ijcvtnw";
+function createPassThrough(platform) {
+  return (event) => {
+    if (event.key === "F12")
+      return true;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : "";
+    if (key === "")
+      return false;
+    if (platform === "mac") {
+      if (!event.meta || event.ctrl)
+        return false;
+      return event.alt ? MAC_DEVTOOLS_KEYS.includes(key) : MAC_BROWSER_KEYS.includes(key);
+    }
+    if (!event.ctrl || event.alt || event.meta)
+      return false;
+    return (event.shift ? OTHER_SHIFTED_KEYS : OTHER_PLAIN_KEYS).includes(key);
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/key-map.js
+var NAMED = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "enter",
+  Escape: "escape",
+  Tab: "tab",
+  Backspace: "backspace",
+  Delete: "delete",
+  Insert: "insert",
+  Home: "home",
+  End: "end",
+  PageUp: "pageup",
+  PageDown: "pagedown",
+  " ": "space"
+};
+var FUNCTION_KEY = /^F(?:[1-9]|1[0-2])$/u;
+var UPPERCASE_ASCII = /^[A-Z]$/u;
+function nameOf(key) {
+  const named = NAMED[key];
+  if (named !== void 0)
+    return named;
+  return FUNCTION_KEY.test(key) ? key.toLowerCase() : void 0;
+}
+function keyFromEvent(event) {
+  const key = event.key;
+  if (key === void 0)
+    return void 0;
+  const ctrl = event.ctrlKey === true;
+  const alt = event.altKey === true || event.metaKey === true;
+  const shift = event.shiftKey === true;
+  const name = nameOf(key);
+  if (name !== void 0) {
+    const msg = { key: name, ctrl, alt, shift };
+    return key === " " && !ctrl && !alt ? { ...msg, text: " " } : msg;
+  }
+  if (Array.from(key).length !== 1)
+    return void 0;
+  const lower = UPPERCASE_ASCII.test(key) ? key.toLowerCase() : key;
+  if (ctrl || alt)
+    return { key: lower, ctrl, alt, shift };
+  return { key: lower, ctrl: false, alt: false, shift: lower !== key, text: key };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/text-bridge.js
+var LINE_BREAK_AT_END = /(?:\r\n|\r|\n)$/u;
+var LINE_BREAK2 = /[\r\n]/u;
+function stripControls(text) {
+  return Array.from(text).filter((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code >= 32 && (code < 127 || code > 159);
+  }).join("");
+}
+function bindTextarea(textarea, emit, options) {
+  const listeners = createListenerSet();
+  let composing = false;
+  let settled;
+  const send = (value) => {
+    const text = stripControls(value);
+    if (text !== "")
+      emit({ key: text, ctrl: false, alt: false, shift: false, text });
+  };
+  listeners.add(textarea, "keydown", (event) => {
+    settled = void 0;
+    if (composing || event.isComposing === true)
+      return;
+    const msg = keyFromEvent(event);
+    if (msg === void 0)
+      return;
+    const chord = { key: event.key ?? "", ctrl: msg.ctrl, alt: event.altKey === true, shift: msg.shift, meta: event.metaKey === true };
+    if (options.passThrough(chord))
+      return;
+    event.preventDefault();
+    emit(msg);
+  });
+  listeners.add(textarea, "compositionstart", () => {
+    composing = true;
+    settled = void 0;
+  });
+  listeners.add(textarea, "compositionend", (event) => {
+    composing = false;
+    const data = event.data ?? "";
+    settled = data === "" ? void 0 : data;
+    textarea.value = "";
+    send(data);
+  });
+  listeners.add(textarea, "input", (event) => {
+    if (composing || event.isComposing === true)
+      return;
+    const data = event.data ?? "";
+    const duplicate = settled !== void 0 && settled === data;
+    settled = void 0;
+    textarea.value = "";
+    if (event.inputType === "deleteContentBackward") {
+      emit({ key: "backspace", ctrl: false, alt: false, shift: false });
+    } else if (!duplicate && event.inputType?.startsWith("insertFrom") !== true) {
+      send(data);
+    }
+  });
+  listeners.add(textarea, "paste", (event) => {
+    event.preventDefault();
+    const pasted = event.clipboardData?.getData("text/plain") ?? "";
+    const text = pasted.replace(LINE_BREAK_AT_END, "");
+    if (LINE_BREAK2.test(text))
+      options.onPasteRejected?.(pasted);
+    else
+      send(text);
+  });
+  return () => {
+    listeners.removeAll();
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/interactive-io.js
+var DEFAULT_SIZE = { columns: 80, rows: 24 };
+var INERT = { dispose: () => void 0 };
+function createWebInteractiveIO(options = {}) {
+  const base = createWebOutputIO(options);
+  const passThrough = options.passThrough ?? createPassThrough(options.platform ?? "other");
+  const keys = /* @__PURE__ */ new Set();
+  const raws = /* @__PURE__ */ new Set();
+  const mice = /* @__PURE__ */ new Set();
+  const resizes = /* @__PURE__ */ new Set();
+  let detach;
+  let disposed = false;
+  const size = () => options.runtime ?? DEFAULT_SIZE;
+  const publish = (set, value) => {
+    for (const sub of [...set])
+      if (set.has(sub))
+        sub.callback(value);
+  };
+  const onKey = (msg) => {
+    publish(keys, msg);
+    publish(raws, encodeKey(msg));
+  };
+  const onMouse = (msg) => {
+    publish(mice, msg);
+    publish(raws, sgrPacket(msg));
+  };
+  const attach = () => {
+    const detachers = [
+      ...options.textarea === void 0 ? [] : [bindTextarea(options.textarea, onKey, {
+        passThrough,
+        ...options.onPasteRejected === void 0 ? {} : { onPasteRejected: options.onPasteRejected }
+      })],
+      ...options.surface === void 0 ? [] : [bindPointer(options.surface, size, onMouse)]
+    ];
+    return () => {
+      for (const remove of detachers)
+        remove();
+    };
+  };
+  const sync = () => {
+    const wanted = keys.size + raws.size + mice.size > 0;
+    if (wanted && detach === void 0)
+      detach = attach();
+    else if (!wanted && detach !== void 0) {
+      detach();
+      detach = void 0;
+    }
+  };
+  const subscribe = (set, callback) => {
+    if (disposed)
+      return INERT;
+    const sub = { callback };
+    set.add(sub);
+    sync();
+    return { dispose() {
+      if (set.delete(sub))
+        sync();
+    } };
+  };
+  return {
+    ...base,
+    keyInput: (callback) => subscribe(keys, callback),
+    rawInput: (callback) => subscribe(raws, callback),
+    mouseInput: (callback) => subscribe(mice, callback),
+    cellFromPoint: (x, y) => options.surface === void 0 ? { col: 0, row: 0 } : cellAt(options.surface.getBoundingClientRect(), size(), x, y),
+    onResize(callback) {
+      if (disposed)
+        return INERT;
+      const inner = base.onResize(callback);
+      const handle = {
+        dispose() {
+          if (resizes.delete(handle))
+            inner.dispose();
+        }
+      };
+      resizes.add(handle);
+      return handle;
+    },
+    dispose() {
+      disposed = true;
+      keys.clear();
+      raws.clear();
+      mice.clear();
+      sync();
+      for (const handle of [...resizes])
+        handle.dispose();
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-cell.js
+var FULL_MASK = {
+  char: true,
+  fg: true,
+  bg: true,
+  modifiers: true,
+  alpha: true
+};
+function maskCell(cell, mask) {
+  return {
+    char: mask.char ? cell.char : " ",
+    fg: mask.fg ? cell.fg : void 0,
+    bg: mask.bg ? cell.bg : void 0,
+    fgRGB: mask.fg ? cell.fgRGB : void 0,
+    bgRGB: mask.bg ? cell.bgRGB : void 0,
+    modifiers: mask.modifiers ? cell.modifiers : void 0,
+    empty: mask.alpha ? cell.empty ?? false : false,
+    opacity: mask.alpha ? cell.opacity ?? 1 : 1
+  };
+}
+function cloneCell(cell) {
+  return {
+    char: cell.char,
+    fg: cell.fg,
+    bg: cell.bg,
+    fgRGB: cell.fgRGB,
+    bgRGB: cell.bgRGB,
+    modifiers: cell.modifiers,
+    empty: cell.empty,
+    opacity: cell.opacity
+  };
+}
+function copyCellInto(target, source) {
+  target.char = source.char;
+  target.fg = source.fg;
+  target.bg = source.bg;
+  target.fgRGB = source.fgRGB;
+  target.bgRGB = source.bgRGB;
+  target.modifiers = source.modifiers;
+  target.empty = source.empty;
+  target.opacity = source.opacity;
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-contract.js
+function isPackedSurface(surface) {
+  return "buffer" in surface && surface.buffer instanceof Uint8Array;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/color.part01.js
+function isResolvedColor(value) {
+  if (typeof value !== "object" || value === null || !("kind" in value) || value.kind !== "resolved-color")
+    return false;
+  if (!("hex" in value) || typeof value.hex !== "string" || !("rgb" in value))
+    return false;
+  const rgb2 = value.rgb;
+  return Array.isArray(rgb2) && rgb2.length === 3 && typeof rgb2[0] === "number" && typeof rgb2[1] === "number" && typeof rgb2[2] === "number";
+}
+function tryResolveColor(ref) {
+  if (ref == null)
+    return void 0;
+  if (isResolvedColor(ref))
+    return ref;
+  const rgb2 = tryHexToRgb(ref);
+  if (rgb2 == null)
+    return void 0;
+  return {
+    kind: "resolved-color",
+    hex: rgbToHex(rgb2),
+    rgb: rgb2
+  };
+}
+function colorHex(ref) {
+  if (ref == null)
+    return void 0;
+  return isResolvedColor(ref) ? ref.hex : ref;
+}
+function colorRgb(ref) {
+  return tryResolveColor(ref)?.rgb;
+}
+function hexToRgb(hex2) {
+  let h = hex2.startsWith("#") ? hex2.slice(1) : hex2;
+  if (h.length === 3) {
+    h = h.split("").map((ch) => ch + ch).join("");
+  }
+  if (h.length !== 6 || !/^[0-9a-f]{6}$/i.test(h)) {
+    throw new Error(`Invalid hex color: "${hex2}"`);
+  }
+  const n = parseInt(h, 16);
+  return [n >> 16 & 255, n >> 8 & 255, n & 255];
+}
+function tryHexToRgb(hex2) {
+  try {
+    return hexToRgb(hex2);
+  } catch {
+    return void 0;
+  }
+}
+function rgbToHex(rgb2) {
+  const r = Math.max(0, Math.min(255, Math.round(rgb2[0])));
+  const g = Math.max(0, Math.min(255, Math.round(rgb2[1])));
+  const b = Math.max(0, Math.min(255, Math.round(rgb2[2])));
+  return "#" + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
+}
+function rgbToHsl(rgb2) {
+  const r = rgb2[0] / 255;
+  const g = rgb2[1] / 255;
+  const b = rgb2[2] / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min)
+    return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) {
+    h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  } else if (max === g) {
+    h = ((b - r) / d + 2) / 6;
+  } else {
+    h = ((r - g) / d + 4) / 6;
+  }
+  return [h, s, l];
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/color.part02.js
+function hue2rgb(p, q, t) {
+  let tt = t;
+  if (tt < 0)
+    tt += 1;
+  if (tt > 1)
+    tt -= 1;
+  if (tt < 1 / 6)
+    return p + (q - p) * 6 * tt;
+  if (tt < 1 / 2)
+    return q;
+  if (tt < 2 / 3)
+    return p + (q - p) * (2 / 3 - tt) * 6;
+  return p;
+}
+function hslToRgb(h, s, l) {
+  if (s === 0) {
+    const v = Math.round(l * 255);
+    return [v, v, v];
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return [
+    Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+    Math.round(hue2rgb(p, q, h) * 255),
+    Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
+  ];
+}
+function clampAmount(amount) {
+  return Math.max(0, Math.min(1, amount));
+}
+function withHex(token, hex2) {
+  return token.modifiers ? { hex: hex2, modifiers: [...token.modifiers] } : { hex: hex2 };
+}
+function lighten(token, amount) {
+  const t = clampAmount(amount);
+  const [r, g, b] = hexToRgb(token.hex);
+  return withHex(token, rgbToHex([
+    r + (255 - r) * t,
+    g + (255 - g) * t,
+    b + (255 - b) * t
+  ]));
+}
+function darken(token, amount) {
+  const t = clampAmount(amount);
+  const [r, g, b] = hexToRgb(token.hex);
+  return withHex(token, rgbToHex([
+    r * (1 - t),
+    g * (1 - t),
+    b * (1 - t)
+  ]));
+}
+function mix(a, b, ratio = 0.5) {
+  const t = clampAmount(ratio);
+  const [ar2, ag, ab] = hexToRgb(a.hex);
+  const [br, bg, bb] = hexToRgb(b.hex);
+  return withHex(a, rgbToHex([
+    ar2 + (br - ar2) * t,
+    ag + (bg - ag) * t,
+    ab + (bb - ab) * t
+  ]));
+}
+function complementary(token) {
+  const rgb2 = hexToRgb(token.hex);
+  const [h, s, l] = rgbToHsl(rgb2);
+  const newH = (h + 0.5) % 1;
+  return withHex(token, rgbToHex(hslToRgb(newH, s, l)));
+}
+function saturate(token, amount) {
+  const t = clampAmount(amount);
+  const rgb2 = hexToRgb(token.hex);
+  const [h, s, l] = rgbToHsl(rgb2);
+  const newS = Math.min(1, s + (1 - s) * t);
+  return withHex(token, rgbToHex(hslToRgb(h, newS, l)));
+}
+function desaturate(token, amount) {
+  const t = clampAmount(amount);
+  const rgb2 = hexToRgb(token.hex);
+  const [h, s, l] = rgbToHsl(rgb2);
+  const newS = s * (1 - t);
+  return withHex(token, rgbToHex(hslToRgb(h, newS, l)));
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/color-perceptual.part01.js
+function assertFinite(label, channels) {
+  if (!channels.every(Number.isFinite))
+    throw new Error(`${label} channels must be finite numbers`);
+}
+function assertOklab(color2) {
+  assertFinite("OKLAB", [color2.l, color2.a, color2.b]);
+}
+function assertOklch(color2) {
+  assertFinite("OKLCH", [color2.l, color2.c, color2.h]);
+  if (color2.c < 0)
+    throw new Error("OKLCH chroma must be zero or greater");
+}
+function encode(channel2) {
+  const value = channel2 <= 31308e-7 ? 12.92 * channel2 : 1.055 * channel2 ** (1 / 2.4) - 0.055;
+  return Math.round(Math.max(0, Math.min(1, value)) * 255);
+}
+function oklabToLinearSrgb(color2) {
+  assertOklab(color2);
+  const lRoot = color2.l + 0.3963377774 * color2.a + 0.2158037573 * color2.b;
+  const mRoot = color2.l - 0.1055613458 * color2.a - 0.0638541728 * color2.b;
+  const sRoot = color2.l - 0.0894841775 * color2.a - 1.291485548 * color2.b;
+  const l = lRoot ** 3;
+  const m = mRoot ** 3;
+  const s = sRoot ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+  ];
+}
+function oklabToRgb(color2) {
+  const linear = oklabToLinearSrgb(color2);
+  assertFinite("Linear sRGB", linear);
+  return [encode(linear[0]), encode(linear[1]), encode(linear[2])];
+}
+function normalizeHue(hue) {
+  if (!Number.isFinite(hue))
+    throw new Error("Hue must be a finite number");
+  return (hue % 360 + 360) % 360;
+}
+function oklchToOklab(color2) {
+  assertOklch(color2);
+  const angle = normalizeHue(color2.h) * Math.PI / 180;
+  return { l: color2.l, a: color2.c * Math.cos(angle), b: color2.c * Math.sin(angle) };
+}
+function oklchToRgb(color2) {
+  return oklabToRgb(oklchToOklab(color2));
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/color-perceptual.part02.js
+var GAMUT_EPSILON = 1e-7;
+var SEARCH_STEPS = 32;
+function finiteColor(color2) {
+  return Number.isFinite(color2.l) && Number.isFinite(color2.c) && Number.isFinite(color2.h);
+}
+function assertFinite2(label, values) {
+  if (!values.every(Number.isFinite))
+    throw new Error(`${label} must use finite numbers`);
+}
+function isOklchInSrgb(color2) {
+  if (!finiteColor(color2) || color2.l < 0 || color2.l > 1 || color2.c < 0)
+    return false;
+  const linear = oklabToLinearSrgb(oklchToOklab(color2));
+  return linear.every((channel2) => channel2 >= -GAMUT_EPSILON && channel2 <= 1 + GAMUT_EPSILON);
+}
+function maxSrgbChroma(lightness, hue) {
+  assertFinite2("OKLCH gamut coordinates", [lightness, hue]);
+  const l = Math.max(0, Math.min(1, lightness));
+  const h = normalizeHue(hue);
+  if (l === 0 || l === 1)
+    return 0;
+  let low = 0;
+  let high = 0.5;
+  for (let step = 0; step < SEARCH_STEPS; step++) {
+    const middle = (low + high) / 2;
+    if (isOklchInSrgb({ l, c: middle, h }))
+      low = middle;
+    else
+      high = middle;
+  }
+  return low;
+}
+function gamutRelativeOklch(lightness, relativeChroma, hue) {
+  assertFinite2("Gamut-relative OKLCH coordinates", [lightness, relativeChroma, hue]);
+  const l = Math.max(0, Math.min(1, lightness));
+  const h = normalizeHue(hue);
+  const relC = Math.max(0, Math.min(1, relativeChroma));
+  return { l, c: maxSrgbChroma(l, h) * relC, h };
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/packed-cell.part01.js
+var CELL_STRIDE = 10;
+var OFF_CHAR = 0;
+var OFF_FG_R = 2;
+var OFF_FG_G = 3;
+var OFF_FG_B = 4;
+var OFF_BG_R = 5;
+var OFF_BG_G = 6;
+var OFF_BG_B = 7;
+var OFF_FLAGS = 8;
+var OFF_ALPHA = 9;
+var FLAG_BOLD = 1 << 0;
+var FLAG_DIM = 1 << 1;
+var FLAG_STRIKETHROUGH = 1 << 2;
+var FLAG_INVERSE = 1 << 3;
+var UNDERLINE_SHIFT = 4;
+var UNDERLINE_MASK = 3 << UNDERLINE_SHIFT;
+var UNDERLINE_NONE = 0 << UNDERLINE_SHIFT;
+var UNDERLINE_SOLID = 1 << UNDERLINE_SHIFT;
+var UNDERLINE_CURLY = 2 << UNDERLINE_SHIFT;
+var UNDERLINE_DOTDASH = 3 << UNDERLINE_SHIFT;
+var FLAG_DASHED = 1 << 6;
+var FLAG_EMPTY = 1 << 7;
+var OPACITY_MASK = 63;
+var FLAG_FG_SET = 1 << 6;
+var FLAG_BG_SET = 1 << 7;
+var SIDE_TABLE_THRESHOLD = 61440;
+var MAX_PACKED_CELL_UTF8_BYTES = 32;
+var MODIFIER_TO_FLAG = {
+  "bold": FLAG_BOLD,
+  "dim": FLAG_DIM,
+  "strikethrough": FLAG_STRIKETHROUGH,
+  "inverse": FLAG_INVERSE
+};
+var MODIFIER_UNDERLINE_MAP = {
+  "underline": UNDERLINE_SOLID,
+  "curly-underline": UNDERLINE_CURLY,
+  "dotted-underline": UNDERLINE_DOTDASH,
+  "dashed-underline": UNDERLINE_DOTDASH | FLAG_DASHED
+};
+function encodeModifiers(modifiers) {
+  if (!modifiers || modifiers.length === 0)
+    return 0;
+  let flags = 0;
+  for (const mod of modifiers) {
+    const flag = MODIFIER_TO_FLAG[mod];
+    if (flag !== void 0) {
+      flags |= flag;
+    } else {
+      const underline = MODIFIER_UNDERLINE_MAP[mod];
+      if (underline !== void 0) {
+        flags = flags & ~(UNDERLINE_MASK | FLAG_DASHED) | underline;
+      }
+    }
+  }
+  return flags;
+}
+function decodeModifiers(flags) {
+  const mods = [];
+  if (flags & FLAG_BOLD)
+    mods.push("bold");
+  if (flags & FLAG_DIM)
+    mods.push("dim");
+  if (flags & FLAG_STRIKETHROUGH)
+    mods.push("strikethrough");
+  if (flags & FLAG_INVERSE)
+    mods.push("inverse");
+  const underlineStyle = flags & UNDERLINE_MASK;
+  if (underlineStyle === UNDERLINE_SOLID) {
+    mods.push("underline");
+  } else if (underlineStyle === UNDERLINE_CURLY) {
+    mods.push("curly-underline");
+  } else if (underlineStyle === UNDERLINE_DOTDASH) {
+    mods.push(flags & FLAG_DASHED ? "dashed-underline" : "dotted-underline");
+  }
+  return mods.length > 0 ? mods : void 0;
+}
+function hexVal(c) {
+  if (c >= 48 && c <= 57)
+    return c - 48;
+  if (c >= 97 && c <= 102)
+    return c - 87;
+  if (c >= 65 && c <= 70)
+    return c - 55;
+  return -1;
+}
+function hexPair2(c1, c2) {
+  const hi2 = hexVal(c1);
+  const lo = hexVal(c2);
+  if (hi2 < 0 || lo < 0)
+    return -1;
+  return hi2 << 4 | lo;
+}
+var RGB_OUT = [0, 0, 0];
+
+// node_modules/@flyingrobots/bijou/dist/core/render/packed-cell.part02.js
+function parseHex2(hex2) {
+  if (hex2.length !== 7 || hex2.charCodeAt(0) !== 35)
+    return void 0;
+  const r = hexPair2(hex2.charCodeAt(1), hex2.charCodeAt(2));
+  const g = hexPair2(hex2.charCodeAt(3), hex2.charCodeAt(4));
+  const b = hexPair2(hex2.charCodeAt(5), hex2.charCodeAt(6));
+  if (r < 0 || g < 0 || b < 0)
+    return void 0;
+  RGB_OUT[0] = r;
+  RGB_OUT[1] = g;
+  RGB_OUT[2] = b;
+  return RGB_OUT;
+}
+var HEX_BYTE = Array.from({ length: 256 }, (_value, i) => (i < 16 ? "0" : "") + i.toString(16));
+function toHex(r, g, b) {
+  return "#" + (HEX_BYTE[r] ?? "00") + (HEX_BYTE[g] ?? "00") + (HEX_BYTE[b] ?? "00");
+}
+function encodeOpacity(opacity) {
+  if (opacity === void 0 || opacity >= 1)
+    return 63;
+  if (opacity <= 0)
+    return 0;
+  return Math.round(opacity * 63);
+}
+function decodeOpacity(quantized) {
+  if (quantized >= 63)
+    return 1;
+  if (quantized <= 0)
+    return 0;
+  return quantized / 63;
+}
+var CHAR_EMPTY = 0;
+function encodeChar(char, sideTable) {
+  if (char.length === 0)
+    return CHAR_EMPTY;
+  if (char.length === 1) {
+    const code = char.charCodeAt(0);
+    if (code < SIDE_TABLE_THRESHOLD)
+      return code;
+  }
+  let idx = sideTable.indexOf(char);
+  if (idx === -1) {
+    idx = sideTable.length;
+    sideTable.push(char);
+  }
+  return SIDE_TABLE_THRESHOLD + idx;
+}
+function decodeChar(code, sideTable) {
+  if (code === CHAR_EMPTY)
+    return "";
+  if (code >= SIDE_TABLE_THRESHOLD) {
+    const idx = code - SIDE_TABLE_THRESHOLD;
+    return sideTable[idx] ?? " ";
+  }
+  return String.fromCodePoint(code);
+}
+function packCell(buf, cellIndex, charCode, fgR, fgG, fgB, fgSet, bgR, bgG, bgB, bgSet, flags, opacity) {
+  const off = cellIndex * CELL_STRIDE;
+  buf[off + OFF_CHAR] = charCode & 255;
+  buf[off + OFF_CHAR + 1] = charCode >> 8 & 255;
+  buf[off + OFF_FG_R] = fgR;
+  buf[off + OFF_FG_G] = fgG;
+  buf[off + OFF_FG_B] = fgB;
+  buf[off + OFF_BG_R] = bgR;
+  buf[off + OFF_BG_G] = bgG;
+  buf[off + OFF_BG_B] = bgB;
+  buf[off + OFF_FLAGS] = flags;
+  buf[off + OFF_ALPHA] = opacity & OPACITY_MASK | (fgSet ? FLAG_FG_SET : 0) | (bgSet ? FLAG_BG_SET : 0);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/safe-read.js
+var EMPTY_CELL = { char: " ", empty: true };
+var TEXT_MODIFIERS = /* @__PURE__ */ new Set([
+  "bold",
+  "dim",
+  "strikethrough",
+  "inverse",
+  "underline",
+  "curly-underline",
+  "dotted-underline",
+  "dashed-underline"
+]);
+function byteAt(buf, index) {
+  return buf[index] ?? 0;
+}
+function wordAt(buf, index) {
+  return buf[index] ?? 0;
+}
+function rgbAt(buf, index) {
+  return [byteAt(buf, index), byteAt(buf, index + 1), byteAt(buf, index + 2)];
+}
+function hexAt(buf, index) {
+  return toHex(...rgbAt(buf, index));
+}
+function sgrByteHex(parts, index) {
+  return parseInt(parts[index] ?? "0", 10).toString(16).padStart(2, "0");
+}
+function cellAtOrEmpty(cells, index) {
+  return cells[index] ?? EMPTY_CELL;
+}
+function cellAt2(cells, index) {
+  const cell = cells[index];
+  if (cell === void 0)
+    throw new Error(`surface cell ${String(index)} is out of bounds`);
+  return cell;
+}
+function cellModifiers(modifiers) {
+  if (modifiers === void 0)
+    return void 0;
+  const normalized = modifiers.filter((modifier) => TEXT_MODIFIERS.has(modifier));
+  return normalized.length > 0 ? normalized : void 0;
+}
+function cellToken(cell) {
+  return {
+    hex: colorHex(cell.fg) ?? "",
+    bg: colorHex(cell.bg),
+    modifiers: cellModifiers(cell.modifiers)
+  };
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-packed-color.js
+function writeColorRefInto(reference, rgb2, output, offset) {
+  if (rgb2 !== void 0) {
+    output[offset] = rgb2[0];
+    output[offset + 1] = rgb2[1];
+    output[offset + 2] = rgb2[2];
+    return true;
+  }
+  if (reference == null)
+    return false;
+  if (isResolvedColor(reference)) {
+    output[offset] = reference.rgb[0];
+    output[offset + 1] = reference.rgb[1];
+    output[offset + 2] = reference.rgb[2];
+    return true;
+  }
+  return inlineHexRgb(reference, output, offset);
+}
+function writeMaskedColor(buffer, cellOffset, colorOffset, presentFlag, reference, rgb2) {
+  const alphaOffset = cellOffset + OFF_ALPHA;
+  if (writeColorRefInto(reference, rgb2, buffer, cellOffset + colorOffset)) {
+    buffer[alphaOffset] = byteAt(buffer, alphaOffset) | presentFlag;
+    return;
+  }
+  clearRgb(buffer, cellOffset + colorOffset);
+  buffer[alphaOffset] = byteAt(buffer, alphaOffset) & ~presentFlag;
+}
+function clearRgb(buffer, offset) {
+  buffer[offset] = 0;
+  buffer[offset + 1] = 0;
+  buffer[offset + 2] = 0;
+}
+function inlineHexRgb(hex2, output, offset) {
+  if (hex2.length !== 7)
+    return false;
+  output[offset] = hexDigit(hex2.charCodeAt(1)) << 4 | hexDigit(hex2.charCodeAt(2));
+  output[offset + 1] = hexDigit(hex2.charCodeAt(3)) << 4 | hexDigit(hex2.charCodeAt(4));
+  output[offset + 2] = hexDigit(hex2.charCodeAt(5)) << 4 | hexDigit(hex2.charCodeAt(6));
+  return true;
+}
+function hexDigit(code) {
+  if (code >= 97)
+    return code - 87;
+  if (code >= 65)
+    return code - 55;
+  return code - 48;
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-packed-codec.js
+function encodeCellIntoBuffer(buffer, index, cell, sideTable) {
+  const offset = index * CELL_STRIDE;
+  const charCode = encodeChar(cell.char, sideTable);
+  buffer[offset + OFF_CHAR] = charCode & 255;
+  buffer[offset + OFF_CHAR + 1] = charCode >> 8 & 255;
+  let alphaBits = 0;
+  if (writeColorRefInto(cell.fg, cell.fgRGB, buffer, offset + OFF_FG_R)) {
+    alphaBits |= FLAG_FG_SET;
+  } else {
+    clearRgb(buffer, offset + OFF_FG_R);
+  }
+  if (writeColorRefInto(cell.bg, cell.bgRGB, buffer, offset + OFF_BG_R)) {
+    alphaBits |= FLAG_BG_SET;
+  } else {
+    clearRgb(buffer, offset + OFF_BG_R);
+  }
+  buffer[offset + OFF_FLAGS] = encodeModifiers(cell.modifiers) | (cell.empty ? FLAG_EMPTY : 0);
+  buffer[offset + OFF_ALPHA] = encodeOpacity(cell.opacity) & OPACITY_MASK | alphaBits;
+}
+function decodeCellFromBuffer(buffer, index, sideTable) {
+  const offset = index * CELL_STRIDE;
+  const charCode = byteAt(buffer, offset + OFF_CHAR) | byteAt(buffer, offset + OFF_CHAR + 1) << 8;
+  const alpha = byteAt(buffer, offset + OFF_ALPHA);
+  const flags = byteAt(buffer, offset + OFF_FLAGS);
+  const fgSet = (alpha & FLAG_FG_SET) !== 0;
+  const bgSet = (alpha & FLAG_BG_SET) !== 0;
+  return {
+    char: decodeChar(charCode, sideTable),
+    fg: fgSet ? hexAt(buffer, offset + OFF_FG_R) : void 0,
+    bg: bgSet ? hexAt(buffer, offset + OFF_BG_R) : void 0,
+    fgRGB: fgSet ? rgbAt(buffer, offset + OFF_FG_R) : void 0,
+    bgRGB: bgSet ? rgbAt(buffer, offset + OFF_BG_R) : void 0,
+    modifiers: decodeModifiers(flags & ~FLAG_EMPTY),
+    empty: (flags & FLAG_EMPTY) !== 0,
+    opacity: decodeOpacity(alpha & OPACITY_MASK)
+  };
+}
+function syncCellFromBuffer(cell, buffer, index, sideTable, exactOpacity) {
+  const decoded = decodeCellFromBuffer(buffer, index, sideTable);
+  cell.char = decoded.char;
+  cell.fg = colorHex(decoded.fg);
+  cell.bg = colorHex(decoded.bg);
+  cell.fgRGB = colorRgb(decoded.fg);
+  cell.bgRGB = colorRgb(decoded.bg);
+  cell.modifiers = decoded.modifiers;
+  cell.empty = decoded.empty;
+  cell.opacity = exactOpacity ?? decoded.opacity;
+}
+function applyMaskToBuffer(buffer, index, source, mask, sideTable) {
+  if (source.empty)
+    return;
+  const offset = index * CELL_STRIDE;
+  if (mask.char) {
+    const code = encodeChar(source.char, sideTable);
+    buffer[offset + OFF_CHAR] = code & 255;
+    buffer[offset + OFF_CHAR + 1] = code >> 8 & 255;
+  }
+  if (mask.fg) {
+    writeMaskedColor(buffer, offset, OFF_FG_R, FLAG_FG_SET, source.fg, source.fgRGB);
+  }
+  if (mask.bg) {
+    writeMaskedColor(buffer, offset, OFF_BG_R, FLAG_BG_SET, source.bg, source.bgRGB);
+  }
+  if (mask.modifiers) {
+    const existing = byteAt(buffer, offset + OFF_FLAGS);
+    buffer[offset + OFF_FLAGS] = existing & FLAG_EMPTY | encodeModifiers(source.modifiers);
+  }
+  if (mask.alpha) {
+    buffer[offset + OFF_FLAGS] = byteAt(buffer, offset + OFF_FLAGS) & ~FLAG_EMPTY;
+    const alpha = byteAt(buffer, offset + OFF_ALPHA);
+    buffer[offset + OFF_ALPHA] = alpha & ~OPACITY_MASK | encodeOpacity(source.opacity ?? 1);
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/numeric.js
+function normalizeFiniteInt(value) {
+  if (value == null || !Number.isFinite(value))
+    return void 0;
+  return Math.floor(value);
+}
+function sanitizeInt(value, fallback, min) {
+  const safeMin = normalizeFiniteInt(min) ?? 0;
+  const safeFallback = Math.max(safeMin, normalizeFiniteInt(fallback) ?? safeMin);
+  const safeValue = normalizeFiniteInt(value);
+  return safeValue == null ? safeFallback : Math.max(safeMin, safeValue);
+}
+function sanitizeNonNegativeInt(value, fallback = 0) {
+  return sanitizeInt(value, fallback, 0);
+}
+function sanitizePositiveInt(value, fallback = 1) {
+  return sanitizeInt(value, fallback, 1);
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-packed-state.js
+function createPackedSurfaceState(width, height, fill) {
+  const state = {
+    width: sanitizeNonNegativeInt(width, 0),
+    height: sanitizeNonNegativeInt(height, 0),
+    size: 0,
+    defaultCell: fill ?? { char: " ", empty: true },
+    sideTable: [],
+    buffer: new Uint8Array(0),
+    dirtyWords: new Uint32Array(0),
+    renderDirtyWords: new Uint32Array(0),
+    cells: []
+  };
+  const size = state.width * state.height;
+  const initialized = {
+    ...state,
+    size,
+    buffer: new Uint8Array(size * CELL_STRIDE),
+    dirtyWords: new Uint32Array(Math.ceil(size / 32)),
+    renderDirtyWords: new Uint32Array(Math.ceil(size / 32)),
+    cells: Array.from({ length: size }, () => cloneCell(state.defaultCell))
+  };
+  if (size === 0)
+    return initialized;
+  encodeCellIntoBuffer(initialized.buffer, 0, initialized.defaultCell, initialized.sideTable);
+  const total = size * CELL_STRIDE;
+  for (let filled = CELL_STRIDE; filled < total; filled *= 2) {
+    initialized.buffer.copyWithin(filled, 0, Math.min(filled, total - filled));
+  }
+  return initialized;
+}
+function markCellDirty(state, index) {
+  const wordIndex = index >> 5;
+  const bit = 1 << (index & 31);
+  state.dirtyWords[wordIndex] = wordAt(state.dirtyWords, wordIndex) | bit;
+  state.renderDirtyWords[wordIndex] = wordAt(state.renderDirtyWords, wordIndex) | bit;
+}
+function ensureCellClean(state, index) {
+  const wordIndex = index >> 5;
+  const word = wordAt(state.dirtyWords, wordIndex);
+  const bit = 1 << (index & 31);
+  if ((word & bit) === 0)
+    return;
+  const cell = cellAt2(state.cells, index);
+  syncCellFromBuffer(cell, state.buffer, index, state.sideTable, cell.opacity);
+  state.dirtyWords[wordIndex] = word & ~bit;
+}
+function markAllClean(state) {
+  state.dirtyWords.fill(0);
+  state.renderDirtyWords.fill(0);
+}
+function markAllDirty(state) {
+  state.dirtyWords.fill(4294967295);
+  state.renderDirtyWords.fill(4294967295);
+}
+function markAllRenderClean(state) {
+  state.renderDirtyWords.fill(0);
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-packed-read.js
+function getSurfaceCell(state, x, y, mask = FULL_MASK) {
+  if (!inBounds(state, x, y))
+    return { char: " ", empty: true };
+  const index = y * state.width + x;
+  ensureCellClean(state, index);
+  return maskCell(cellAt2(state.cells, index), mask);
+}
+function getSurfaceRow(state, y, x, width, mask) {
+  if (y < 0 || y >= state.height)
+    return [];
+  const startX = Math.max(0, x);
+  const count = Math.min(state.width - startX, width);
+  if (count <= 0)
+    return [];
+  const start = y * state.width + startX;
+  for (let index = 0; index < count; index++) {
+    ensureCellClean(state, start + index);
+  }
+  return state.cells.slice(start, start + count).map((cell) => maskCell(cell, mask));
+}
+function setSurfaceRow(state, y, row, x, mask) {
+  if (y < 0 || y >= state.height)
+    return;
+  const startX = Math.max(0, x);
+  const count = Math.min(state.width - startX, row.length);
+  for (let offset = 0; offset < count; offset++) {
+    const index = y * state.width + startX + offset;
+    applyMaskToBuffer(state.buffer, index, cellAt2(row, offset), mask, state.sideTable);
+    markCellDirty(state, index);
+  }
+}
+function copySurfaceIntoClone(state, clone) {
+  clone.buffer.set(state.buffer);
+  for (const entry of state.sideTable) {
+    if (!clone.sideTable.includes(entry))
+      clone.sideTable.push(entry);
+  }
+  clone.markAllDirty();
+  return clone;
+}
+function copyPackedSurfaceRegion(state, source, destinationX, destinationY, sourceX, sourceY, width, height) {
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const sourceIndex = (sourceY + row) * source.width + sourceX + column;
+      const sourceOffset = sourceIndex * CELL_STRIDE;
+      if (byteAt(source.buffer, sourceOffset + OFF_FLAGS) & FLAG_EMPTY) {
+        continue;
+      }
+      const targetIndex = (destinationY + row) * state.width + destinationX + column;
+      const targetOffset = targetIndex * CELL_STRIDE;
+      state.buffer.set(source.buffer.subarray(sourceOffset, sourceOffset + CELL_STRIDE), targetOffset);
+      copySideTableCharacter(state, source, sourceOffset, targetOffset);
+      markCellDirty(state, targetIndex);
+    }
+  }
+}
+function copySideTableCharacter(state, source, sourceOffset, targetOffset) {
+  const code = byteAt(source.buffer, sourceOffset) | byteAt(source.buffer, sourceOffset + 1) << 8;
+  if (code < SIDE_TABLE_THRESHOLD)
+    return;
+  const char = source.sideTable[code - SIDE_TABLE_THRESHOLD] ?? " ";
+  const targetCode = encodeChar(char, state.sideTable);
+  state.buffer[targetOffset + OFF_CHAR] = targetCode & 255;
+  state.buffer[targetOffset + OFF_CHAR + 1] = targetCode >> 8 & 255;
+}
+function inBounds(state, x, y) {
+  return x >= 0 && x < state.width && y >= 0 && y < state.height;
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-packed-compose.js
+function blitSurface(state, source, destinationX, destinationY, sourceX, sourceY, sourceWidth, sourceHeight, mask) {
+  const sourceStartX = Math.max(0, sourceX);
+  const sourceStartY = Math.max(0, sourceY);
+  const width = Math.min(sourceWidth - (sourceStartX - sourceX), source.width - sourceStartX);
+  const height = Math.min(sourceHeight - (sourceStartY - sourceY), source.height - sourceStartY);
+  if (width <= 0 || height <= 0)
+    return;
+  const unclippedDestinationX = destinationX + (sourceStartX - sourceX);
+  const unclippedDestinationY = destinationY + (sourceStartY - sourceY);
+  const destinationStartX = Math.max(0, unclippedDestinationX);
+  const destinationStartY = Math.max(0, unclippedDestinationY);
+  const adjustedSourceX = sourceStartX + (destinationStartX - unclippedDestinationX);
+  const adjustedSourceY = sourceStartY + (destinationStartY - unclippedDestinationY);
+  const copyWidth = Math.min(state.width - destinationStartX, width - (adjustedSourceX - sourceStartX));
+  const copyHeight = Math.min(state.height - destinationStartY, height - (adjustedSourceY - sourceStartY));
+  if (copyWidth <= 0 || copyHeight <= 0)
+    return;
+  if (isPackedSurface(source) && mask === FULL_MASK) {
+    copyPackedSurfaceRegion(state, source, destinationStartX, destinationStartY, adjustedSourceX, adjustedSourceY, copyWidth, copyHeight);
+    return;
+  }
+  for (let row = 0; row < copyHeight; row++) {
+    for (let column = 0; column < copyWidth; column++) {
+      const index = (destinationStartY + row) * state.width + destinationStartX + column;
+      applyMaskToBuffer(state.buffer, index, source.get(adjustedSourceX + column, adjustedSourceY + row), mask, state.sideTable);
+      markCellDirty(state, index);
+    }
+  }
+}
+function transformSurface(state, source, matrix, options) {
+  const { charMap = {}, mask = FULL_MASK } = options;
+  const [a, b, c, d, translateX, translateY] = matrix;
+  const determinant = a * d - b * c;
+  if (Math.abs(determinant) < 1e-4)
+    return;
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      const sourceX = Math.round((d * (x - translateX) - b * (y - translateY)) / determinant);
+      const sourceY = Math.round((a * (y - translateY) - c * (x - translateX)) / determinant);
+      if (sourceX < 0 || sourceX >= source.width || sourceY < 0 || sourceY >= source.height) {
+        continue;
+      }
+      const sourceCell = source.get(sourceX, sourceY);
+      if (sourceCell.empty)
+        continue;
+      const cell = {
+        ...sourceCell,
+        char: charMap[sourceCell.char] ?? sourceCell.char
+      };
+      const index = y * state.width + x;
+      applyMaskToBuffer(state.buffer, index, cell, mask, state.sideTable);
+      markCellDirty(state, index);
+    }
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-packed-write.js
+function clearSurface(state) {
+  if (state.size > 0) {
+    encodeCellIntoBuffer(state.buffer, 0, state.defaultCell, state.sideTable);
+    for (let index = 1; index < state.size; index++) {
+      state.buffer.set(state.buffer.subarray(0, CELL_STRIDE), index * CELL_STRIDE);
+    }
+  }
+  for (let index = 0; index < state.size; index++) {
+    copyCellInto(cellAt2(state.cells, index), state.defaultCell);
+  }
+  markAllClean(state);
+}
+function setSurfaceCell(state, x, y, cell, mask = FULL_MASK) {
+  if (!inBounds2(state, x, y) || cell.empty)
+    return;
+  const index = y * state.width + x;
+  if (mask === FULL_MASK) {
+    encodeCellIntoBuffer(state.buffer, index, cell, state.sideTable);
+  } else {
+    applyMaskToBuffer(state.buffer, index, cell, mask, state.sideTable);
+  }
+  if (mask.alpha) {
+    cellAt2(state.cells, index).opacity = cell.opacity ?? 1;
+  }
+  markCellDirty(state, index);
+}
+function setSurfaceRgb(state, x, y, char, foregroundRed, foregroundGreen, foregroundBlue, backgroundRed, backgroundGreen, backgroundBlue, flags) {
+  if (!inBounds2(state, x, y))
+    return;
+  const index = y * state.width + x;
+  const charCode = typeof char === "string" ? encodeChar(char, state.sideTable) : char;
+  const foregroundSet = foregroundRed >= 0;
+  const backgroundSet = backgroundRed >= 0;
+  packCell(state.buffer, index, charCode, foregroundSet ? foregroundRed : 0, foregroundSet ? foregroundGreen : 0, foregroundSet ? foregroundBlue : 0, foregroundSet, backgroundSet ? backgroundRed : 0, backgroundSet ? backgroundGreen : 0, backgroundSet ? backgroundBlue : 0, backgroundSet, flags, 63);
+  cellAt2(state.cells, index).opacity = 1;
+  markCellDirty(state, index);
+}
+function fillSurface(state, cell, x, y, width, height, mask) {
+  const xStart = Math.max(0, x);
+  const yStart = Math.max(0, y);
+  const xEnd = Math.min(state.width, xStart + width);
+  const yEnd = Math.min(state.height, yStart + height);
+  if (xStart >= xEnd || yStart >= yEnd)
+    return;
+  const template = mask === FULL_MASK && !cell.empty ? packedTemplate(cell, state) : null;
+  for (let row = yStart; row < yEnd; row++) {
+    for (let column = xStart; column < xEnd; column++) {
+      const index = row * state.width + column;
+      if (template == null) {
+        applyMaskToBuffer(state.buffer, index, cell, mask, state.sideTable);
+      } else {
+        state.buffer.set(template, index * CELL_STRIDE);
+      }
+      markCellDirty(state, index);
+    }
+  }
+}
+function packedTemplate(cell, state) {
+  const template = new Uint8Array(CELL_STRIDE);
+  encodeCellIntoBuffer(template, 0, cell, state.sideTable);
+  return template;
+}
+function inBounds2(state, x, y) {
+  return x >= 0 && x < state.width && y >= 0 && y < state.height;
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/surface-create.js
+function createSurface(width, height, fill) {
+  const state = createPackedSurfaceState(width, height, fill);
+  const surface = {
+    width: state.width,
+    height: state.height,
+    cells: state.cells,
+    buffer: state.buffer,
+    sideTable: state.sideTable,
+    renderDirtyWords: state.renderDirtyWords,
+    markAllDirty: () => {
+      markAllDirty(state);
+    },
+    markAllRenderClean: () => {
+      markAllRenderClean(state);
+    },
+    clear: () => {
+      clearSurface(state);
+    },
+    get: (x, y, mask = FULL_MASK) => getSurfaceCell(state, x, y, mask),
+    set: (x, y, cell, mask = FULL_MASK) => {
+      setSurfaceCell(state, x, y, cell, mask);
+    },
+    setRGB: (x, y, char, foregroundRed, foregroundGreen, foregroundBlue, backgroundRed, backgroundGreen, backgroundBlue, flags = 0) => {
+      setSurfaceRgb(state, x, y, char, foregroundRed, foregroundGreen, foregroundBlue, backgroundRed, backgroundGreen, backgroundBlue, flags);
+    },
+    fill: (cell, x = 0, y = 0, regionWidth = state.width, regionHeight = state.height, mask = FULL_MASK) => {
+      fillSurface(state, cell, x, y, regionWidth, regionHeight, mask);
+    },
+    blit: (source, x, y, sourceX = 0, sourceY = 0, sourceWidth = source.width, sourceHeight = source.height, mask = FULL_MASK) => {
+      blitSurface(state, source, x, y, sourceX, sourceY, sourceWidth, sourceHeight, mask);
+    },
+    transform: (source, matrix, options = {}) => {
+      transformSurface(state, source, matrix, options);
+    },
+    getRow: (y, x = 0, rowWidth = state.width - x, mask = FULL_MASK) => getSurfaceRow(state, y, x, rowWidth, mask),
+    setRow: (y, cells, x = 0, mask = FULL_MASK) => {
+      setSurfaceRow(state, y, cells, x, mask);
+    },
+    clone: () => copySurfaceIntoClone(state, createSurface(state.width, state.height))
+  };
+  return surface;
+}
+
+// node_modules/@flyingrobots/bijou/dist/context.js
+var defaultContext = null;
+var defaultContextInitializer = null;
+function getDefaultContext() {
+  if (defaultContext === null) {
+    if (defaultContextInitializer != null) {
+      defaultContext = defaultContextInitializer();
+      return defaultContext;
+    }
+    throw new Error("[bijou] No default context configured. Import @flyingrobots/bijou-node to register Node auto-init, call startApp(app), or call setDefaultContext() explicitly. Guide: https://github.com/flyingrobots/bijou/tree/main/packages/bijou-node/GUIDE.md#basic-setup");
+  }
+  return defaultContext;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/accessors.js
+function createThemeAccessors(theme) {
+  const { tokenGraph, colorScheme } = theme;
+  const mode = colorScheme === "light" ? "light" : "dark";
+  return {
+    semantic: (key) => tokenGraph.get(`semantic.${key}`, mode),
+    border: (key) => tokenGraph.get(`border.${key}`, mode),
+    surface: (key) => tokenGraph.get(`surface.${key}`, mode),
+    status: (key) => {
+      try {
+        return tokenGraph.get(`status.${key}`, mode);
+      } catch {
+        return tokenGraph.get("semantic.muted", mode);
+      }
+    },
+    ui: (key) => {
+      try {
+        return tokenGraph.get(`ui.${key}`, mode);
+      } catch {
+        return tokenGraph.get("semantic.primary", mode);
+      }
+    },
+    gradient: (key) => theme.theme.gradient[key] ?? []
+  };
+}
+
+// node_modules/@flyingrobots/bijou/dist/ports/env.js
+function createEnvAccessor(runtime) {
+  return (key) => runtime.env(key);
+}
+function createTTYAccessor(runtime) {
+  return runtime.stdoutIsTTY;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/detect/tty.js
+function detectOutputMode(runtime) {
+  const env = createEnvAccessor(runtime);
+  const stdoutIsTTY = createTTYAccessor(runtime);
+  if (env("BIJOU_ACCESSIBLE") === "1")
+    return "accessible";
+  if (env("TERM") === "dumb")
+    return "pipe";
+  if (!stdoutIsTTY)
+    return "pipe";
+  if (env("CI") !== void 0)
+    return "static";
+  return "interactive";
+}
+function detectColorScheme(runtime) {
+  const env = createEnvAccessor(runtime);
+  const raw = env("COLORFGBG");
+  if (raw === void 0)
+    return "dark";
+  const parts = raw.split(";");
+  const last = parts.at(-1);
+  if (last === void 0)
+    return "dark";
+  const bg = parseInt(last, 10);
+  if (isNaN(bg))
+    return "dark";
+  return bg >= 7 ? "light" : "dark";
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/theme-rules.js
+function scope(path, options = {}) {
+  assertNonEmpty(path, "Theme rule scope path");
+  return Object.freeze({
+    kind: "scope",
+    path,
+    ...options.not === void 0 ? {} : { not: [...options.not] }
+  });
+}
+function minContrastWith(target, candidates, options) {
+  return Object.freeze({
+    rule: "min-contrast-with",
+    target,
+    candidates,
+    ratio: options.ratio
+  });
+}
+function mostVivid(candidates, options = {}) {
+  return vividRule("most-vivid", candidates, options);
+}
+function isThemeColorRuleDefinition(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !("rule" in value))
+    return false;
+  const rule = value.rule;
+  return rule === "best-contrast-with" || rule === "min-contrast-with" || rule === "most-vivid" || rule === "least-vivid" || rule === "closest-color" || rule === "nth-color";
+}
+function vividRule(rule, candidates, options) {
+  return Object.freeze({
+    rule,
+    candidates,
+    ...options.against === void 0 ? {} : { against: options.against },
+    ...options.minContrast === void 0 ? {} : { minContrast: options.minContrast },
+    ...options.not === void 0 ? {} : { not: [...options.not] }
+  });
+}
+function assertNonEmpty(value, label) {
+  if (value.trim() === "") {
+    throw new Error(`${label} is required.`);
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/graph-guards.js
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isTokenValue(value) {
+  return isRecord(value) && typeof value["hex"] === "string";
+}
+function isTokenDefinition(value) {
+  return isRecord(value) && "fg" in value;
+}
+function isNestedDefinitions(value) {
+  return isRecord(value) && !isTokenValue(value) && !isTokenDefinition(value) && !isThemeColorRuleDefinition(value) && !("ref" in value) && !("light" in value);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/graph-import.js
+function importTokenDefinitions(definitions, defs, basePath = "") {
+  for (const [key, value] of Object.entries(defs)) {
+    const fullPath = basePath ? `${basePath}.${key}` : key;
+    if (isTokenValue(value)) {
+      setTokenDefinition(definitions, fullPath, value);
+    } else if (isNestedDefinitions(value)) {
+      importTokenDefinitions(definitions, value, fullPath);
+    } else {
+      definitions.set(fullPath, value);
+    }
+  }
+}
+function setTokenDefinition(definitions, path, definition) {
+  if (isTokenValue(definition)) {
+    definitions.set(path, {
+      fg: definition.hex,
+      bg: definition.bg,
+      modifiers: definition.modifiers,
+      fgRGB: definition.fgRGB,
+      bgRGB: definition.bgRGB
+    });
+  } else {
+    definitions.set(path, definition);
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/graph-transform.js
+function applyGraphColorTransform(color2, transform2, resolveReference2) {
+  const token = { hex: color2 };
+  let result;
+  switch (transform2.type) {
+    case "darken":
+      result = darken(token, transform2.amount);
+      break;
+    case "lighten":
+      result = lighten(token, transform2.amount);
+      break;
+    case "saturate":
+      result = saturate(token, transform2.amount);
+      break;
+    case "desaturate":
+      result = desaturate(token, transform2.amount);
+      break;
+    case "complementary":
+      result = complementary(token);
+      break;
+    case "inverse":
+      result = invert(token);
+      break;
+    case "mix": {
+      result = mix(token, { hex: resolveReference2(transform2.with) }, transform2.ratio ?? 0.5);
+      break;
+    }
+    default: {
+      const exhaustive = transform2;
+      throw new Error(`Unknown transform type: ${String(exhaustive)}`);
+    }
+  }
+  return result.hex;
+}
+function invert(token) {
+  const rgb2 = hexToRgb(token.hex);
+  return {
+    hex: rgbToHex([255 - rgb2[0], 255 - rgb2[1], 255 - rgb2[2]])
+  };
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/doctor.part01.js
+var RATIO_PRECISION = 100;
+var RGB_MAX = 255;
+var SRGB_LINEAR_BREAKPOINT = 0.03928;
+var SRGB_LINEAR_DIVISOR = 12.92;
+var SRGB_LINEAR_OFFSET = 0.055;
+var SRGB_LINEAR_SCALE = 1.055;
+var SRGB_LINEAR_EXPONENT = 2.4;
+var RELATIVE_LUMINANCE_RED = 0.2126;
+var RELATIVE_LUMINANCE_GREEN = 0.7152;
+var RELATIVE_LUMINANCE_BLUE = 0.0722;
+var CONTRAST_LUMINANCE_OFFSET = 0.05;
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/doctor.part02.js
+function parseHexColor(color2) {
+  const parsed = parseHex2(color2);
+  if (parsed === void 0) {
+    return void 0;
+  }
+  const [red, green, blue] = parsed;
+  return [red, green, blue];
+}
+function srgbChannelToLinear(channel2) {
+  const normalized = channel2 / RGB_MAX;
+  return normalized <= SRGB_LINEAR_BREAKPOINT ? normalized / SRGB_LINEAR_DIVISOR : ((normalized + SRGB_LINEAR_OFFSET) / SRGB_LINEAR_SCALE) ** SRGB_LINEAR_EXPONENT;
+}
+function relativeLuminance(rgb2) {
+  const [red, green, blue] = rgb2;
+  return RELATIVE_LUMINANCE_RED * srgbChannelToLinear(red) + RELATIVE_LUMINANCE_GREEN * srgbChannelToLinear(green) + RELATIVE_LUMINANCE_BLUE * srgbChannelToLinear(blue);
+}
+function roundRatio(value) {
+  return Math.round(value * RATIO_PRECISION) / RATIO_PRECISION;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/doctor.part03.js
+function themeContrastRatio(foreground2, background2) {
+  const fg = parseHexColor(foreground2);
+  const bg = parseHexColor(background2);
+  if (fg === void 0 || bg === void 0) {
+    return void 0;
+  }
+  const lighter = Math.max(relativeLuminance(fg), relativeLuminance(bg));
+  const darker = Math.min(relativeLuminance(fg), relativeLuminance(bg));
+  return roundRatio((lighter + CONTRAST_LUMINANCE_OFFSET) / (darker + CONTRAST_LUMINANCE_OFFSET));
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/theme-rule-color-validation.js
+function normalizeThemeRuleColor(color2, rule, path, role) {
+  const rgb2 = tryHexToRgb(color2);
+  if (rgb2 === void 0) {
+    throw new Error(`Theme rule "${rule}" for "${path}" has invalid ${role} color: ${color2}`);
+  }
+  return rgbToHex(rgb2);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/theme-rule-paths.js
+function hasThemeRulePath(definitions, path) {
+  if (definitions.has(path))
+    return true;
+  if (!path.endsWith(".bg"))
+    return false;
+  const token = definitions.get(path.slice(0, -3));
+  return token !== void 0 && isTokenDefinition(token) && token.bg !== void 0;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/theme-rule-candidates.js
+function collectThemeRuleCandidates(rule, context) {
+  const excluded = collectExcludedPaths(rule);
+  for (const path of excluded)
+    assertKnownPath(context.definitions, path, "exclusion");
+  const inputs = candidateInputs(rule.candidates, context.definitions);
+  return inputs.map((input) => resolveCandidate(input, excluded, context));
+}
+function candidateInputs(candidates, definitions) {
+  if (!isCandidateScope(candidates)) {
+    return candidates.map((input) => {
+      const path = candidatePath(input);
+      if (path !== void 0)
+        assertKnownPath(definitions, path, "candidate");
+      return input;
+    });
+  }
+  const inputs = scopeInputs(candidates.path, definitions);
+  if (inputs.length === 0)
+    throw new Error(`Theme rule candidate scope not found: ${candidates.path}`);
+  return inputs;
+}
+function isCandidateScope(candidates) {
+  return !isCandidateArray(candidates);
+}
+function isCandidateArray(candidates) {
+  return Array.isArray(candidates);
+}
+function scopeInputs(scope2, definitions) {
+  const prefix = `${scope2}.`;
+  return [...definitions.keys()].filter((path) => path.startsWith(prefix) && !path.slice(prefix.length).includes(".")).map((path) => ({ kind: "path", path }));
+}
+function resolveCandidate(input, excluded, context) {
+  const path = candidatePath(input);
+  const rawValue = candidateRawValue(input);
+  const label = candidateLabel(input, path, rawValue);
+  try {
+    const sourceColor = path === void 0 ? rawValue ?? label : context.resolveColor({ ref: path }, context.mode, new Set(context.visited));
+    const hex2 = rgbToHex(hexToRgb(sourceColor));
+    return {
+      label,
+      ...path === void 0 ? {} : { path },
+      hex: hex2,
+      excluded: path !== void 0 && excluded.has(path),
+      invalid: false
+    };
+  } catch (error) {
+    if (shouldPropagateCandidateError(error))
+      throw error;
+    return {
+      label,
+      ...path === void 0 ? {} : { path },
+      excluded: path !== void 0 && excluded.has(path),
+      invalid: true
+    };
+  }
+}
+function shouldPropagateCandidateError(error) {
+  return error instanceof Error && error.message.startsWith("Circular token reference");
+}
+function collectExcludedPaths(rule) {
+  const excluded = /* @__PURE__ */ new Set();
+  if ((rule.rule === "most-vivid" || rule.rule === "least-vivid") && rule.not !== void 0) {
+    for (const path of rule.not)
+      excluded.add(path);
+  }
+  if (isCandidateScope(rule.candidates) && rule.candidates.not !== void 0) {
+    for (const path of rule.candidates.not)
+      excluded.add(path);
+  }
+  return excluded;
+}
+function assertKnownPath(definitions, path, role) {
+  if (!hasThemeRulePath(definitions, path)) {
+    throw new Error(`Theme rule ${role} path not found: ${path}`);
+  }
+}
+function candidatePath(input) {
+  if (typeof input === "string")
+    return input.startsWith("#") ? void 0 : input;
+  return input.kind === "path" ? input.path : void 0;
+}
+function candidateRawValue(input) {
+  if (typeof input === "string")
+    return input.startsWith("#") ? input : void 0;
+  return input.kind === "value" ? input.value : void 0;
+}
+function candidateLabel(input, path, rawValue) {
+  if (path !== void 0)
+    return path;
+  if (typeof input === "object" && input.kind === "value" && input.label !== void 0)
+    return input.label;
+  return rawValue ?? "candidate";
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/theme-rule-metrics.js
+function scoreThemeRuleCandidate(rule, hex2, target, ratio) {
+  if (hex2 === void 0)
+    return Number.NEGATIVE_INFINITY;
+  if (rule.rule === "best-contrast-with" || rule.rule === "min-contrast-with")
+    return ratio ?? 0;
+  if (rule.rule === "closest-color") {
+    return target === void 0 ? Number.NEGATIVE_INFINITY : -rgbDistance(hex2, target);
+  }
+  if (rule.rule === "least-vivid")
+    return -chroma(hex2);
+  if (rule.rule === "nth-color")
+    return 0;
+  return chroma(hex2);
+}
+function nthThemeRuleIndex(length, index) {
+  if (length === 0)
+    return -1;
+  if (Number.isInteger(index)) {
+    return index < 0 ? Math.max(0, length + index) : Math.min(length - 1, index);
+  }
+  const clamped = Math.max(0, Math.min(1, index));
+  return Math.round((length - 1) * clamped);
+}
+function chroma(hex2) {
+  const [r, g, b] = hexToRgb(hex2);
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+function rgbDistance(a, b) {
+  const ar2 = hexToRgb(a);
+  const br = hexToRgb(b);
+  return (ar2[0] - br[0]) ** 2 + (ar2[1] - br[1]) ** 2 + (ar2[2] - br[2]) ** 2;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/theme-rule-evaluate.js
+function evaluateThemeColorRule(rule, context) {
+  const candidates = collectThemeRuleCandidates(rule, context);
+  const ranked = rankCandidates(rule, candidates, context);
+  const selected = chooseCandidate(rule, ranked);
+  if (selected === void 0) {
+    throw new Error(`Theme rule "${rule.rule}" for "${context.path}" has no selectable candidates.`);
+  }
+  return {
+    kind: "rule",
+    path: context.path,
+    mode: context.mode,
+    rule: rule.rule,
+    hex: selected.hex ?? selected.label,
+    selected: inspectCandidate(selected, true),
+    candidates: ranked.map((candidate) => inspectCandidate(candidate, candidate === selected)),
+    dependencies: collectDependencies(rule, candidates)
+  };
+}
+function rankCandidates(rule, candidates, context) {
+  const target = "target" in rule ? normalizeThemeRuleColor(context.resolveColor(rule.target, context.mode, new Set(context.visited)), rule.rule, context.path, "target") : void 0;
+  const againstDef = vividAgainst(rule);
+  if (vividMinContrast(rule) !== void 0 && againstDef === void 0) {
+    throw new Error(`Theme rule "${rule.rule}" for "${context.path}" requires "against" when "minContrast" is set.`);
+  }
+  const against = againstDef !== void 0 ? normalizeThemeRuleColor(context.resolveColor(againstDef, context.mode, new Set(context.visited)), rule.rule, context.path, "against") : target;
+  return candidates.map((candidate) => rankCandidate(rule, candidate, target, against));
+}
+function rankCandidate(rule, candidate, target, against) {
+  const ratio = candidate.hex !== void 0 && against !== void 0 ? themeContrastRatio(candidate.hex, against) : void 0;
+  const minContrast = ruleMinContrast(rule);
+  const contrastOk = minContrast === void 0 || (ratio ?? 0) >= minContrast;
+  const score = scoreThemeRuleCandidate(rule, candidate.hex, target, ratio);
+  return {
+    ...candidate,
+    ...ratio === void 0 ? {} : { ratio },
+    score,
+    selectable: candidate.hex !== void 0 && !candidate.excluded && !candidate.invalid && contrastOk
+  };
+}
+function chooseCandidate(rule, ranked) {
+  const selectable = ranked.filter((candidate) => candidate.selectable);
+  if (rule.rule === "min-contrast-with")
+    return selectable.find((candidate) => (candidate.ratio ?? 0) >= (rule.ratio ?? 4.5));
+  if (rule.rule === "nth-color")
+    return selectable[nthThemeRuleIndex(selectable.length, rule.index)];
+  return selectable.reduce((best, candidate) => best === void 0 || candidate.score > best.score ? candidate : best, void 0);
+}
+function inspectCandidate(candidate, selected) {
+  const reasons = [];
+  if (selected)
+    reasons.push("selected");
+  else if (candidate.excluded)
+    reasons.push("excluded");
+  else if (candidate.invalid)
+    reasons.push("invalid");
+  else if (!candidate.selectable)
+    reasons.push("contrast-too-low");
+  else
+    reasons.push("eligible", "not-selected");
+  return {
+    label: candidate.label,
+    ...candidate.path === void 0 ? {} : { path: candidate.path },
+    ...candidate.hex === void 0 ? {} : { hex: candidate.hex },
+    ...candidate.ratio === void 0 ? {} : { ratio: candidate.ratio },
+    score: candidate.score,
+    reasons
+  };
+}
+function collectDependencies(rule, candidates) {
+  const deps = /* @__PURE__ */ new Set();
+  if ("target" in rule)
+    addColorDeps(rule.target, deps);
+  const against = vividAgainst(rule);
+  if (against !== void 0)
+    addColorDeps(against, deps);
+  for (const candidate of candidates)
+    if (candidate.path !== void 0)
+      deps.add(candidate.path);
+  return [...deps];
+}
+function vividAgainst(rule) {
+  return rule.rule === "most-vivid" || rule.rule === "least-vivid" ? rule.against : void 0;
+}
+function vividMinContrast(rule) {
+  return rule.rule === "most-vivid" || rule.rule === "least-vivid" ? rule.minContrast : void 0;
+}
+function ruleMinContrast(rule) {
+  return rule.rule === "min-contrast-with" ? rule.ratio ?? 4.5 : vividMinContrast(rule);
+}
+function addColorDeps(def, deps) {
+  if (typeof def === "string")
+    return;
+  if ("ref" in def) {
+    deps.add(def.ref);
+    for (const transform2 of def.transform ?? []) {
+      if (transform2.type === "mix")
+        deps.add(transform2.with);
+    }
+  } else if ("light" in def) {
+    addColorDeps(def.light, deps);
+    addColorDeps(def.dark, deps);
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/graph-resolve.js
+function createGraphColorResolver(definitions, rgbCache) {
+  function resolveRgb(hex2) {
+    if (hex2 == null)
+      return void 0;
+    if (rgbCache.has(hex2))
+      return rgbCache.get(hex2) ?? void 0;
+    const rgb2 = tryHexToRgb(hex2);
+    rgbCache.set(hex2, rgb2 ?? null);
+    return rgb2;
+  }
+  function resolveColor2(def, mode, visited) {
+    if (typeof def === "string")
+      return normalizeColor2(def);
+    if (isThemeColorRuleDefinition(def))
+      return inspectRule(def, lastVisitedPath(visited), mode, visited).hex;
+    if ("light" in def && "dark" in def)
+      return resolveColor2(mode === "light" ? def.light : def.dark, mode, visited);
+    if ("ref" in def)
+      return resolveReference2(def, mode, visited);
+    throw new Error(`Invalid color definition: ${JSON.stringify(def)}`);
+  }
+  function inspectRule(rule, path, mode, visited = /* @__PURE__ */ new Set([path])) {
+    return evaluateThemeColorRule(rule, { definitions, mode, path, visited, resolveColor: resolveColor2 });
+  }
+  function resolveReference2(def, mode, visited) {
+    if (visited.has(def.ref)) {
+      throw new Error(`Circular token reference detected: ${Array.from(visited).join(" -> ")} -> ${def.ref}`);
+    }
+    visited.add(def.ref);
+    const target = resolveReferenceTarget(def.ref, mode, visited);
+    if (target === void 0)
+      throw new Error(`Token reference not found: ${def.ref}`);
+    return applyTransforms(target, def.transform ?? [], mode, visited);
+  }
+  function resolveReferenceTarget(path, mode, visited) {
+    const target = definitions.get(path);
+    if (target !== void 0)
+      return isTokenDefinition(target) ? resolveColor2(target.fg, mode, visited) : resolveColor2(target, mode, visited);
+    if (path.endsWith(".bg")) {
+      const base = definitions.get(path.slice(0, -3));
+      if (base !== void 0 && isTokenDefinition(base) && base.bg !== void 0)
+        return resolveColor2(base.bg, mode, visited);
+    }
+    return void 0;
+  }
+  function applyTransforms(color2, transforms, mode, visited) {
+    let next = color2;
+    for (const transform2 of transforms) {
+      next = applyGraphColorTransform(next, transform2, (path) => resolveColor2({ ref: path }, mode, visited));
+    }
+    return next;
+  }
+  return { resolveColor: resolveColor2, resolveRgb, inspectRule };
+}
+function normalizeColor2(color2) {
+  try {
+    return rgbToHex(hexToRgb(color2));
+  } catch {
+    return color2;
+  }
+}
+function lastVisitedPath(visited) {
+  return [...visited].at(-1) ?? "<inline>";
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/graph-dependencies.js
+function collectGraphDefinitionDependencies(def, mode, definitions) {
+  const deps = /* @__PURE__ */ new Set();
+  if (isThemeColorRuleDefinition(def)) {
+    collectRuleDependencies(def, mode, definitions, deps);
+  } else if (isTokenDefinition(def)) {
+    collectColorDependencies(def.fg, mode, deps);
+    if (def.bg !== void 0)
+      collectColorDependencies(def.bg, mode, deps);
+  } else {
+    collectColorDependencies(def, mode, deps);
+  }
+  return [...deps].filter((path) => hasThemeRulePath(definitions, path));
+}
+function collectRuleDependencies(rule, mode, definitions, deps) {
+  if ("target" in rule)
+    collectColorDependencies(rule.target, mode, deps);
+  if ((rule.rule === "most-vivid" || rule.rule === "least-vivid") && rule.against !== void 0) {
+    collectColorDependencies(rule.against, mode, deps);
+  }
+  if (!isCandidateScope2(rule.candidates)) {
+    for (const candidate of rule.candidates)
+      collectCandidateDependency(candidate, deps);
+    return;
+  }
+  const prefix = `${rule.candidates.path}.`;
+  for (const path of definitions.keys()) {
+    if (path.startsWith(prefix) && !path.slice(prefix.length).includes("."))
+      deps.add(path);
+  }
+}
+function isCandidateScope2(candidates) {
+  return !Array.isArray(candidates);
+}
+function collectCandidateDependency(candidate, deps) {
+  if (typeof candidate === "string") {
+    if (!candidate.startsWith("#"))
+      deps.add(candidate);
+    return;
+  }
+  if (candidate.kind === "path")
+    deps.add(candidate.path);
+}
+function collectColorDependencies(def, mode, deps) {
+  if (typeof def === "string")
+    return;
+  if ("ref" in def) {
+    deps.add(def.ref);
+    for (const transform2 of def.transform ?? []) {
+      if (transform2.type === "mix")
+        deps.add(transform2.with);
+    }
+  } else if ("light" in def) {
+    collectColorDependencies(mode === "light" ? def.light : def.dark, mode, deps);
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/graph.js
+function createTokenGraph(initial) {
+  const definitions = /* @__PURE__ */ new Map();
+  const subscribers = /* @__PURE__ */ new Set();
+  const tokenCache = /* @__PURE__ */ new Map();
+  const rgbCache = /* @__PURE__ */ new Map();
+  const resolver = createGraphColorResolver(definitions, rgbCache);
+  if (initial)
+    importTokenDefinitions(definitions, initial);
+  function clearCaches() {
+    tokenCache.clear();
+    rgbCache.clear();
+  }
+  const graph = {
+    get(path, mode = "dark") {
+      const cacheKey = `${mode}:${path}`;
+      const cached = tokenCache.get(cacheKey);
+      if (cached)
+        return cached;
+      const def = definitions.get(path);
+      if (!def)
+        throw new Error(`Token not found: ${path}`);
+      const resolved = isTokenDefinition(def) ? resolveTokenValue(path, def, mode) : resolveColorValue(path, def, mode);
+      tokenCache.set(cacheKey, resolved);
+      return resolved;
+    },
+    getColor(def, mode = "dark") {
+      return resolver.resolveColor(def, mode, /* @__PURE__ */ new Set());
+    },
+    dependencies(path, mode = "dark") {
+      const def = definitions.get(path);
+      if (!def)
+        throw new Error(`Token not found: ${path}`);
+      return collectGraphDefinitionDependencies(def, mode, definitions);
+    },
+    inspect(path, mode = "dark") {
+      const def = definitions.get(path);
+      if (!def)
+        throw new Error(`Token not found: ${path}`);
+      if (isThemeColorRuleDefinition(def)) {
+        return {
+          ...resolver.inspectRule(def, path, mode),
+          dependencies: graph.dependencies(path, mode)
+        };
+      }
+      return {
+        kind: isTokenDefinition(def) ? "token" : "color",
+        path,
+        mode,
+        hex: graph.get(path, mode).hex,
+        dependencies: graph.dependencies(path, mode)
+      };
+    },
+    set(path, definition) {
+      setTokenDefinition(definitions, path, definition);
+      notify(path);
+    },
+    on(handler) {
+      subscribers.add(handler);
+      return {
+        dispose() {
+          subscribers.delete(handler);
+        }
+      };
+    },
+    import(defs) {
+      importTokenDefinitions(definitions, defs);
+      notify("*");
+    },
+    dispose() {
+      clearCaches();
+      definitions.clear();
+      subscribers.clear();
+    }
+  };
+  function resolveTokenValue(path, def, mode) {
+    const hex2 = resolver.resolveColor(def.fg, mode, /* @__PURE__ */ new Set([path]));
+    const bg = def.bg ? resolver.resolveColor(def.bg, mode, /* @__PURE__ */ new Set([path])) : void 0;
+    return {
+      hex: hex2,
+      ...bg === void 0 ? {} : { bg },
+      ...def.modifiers === void 0 ? {} : { modifiers: def.modifiers },
+      fgRGB: def.fgRGB ?? resolver.resolveRgb(hex2),
+      ...bg === void 0 ? {} : { bgRGB: def.bgRGB ?? resolver.resolveRgb(bg) }
+    };
+  }
+  function resolveColorValue(path, def, mode) {
+    const hex2 = resolver.resolveColor(def, mode, /* @__PURE__ */ new Set([path]));
+    return {
+      hex: hex2,
+      fgRGB: resolver.resolveRgb(hex2)
+    };
+  }
+  function notify(path) {
+    clearCaches();
+    for (const handler of subscribers)
+      handler(path);
+  }
+  return graph;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/preset-authoring-freeze.js
+function immutableTokenDefinitions(definitions) {
+  return deepFreeze(structuredClone(definitions));
+}
+function deepFreeze(value) {
+  if (typeof value !== "object" || value === null || Object.isFrozen(value))
+    return value;
+  for (const key of Reflect.ownKeys(value))
+    deepFreeze(Reflect.get(value, key));
+  Object.freeze(value);
+  return value;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/preset-authoring.js
+var RULE_AUTHORED_DEFINITIONS = /* @__PURE__ */ new WeakMap();
+function compileRuleAuthoredPreset(options) {
+  const definitions = immutableTokenDefinitions(options.definitions);
+  const graph = createTokenGraph(definitions);
+  const theme = {
+    name: options.name,
+    status: {
+      success: readToken(graph, options.mode, "status.success"),
+      error: readToken(graph, options.mode, "status.error"),
+      warning: readToken(graph, options.mode, "status.warning"),
+      info: readToken(graph, options.mode, "status.info"),
+      pending: readToken(graph, options.mode, "status.pending"),
+      active: readToken(graph, options.mode, "status.active"),
+      muted: readToken(graph, options.mode, "status.muted")
+    },
+    semantic: {
+      success: readToken(graph, options.mode, "semantic.success"),
+      error: readToken(graph, options.mode, "semantic.error"),
+      warning: readToken(graph, options.mode, "semantic.warning"),
+      info: readToken(graph, options.mode, "semantic.info"),
+      accent: readToken(graph, options.mode, "semantic.accent"),
+      muted: readToken(graph, options.mode, "semantic.muted"),
+      primary: readToken(graph, options.mode, "semantic.primary")
+    },
+    gradient: readGradients(graph, options.mode, options.gradient),
+    border: {
+      primary: readToken(graph, options.mode, "border.primary"),
+      secondary: readToken(graph, options.mode, "border.secondary"),
+      success: readToken(graph, options.mode, "border.success"),
+      warning: readToken(graph, options.mode, "border.warning"),
+      error: readToken(graph, options.mode, "border.error"),
+      muted: readToken(graph, options.mode, "border.muted")
+    },
+    ui: {
+      cursor: readToken(graph, options.mode, "ui.cursor"),
+      focusGutter: readToken(graph, options.mode, "ui.focusGutter"),
+      scrollThumb: readToken(graph, options.mode, "ui.scrollThumb"),
+      scrollTrack: readToken(graph, options.mode, "ui.scrollTrack"),
+      sectionHeader: readToken(graph, options.mode, "ui.sectionHeader"),
+      logo: readToken(graph, options.mode, "ui.logo"),
+      tableHeader: readToken(graph, options.mode, "ui.tableHeader"),
+      trackEmpty: readToken(graph, options.mode, "ui.trackEmpty")
+    },
+    surface: {
+      primary: readToken(graph, options.mode, "surface.primary"),
+      secondary: readToken(graph, options.mode, "surface.secondary"),
+      elevated: readToken(graph, options.mode, "surface.elevated"),
+      overlay: readToken(graph, options.mode, "surface.overlay"),
+      muted: readToken(graph, options.mode, "surface.muted")
+    }
+  };
+  RULE_AUTHORED_DEFINITIONS.set(theme, definitions);
+  return theme;
+}
+function ruleAuthoredDefinitions(theme) {
+  return RULE_AUTHORED_DEFINITIONS.get(theme);
+}
+function readToken(graph, mode, path) {
+  return cloneToken(graph.get(path, mode));
+}
+function readGradients(graph, mode, definitions) {
+  return {
+    brand: gradient(graph, mode, definitions.brand),
+    progress: gradient(graph, mode, definitions.progress)
+  };
+}
+function gradient(graph, mode, definitions) {
+  const max = Math.max(1, definitions.length - 1);
+  return definitions.map((definition, index) => ({
+    pos: index / max,
+    color: hexToRgb(graph.getColor(definition, mode))
+  }));
+}
+function cloneToken(token) {
+  return {
+    hex: token.hex,
+    ...token.bg === void 0 ? {} : { bg: token.bg },
+    ...token.modifiers === void 0 ? {} : { modifiers: [...token.modifiers] },
+    ...token.fgRGB === void 0 ? {} : { fgRGB: cloneRgb(token.fgRGB) },
+    ...token.bgRGB === void 0 ? {} : { bgRGB: cloneRgb(token.bgRGB) }
+  };
+}
+function cloneRgb(rgb2) {
+  return [rgb2[0], rgb2[1], rgb2[2]];
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/sapphire-palette.js
+var SAPPHIRE_HUE = 255;
+var DEFAULT_SEED = Object.freeze({
+  brandHue: SAPPHIRE_HUE,
+  lightSurfaceHue: 85
+});
+function isSapphirePaletteSeedInput(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function hueSeed(value, fallback) {
+  if (value === void 0)
+    return fallback;
+  if (typeof value !== "number" || !Number.isFinite(value))
+    throw new Error("Sapphire palette hue seeds must be finite numbers");
+  return value;
+}
+function resolveSeed(seed) {
+  if (!isSapphirePaletteSeedInput(seed)) {
+    throw new Error("Sapphire palette seed must be an object");
+  }
+  return Object.freeze({
+    brandHue: hueSeed(seed["brandHue"], DEFAULT_SEED.brandHue),
+    lightSurfaceHue: hueSeed(seed["lightSurfaceHue"], DEFAULT_SEED.lightSurfaceHue)
+  });
+}
+function hex(lightness, relativeChroma, hue) {
+  return rgbToHex(oklchToRgb(gamutRelativeOklch(lightness, relativeChroma, hue)));
+}
+function statusHues(brandHue) {
+  return {
+    success: normalizeHue(brandHue - 110),
+    warning: normalizeHue(brandHue - 175),
+    error: normalizeHue(brandHue + 130),
+    info: normalizeHue(brandHue + 35)
+  };
+}
+function darkPalette(seed) {
+  const hue = seed.brandHue;
+  const status = statusHues(hue);
+  return Object.freeze({
+    mode: "dark",
+    seed,
+    ink: Object.freeze({
+      primary: hex(0.93, 0.08, hue),
+      secondary: hex(0.82, 0.1, hue),
+      elevated: hex(0.97, 0.04, hue),
+      muted: hex(0.68, 0.12, hue)
+    }),
+    brand: Object.freeze({
+      primary: hex(0.72, 0.55, hue),
+      accent: hex(0.7, 1, hue),
+      success: hex(0.72, 1, status.success),
+      warning: hex(0.78, 1, status.warning),
+      error: hex(0.68, 1, status.error),
+      info: hex(0.74, 0.75, status.info)
+    }),
+    surfaceBase: Object.freeze({
+      primary: hex(0.16, 0.12, hue),
+      secondary: hex(0.205, 0.15, hue),
+      elevated: hex(0.25, 0.18, hue),
+      overlay: hex(0.12, 0.1, hue),
+      muted: hex(0.145, 0.1, hue)
+    }),
+    borderBase: Object.freeze({
+      muted: hex(0.58, 0.14, hue),
+      scrollTrack: hex(0.55, 0.12, hue)
+    }),
+    uiBase: Object.freeze({ trackEmpty: hex(0.27, 0.14, hue) })
+  });
+}
+function lightPalette(seed) {
+  const hue = seed.brandHue;
+  const surfaceHue = seed.lightSurfaceHue;
+  const status = statusHues(hue);
+  return Object.freeze({
+    mode: "light",
+    seed,
+    ink: Object.freeze({
+      primary: hex(0.25, 0.12, hue),
+      secondary: hex(0.32, 0.1, hue),
+      elevated: hex(0.2, 0.08, hue),
+      muted: hex(0.45, 0.13, hue)
+    }),
+    brand: Object.freeze({
+      primary: hex(0.47, 0.75, hue),
+      accent: hex(0.43, 0.92, hue),
+      success: hex(0.42, 0.68, status.success),
+      warning: hex(0.44, 0.68, status.warning),
+      error: hex(0.44, 0.7, status.error),
+      info: hex(0.46, 0.62, status.info)
+    }),
+    surfaceBase: Object.freeze({
+      primary: hex(0.97, 0.1, surfaceHue),
+      secondary: hex(0.93, 0.14, surfaceHue),
+      elevated: hex(0.99, 0.05, surfaceHue),
+      overlay: hex(0.95, 0.12, surfaceHue),
+      muted: hex(0.92, 0.1, surfaceHue)
+    }),
+    borderBase: Object.freeze({
+      muted: hex(0.52, 0.12, hue),
+      scrollTrack: hex(0.49, 0.16, hue)
+    }),
+    uiBase: Object.freeze({ trackEmpty: hex(0.87, 0.1, surfaceHue) })
+  });
+}
+function createSapphireReferencePalette(mode, seed = {}) {
+  if (mode !== "dark" && mode !== "light") {
+    throw new Error(`Unsupported Sapphire palette mode: ${String(mode)}`);
+  }
+  const resolved = resolveSeed(seed);
+  return mode === "dark" ? darkPalette(resolved) : lightPalette(resolved);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/sapphire-preset.js
+function compileSapphirePreset(mode) {
+  const palette = createSapphireReferencePalette(mode);
+  return compileRuleAuthoredPreset({
+    name: `bijou-${mode}`,
+    mode,
+    definitions: {
+      ink: palette.ink,
+      brand: palette.brand,
+      surfaceBase: palette.surfaceBase,
+      borderBase: palette.borderBase,
+      uiBase: palette.uiBase,
+      decision: {
+        primaryText: minContrastWith({ ref: "surface.primary.bg" }, scope("ink"), { ratio: 4.5 })
+      },
+      status: {
+        success: { ref: "brand.success" },
+        error: { ref: "brand.error" },
+        warning: { ref: "brand.warning" },
+        info: { ref: "brand.info" },
+        pending: { fg: { ref: "ink.muted" }, modifiers: ["dim"] },
+        active: { ref: "semantic.accent" },
+        muted: { fg: { ref: "ink.muted" }, modifiers: ["dim", "strikethrough"] }
+      },
+      semantic: {
+        success: { ref: "status.success" },
+        error: { ref: "status.error" },
+        warning: { ref: "status.warning" },
+        info: { ref: "status.info" },
+        accent: mostVivid(scope("brand"), {
+          against: { ref: "surface.primary.bg" },
+          minContrast: 4.5,
+          not: ["brand.success", "brand.warning", "brand.error", "brand.info"]
+        }),
+        muted: { fg: { ref: "ink.muted" }, modifiers: ["dim"] },
+        primary: { fg: { ref: "decision.primaryText" }, modifiers: ["bold"] }
+      },
+      border: {
+        primary: { ref: "brand.primary" },
+        secondary: { ref: "semantic.accent" },
+        success: { ref: "semantic.success" },
+        warning: { ref: "semantic.warning" },
+        error: { ref: "semantic.error" },
+        muted: { ref: "borderBase.muted" }
+      },
+      ui: {
+        cursor: { ref: "semantic.accent" },
+        focusGutter: {
+          fg: { ref: "semantic.accent" },
+          bg: { ref: "surface.primary.bg" },
+          modifiers: ["bold"]
+        },
+        scrollThumb: { ref: "brand.primary" },
+        scrollTrack: { ref: "borderBase.scrollTrack" },
+        sectionHeader: { fg: { ref: "semantic.accent" }, modifiers: ["bold"] },
+        logo: { ref: "semantic.accent" },
+        tableHeader: { fg: { ref: "decision.primaryText" }, modifiers: ["bold"] },
+        trackEmpty: { ref: "uiBase.trackEmpty" }
+      },
+      surface: {
+        primary: { fg: { ref: "decision.primaryText" }, bg: { ref: "surfaceBase.primary" } },
+        secondary: { fg: { ref: "ink.secondary" }, bg: { ref: "surfaceBase.secondary" } },
+        elevated: { fg: { ref: "ink.elevated" }, bg: { ref: "surfaceBase.elevated" } },
+        overlay: { fg: { ref: "ink.elevated" }, bg: { ref: "surfaceBase.overlay" } },
+        muted: { fg: { ref: "ink.muted" }, bg: { ref: "surfaceBase.muted" } }
+      }
+    },
+    gradient: {
+      brand: [{ ref: "brand.primary" }, { ref: "semantic.accent" }, { ref: "brand.error" }],
+      progress: [
+        { ref: "brand.primary" },
+        { ref: "brand.success" },
+        { ref: "semantic.accent" },
+        { ref: "brand.error" }
+      ]
+    }
+  });
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/bijou-dark-preset.js
+var BIJOU_DARK = compileSapphirePreset("dark");
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/bijou-light-preset.js
+var BIJOU_LIGHT = compileSapphirePreset("light");
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/presets.part01.js
+function tv(hex2, modifiers) {
+  const fgRGB = tryHexToRgb(hex2);
+  if (modifiers !== void 0) {
+    return fgRGB ? { hex: hex2, modifiers, fgRGB } : { hex: hex2, modifiers };
+  }
+  return fgRGB ? { hex: hex2, fgRGB } : { hex: hex2 };
+}
+function populateTokenRGB(token) {
+  const fgRGB = tryHexToRgb(token.hex);
+  if (fgRGB)
+    token.fgRGB = fgRGB;
+  else
+    delete token.fgRGB;
+  if (token.bg) {
+    const bgRGB = tryHexToRgb(token.bg);
+    if (bgRGB)
+      token.bgRGB = bgRGB;
+    else
+      delete token.bgRGB;
+  } else {
+    delete token.bgRGB;
+  }
+  return token;
+}
+var CYAN_MAGENTA = {
+  name: "cyan-magenta",
+  status: {
+    success: tv("#00ff00"),
+    error: tv("#ff0000"),
+    warning: tv("#ffff00"),
+    info: tv("#00ffff"),
+    pending: tv("#808080", ["dim"]),
+    active: tv("#00ffff"),
+    muted: tv("#808080", ["dim", "strikethrough"])
+  },
+  semantic: {
+    success: tv("#00ff00"),
+    error: tv("#ff0000"),
+    warning: tv("#ffff00"),
+    info: tv("#00ffff"),
+    accent: tv("#ff00ff"),
+    muted: tv("#808080", ["dim"]),
+    primary: tv("#ffffff", ["bold"])
+  },
+  gradient: {
+    brand: [
+      { pos: 0, color: [0, 255, 255] },
+      { pos: 1, color: [255, 0, 255] }
+    ],
+    progress: [
+      { pos: 0, color: [0, 255, 255] },
+      { pos: 1, color: [255, 0, 255] }
+    ]
+  },
+  border: {
+    primary: tv("#00ffff"),
+    secondary: tv("#ff00ff"),
+    success: tv("#00ff00"),
+    warning: tv("#ffff00"),
+    error: tv("#ff0000"),
+    muted: tv("#808080")
+  },
+  ui: {
+    cursor: tv("#00ffff"),
+    focusGutter: tv("#ff00ff"),
+    scrollThumb: tv("#00ffff"),
+    scrollTrack: tv("#808080"),
+    sectionHeader: tv("#0000ff", ["bold"]),
+    logo: tv("#00ffff"),
+    tableHeader: tv("#ffffff"),
+    trackEmpty: tv("#505050")
+  },
+  surface: {
+    primary: { hex: "#ffffff", bg: "#1a1a2e" },
+    secondary: { hex: "#e0e0e0", bg: "#16213e" },
+    elevated: { hex: "#ffffff", bg: "#0f3460" },
+    overlay: { hex: "#ffffff", bg: "#1a1a2e" },
+    muted: { hex: "#808080", bg: "#0a0a14" }
+  }
+};
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/presets.part02.js
+var TEAL_ORANGE_PINK = {
+  name: "teal-orange-pink",
+  status: {
+    success: tv("#34d399"),
+    error: tv("#ef4444"),
+    warning: tv("#fc9305"),
+    info: tv("#3bcfd4"),
+    pending: tv("#6b7280", ["dim"]),
+    active: tv("#3bcfd4"),
+    muted: tv("#6b7280", ["dim", "strikethrough"])
+  },
+  semantic: {
+    success: tv("#34d399"),
+    error: tv("#ef4444"),
+    warning: tv("#fc9305"),
+    info: tv("#3bcfd4"),
+    accent: tv("#f20094"),
+    muted: tv("#6b7280", ["dim"]),
+    primary: tv("#d1d5db", ["bold"])
+  },
+  gradient: {
+    brand: [
+      { pos: 0, color: [59, 207, 212] },
+      { pos: 0.5, color: [252, 147, 5] },
+      { pos: 1, color: [242, 0, 148] }
+    ],
+    progress: [
+      { pos: 0, color: [59, 207, 212] },
+      { pos: 0.5, color: [252, 147, 5] },
+      { pos: 1, color: [242, 0, 148] }
+    ]
+  },
+  border: {
+    primary: tv("#3bcfd4"),
+    secondary: tv("#f20094"),
+    success: tv("#34d399"),
+    warning: tv("#fc9305"),
+    error: tv("#ef4444"),
+    muted: tv("#6b7280")
+  },
+  ui: {
+    cursor: tv("#3bcfd4"),
+    focusGutter: tv("#f20094"),
+    scrollThumb: tv("#3bcfd4"),
+    scrollTrack: tv("#6b7280"),
+    sectionHeader: tv("#fc9305", ["bold"]),
+    logo: tv("#3bcfd4"),
+    tableHeader: tv("#d1d5db"),
+    trackEmpty: tv("#404040")
+  },
+  surface: {
+    primary: { hex: "#d1d5db", bg: "#1f2937" },
+    secondary: { hex: "#d1d5db", bg: "#111827" },
+    elevated: { hex: "#d1d5db", bg: "#374151" },
+    overlay: { hex: "#d1d5db", bg: "#1f2937" },
+    muted: { hex: "#6b7280", bg: "#0f1117" }
+  }
+};
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/presets.part03.js
+var PRESETS = {
+  "bijou-dark": BIJOU_DARK,
+  "bijou-light": BIJOU_LIGHT,
+  "cyan-magenta": CYAN_MAGENTA,
+  "teal-orange-pink": TEAL_ORANGE_PINK,
+  "nord": {
+    name: "nord",
+    status: {
+      success: tv("#A3BE8C"),
+      error: tv("#BF616A"),
+      warning: tv("#EBCB8B"),
+      info: tv("#88C0D0"),
+      pending: tv("#4C566A", ["dim"]),
+      active: tv("#88C0D0"),
+      muted: tv("#4C566A", ["dim", "strikethrough"])
+    },
+    semantic: {
+      success: tv("#A3BE8C"),
+      error: tv("#BF616A"),
+      warning: tv("#EBCB8B"),
+      info: tv("#88C0D0"),
+      accent: tv("#B48EAD"),
+      muted: tv("#4C566A", ["dim"]),
+      primary: tv("#ECEFF4", ["bold"])
+    },
+    gradient: {
+      brand: [
+        { pos: 0, color: [143, 188, 187] },
+        { pos: 1, color: [94, 129, 172] }
+      ],
+      progress: [
+        { pos: 0, color: [143, 188, 187] },
+        { pos: 1, color: [94, 129, 172] }
+      ]
+    },
+    border: {
+      primary: tv("#81A1C1"),
+      secondary: tv("#5E81AC"),
+      success: tv("#A3BE8C"),
+      warning: tv("#EBCB8B"),
+      error: tv("#BF616A"),
+      muted: tv("#4C566A")
+    },
+    ui: {
+      cursor: tv("#88C0D0"),
+      focusGutter: tv("#B48EAD"),
+      scrollThumb: tv("#81A1C1"),
+      scrollTrack: tv("#3B4252"),
+      sectionHeader: tv("#88C0D0", ["bold"]),
+      logo: tv("#88C0D0"),
+      tableHeader: tv("#D8DEE9"),
+      trackEmpty: tv("#2E3440")
+    },
+    surface: {
+      primary: { hex: "#D8DEE9", bg: "#2E3440" },
+      secondary: { hex: "#D8DEE9", bg: "#3B4252" },
+      elevated: { hex: "#ECEFF4", bg: "#434C5E" },
+      overlay: { hex: "#D8DEE9", bg: "#2E3440" },
+      muted: { hex: "#4C566A", bg: "#242933" }
+    }
+  },
+  "catppuccin": {
+    name: "catppuccin",
+    status: {
+      success: tv("#a6e3a1"),
+      error: tv("#f38ba8"),
+      warning: tv("#f9e2af"),
+      info: tv("#89dceb"),
+      pending: tv("#6c7086", ["dim"]),
+      active: tv("#89b4fa"),
+      muted: tv("#6c7086", ["dim", "strikethrough"])
+    },
+    semantic: {
+      success: tv("#a6e3a1"),
+      error: tv("#f38ba8"),
+      warning: tv("#f9e2af"),
+      info: tv("#89dceb"),
+      accent: tv("#cba6f7"),
+      muted: tv("#6c7086", ["dim"]),
+      primary: tv("#cdd6f4", ["bold"])
+    },
+    gradient: {
+      brand: [
+        { pos: 0, color: [137, 180, 250] },
+        { pos: 0.5, color: [203, 166, 247] },
+        { pos: 1, color: [245, 194, 231] }
+      ],
+      progress: [
+        { pos: 0, color: [148, 226, 213] },
+        { pos: 1, color: [166, 227, 1] }
+      ]
+    },
+    border: {
+      primary: tv("#89b4fa"),
+      secondary: tv("#cba6f7"),
+      success: tv("#a6e3a1"),
+      warning: tv("#f9e2af"),
+      error: tv("#f38ba8"),
+      muted: tv("#6c7086")
+    },
+    ui: {
+      cursor: tv("#f5e0dc"),
+      focusGutter: tv("#cba6f7"),
+      scrollThumb: tv("#89b4fa"),
+      scrollTrack: tv("#313244"),
+      sectionHeader: tv("#fab387", ["bold"]),
+      logo: tv("#cba6f7"),
+      tableHeader: tv("#cdd6f4"),
+      trackEmpty: tv("#181825")
+    },
+    surface: {
+      primary: { hex: "#cdd6f4", bg: "#1e1e2e" },
+      secondary: { hex: "#cdd6f4", bg: "#181825" },
+      elevated: { hex: "#cdd6f4", bg: "#313244" },
+      overlay: { hex: "#cdd6f4", bg: "#1e1e2e" },
+      muted: { hex: "#6c7086", bg: "#11111b" }
+    }
+  }
+};
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/resolve-rgb.js
+function populateThemeRGB(theme) {
+  const groups = [
+    theme.status,
+    theme.semantic,
+    theme.border,
+    theme.ui,
+    theme.surface
+  ];
+  for (const group of groups) {
+    if (group == null)
+      continue;
+    for (const key of Object.keys(group)) {
+      const token = group[key];
+      if (token != null)
+        populateTokenRGB(token);
+    }
+  }
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/resolve.js
+function createResolved(theme, noColor, colorScheme = "dark") {
+  populateThemeRGB(theme);
+  const tokenGraph = createTokenGraph(ruleAuthoredDefinitions(theme) ?? themeTokenDefinitions(theme));
+  const statusTokens = new Map(Object.entries(theme.status));
+  return {
+    theme,
+    noColor,
+    colorScheme,
+    tokenGraph,
+    ink(token) {
+      return noColor ? void 0 : token.hex;
+    },
+    inkStatus(status) {
+      const token = statusTokens.get(status);
+      const fallback = theme.semantic.muted;
+      if (token === void 0)
+        return noColor ? void 0 : fallback.hex;
+      return noColor ? void 0 : token.hex;
+    },
+    hex(token) {
+      return token.hex;
+    }
+  };
+}
+function themeTokenDefinitions(theme) {
+  return {
+    border: theme.border,
+    semantic: theme.semantic,
+    status: theme.status,
+    surface: theme.surface,
+    ui: theme.ui
+  };
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/clock.js
+var SYSTEM_CLOCK = {
+  now() {
+    return Date.now();
+  },
+  date(ms) {
+    return new Date(ms ?? Date.now());
+  },
+  setTimeout(callback, ms) {
+    const id2 = globalThis.setTimeout(callback, ms);
+    return {
+      dispose() {
+        globalThis.clearTimeout(id2);
+      }
+    };
+  },
+  setInterval(callback, ms) {
+    const id2 = globalThis.setInterval(callback, ms);
+    return {
+      dispose() {
+        globalThis.clearInterval(id2);
+      }
+    };
+  },
+  queueMicrotask(callback) {
+    globalThis.queueMicrotask(callback);
+  }
+};
+function systemClock() {
+  return SYSTEM_CLOCK;
+}
+function resolveClock(value) {
+  if (value === void 0)
+    return SYSTEM_CLOCK;
+  if (isClockPort(value)) {
+    return value;
+  }
+  return value.clock ?? SYSTEM_CLOCK;
+}
+function isClockPort(value) {
+  return typeof value === "object" && value !== null && "now" in value && typeof value.now === "function";
+}
+function sleep(clock, ms) {
+  return new Promise((resolve) => {
+    clock.setTimeout(resolve, ms);
+  });
+}
+function defer(clock) {
+  return new Promise((resolve) => {
+    clock.queueMicrotask(resolve);
+  });
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/runtime-viewport.js
+function sanitizeRuntimeDimension(value) {
+  return sanitizeNonNegativeInt(value, 0);
+}
+function readRuntimeViewport(runtime) {
+  return {
+    columns: sanitizeRuntimeDimension(runtime.columns),
+    rows: sanitizeRuntimeDimension(runtime.rows)
+  };
+}
+function installRuntimeViewportOverlay(host) {
+  const baseRuntime = host.runtime;
+  const viewport2 = readRuntimeViewport(baseRuntime);
+  const state = {
+    columns: viewport2.columns,
+    rows: viewport2.rows
+  };
+  const runtime = {
+    env(key) {
+      return baseRuntime.env(key);
+    },
+    get stdoutIsTTY() {
+      return baseRuntime.stdoutIsTTY;
+    },
+    get stdinIsTTY() {
+      return baseRuntime.stdinIsTTY;
+    },
+    get columns() {
+      return state.columns;
+    },
+    set columns(value) {
+      state.columns = sanitizeRuntimeDimension(value);
+    },
+    get rows() {
+      return state.rows;
+    },
+    set rows(value) {
+      state.rows = sanitizeRuntimeDimension(value);
+    },
+    get refreshRate() {
+      return baseRuntime.refreshRate;
+    }
+  };
+  host.runtime = runtime;
+  return runtime;
+}
+function updateRuntimeViewport(runtime, columns, rows) {
+  runtime.columns = columns;
+  runtime.rows = rows;
+  return readRuntimeViewport(runtime);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/generated/east-asian-wide.js
+var EAST_ASIAN_WIDE_RANGES = [
+  [4352, 4447],
+  [8986, 8987],
+  [9001, 9002],
+  [9193, 9196],
+  [9200, 9200],
+  [9203, 9203],
+  [9725, 9726],
+  [9748, 9749],
+  [9776, 9783],
+  [9800, 9811],
+  [9855, 9855],
+  [9866, 9871],
+  [9875, 9875],
+  [9889, 9889],
+  [9898, 9899],
+  [9917, 9918],
+  [9924, 9925],
+  [9934, 9934],
+  [9940, 9940],
+  [9962, 9962],
+  [9970, 9971],
+  [9973, 9973],
+  [9978, 9978],
+  [9981, 9981],
+  [9989, 9989],
+  [9994, 9995],
+  [10024, 10024],
+  [10060, 10060],
+  [10062, 10062],
+  [10067, 10069],
+  [10071, 10071],
+  [10133, 10135],
+  [10160, 10160],
+  [10175, 10175],
+  [11035, 11036],
+  [11088, 11088],
+  [11093, 11093],
+  [11904, 11929],
+  [11931, 12019],
+  [12032, 12245],
+  [12272, 12350],
+  [12353, 12438],
+  [12441, 12543],
+  [12549, 12591],
+  [12593, 12686],
+  [12688, 12773],
+  [12783, 12830],
+  [12832, 12871],
+  [12880, 42124],
+  [42128, 42182],
+  [43360, 43388],
+  [44032, 55203],
+  [63744, 64255],
+  [65040, 65049],
+  [65072, 65106],
+  [65108, 65126],
+  [65128, 65131],
+  [65281, 65376],
+  [65504, 65510],
+  [94176, 94180],
+  [94192, 94198],
+  [94208, 101594],
+  [101631, 101664],
+  [101760, 101874],
+  [101888, 102801],
+  [102816, 102866],
+  [110576, 110579],
+  [110581, 110587],
+  [110589, 110590],
+  [110592, 110888],
+  [110898, 110898],
+  [110928, 110930],
+  [110933, 110933],
+  [110948, 110952],
+  [110960, 111355],
+  [119552, 119638],
+  [119648, 119670],
+  [126980, 126980],
+  [127183, 127183],
+  [127374, 127374],
+  [127377, 127386],
+  [127406, 127406],
+  [127488, 127490],
+  [127504, 127547],
+  [127552, 127560],
+  [127568, 127569],
+  [127584, 127589],
+  [127744, 127776],
+  [127789, 127797],
+  [127799, 127868],
+  [127870, 127891],
+  [127904, 127946],
+  [127951, 127955],
+  [127968, 127984],
+  [127988, 127988],
+  [127992, 128062],
+  [128064, 128064],
+  [128066, 128252],
+  [128255, 128317],
+  [128331, 128334],
+  [128336, 128359],
+  [128378, 128378],
+  [128405, 128406],
+  [128420, 128420],
+  [128507, 128591],
+  [128640, 128709],
+  [128716, 128716],
+  [128720, 128722],
+  [128725, 128729],
+  [128732, 128735],
+  [128747, 128748],
+  [128756, 128764],
+  [128986, 128986],
+  [128992, 129003],
+  [129008, 129008],
+  [129292, 129338],
+  [129340, 129349],
+  [129351, 129535],
+  [129648, 129660],
+  [129664, 129734],
+  [129736, 129736],
+  [129740, 129757],
+  [129759, 129771],
+  [129775, 129786],
+  [131072, 196605],
+  [196608, 262141]
+];
+var EAST_ASIAN_HALFWIDTH_RANGES = [
+  [8361, 8361],
+  [65377, 65470],
+  [65474, 65479],
+  [65482, 65487],
+  [65490, 65495],
+  [65498, 65500],
+  [65512, 65518]
+];
+
+// node_modules/@flyingrobots/bijou/dist/core/text/grapheme.part01.js
+var _segmenter;
+function segmenter() {
+  _segmenter ??= new Intl.Segmenter("en", { granularity: "grapheme" });
+  return _segmenter;
+}
+function isWideChar(cp) {
+  if (cp >= 127462 && cp <= 127487)
+    return true;
+  return inRanges(EAST_ASIAN_WIDE_RANGES, cp);
+}
+function isHalfwidthChar(cp) {
+  return inRanges(EAST_ASIAN_HALFWIDTH_RANGES, cp);
+}
+function inRanges(ranges, cp) {
+  if (Number.isNaN(cp))
+    return false;
+  let low = 0;
+  let high = ranges.length - 1;
+  while (low <= high) {
+    const middle = low + high >>> 1;
+    const range = ranges[middle];
+    if (range === void 0)
+      return false;
+    if (cp < range[0])
+      high = middle - 1;
+    else if (cp > range[1])
+      low = middle + 1;
+    else
+      return true;
+  }
+  return false;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/grapheme.part03.js
+function stashTerminalSequences(text, pattern, placeholders) {
+  return text.replace(pattern, (match) => {
+    const index = placeholders.push(match) - 1;
+    return `\uE000${String(index)}\uE001`;
+  });
+}
+function restoreTerminalSequences(text, placeholders) {
+  return text.replace(/\uE000(\d+)\uE001/g, (_match, rawIndex) => {
+    const index = Number.parseInt(rawIndex, 10);
+    return placeholders[index] ?? "";
+  });
+}
+function stripUnsafeControlChars(text) {
+  let result = "";
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (cp === void 0)
+      continue;
+    if (cp >= 0 && cp <= 8 || cp >= 11 && cp <= 31 || cp === 127)
+      continue;
+    result += ch;
+  }
+  return result;
+}
+var GRAPHEME_EXTEND_RE = /^\p{Grapheme_Extend}$/u;
+function graphemeClusterWidth(grapheme) {
+  return measureGraphemeCluster(grapheme, isWideChar);
+}
+function measureGraphemeCluster(grapheme, isWide) {
+  let baseWidth = 1;
+  let hasEmojiPresentation = false;
+  let spacingExtenders = 0;
+  let isFirst = true;
+  for (const ch of grapheme) {
+    const cp = ch.codePointAt(0);
+    if (cp === void 0)
+      continue;
+    if (!isFirst && isHalfwidthChar(cp) && GRAPHEME_EXTEND_RE.test(ch)) {
+      spacingExtenders++;
+      continue;
+    }
+    isFirst = false;
+    if (cp === 65039) {
+      hasEmojiPresentation = true;
+      continue;
+    }
+    if (cp === 8205 || cp >= 65024 && cp <= 65038 || cp >= 917760 && cp <= 917999) {
+      continue;
+    }
+    if (isWide(cp) && !GRAPHEME_EXTEND_RE.test(ch))
+      baseWidth = 2;
+  }
+  if (hasEmojiPresentation)
+    baseWidth = 2;
+  return baseWidth + spacingExtenders;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/grapheme.part02.js
+function segmentGraphemes(str) {
+  const segments = segmenter().segment(str);
+  const result = [];
+  for (const { segment } of segments) {
+    result.push(segment);
+  }
+  return result;
+}
+var ANSI_SGR_RE = /\x1b\[[0-9;]*m/;
+var ANSI_OSC8_RE = /\x1b]8;;[^\x1b\x07]*(?:\x1b\\|\x07)/g;
+var ANSI_CONTROL_SEQUENCE_RE = (
+  // eslint-disable-next-line no-control-regex
+  /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x1b\x07]*(?:\x1b\\|\x07)|[PX^_][\s\S]*?(?:\x1b\\|\x07)|[@-_])/g
+);
+function stripAnsi(str) {
+  return str.replace(ANSI_OSC8_RE, "").replace(new RegExp(ANSI_SGR_RE, "g"), "");
+}
+function sanitizeTerminalText(str, options = {}) {
+  const allowAnsiStyling = options.allowAnsiStyling ?? false;
+  const allowHyperlinks = options.allowHyperlinks ?? false;
+  const tabWidth = Math.max(1, Math.floor(options.tabWidth ?? 2));
+  const placeholders = [];
+  let text = str.replace(/\r\n?/g, "\n").replace(/\t/g, " ".repeat(tabWidth));
+  if (allowHyperlinks) {
+    text = stashTerminalSequences(text, ANSI_OSC8_RE, placeholders);
+  }
+  if (allowAnsiStyling) {
+    text = stashTerminalSequences(text, new RegExp(ANSI_SGR_RE, "g"), placeholders);
+  }
+  text = stripUnsafeControlChars(text.replace(ANSI_CONTROL_SEQUENCE_RE, ""));
+  return restoreTerminalSequences(text, placeholders);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/grapheme.part04.js
+function graphemeWidth(str) {
+  const clean = stripAnsi(str);
+  if (clean.length === 0)
+    return 0;
+  let width = 0;
+  for (const { segment } of segmenter().segment(clean)) {
+    width += graphemeClusterWidth(segment);
+  }
+  return width;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/clip.js
+function clipToWidth(str, maxWidth) {
+  if (maxWidth <= 0)
+    return "";
+  const stripped = str.replace(new RegExp(ANSI_SGR_RE, "g"), "");
+  const graphemes = segmentGraphemes(stripped);
+  let result = "";
+  let visible = 0;
+  let inEscape = false;
+  let escBuf = "";
+  let hasStyle = false;
+  let gi = 0;
+  let i = 0;
+  while (i < str.length) {
+    const ch = str[i];
+    if (ch === void 0)
+      break;
+    if (ch === "\x1B") {
+      inEscape = true;
+      escBuf = ch;
+      i++;
+      continue;
+    }
+    if (inEscape) {
+      escBuf += ch;
+      if (ch === "m") {
+        inEscape = false;
+        result += escBuf;
+        escBuf = "";
+        hasStyle = true;
+      }
+      i++;
+      continue;
+    }
+    if (gi >= graphemes.length)
+      break;
+    const grapheme = graphemes[gi];
+    if (grapheme === void 0)
+      break;
+    const gWidth = graphemeClusterWidth(grapheme);
+    if (visible + gWidth > maxWidth) {
+      if (hasStyle)
+        result += "\x1B[0m";
+      break;
+    }
+    result += grapheme;
+    visible += gWidth;
+    gi++;
+    i += grapheme.length;
+  }
+  return result;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/ansi.js
+var HIDE_CURSOR = "\x1B[?25l";
+var SHOW_CURSOR = "\x1B[?25h";
+var RESET_SGR = "\x1B[0m";
+var ESC2 = "\x1B";
+var CLEAR_LINE = `${ESC2}[K`;
+function cursorPosition(x, y) {
+  return `${ESC2}[${String(y + 1)};${String(x + 1)}H`;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/wrap-tokens.js
+function tokenizeAnsiText(text) {
+  const regex = new RegExp(`${ANSI_SGR_RE.source}|${ANSI_OSC8_RE.source}`, "g");
+  const tokens = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(regex)) {
+    const index = match.index;
+    if (index > lastIndex) {
+      appendGraphemeTokens(tokens, text.slice(lastIndex, index));
+    }
+    tokens.push({ kind: "ansi", raw: match[0] });
+    lastIndex = index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    appendGraphemeTokens(tokens, text.slice(lastIndex));
+  }
+  return tokens;
+}
+function appendGraphemeTokens(tokens, text) {
+  for (const grapheme of segmentGraphemes(text)) {
+    tokens.push({
+      kind: "grapheme",
+      raw: grapheme,
+      width: graphemeClusterWidth(grapheme)
+    });
+  }
+}
+function prepareWrappedText(text) {
+  const source = text ?? "";
+  return {
+    source,
+    lines: source.split("\n").map((line) => ({
+      tokens: tokenizeAnsiText(line)
+    }))
+  };
+}
+var ESC3 = String.fromCharCode(27);
+var BEL = String.fromCharCode(7);
+var OSC8_PREFIX = `${ESC3}]8;;`;
+var OSC8_CLOSE = `${OSC8_PREFIX}${ESC3}\\`;
+var OSC8_CLOSE_BEL = `${OSC8_PREFIX}${BEL}`;
+function isResetEscape(raw) {
+  return raw === RESET_SGR;
+}
+function isOsc8Escape(raw) {
+  return raw.startsWith(OSC8_PREFIX);
+}
+function isOsc8Close(raw) {
+  return raw === OSC8_CLOSE || raw === OSC8_CLOSE_BEL;
+}
+function finalizeWrappedLine(raw, activeStyle, activeOsc8) {
+  let result = raw;
+  if (activeOsc8.length > 0 && !result.endsWith(OSC8_CLOSE) && !result.endsWith(OSC8_CLOSE_BEL)) {
+    result += OSC8_CLOSE;
+  }
+  if (activeStyle.length > 0 && !result.endsWith(RESET_SGR)) {
+    result += RESET_SGR;
+  }
+  return result;
+}
+function activeAnsiPrefix(activeStyle, activeOsc8) {
+  return [
+    ...tokenizeAnsiText(activeOsc8),
+    ...tokenizeAnsiText(activeStyle)
+  ].filter((part) => part.kind === "ansi");
+}
+function isWhitespaceToken(token) {
+  return token.kind === "grapheme" && /^\s+$/.test(token.raw);
+}
+function tokensWidth(tokens) {
+  let width = 0;
+  for (const token of tokens) {
+    if (token.kind === "grapheme")
+      width += token.width;
+  }
+  return width;
+}
+function tokensRaw(tokens) {
+  return tokens.map((token) => token.raw).join("");
+}
+function trimLeadingWhitespaceTokens(tokens) {
+  const trimmed = [];
+  let dropping = true;
+  for (const token of tokens) {
+    if (dropping && isWhitespaceToken(token))
+      continue;
+    if (token.kind === "grapheme")
+      dropping = false;
+    trimmed.push(token);
+  }
+  return trimmed;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/text/wrap.js
+function wrapPreparedLine(line, maxWidth) {
+  if (line.tokens.length === 0)
+    return [""];
+  if (maxWidth <= 0)
+    return [""];
+  const lines = [];
+  let currentTokens = [];
+  let currentWidth = 0;
+  let activeStyle = "";
+  let activeOsc8 = "";
+  let lastBreakIndex = -1;
+  let activeStyleAtLastBreak = "";
+  let activeOsc8AtLastBreak = "";
+  for (const token of line.tokens) {
+    if (token.kind === "ansi") {
+      currentTokens.push(token);
+      if (isOsc8Escape(token.raw)) {
+        activeOsc8 = isOsc8Close(token.raw) ? "" : token.raw;
+        continue;
+      }
+      activeStyle = isResetEscape(token.raw) ? "" : activeStyle + token.raw;
+      continue;
+    }
+    currentTokens.push(token);
+    currentWidth += token.width;
+    if (isWhitespaceToken(token)) {
+      lastBreakIndex = currentTokens.length - 1;
+      activeStyleAtLastBreak = activeStyle;
+      activeOsc8AtLastBreak = activeOsc8;
+    }
+    if (currentWidth <= maxWidth) {
+      continue;
+    }
+    if (lastBreakIndex >= 0) {
+      const styleBeforeToken = activeStyle;
+      const osc8BeforeToken = activeOsc8;
+      const lineTokens2 = currentTokens.slice(0, lastBreakIndex);
+      if (tokensWidth(lineTokens2) > 0) {
+        lines.push(finalizeWrappedLine(tokensRaw(lineTokens2), activeStyleAtLastBreak, activeOsc8AtLastBreak));
+      }
+      const remainder = trimLeadingWhitespaceTokens(currentTokens.slice(lastBreakIndex + 1));
+      const prefix2 = activeAnsiPrefix(activeStyleAtLastBreak, activeOsc8AtLastBreak);
+      currentTokens = prefix2.length === 0 ? remainder : [...prefix2, ...remainder];
+      currentWidth = tokensWidth(currentTokens);
+      activeStyle = activeStyleAtLastBreak;
+      activeOsc8 = activeOsc8AtLastBreak;
+      lastBreakIndex = -1;
+      activeStyleAtLastBreak = activeStyle;
+      activeOsc8AtLastBreak = activeOsc8;
+      if (currentWidth <= maxWidth)
+        continue;
+      activeStyle = styleBeforeToken;
+      activeOsc8 = osc8BeforeToken;
+    }
+    const lineTokens = currentTokens.slice(0, -1);
+    if (tokensWidth(lineTokens) > 0) {
+      lines.push(finalizeWrappedLine(tokensRaw(lineTokens), activeStyle, activeOsc8));
+    }
+    const prefix = activeAnsiPrefix(activeStyle, activeOsc8);
+    currentTokens = prefix.length === 0 ? [token] : [...prefix, token];
+    currentWidth = token.width;
+  }
+  if (currentWidth > 0) {
+    lines.push(finalizeWrappedLine(tokensRaw(currentTokens), activeStyle, activeOsc8));
+  }
+  return lines.length > 0 ? lines : [""];
+}
+function wrapPreparedTextToWidth(prepared, maxWidth) {
+  return prepared.lines.flatMap((line) => wrapPreparedLine(line, maxWidth));
+}
+function wrapToWidth(str, maxWidth) {
+  return wrapPreparedTextToWidth(prepareWrappedText(str), maxWidth);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/bg-fill.js
+var ANSI_SGR_GLOBAL_RE = new RegExp(ANSI_SGR_RE.source, "g");
+function shouldApplyBg(ctx) {
+  if (!ctx)
+    return false;
+  if (ctx.theme.noColor)
+    return false;
+  if (ctx.mode === "pipe" || ctx.mode === "accessible")
+    return false;
+  return true;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ-cell.js
+var textEncoder = new TextEncoder();
+function hasVisibleStyle(cell) {
+  return cell.fg !== void 0 || cell.bg !== void 0 || (cell.modifiers?.length ?? 0) > 0;
+}
+var EMPTY_PACKED = new Uint8Array(CELL_STRIDE);
+EMPTY_PACKED[0] = 32;
+EMPTY_PACKED[8] = FLAG_EMPTY;
+EMPTY_PACKED[9] = 63;
+function packedBytesEqual(a, aOffset, b, bOffset) {
+  for (let index = 0; index < CELL_STRIDE; index++) {
+    if (a[aOffset + index] !== b[bOffset + index])
+      return false;
+  }
+  return true;
+}
+function packedStyleBytesEqual(a, aOffset, b, bOffset) {
+  for (let index = OFF_FG_R; index < CELL_STRIDE; index++) {
+    if (a[aOffset + index] !== b[bOffset + index])
+      return false;
+  }
+  return true;
+}
+function packedHasVisibleStyle(buffer, offset) {
+  const alpha = byteAt(buffer, offset + 9);
+  return (alpha & (FLAG_FG_SET | FLAG_BG_SET)) !== 0 || (byteAt(buffer, offset + 8) & ~FLAG_EMPTY) !== 0;
+}
+function packedCellsSemanticallyEqual(aBuffer, aOffset, aSideTable, bBuffer, bOffset, bSideTable) {
+  if (!packedBytesEqual(aBuffer, aOffset, bBuffer, bOffset))
+    return false;
+  const aChar = byteAt(aBuffer, aOffset) | byteAt(aBuffer, aOffset + 1) << 8;
+  if (aChar < SIDE_TABLE_THRESHOLD)
+    return true;
+  const bChar = byteAt(bBuffer, bOffset) | byteAt(bBuffer, bOffset + 1) << 8;
+  return aChar === bChar && decodeChar(aChar, aSideTable) === decodeChar(bChar, bSideTable);
+}
+function writeCharBytes(output, offset, source, sourceOffset, sideTable) {
+  const code = byteAt(source, sourceOffset) | byteAt(source, sourceOffset + 1) << 8;
+  if (code < 128) {
+    output[offset] = code;
+    return offset + 1;
+  }
+  if (code < SIDE_TABLE_THRESHOLD) {
+    return writeBmpCodePoint(output, offset, code);
+  }
+  const grapheme = sideTable[code - SIDE_TABLE_THRESHOLD] ?? "";
+  const { written } = textEncoder.encodeInto(grapheme, output.subarray(offset));
+  return offset + written;
+}
+function writeBmpCodePoint(output, offset, code) {
+  if (code < 2048) {
+    output[offset] = 192 | code >> 6;
+    output[offset + 1] = 128 | code & 63;
+    return offset + 2;
+  }
+  output[offset] = 224 | code >> 12;
+  output[offset + 1] = 128 | code >> 6 & 63;
+  output[offset + 2] = 128 | code & 63;
+  return offset + 3;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ-cells.js
+function renderDiffCells(current, target, io, style) {
+  const { width, height, cells: targetCells } = target;
+  const { cells: currentCells } = current;
+  let output = "";
+  let cursorX = -1;
+  let cursorY = -1;
+  for (let y = 0; y < height; y++) {
+    const targetRow = y * width;
+    const currentRow = y * current.width;
+    let x = 0;
+    while (x < width) {
+      const targetCell = cellAtOrEmpty(targetCells, targetRow + x);
+      const currentCell = y < current.height && x < current.width ? cellAtOrEmpty(currentCells, currentRow + x) : EMPTY_CELL;
+      if (sameRenderedCell(targetCell, currentCell)) {
+        x++;
+        continue;
+      }
+      if (x !== cursorX || y !== cursorY) {
+        output += cursorPosition(x, y);
+      }
+      let batchX = x;
+      let batchText = "";
+      while (batchX < width) {
+        const cell = cellAtOrEmpty(targetCells, targetRow + batchX);
+        const existing = y < current.height && batchX < current.width ? cellAtOrEmpty(currentCells, currentRow + batchX) : EMPTY_CELL;
+        if (batchX > x && !sameRenderedStyle(cell, targetCell))
+          break;
+        if (sameRenderedCell(cell, existing))
+          break;
+        batchText += cell.char;
+        batchX++;
+      }
+      output += hasVisibleStyle(targetCell) ? style.styled(cellToken(targetCell), batchText) : batchText;
+      cursorX = batchX;
+      cursorY = y;
+      x = batchX;
+    }
+  }
+  if (output.length > 0)
+    io.write(output);
+}
+function sameRenderedCell(a, b) {
+  return a === b || a.char === b.char && a.fg === b.fg && a.bg === b.bg && a.empty === b.empty && sameModifiers(a.modifiers, b.modifiers);
+}
+function sameRenderedStyle(a, b) {
+  return a === b || a.fg === b.fg && a.bg === b.bg && sameModifiers(a.modifiers, b.modifiers);
+}
+function sameModifiers(left, right) {
+  const a = left ?? [];
+  const b = right ?? [];
+  return a === b || a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ-packed-bytes.js
+var textDecoder = new TextDecoder("utf-8");
+var scratchOutput = null;
+function acquirePackedOutputBuffer(supplied, cellCount) {
+  if (supplied !== void 0)
+    return supplied;
+  const needed = cellCount * 96 + 8192;
+  if (scratchOutput == null || scratchOutput.length < needed) {
+    scratchOutput = new Uint8Array(needed);
+  }
+  return scratchOutput;
+}
+function flushPackedOutput(io, buffer, length) {
+  if (length === 0)
+    return;
+  if (io.writeBytes !== void 0)
+    io.writeBytes(buffer, length);
+  else
+    io.write(textDecoder.decode(buffer.subarray(0, length)));
+}
+function writeCursorBytes(buffer, offset, x, y) {
+  buffer[offset] = 27;
+  buffer[offset + 1] = 91;
+  offset = writeDecimal(buffer, offset + 2, y + 1);
+  buffer[offset++] = 59;
+  offset = writeDecimal(buffer, offset, x + 1);
+  buffer[offset++] = 72;
+  return offset;
+}
+function writeSgrFromBuffer(output, offset, source, sourceOffset) {
+  offset = writeModifier(output, offset, 48);
+  const flags = byteAt(source, sourceOffset + 8);
+  const alpha = byteAt(source, sourceOffset + 9);
+  if (alpha & FLAG_FG_SET) {
+    offset = writeRgbPrefix(output, offset, 51);
+    offset = writeRgb(output, offset, source, sourceOffset + OFF_FG_R);
+  }
+  if (alpha & FLAG_BG_SET) {
+    offset = writeRgbPrefix(output, offset, 52);
+    offset = writeRgb(output, offset, source, sourceOffset + OFF_BG_R);
+  }
+  if (flags & FLAG_BOLD)
+    offset = writeModifier(output, offset, 49);
+  if (flags & FLAG_DIM)
+    offset = writeModifier(output, offset, 50);
+  if (flags & FLAG_STRIKETHROUGH) {
+    offset = writeModifier(output, offset, 57);
+  }
+  if (flags & FLAG_INVERSE)
+    offset = writeModifier(output, offset, 55);
+  const underline = flags >> 4 & 3;
+  if (underline === 1)
+    offset = writeModifier(output, offset, 52);
+  else if (underline === 2)
+    offset = writeUnderline(output, offset, 51);
+  else if (underline === 3) {
+    offset = writeUnderline(output, offset, flags & FLAG_DASHED ? 53 : 52);
+  }
+  return offset;
+}
+function writeResetBytes(output, offset) {
+  return writeModifier(output, offset, 48);
+}
+function writeDecimal(buffer, offset, value) {
+  let remaining = value;
+  let divisor = value >= 1e3 ? 1e3 : value >= 100 ? 100 : value >= 10 ? 10 : 1;
+  do {
+    const digit = remaining / divisor | 0;
+    buffer[offset++] = 48 + digit;
+    remaining -= digit * divisor;
+    divisor /= 10;
+  } while (divisor >= 1);
+  return offset;
+}
+function writeRgb(output, offset, source, sourceOffset) {
+  offset = writeDecimal(output, offset, byteAt(source, sourceOffset));
+  output[offset++] = 59;
+  offset = writeDecimal(output, offset, byteAt(source, sourceOffset + 1));
+  output[offset++] = 59;
+  offset = writeDecimal(output, offset, byteAt(source, sourceOffset + 2));
+  output[offset++] = 109;
+  return offset;
+}
+function writeRgbPrefix(output, offset, colorCode) {
+  output[offset] = 27;
+  output[offset + 1] = 91;
+  output[offset + 2] = colorCode;
+  output[offset + 3] = 56;
+  output[offset + 4] = 59;
+  output[offset + 5] = 50;
+  output[offset + 6] = 59;
+  return offset + 7;
+}
+function writeModifier(output, offset, code) {
+  output[offset] = 27;
+  output[offset + 1] = 91;
+  output[offset + 2] = code;
+  output[offset + 3] = 109;
+  return offset + 4;
+}
+function writeUnderline(output, offset, style) {
+  output[offset] = 27;
+  output[offset + 1] = 91;
+  output[offset + 2] = 52;
+  output[offset + 3] = 58;
+  output[offset + 4] = style;
+  output[offset + 5] = 109;
+  return offset + 6;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ-packed.js
+function renderDiffPacked(current, target, io, suppliedOutput) {
+  const { width, height, buffer: targetBuffer } = target;
+  const { buffer: currentBuffer } = current;
+  const targetDirty = target.renderDirtyWords;
+  const currentDirty = current.renderDirtyWords;
+  const cellCount = width * height;
+  if (!hasAnyDirty(targetDirty, currentDirty, cellCount))
+    return;
+  const output = acquirePackedOutputBuffer(suppliedOutput, cellCount);
+  let outputOffset = 0;
+  const flush = () => {
+    flushPackedOutput(io, output, outputOffset);
+    outputOffset = 0;
+  };
+  let cursorX = -1;
+  let cursorY = -1;
+  const checkSideTables = target.sideTable.length > 0 || current.sideTable.length > 0;
+  const batchBudget = 128 + width * MAX_PACKED_CELL_UTF8_BYTES;
+  const cellsEqual = (targetOffset, currentOffset) => checkSideTables ? packedCellsSemanticallyEqual(targetBuffer, targetOffset, target.sideTable, currentBuffer, currentOffset, current.sideTable) : packedBytesEqual(targetBuffer, targetOffset, currentBuffer, currentOffset);
+  for (let y = 0; y < height; y++) {
+    let x = 0;
+    while (x < width) {
+      const targetIndex = y * width + x;
+      if (!isCellDirty(targetDirty, currentDirty, targetIndex)) {
+        x++;
+        continue;
+      }
+      const targetOffset = targetIndex * CELL_STRIDE;
+      const inBounds3 = y < current.height && x < current.width;
+      const currentOffset = inBounds3 ? (y * current.width + x) * CELL_STRIDE : -1;
+      const same = inBounds3 ? cellsEqual(targetOffset, currentOffset) : packedBytesEqual(targetBuffer, targetOffset, EMPTY_PACKED, 0);
+      if (same) {
+        x++;
+        continue;
+      }
+      if (outputOffset + batchBudget > output.length)
+        flush();
+      if (x !== cursorX || y !== cursorY) {
+        outputOffset = writeCursorBytes(output, outputOffset, x, y);
+      }
+      const styled = packedHasVisibleStyle(targetBuffer, targetOffset);
+      if (styled) {
+        outputOffset = writeSgrFromBuffer(output, outputOffset, targetBuffer, targetOffset);
+      }
+      outputOffset = writeCharBytes(output, outputOffset, targetBuffer, targetOffset, target.sideTable);
+      let batchX = x + 1;
+      while (batchX < width) {
+        const nextOffset = (y * width + batchX) * CELL_STRIDE;
+        if (!packedStyleBytesEqual(targetBuffer, targetOffset, targetBuffer, nextOffset)) {
+          break;
+        }
+        const nextInBounds = y < current.height && batchX < current.width;
+        const nextCurrentOffset = nextInBounds ? (y * current.width + batchX) * CELL_STRIDE : -1;
+        const nextSame = nextInBounds ? cellsEqual(nextOffset, nextCurrentOffset) : packedBytesEqual(targetBuffer, nextOffset, EMPTY_PACKED, 0);
+        if (nextSame)
+          break;
+        outputOffset = writeCharBytes(output, outputOffset, targetBuffer, nextOffset, target.sideTable);
+        batchX++;
+      }
+      if (styled) {
+        outputOffset = writeResetBytes(output, outputOffset);
+      }
+      cursorX = batchX;
+      cursorY = y;
+      x = batchX;
+    }
+  }
+  flush();
+}
+function hasAnyDirty(target, current, cellCount) {
+  const words = Math.min(Math.ceil(cellCount / 32), Math.max(target.length, current.length));
+  for (let index = 0; index < words; index++) {
+    if ((wordAt(target, index) | wordAt(current, index)) !== 0)
+      return true;
+  }
+  return false;
+}
+function isCellDirty(target, current, index) {
+  const word = index >>> 5;
+  const bit = 1 << (index & 31);
+  return (wordAt(target, word) & bit) !== 0 || (wordAt(current, word) & bit) !== 0;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ-string.js
+function stringToSurface(text, width, height) {
+  const surface = createSurface(width, height);
+  const lines = sanitizeTerminalText(text).split("\n");
+  for (let y = 0; y < Math.min(height, lines.length); y++) {
+    let x = 0;
+    for (const char of segmentGraphemes(lines[y] ?? "")) {
+      if (x >= width)
+        break;
+      x += writeSurfaceGrapheme(surface, x, y, char);
+    }
+  }
+  return surface;
+}
+function surfaceToString(surface, style) {
+  const lines = [];
+  for (let y = 0; y < surface.height; y++) {
+    let line = "";
+    for (let x = 0; x < surface.width; x++) {
+      const cell = surface.get(x, y);
+      line += hasVisibleStyle(cell) ? style.styled(cellToken(cell), cell.char) : cell.char;
+    }
+    lines.push(line);
+  }
+  return lines.join("\n");
+}
+function writeSurfaceGrapheme(surface, x, y, char, style) {
+  if (x >= surface.width)
+    return 0;
+  const width = Math.max(1, graphemeClusterWidth(char));
+  if (isPackedSurface(surface) && (style?.fg || style?.bg)) {
+    const fg = colorRgb(style.fg);
+    let fgR = -1;
+    let fgG = 0;
+    let fgB = 0;
+    if (fg)
+      [fgR, fgG, fgB] = fg;
+    const bg = colorRgb(style.bg);
+    let bgR = -1;
+    let bgG = 0;
+    let bgB = 0;
+    if (bg)
+      [bgR, bgG, bgB] = bg;
+    surface.setRGB(x, y, char, fgR, fgG, fgB, bgR, bgG, bgB);
+    for (let offset = 1; offset < width && x + offset < surface.width; offset++) {
+      surface.setRGB(x + offset, y, "", fgR, fgG, fgB, bgR, bgG, bgB);
+    }
+  } else {
+    surface.set(x, y, { char, ...style, empty: false });
+    for (let offset = 1; offset < width && x + offset < surface.width; offset++) {
+      surface.set(x + offset, y, { char: "", ...style, empty: false });
+    }
+  }
+  return width;
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ-ansi.js
+var ANSI_ESCAPE = String.fromCharCode(27);
+function parseAnsiToSurface(text, width, height) {
+  const surface = createSurface(width, height);
+  const safeText = sanitizeTerminalText(text, {
+    allowAnsiStyling: true,
+    allowHyperlinks: true
+  });
+  const lines = safeText.replace(ANSI_OSC8_RE, "").split("\n");
+  const ansiPattern = new RegExp(`${ANSI_ESCAPE}\\[([0-9;]*)m`, "g");
+  for (let y = 0; y < Math.min(height, lines.length); y++) {
+    const line = lines[y] ?? "";
+    const style = {
+      fg: void 0,
+      bg: void 0,
+      modifiers: /* @__PURE__ */ new Set()
+    };
+    let x = 0;
+    let lastIndex = 0;
+    for (const match of line.matchAll(ansiPattern)) {
+      x = writeText(surface, x, y, width, line.slice(lastIndex, match.index), style);
+      applyAnsiCodes(style, match[1] ?? "");
+      lastIndex = match.index + match[0].length;
+    }
+    writeText(surface, x, y, width, line.slice(lastIndex), style);
+  }
+  return surface;
+}
+function writeText(surface, startX, y, width, text, style) {
+  let x = startX;
+  for (const char of segmentGraphemes(text)) {
+    if (x >= width)
+      break;
+    const cellStyle2 = {
+      fg: style.fg,
+      bg: style.bg,
+      modifiers: [...style.modifiers]
+    };
+    x += writeSurfaceGrapheme(surface, x, y, char, cellStyle2);
+  }
+  return x;
+}
+function applyAnsiCodes(style, codeText) {
+  if (codeText === "0" || codeText === "") {
+    resetStyle(style);
+    return;
+  }
+  const parts = codeText.split(";");
+  for (let index = 0; index < parts.length; index++) {
+    const code = parts[index] ?? "";
+    if (code === "0")
+      resetStyle(style);
+    else if (code === "1")
+      style.modifiers.add("bold");
+    else if (code === "2")
+      style.modifiers.add("dim");
+    else if (code === "3")
+      style.modifiers.add("italic");
+    else if (code === "4")
+      style.modifiers.add("underline");
+    else if (code === "7")
+      style.modifiers.add("inverse");
+    else if (code === "9")
+      style.modifiers.add("strike");
+    else if (code === "22") {
+      style.modifiers.delete("bold");
+      style.modifiers.delete("dim");
+    } else if (code === "23")
+      style.modifiers.delete("italic");
+    else if (code === "24")
+      style.modifiers.delete("underline");
+    else if (code === "27")
+      style.modifiers.delete("inverse");
+    else if (code === "29")
+      style.modifiers.delete("strike");
+    else if (code === "39")
+      style.fg = void 0;
+    else if (code === "49")
+      style.bg = void 0;
+    else if ((code === "38" || code === "48") && parts[index + 1] === "2") {
+      const color2 = `#${sgrByteHex(parts, index + 2)}${sgrByteHex(parts, index + 3)}${sgrByteHex(parts, index + 4)}`;
+      if (code === "38")
+        style.fg = color2;
+      else
+        style.bg = color2;
+      index += 4;
+    }
+  }
+}
+function resetStyle(style) {
+  style.fg = void 0;
+  style.bg = void 0;
+  style.modifiers.clear();
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/render/differ.js
+function renderDiff(current, target, io, style, outBuf) {
+  if (isPackedSurface(target) && isPackedSurface(current)) {
+    renderDiffPacked(current, target, io, outBuf);
+    return;
+  }
+  renderDiffCells(current, target, io, style);
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/dtcg.part01.js
+function hexToRgb2(hex2) {
+  const h = hex2.replace("#", "");
+  return [
+    parseInt(h.slice(0, 2), 16),
+    parseInt(h.slice(2, 4), 16),
+    parseInt(h.slice(4, 6), 16)
+  ];
+}
+function isDTCGToken(obj) {
+  return typeof obj === "object" && obj !== null && "$value" in obj;
+}
+function isObjectRecord(obj) {
+  return typeof obj === "object" && obj !== null && !Array.isArray(obj);
+}
+function isTextModifier(value) {
+  return value === "bold" || value === "dim" || value === "strikethrough" || value === "inverse" || value === "underline" || value === "curly-underline" || value === "dotted-underline" || value === "dashed-underline";
+}
+function readModifiers(value) {
+  if (!Array.isArray(value))
+    return void 0;
+  const modifiers = value.filter(isTextModifier);
+  return modifiers.length === value.length ? modifiers : void 0;
+}
+function isRgb(value) {
+  return Array.isArray(value) && value.length === 3 && value.every((channel2) => typeof channel2 === "number");
+}
+function resolveReference(ref, doc) {
+  const path = ref.replace(/^\{|\}$/g, "").split(".");
+  let current = doc;
+  for (const segment of path) {
+    if (!isObjectRecord(current))
+      return void 0;
+    current = current[segment];
+  }
+  if (isDTCGToken(current))
+    return current.$value;
+  return current;
+}
+function resolveValue(value, doc, seen) {
+  if (typeof value === "string" && value.startsWith("{") && value.endsWith("}")) {
+    const visitedRefs = seen ?? /* @__PURE__ */ new Set();
+    if (visitedRefs.has(value)) {
+      throw new Error(`Circular reference detected: ${[...visitedRefs, value].join(" \u2192 ")}`);
+    }
+    visitedRefs.add(value);
+    const resolved = resolveReference(value, doc);
+    if (resolved === void 0) {
+      throw new Error(`Unresolvable reference: ${value}`);
+    }
+    return resolveValue(resolved, doc, visitedRefs);
+  }
+  return value;
+}
+function toTokenValue(value, doc) {
+  const resolved = resolveValue(value, doc);
+  if (typeof resolved === "string") {
+    return { hex: resolved };
+  }
+  if (isObjectRecord(resolved)) {
+    const hexValue = resolved["hex"];
+    const bgValue = resolved["bg"];
+    const hex2 = typeof hexValue === "string" ? hexValue : "#000000";
+    const modifiers = readModifiers(resolved["modifiers"]);
+    const bg = typeof bgValue === "string" ? bgValue : void 0;
+    const tv2 = { hex: hex2 };
+    if (bg)
+      tv2.bg = bg;
+    if (modifiers)
+      tv2.modifiers = modifiers;
+    return tv2;
+  }
+  return { hex: "#000000" };
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/dtcg.part02.js
+function toGradientStops(value, doc) {
+  const resolved = resolveValue(value, doc);
+  if (!Array.isArray(resolved))
+    return [];
+  return resolved.map((stop) => {
+    const s = isObjectRecord(stop) ? stop : {};
+    const pos = typeof s["pos"] === "number" ? s["pos"] : 0;
+    const color2 = isRgb(s["color"]) ? s["color"] : typeof s["color"] === "string" ? hexToRgb2(s["color"]) : [0, 0, 0];
+    return { pos, color: color2 };
+  });
+}
+function tokenFromGroup(group, key, doc) {
+  const source = isObjectRecord(group) && !isDTCGToken(group) ? group : void 0;
+  const token = source?.[key];
+  return isDTCGToken(token) ? toTokenValue(token.$value, doc) : { hex: "#000000" };
+}
+function extractGroup(group, keys, doc) {
+  const result = {};
+  for (const key of keys) {
+    result[key] = tokenFromGroup(group, key, doc);
+  }
+  return result;
+}
+var STATUS_KEYS = [
+  "success",
+  "error",
+  "warning",
+  "info",
+  "pending",
+  "active",
+  "muted"
+];
+var UI_KEYS = [
+  "cursor",
+  "focusGutter",
+  "scrollThumb",
+  "scrollTrack",
+  "sectionHeader",
+  "logo",
+  "tableHeader",
+  "trackEmpty"
+];
+var GRADIENT_KEYS = ["brand", "progress"];
+function fromDTCG(doc) {
+  const nameToken = doc["name"];
+  const name = isDTCGToken(nameToken) && typeof nameToken.$value === "string" ? nameToken.$value : "imported";
+  const status = extractGroup(doc["status"], STATUS_KEYS, doc);
+  const semanticGroup = doc["semantic"];
+  const semantic = {
+    success: tokenFromGroup(semanticGroup, "success", doc),
+    error: tokenFromGroup(semanticGroup, "error", doc),
+    warning: tokenFromGroup(semanticGroup, "warning", doc),
+    info: tokenFromGroup(semanticGroup, "info", doc),
+    accent: tokenFromGroup(semanticGroup, "accent", doc),
+    muted: tokenFromGroup(semanticGroup, "muted", doc),
+    primary: tokenFromGroup(semanticGroup, "primary", doc)
+  };
+  const borderGroup = doc["border"];
+  const border = {
+    primary: tokenFromGroup(borderGroup, "primary", doc),
+    secondary: tokenFromGroup(borderGroup, "secondary", doc),
+    success: tokenFromGroup(borderGroup, "success", doc),
+    warning: tokenFromGroup(borderGroup, "warning", doc),
+    error: tokenFromGroup(borderGroup, "error", doc),
+    muted: tokenFromGroup(borderGroup, "muted", doc)
+  };
+  const ui = extractGroup(doc["ui"], UI_KEYS, doc);
+  const surfaceGroup = doc["surface"];
+  const surface = {
+    primary: tokenFromGroup(surfaceGroup, "primary", doc),
+    secondary: tokenFromGroup(surfaceGroup, "secondary", doc),
+    elevated: tokenFromGroup(surfaceGroup, "elevated", doc),
+    overlay: tokenFromGroup(surfaceGroup, "overlay", doc),
+    muted: tokenFromGroup(surfaceGroup, "muted", doc)
+  };
+  const gradient2 = {};
+  const gradientGroup = isObjectRecord(doc["gradient"]) && !isDTCGToken(doc["gradient"]) ? doc["gradient"] : void 0;
+  for (const key of GRADIENT_KEYS) {
+    const token = gradientGroup?.[key];
+    if (isDTCGToken(token)) {
+      gradient2[key] = toGradientStops(token.$value, doc);
+    } else {
+      gradient2[key] = [];
+    }
+  }
+  return { name, status, semantic, gradient: gradient2, border, ui, surface };
+}
+
+// node_modules/@flyingrobots/bijou/dist/core/theme/dtcg.part03.js
+function parseDTCGDocument(value) {
+  if (!isObjectRecord(value)) {
+    throw new Error("Invalid DTCG document: expected object payload");
+  }
+  return value;
+}
+
+// node_modules/@flyingrobots/bijou/dist/factory.js
+function createBijou(options) {
+  const { runtime, io, style } = options;
+  const clock = options.clock ?? systemClock();
+  const envVar = options.envVar ?? "BIJOU_THEME";
+  const presets = options.presets ?? PRESETS;
+  const fallback = options.theme ?? CYAN_MAGENTA;
+  const noColor = runtime.env("NO_COLOR") !== void 0;
+  const colorScheme = options.colorScheme ?? detectColorScheme(runtime);
+  const themeValue = runtime.env(envVar);
+  let themeObj = fallback;
+  if (themeValue) {
+    if (themeValue.endsWith(".json")) {
+      try {
+        const content = io.readFile(themeValue);
+        const doc = parseDTCGDocument(JSON.parse(content));
+        themeObj = fromDTCG(doc);
+      } catch {
+      }
+    } else {
+      themeObj = presets[themeValue] ?? fallback;
+    }
+  }
+  const theme = createResolved(themeObj, noColor, colorScheme);
+  const mode = detectOutputMode(runtime);
+  return {
+    theme,
+    mode,
+    runtime,
+    io,
+    clock,
+    style,
+    tokenGraph: theme.tokenGraph,
+    ...options.direction === void 0 ? {} : { direction: options.direction },
+    resolveBCSS: () => ({}),
+    ...createThemeAccessors(theme)
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/context.js
+function composeWebContext(options, makeIO) {
+  const runtime = createWebRuntime(options.runtime);
+  const clock = options.clock ?? createWebClock();
+  const io = makeIO(runtime, clock);
+  const base = createBijou({
+    runtime,
+    io,
+    clock,
+    style: createWebStyle({ runtime }),
+    theme: options.theme,
+    presets: options.presets,
+    envVar: options.envVar,
+    ...options.colorScheme === void 0 ? {} : { colorScheme: options.colorScheme }
+  });
+  return { ...base, mode: options.mode ?? base.mode, runtime, io, clock };
+}
+function createWebContext(options = {}) {
+  return composeWebContext(options, (runtime, clock) => createWebOutputIO({
+    ...options.output,
+    clock,
+    resize: (callback) => runtime.onResize(callback)
+  }));
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/context-interactive.js
+function createWebInteractiveContext(options = {}) {
+  return composeWebContext(options, (runtime, clock) => createWebInteractiveIO({
+    ...options.output,
+    ...options.input,
+    runtime,
+    clock,
+    resize: (callback) => runtime.onResize(callback)
+  }));
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-commands.js
+var QUIT = /* @__PURE__ */ Symbol("QUIT");
+function isCmdDisposable(value) {
+  return typeof value === "object" && value !== null && "dispose" in value && typeof value.dispose === "function";
+}
+function isCmdCleanup(value) {
+  return typeof value === "function" || isCmdDisposable(value);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-messages.js
+function isKeyMsg(msg) {
+  return messageType(msg) === "key";
+}
+function isResizeMsg(msg) {
+  return messageType(msg) === "resize";
+}
+function isPulseMsg(msg) {
+  return messageType(msg) === "pulse";
+}
+function messageType(msg) {
+  if (typeof msg !== "object" || msg === null || !("type" in msg)) {
+    return void 0;
+  }
+  return msg.type;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/keys-csi.js
+var ESCAPE = String.fromCharCode(27);
+var CSI_MOD_KEY_RE = new RegExp(`^${ESCAPE}\\[1;(\\d+)([ABCDHFPQRS])$`, "u");
+var CSI_MOD_KEY_MAP = {
+  "A": "up",
+  "B": "down",
+  "C": "right",
+  "D": "left",
+  "H": "home",
+  "F": "end",
+  "P": "f1",
+  "Q": "f2",
+  "R": "f3",
+  "S": "f4"
+};
+function decodeModifier(modifier) {
+  if (Number.isNaN(modifier) || modifier <= 1)
+    return [false, false, false];
+  const bits = modifier - 1;
+  return [(bits & 1) !== 0, (bits & 2) !== 0, (bits & 4) !== 0];
+}
+function parseCsiModifierKey(raw) {
+  const match = CSI_MOD_KEY_RE.exec(raw);
+  const key = CSI_MOD_KEY_MAP[match?.[2] ?? ""];
+  if (match == null || key === void 0)
+    return void 0;
+  const [shift, alt, ctrl] = decodeModifier(parseInt(match[1] ?? "", 10));
+  return { key, ctrl, alt, shift };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/keys.js
+function keyMsg(key, ctrl = false, alt = false, shift = false) {
+  return { type: "key", key, ctrl, alt, shift };
+}
+function parseKey(raw) {
+  if (raw === "\x1B[A")
+    return keyMsg("up");
+  if (raw === "\x1B[B")
+    return keyMsg("down");
+  if (raw === "\x1B[C")
+    return keyMsg("right");
+  if (raw === "\x1B[D")
+    return keyMsg("left");
+  if (raw === "\x1B[H")
+    return keyMsg("home");
+  if (raw === "\x1B[F")
+    return keyMsg("end");
+  if (raw === "\x1B[3~")
+    return keyMsg("delete");
+  if (raw === "\x1B[5~")
+    return keyMsg("pageup");
+  if (raw === "\x1B[6~")
+    return keyMsg("pagedown");
+  const csiTilde = CSI_TILDE_RE.exec(raw);
+  if (csiTilde) {
+    const code = csiTilde[1] ?? "";
+    const modifier = csiTilde[2] ? parseInt(csiTilde[2], 10) : 0;
+    const fkey = CSI_FKEY_MAP[code];
+    if (fkey) {
+      const [shift, alt, ctrl] = decodeModifier(modifier);
+      return keyMsg(fkey, ctrl, alt, shift);
+    }
+  }
+  const ss3 = SS3_FKEY_RE.exec(raw);
+  if (ss3) {
+    const fkey = SS3_FKEY_MAP[ss3[1] ?? ""];
+    if (fkey)
+      return keyMsg(fkey);
+  }
+  const modified = parseCsiModifierKey(raw);
+  if (modified)
+    return keyMsg(modified.key, modified.ctrl, modified.alt, modified.shift);
+  if (raw === "\r" || raw === "\n")
+    return keyMsg("enter");
+  if (raw === "	")
+    return keyMsg("tab");
+  if (raw === "\x1B[Z")
+    return keyMsg("tab", false, false, true);
+  if (raw === "\x7F")
+    return keyMsg("backspace");
+  if (raw === " ")
+    return keyMsg("space");
+  if (raw === "\x1B")
+    return keyMsg("escape");
+  if (raw === "")
+    return keyMsg("c", true);
+  if (raw.length === 1) {
+    const code = raw.charCodeAt(0);
+    if (code >= 1 && code <= 26) {
+      const letter = String.fromCharCode(code + 96);
+      return keyMsg(letter, true);
+    }
+  }
+  if (raw.length === 1) {
+    const code = raw.charCodeAt(0);
+    if (code >= 32 && code <= 126) {
+      if (code >= 65 && code <= 90) {
+        return keyMsg(raw.toLowerCase(), false, false, true);
+      }
+      return keyMsg(raw);
+    }
+  }
+  return keyMsg("unknown");
+}
+var ESCAPE2 = String.fromCharCode(27);
+var CSI_TILDE_RE = new RegExp(`^${ESCAPE2}\\[(\\d+)(?:;(\\d+))?~$`, "u");
+var SS3_FKEY_RE = new RegExp(`^${ESCAPE2}O([PQRS])$`, "u");
+var CSI_FKEY_MAP = {
+  "11": "f1",
+  "12": "f2",
+  "13": "f3",
+  "14": "f4",
+  "15": "f5",
+  "17": "f6",
+  "18": "f7",
+  "19": "f8",
+  "20": "f9",
+  "21": "f10",
+  "23": "f11",
+  "24": "f12"
+};
+var SS3_FKEY_MAP = {
+  "P": "f1",
+  "Q": "f2",
+  "R": "f3",
+  "S": "f4"
+};
+var SGR_MOUSE_RE = new RegExp(`^${ESCAPE2}\\[<(\\d+);(\\d+);(\\d+)([Mm])$`, "u");
+function parseMouse(raw) {
+  const match = SGR_MOUSE_RE.exec(raw);
+  if (!match)
+    return null;
+  const [, buttonRaw, colRaw, rowRaw, suffix] = match;
+  if (buttonRaw === void 0 || colRaw === void 0 || rowRaw === void 0 || suffix === void 0)
+    return null;
+  const buttonByte = parseInt(buttonRaw, 10);
+  const rawCol = parseInt(colRaw, 10);
+  const rawRow = parseInt(rowRaw, 10);
+  if (rawCol < 1 || rawRow < 1)
+    return null;
+  const col = rawCol - 1;
+  const row = rawRow - 1;
+  const shift = (buttonByte & 4) !== 0;
+  const alt = (buttonByte & 8) !== 0;
+  const ctrl = (buttonByte & 16) !== 0;
+  const isMotion = (buttonByte & 32) !== 0;
+  const isScroll = (buttonByte & 64) !== 0;
+  const lowBits = buttonByte & 3;
+  const buttonFromBits = (bits) => bits === 0 ? "left" : bits === 1 ? "middle" : bits === 2 ? "right" : "none";
+  let button;
+  let action;
+  if (isScroll) {
+    button = "none";
+    action = lowBits === 0 ? "scroll-up" : "scroll-down";
+  } else if (isMotion) {
+    button = buttonFromBits(lowBits);
+    action = "move";
+  } else {
+    button = buttonFromBits(lowBits);
+    action = suffix === "M" ? "press" : "release";
+  }
+  return { type: "mouse", button, action, col, row, shift, alt, ctrl };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/screen.js
+var ENTER_ALT_SCREEN = "\x1B[?1049h";
+var EXIT_ALT_SCREEN = "\x1B[?1049l";
+var WRAP_DISABLE = "\x1B[?7l";
+var WRAP_ENABLE = "\x1B[?7h";
+var CLEAR_SCREEN = "\x1B[2J";
+var HOME = "\x1B[H";
+function enterScreen(io) {
+  io.write(ENTER_ALT_SCREEN + HIDE_CURSOR + WRAP_DISABLE + CLEAR_SCREEN + HOME);
+}
+function exitScreen(io) {
+  io.write(SHOW_CURSOR + WRAP_ENABLE + EXIT_ALT_SCREEN);
+}
+function clearAndHome(io) {
+  io.write(CLEAR_SCREEN + HOME);
+}
+function renderSurfaceFrame(io, current, target, style, outBuf) {
+  renderDiff(current, target, io, style, outBuf);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/commands.js
+function quit() {
+  return () => QUIT;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/viewport.part01.js
+var ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+function stripAnsi2(str) {
+  return str.replace(ANSI_RE, "");
+}
+function visibleLength(str) {
+  return graphemeWidth(str);
+}
+var clipToWidth2 = clipToWidth;
+
+// node_modules/@flyingrobots/bijou-tui/dist/viewport.part02.js
+function sliceAnsi(str, startCol, endCol) {
+  const stripped = stripAnsi2(str);
+  const graphemes = segmentGraphemes(stripped);
+  let visible = 0;
+  let inEscape = false;
+  let escBuf = "";
+  let activeAnsi = "";
+  let result = "";
+  let collecting = false;
+  let hasStyle = false;
+  let didBreakAtEnd = false;
+  let gi = 0;
+  let i = 0;
+  while (i < str.length) {
+    const ch = str.charAt(i);
+    if (ch === "\x1B") {
+      inEscape = true;
+      escBuf = ch;
+      i++;
+      continue;
+    }
+    if (inEscape) {
+      escBuf += ch;
+      if (ch === "m") {
+        inEscape = false;
+        if (collecting) {
+          result += escBuf;
+          hasStyle = true;
+        } else {
+          activeAnsi += escBuf;
+        }
+        escBuf = "";
+      }
+      i++;
+      continue;
+    }
+    if (gi >= graphemes.length)
+      break;
+    const grapheme = graphemes[gi];
+    if (grapheme === void 0)
+      break;
+    const gWidth = graphemeClusterWidth(grapheme);
+    if (visible >= endCol) {
+      if (hasStyle)
+        result += "\x1B[0m";
+      didBreakAtEnd = true;
+      break;
+    }
+    if (visible + gWidth > startCol) {
+      if (!collecting) {
+        collecting = true;
+        result = activeAnsi;
+        if (activeAnsi.length > 0)
+          hasStyle = true;
+      }
+      result += grapheme;
+    }
+    visible += gWidth;
+    gi++;
+    i += grapheme.length;
+  }
+  if (collecting && hasStyle && !didBreakAtEnd)
+    result += "\x1B[0m";
+  return result;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/viewport.part03.js
+function tokenizeAnsi(str, width) {
+  const stripped = stripAnsi2(str);
+  const graphemes = segmentGraphemes(stripped);
+  const result = [];
+  let inEscape = false;
+  let escBuf = "";
+  let activeAnsi = "";
+  let gi = 0;
+  let i = 0;
+  let visibleCount = 0;
+  while (i < str.length && visibleCount < width) {
+    const ch = str.charAt(i);
+    if (ch === "\x1B") {
+      inEscape = true;
+      escBuf = ch;
+      i++;
+      continue;
+    }
+    if (inEscape) {
+      escBuf += ch;
+      if (ch === "m") {
+        inEscape = false;
+        activeAnsi += escBuf;
+        escBuf = "";
+      }
+      i++;
+      continue;
+    }
+    if (gi >= graphemes.length)
+      break;
+    const grapheme = graphemes[gi];
+    if (grapheme === void 0)
+      break;
+    const gWidth = graphemeClusterWidth(grapheme);
+    if (visibleCount + gWidth > width)
+      break;
+    const styledGrapheme = activeAnsi + grapheme + "\x1B[0m";
+    result.push(styledGrapheme);
+    if (gWidth === 2)
+      result.push("");
+    visibleCount += gWidth;
+    gi++;
+    i += grapheme.length;
+  }
+  while (result.length < width) {
+    result.push(" ");
+  }
+  return result;
+}
+var SCROLLBAR_TRACK = "\u2502";
+var SCROLLBAR_THUMB = "\u2588";
+var SCROLLBAR_TRACK_CELL = { char: SCROLLBAR_TRACK, empty: false };
+var SCROLLBAR_THUMB_CELL = { char: SCROLLBAR_THUMB, empty: false };
+function renderScrollbar(viewportHeight, totalLines, scrollY, trackChar = SCROLLBAR_TRACK, thumbChar = SCROLLBAR_THUMB) {
+  if (totalLines <= viewportHeight) {
+    return Array.from({ length: viewportHeight }).fill(" ");
+  }
+  const thumbSize = Math.max(1, Math.round(viewportHeight / totalLines * viewportHeight));
+  const maxScroll = totalLines - viewportHeight;
+  const scrollFraction = maxScroll > 0 ? scrollY / maxScroll : 0;
+  const thumbStart = Math.round(scrollFraction * (viewportHeight - thumbSize));
+  const bar = [];
+  for (let i = 0; i < viewportHeight; i++) {
+    bar.push(i >= thumbStart && i < thumbStart + thumbSize ? thumbChar : trackChar);
+  }
+  return bar;
+}
+function resolveViewportContentWidth(width, needsScrollbar, scrollbarMode) {
+  if (!needsScrollbar)
+    return width;
+  return scrollbarMode === "overlay" ? width : Math.max(0, width - 1);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/viewport.part04.js
+function overlayScrollbarChar(line, width, railChar) {
+  if (width <= 0)
+    return "";
+  if (width === 1)
+    return railChar;
+  const prefixWidth = width - 1;
+  const prefix = sliceAnsi(line, 0, prefixWidth);
+  const prefixVisible = visibleLength(prefix);
+  return prefix + " ".repeat(Math.max(0, prefixWidth - prefixVisible)) + railChar;
+}
+function viewport(options) {
+  const { width, height, content, scrollY = 0, scrollX = 0, showScrollbar = true, scrollbarMode = "gutter", scrollbarTrackChar = SCROLLBAR_TRACK, scrollbarThumbChar = SCROLLBAR_THUMB } = options;
+  const allLines = content.split("\n");
+  const totalLines = allLines.length;
+  const maxScroll = Math.max(0, totalLines - height);
+  const clampedY = Math.max(0, Math.min(scrollY, maxScroll));
+  const needsScrollbar = showScrollbar && totalLines > height;
+  const contentWidth = resolveViewportContentWidth(width, needsScrollbar, scrollbarMode);
+  const visibleSlice = allLines.slice(clampedY, clampedY + height);
+  while (visibleSlice.length < height) {
+    visibleSlice.push("");
+  }
+  const rendered = visibleSlice.map((line) => {
+    let sliced;
+    if (scrollX > 0) {
+      sliced = sliceAnsi(line, scrollX, scrollX + contentWidth);
+    } else {
+      const vis = visibleLength(line);
+      sliced = vis > contentWidth ? clipToWidth2(line, contentWidth) : line;
+    }
+    const slicedVis = visibleLength(sliced);
+    return slicedVis < contentWidth ? sliced + " ".repeat(contentWidth - slicedVis) : sliced;
+  });
+  if (needsScrollbar) {
+    const bar = renderScrollbar(height, totalLines, clampedY, scrollbarTrackChar, scrollbarThumbChar);
+    return rendered.map((line, i) => scrollbarMode === "overlay" ? overlayScrollbarChar(line, width, bar[i] ?? " ") : line + (bar[i] ?? " ")).join("\n");
+  }
+  return rendered.join("\n");
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/layout-node-surface.js
+function localizeLayoutNode(node) {
+  const localization = localizeLayout(node);
+  return {
+    node: localization.dx === 0 && localization.dy === 0 ? node : translateLayoutNode(node, localization.dx, localization.dy),
+    width: localization.width,
+    height: localization.height
+  };
+}
+function layoutNodeToSurface(node) {
+  const localization = localizeLayout(node);
+  const surface = createSurface(localization.width, localization.height);
+  paintLayoutNodeWithOffset(surface, node, localization.dx, localization.dy);
+  return surface;
+}
+function localizeLayout(node) {
+  const bounds = measureLayoutBounds(node);
+  return {
+    width: Math.max(0, bounds.maxX - bounds.minX),
+    height: Math.max(0, bounds.maxY - bounds.minY),
+    dx: -bounds.minX,
+    dy: -bounds.minY
+  };
+}
+function paintLayoutNodeWithOffset(target, node, dx, dy) {
+  if (node.surface) {
+    target.blit(node.surface, node.rect.x + dx, node.rect.y + dy);
+  }
+  for (const child of node.children) {
+    paintLayoutNodeWithOffset(target, child, dx, dy);
+  }
+}
+function measureLayoutBounds(node) {
+  let minX = node.rect.x;
+  let minY = node.rect.y;
+  let maxX = node.rect.x + node.rect.width;
+  let maxY = node.rect.y + node.rect.height;
+  for (const child of node.children) {
+    const childBounds = measureLayoutBounds(child);
+    minX = Math.min(minX, childBounds.minX);
+    minY = Math.min(minY, childBounds.minY);
+    maxX = Math.max(maxX, childBounds.maxX);
+    maxY = Math.max(maxY, childBounds.maxY);
+  }
+  return { minX, minY, maxX, maxY };
+}
+function translateLayoutNode(node, dx, dy) {
+  return {
+    ...node,
+    rect: {
+      x: node.rect.x + dx,
+      y: node.rect.y + dy,
+      width: node.rect.width,
+      height: node.rect.height
+    },
+    children: node.children.map((child) => translateLayoutNode(child, dx, dy))
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/viewport.part06.js
+function normalizeViewportContent(content) {
+  if (isSurfaceContent(content))
+    return content;
+  return layoutNodeToSurface(content);
+}
+function isSurfaceContent(value) {
+  return "cells" in value;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/viewport.part05.js
+function viewportSurface(options) {
+  const { width, height, content, scrollY = 0, scrollX = 0, showScrollbar = true, scrollbarMode = "gutter", scrollbarTrackChar = SCROLLBAR_TRACK, scrollbarThumbChar = SCROLLBAR_THUMB, scrollbarTrackCell = SCROLLBAR_TRACK_CELL, scrollbarThumbCell = SCROLLBAR_THUMB_CELL } = options;
+  const safeWidth = Math.max(0, Math.floor(width));
+  const safeHeight = Math.max(0, Math.floor(height));
+  if (typeof content === "string") {
+    return parseAnsiToSurface(viewport({
+      width: safeWidth,
+      height: safeHeight,
+      content,
+      scrollY,
+      scrollX,
+      showScrollbar,
+      scrollbarMode,
+      scrollbarTrackChar,
+      scrollbarThumbChar
+    }), safeWidth, safeHeight);
+  }
+  const normalizedContent = normalizeViewportContent(content);
+  const result = createSurface(safeWidth, safeHeight, { char: " ", empty: false });
+  const totalLines = normalizedContent.height;
+  const maxScroll = Math.max(0, totalLines - safeHeight);
+  const clampedY = Math.max(0, Math.min(scrollY, maxScroll));
+  const needsScrollbar = showScrollbar && totalLines > safeHeight;
+  const contentWidth = resolveViewportContentWidth(safeWidth, needsScrollbar, scrollbarMode);
+  if (contentWidth > 0 && safeHeight > 0) {
+    result.blit(normalizedContent, 0, 0, Math.max(0, scrollX), clampedY, contentWidth, safeHeight);
+  }
+  if (needsScrollbar && safeWidth > 0) {
+    const bar = renderScrollbar(safeHeight, totalLines, clampedY, scrollbarTrackChar, scrollbarThumbChar);
+    const scrollbarX = safeWidth - 1;
+    for (let y = 0; y < safeHeight; y++) {
+      const rail = bar[y] ?? " ";
+      const cell = rail === scrollbarThumbChar ? scrollbarThumbCell : scrollbarTrackCell;
+      result.set(scrollbarX, y, { ...cell, char: rail, empty: false });
+    }
+  }
+  return result;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part03.js
+function styleFromToken(token, ctx) {
+  if (!ctx || token == null)
+    return {};
+  const style = {
+    fg: token.hex,
+    bg: token.bg,
+    modifiers: token.modifiers ? [...token.modifiers] : void 0
+  };
+  if (token.fgRGB)
+    style.fgRGB = token.fgRGB;
+  if (token.bgRGB)
+    style.bgRGB = token.bgRGB;
+  return style;
+}
+function backgroundStyleFromToken(token, ctx) {
+  if (!ctx || !shouldApplyBg(ctx) || !token?.bg)
+    return {};
+  const style = { bg: token.bg };
+  if (token.bgRGB)
+    style.bgRGB = token.bgRGB;
+  return style;
+}
+function mergeStyles(base, extra) {
+  const modifiers = [...base.modifiers ?? [], ...extra.modifiers ?? []];
+  const fg = extra.fg ?? base.fg;
+  const bg = extra.bg ?? base.bg;
+  return {
+    fg,
+    bg,
+    // When extra.fg overrides base.fg, use extra's fgRGB (may be
+    // undefined — correctly clearing the pre-parsed cache so the
+    // differ falls back to inlineHexRGB for the new hex string).
+    // When extra.fg is absent, inherit base's fgRGB if available.
+    fgRGB: extra.fg != null ? extra.fgRGB : extra.fgRGB ?? base.fgRGB,
+    bgRGB: extra.bg != null ? extra.bgRGB : extra.bgRGB ?? base.bgRGB,
+    modifiers: modifiers.length > 0 ? Array.from(new Set(modifiers)) : void 0
+  };
+}
+function withFallbackBackground(style, background2) {
+  if (style.bg != null || style.bgRGB != null)
+    return style;
+  if (background2.bg == null && background2.bgRGB == null)
+    return style;
+  return {
+    ...style,
+    bg: background2.bg,
+    bgRGB: background2.bgRGB
+  };
+}
+function plainSurfaceToString(surface) {
+  const lines = [];
+  for (let y = 0; y < surface.height; y++) {
+    let line = "";
+    for (let x = 0; x < surface.width; x++) {
+      line += surface.get(x, y).char;
+    }
+    lines.push(line);
+  }
+  return lines.join("\n");
+}
+function overlayContentFromSurface(surface, ctx) {
+  return ctx ? surfaceToString(surface, ctx.style) : plainSurfaceToString(surface);
+}
+function setStyledCell(surface, x, y, char, style, numStyle) {
+  if (numStyle && isPackedSurface(surface)) {
+    surface.setRGB(x, y, char, numStyle.fR, numStyle.fG, numStyle.fB, numStyle.bR, numStyle.bG, numStyle.bB, numStyle.fl);
+  } else {
+    surface.set(x, y, { char, ...style, empty: false });
+  }
+}
+function setStyledGrapheme(surface, x, y, char, style, numStyle) {
+  if (x >= surface.width)
+    return 0;
+  const width = Math.max(1, graphemeClusterWidth(char));
+  setStyledCell(surface, x, y, char, style, numStyle);
+  for (let offset = 1; offset < width && x + offset < surface.width; offset++) {
+    setStyledCell(surface, x + offset, y, "", style);
+  }
+  return width;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part01.js
+function resolvedColorRgb(ref) {
+  const rgb2 = isResolvedColorRecord(ref) ? ref["rgb"] : void 0;
+  return isRgbTuple(rgb2) ? rgb2 : void 0;
+}
+function resolvedColorHex(ref) {
+  if (typeof ref === "string")
+    return ref;
+  const hex2 = isResolvedColorRecord(ref) ? ref["hex"] : void 0;
+  return typeof hex2 === "string" ? hex2 : void 0;
+}
+function isResolvedColorRecord(ref) {
+  return typeof ref === "object" && ref !== null && "kind" in ref && ref.kind === "resolved-color";
+}
+function isRgbTuple(value) {
+  return Array.isArray(value) && value.length === 3 && value.every((channel2) => typeof channel2 === "number");
+}
+var BORDER = {
+  tl: "\u250C",
+  // ┌
+  tr: "\u2510",
+  // ┐
+  bl: "\u2514",
+  // └
+  br: "\u2518",
+  // ┘
+  h: "\u2500",
+  // ─
+  v: "\u2502"
+  // │
+};
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part04.js
+function lineSurface(text, style = {}) {
+  if (text.length === 0)
+    return createSurface(0, 1);
+  const plain = stripAnsi(text);
+  const width = Math.max(0, visibleLength(text));
+  if (width === 0)
+    return createSurface(0, 1);
+  if (plain !== text && style.fg == null && style.bg == null && style.modifiers == null) {
+    return parseAnsiToSurface(text, width, 1);
+  }
+  const graphemes = segmentGraphemes(plain);
+  const surface = createSurface(width, 1);
+  let ns;
+  if (isPackedSurface(surface)) {
+    let fR = -1, fG = 0, fB = 0, bR = -1, bG = 0, bB = 0;
+    const fgHex = resolvedColorHex(style.fg);
+    const fgRgb = style.fgRGB ?? resolvedColorRgb(style.fg) ?? (fgHex ? parseHex2(fgHex) : void 0);
+    if (fgRgb) {
+      [fR, fG, fB] = fgRgb;
+    }
+    const bgHex = resolvedColorHex(style.bg);
+    const bgRgb = style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex2(bgHex) : void 0);
+    if (bgRgb) {
+      [bR, bG, bB] = bgRgb;
+    }
+    ns = { fR, fG, fB, bR, bG, bB, fl: style.modifiers ? encodeModifiers(style.modifiers) : 0 };
+  }
+  let x = 0;
+  for (const grapheme of graphemes) {
+    if (x >= width)
+      break;
+    x += setStyledGrapheme(surface, x, 0, grapheme, style, ns);
+  }
+  return surface;
+}
+function lineWithInheritedBackground(line, style) {
+  if (style.bg == null && style.bgRGB == null || line.width === 0)
+    return line;
+  const result = line.clone();
+  const packedSurface = isPackedSurface(result) ? result : void 0;
+  const bgHex = resolvedColorHex(style.bg);
+  const rgb2 = packedSurface ? style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex2(bgHex) : void 0) : void 0;
+  if (packedSurface && rgb2) {
+    const [bgR, bgG, bgB] = rgb2;
+    const buf = packedSurface.buffer;
+    for (let i = 0; i < result.width; i++) {
+      const off = i * CELL_STRIDE;
+      const flags = buf[off + OFF_FLAGS] ?? 0;
+      const alpha = buf[off + OFF_ALPHA] ?? 0;
+      if (flags & FLAG_EMPTY)
+        continue;
+      if (alpha & FLAG_BG_SET)
+        continue;
+      buf[off + 5] = bgR;
+      buf[off + 6] = bgG;
+      buf[off + 7] = bgB;
+      buf[off + OFF_ALPHA] = alpha | FLAG_BG_SET;
+    }
+    packedSurface.markAllDirty();
+    return result;
+  }
+  for (let x = 0; x < result.width; x++) {
+    const cell = result.get(x, 0);
+    if (cell.empty)
+      continue;
+    result.set(x, 0, {
+      ...cell,
+      bg: cell.bg ?? style.bg,
+      bgRGB: cell.bgRGB ?? style.bgRGB,
+      empty: false
+    });
+  }
+  return result;
+}
+function surfaceRows(surface, maxWidth) {
+  const width = maxWidth != null ? Math.max(0, Math.min(surface.width, maxWidth)) : surface.width;
+  if (surface.height <= 0)
+    return [createSurface(width, 1)];
+  const rows = [];
+  for (let y = 0; y < surface.height; y++) {
+    const row = createSurface(width, 1);
+    if (width > 0)
+      row.blit(surface, 0, 0, 0, y, width, 1);
+    rows.push(row);
+  }
+  return rows;
+}
+function contentLines(content, maxWidth) {
+  if (typeof content === "string") {
+    return content.split("\n").map((line) => lineSurface(maxWidth != null ? clipToWidth2(line, maxWidth) : line));
+  }
+  return surfaceRows(content, maxWidth);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/design-language.js
+var TUI_SPACING = {
+  /** Smallest layout unit in a character grid. */
+  cell: 1,
+  /** Preferred structural rhythm for sections and outer spacing. */
+  rhythm: 2,
+  /** Tight inline gap used inside compact controls. */
+  inlineGap: 1,
+  /** Preferred edge inset for roomy overlays. */
+  overlayMargin: 2,
+  /** Minimum edge inset for compact viewports. */
+  compactOverlayMargin: 1,
+  /** Default gap between stacked transient notifications. */
+  notificationGap: 1
+};
+var COMPACT_VIEWPORT_WIDTH = 52;
+var COMPACT_VIEWPORT_HEIGHT = 16;
+function normalizeNonNegativeInt(value, fallback) {
+  return sanitizeNonNegativeInt(value, fallback);
+}
+function isCompactViewport(width, height) {
+  return sanitizeNonNegativeInt(width, 0) < COMPACT_VIEWPORT_WIDTH || sanitizeNonNegativeInt(height, 0) < COMPACT_VIEWPORT_HEIGHT;
+}
+function resolveOverlayMargin(width, height, margin) {
+  return normalizeNonNegativeInt(margin, isCompactViewport(width, height) ? TUI_SPACING.compactOverlayMargin : TUI_SPACING.overlayMargin);
+}
+function resolveNotificationGap(gap) {
+  return normalizeNonNegativeInt(gap, TUI_SPACING.notificationGap);
+}
+function clampCenteredPosition(totalSize, itemSize, preferredInset) {
+  const centered = Math.floor((totalSize - itemSize) / 2);
+  const max = Math.max(0, totalSize - itemSize);
+  if (max >= preferredInset * 2) {
+    return Math.min(max - preferredInset, Math.max(preferredInset, centered));
+  }
+  return Math.max(0, Math.min(max, centered));
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/icon-presentation.js
+var TEXT_PRESENTATION_SELECTOR2 = "\uFE0E";
+function forceTextPresentation2(icon) {
+  return `${icon}${TEXT_PRESENTATION_SELECTOR2}`;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part05.js
+function renderBoxSurface(lines, borderStyle, fillStyle, innerWidthOverride) {
+  const paintedBorderStyle = withFallbackBackground(borderStyle, fillStyle);
+  const innerWidth = innerWidthOverride ?? lines.reduce((max, line) => Math.max(max, line.width), 0);
+  const width = innerWidth + 4;
+  const height = lines.length + 2;
+  const surface = createSurface(width, height);
+  setStyledCell(surface, 0, 0, BORDER.tl, paintedBorderStyle);
+  for (let x = 1; x < width - 1; x++)
+    setStyledCell(surface, x, 0, BORDER.h, paintedBorderStyle);
+  setStyledCell(surface, width - 1, 0, BORDER.tr, paintedBorderStyle);
+  setStyledCell(surface, 0, height - 1, BORDER.bl, paintedBorderStyle);
+  for (let x = 1; x < width - 1; x++)
+    setStyledCell(surface, x, height - 1, BORDER.h, paintedBorderStyle);
+  setStyledCell(surface, width - 1, height - 1, BORDER.br, paintedBorderStyle);
+  for (const [index, sourceLine] of lines.entries()) {
+    const y = index + 1;
+    setStyledCell(surface, 0, y, BORDER.v, paintedBorderStyle);
+    for (let x = 1; x < width - 1; x++)
+      setStyledCell(surface, x, y, " ", fillStyle);
+    setStyledCell(surface, width - 1, y, BORDER.v, paintedBorderStyle);
+    const line = lineWithInheritedBackground(sourceLine, fillStyle);
+    if (line.width > 0 && innerWidth > 0) {
+      surface.blit(line, 2, y, 0, 0, Math.min(line.width, innerWidth), 1);
+    }
+  }
+  return surface;
+}
+function modal(options) {
+  const { title, body, hint, screenWidth, screenHeight, ctx } = options;
+  const lines = [];
+  if (title != null) {
+    lines.push(lineSurface(title, ctx ? { modifiers: ["bold"] } : {}), createSurface(0, 1));
+  }
+  lines.push(...contentLines(body));
+  if (hint != null) {
+    lines.push(createSurface(0, 1));
+    if (typeof hint === "string") {
+      lines.push(lineSurface(hint, styleFromToken(ctx?.semantic("muted"), ctx)));
+    } else {
+      lines.push(...surfaceRows(hint));
+    }
+  }
+  const surface = renderBoxSurface(lines, styleFromToken(options.borderToken, ctx), backgroundStyleFromToken(options.bgToken, ctx), options.width != null ? Math.max(0, options.width - 4) : void 0);
+  const margin = resolveOverlayMargin(screenWidth, screenHeight, options.margin);
+  const row = clampCenteredPosition(screenHeight, surface.height, margin);
+  const col = clampCenteredPosition(screenWidth, surface.width, margin);
+  return { content: overlayContentFromSurface(surface, ctx), surface, row, col };
+}
+var TOAST_ICONS = {
+  success: forceTextPresentation2("\u2714"),
+  // ✔
+  error: forceTextPresentation2("\u2718"),
+  // ✘
+  info: forceTextPresentation2("\u2139")
+  // ℹ
+};
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part09.js
+function surfaceFromContent(content) {
+  const lines = content.split("\n");
+  const width = Math.max(1, ...lines.map((line) => visibleLength(line)));
+  const height = Math.max(1, lines.length);
+  return parseAnsiToSurface(content, width, height);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay-backdrop.js
+var DIMMED_BACKDROPS = /* @__PURE__ */ new WeakMap();
+function recordDimmedBackdrop(target, overlays) {
+  if (overlays === void 0)
+    DIMMED_BACKDROPS.delete(target);
+  else
+    DIMMED_BACKDROPS.set(target, overlays);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part02.js
+function compositeSurface(background2, overlays, options) {
+  const result = background2.clone();
+  return compositeSurfaceInto(result, result, overlays, options);
+}
+function compositeSurfaceInto(background2, target, overlays, options) {
+  if (target !== background2) {
+    target.clear();
+    target.blit(background2, 0, 0);
+  }
+  if (options?.dim) {
+    const packed2 = isPackedSurface(target);
+    if (packed2) {
+      const buf = target.buffer;
+      const size = target.width * target.height;
+      for (let i = 0; i < size; i++) {
+        const off = i * CELL_STRIDE;
+        const flags = buf[off + OFF_FLAGS] ?? 0;
+        if (flags & FLAG_EMPTY)
+          continue;
+        if ((buf[off] ?? 0) === 32 && (buf[off + 1] ?? 0) === 0)
+          continue;
+        buf[off + OFF_FLAGS] = flags | FLAG_DIM;
+      }
+      target.markAllDirty();
+    } else {
+      for (let y = 0; y < target.height; y++) {
+        for (let x = 0; x < target.width; x++) {
+          const cell = target.get(x, y);
+          if (cell.empty || cell.char === " ")
+            continue;
+          const modifiers = cell.modifiers ?? [];
+          if (!modifiers.includes("dim")) {
+            target.set(x, y, { ...cell, modifiers: [...modifiers, "dim"], empty: false });
+          }
+        }
+      }
+    }
+  }
+  const rects = [];
+  for (const overlay of overlays) {
+    const source = overlay.surface ?? surfaceFromContent(overlay.content);
+    target.blit(source, overlay.col, overlay.row);
+    rects.push({ col: overlay.col, row: overlay.row, width: source.width, height: source.height });
+  }
+  recordDimmedBackdrop(target, options?.dim ? rects : void 0);
+  return target;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part08.js
+function resolveDrawerDimensions(options, region) {
+  if (options.anchor === "top" || options.anchor === "bottom") {
+    const anchor2 = options.anchor;
+    const heightRaw = options.height;
+    if (!Number.isFinite(heightRaw)) {
+      throw new Error(`drawer(): "height" is required for anchor "${anchor2}"`);
+    }
+    const height2 = clamp(Math.floor(heightRaw), 0, region.height);
+    const width2 = region.width;
+    const col2 = region.col;
+    const row2 = anchor2 === "top" ? region.row : region.row + region.height - height2;
+    return { width: width2, height: height2, row: Math.max(region.row, row2), col: col2 };
+  }
+  const anchor = options.anchor ?? "right";
+  const widthRaw = options.width;
+  if (typeof widthRaw !== "number" || !Number.isFinite(widthRaw)) {
+    throw new Error(`drawer(): "width" is required for anchor "${anchor}"`);
+  }
+  const width = clamp(Math.floor(widthRaw), 0, region.width);
+  const height = region.height;
+  const row = region.row;
+  const col = anchor === "left" ? region.col : region.col + region.width - width;
+  return { width, height, row, col: Math.max(region.col, col) };
+}
+function clampRegion(region, screenWidth, screenHeight) {
+  const sw = Math.floor(screenWidth);
+  const sh = Math.floor(screenHeight);
+  if (region == null) {
+    return {
+      row: 0,
+      col: 0,
+      width: Math.floor(Math.max(0, sw)),
+      height: Math.floor(Math.max(0, sh))
+    };
+  }
+  const row = Math.floor(clamp(region.row, 0, Math.max(0, sh)));
+  const col = Math.floor(clamp(region.col, 0, Math.max(0, sw)));
+  const maxWidth = Math.max(0, sw - col);
+  const maxHeight = Math.max(0, sh - row);
+  return {
+    row,
+    col,
+    width: Math.floor(clamp(region.width, 0, maxWidth)),
+    height: Math.floor(clamp(region.height, 0, maxHeight))
+  };
+}
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/overlay.part07.js
+function drawer(options) {
+  const { content, screenWidth, screenHeight, title, ctx } = options;
+  const region = clampRegion(options.region, screenWidth, screenHeight);
+  const dims = resolveDrawerDimensions(options, region);
+  const { width, height, row, col } = dims;
+  const innerWidth = Math.max(0, width - 4);
+  const fillStyle = backgroundStyleFromToken(options.bgToken, ctx);
+  const borderStyle = withFallbackBackground(styleFromToken(options.borderToken, ctx), fillStyle);
+  const titleStyle = ctx ? { modifiers: ["bold"] } : {};
+  const surface = createSurface(width, height);
+  if (width === 0 || height === 0) {
+    return { content: overlayContentFromSurface(surface, ctx), surface, row, col };
+  }
+  for (let x = 0; x < width; x++) {
+    const topChar = x === 0 ? BORDER.tl : x === width - 1 ? BORDER.tr : BORDER.h;
+    setStyledCell(surface, x, 0, topChar, borderStyle);
+    if (height > 1) {
+      const bottomChar = x === 0 ? BORDER.bl : x === width - 1 ? BORDER.br : BORDER.h;
+      setStyledCell(surface, x, height - 1, bottomChar, borderStyle);
+    }
+  }
+  if (title != null && width > 2) {
+    const titleLine = lineSurface(title, titleStyle);
+    const spanWidth = Math.min(width - 2, titleLine.width + 2);
+    const startX = 1 + Math.max(0, Math.floor((width - 2 - spanWidth) / 2));
+    setStyledCell(surface, startX, 0, " ", borderStyle);
+    const mergedTitleStyle = mergeStyles(borderStyle, titleStyle);
+    for (let x = 0; x < Math.min(titleLine.width, Math.max(0, spanWidth - 2)); x++) {
+      setStyledCell(surface, startX + 1 + x, 0, titleLine.get(x, 0).char, mergedTitleStyle);
+    }
+    if (spanWidth >= 2) {
+      setStyledCell(surface, startX + spanWidth - 1, 0, " ", borderStyle);
+    }
+  }
+  const rows = contentLines(content, innerWidth);
+  const availableHeight = Math.max(0, height - 2);
+  for (let i = 0; i < availableHeight; i++) {
+    const y = i + 1;
+    if (width >= 1)
+      setStyledCell(surface, 0, y, BORDER.v, borderStyle);
+    for (let x = 1; x < Math.max(1, width - 1); x++) {
+      if (x < width - 1)
+        setStyledCell(surface, x, y, " ", fillStyle);
+    }
+    if (width >= 2)
+      setStyledCell(surface, width - 1, y, BORDER.v, borderStyle);
+    const line = lineWithInheritedBackground(rows[i] ?? createSurface(0, 1), fillStyle);
+    if (line.width > 0 && innerWidth > 0 && width >= 4) {
+      surface.blit(line, 2, y, 0, 0, Math.min(line.width, innerWidth), 1);
+    }
+  }
+  return {
+    content: overlayContentFromSurface(surface, ctx),
+    surface,
+    row,
+    col
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/app-frame-i18n-catalog.js
+var FRAME_I18N_NAMESPACE = "bijou.shell";
+function message(id2, value) {
+  return {
+    key: { namespace: FRAME_I18N_NAMESPACE, id: id2 },
+    kind: "message",
+    sourceLocale: "en",
+    values: { en: value }
+  };
+}
+var FRAME_I18N_CATALOG = {
+  namespace: FRAME_I18N_NAMESPACE,
+  entries: [
+    message("key.group.frame", "Frame"),
+    message("key.group.dock", "Dock"),
+    message("key.group.scroll", "Scroll"),
+    message("key.group.shell", "Shell"),
+    message("key.toggleHelp", "Toggle help"),
+    message("key.togglePerfHud", "Toggle perf HUD"),
+    message("key.prevTab", "Previous tab"),
+    message("key.nextTab", "Next tab"),
+    message("key.nextPane", "Next pane"),
+    message("key.prevPane", "Previous pane"),
+    message("key.search", "Search"),
+    message("key.openPalette", "Open command palette"),
+    message("key.toggleThemeMode", "Toggle theme mode"),
+    message("key.toggleMinimize", "Fold/unfold pane"),
+    message("key.toggleMaximize", "Full-screen pane"),
+    message("key.dockUp", "Move pane up"),
+    message("key.dockDown", "Move pane down"),
+    message("key.dockLeft", "Move pane left"),
+    message("key.dockRight", "Move pane right"),
+    message("key.scrollDown", "Scroll down"),
+    message("key.scrollUp", "Scroll up"),
+    message("key.pageDown", "Page down"),
+    message("key.pageUp", "Page up"),
+    message("key.top", "Top"),
+    message("key.bottom", "Bottom"),
+    message("key.scrollLeft", "Scroll left"),
+    message("key.scrollRight", "Scroll right"),
+    message("key.settings", "Settings"),
+    message("key.notifications", "Notifications"),
+    message("header.title", "App"),
+    message("palette.title", "Command Palette"),
+    message("palette.hint", "Enter select \u2022 Esc close"),
+    message("search.title", "Search"),
+    message("perfHud.title", "Perf HUD"),
+    message("settings.title", "Settings"),
+    message("settings.footer", "F2/Esc close \u2022 \u2191/\u2193 rows \u2022 Enter toggle \u2022 / search \u2022 q quit"),
+    message("settings.section.shell", "Shell"),
+    message("settings.shellTheme.label", "Shell theme"),
+    message("settings.shellTheme.description", "Current theme: {theme}. Options: {options}."),
+    message("settings.shellTheme.feedback", "Shell theme set to {theme}."),
+    message("settings.shellTheme.modeUnsupported", "Shell theme {theme} has no alternate mode."),
+    message("notifications.title", "Notifications"),
+    message("notifications.footer", "Shift+N close \u2022 f filter \u2022 j/k scroll \u2022 q quit"),
+    message("notifications.cue.liveArchived", "notices:{liveCount}+{archivedCount}"),
+    message("notifications.cue.liveOnly", "notices:{liveCount}"),
+    message("notifications.cue.archivedOnly", "notices:{archivedCount}"),
+    message("notifications.filter.all", "All"),
+    message("notifications.filter.actionable", "Actionable"),
+    message("notifications.summary.liveArchived", "Live: {liveCount} \u2022 Archived: {archivedCount}"),
+    message("notifications.summary.filter", "Filter: {filter}"),
+    message("notifications.currentStack", "Current stack"),
+    message("notifications.history.range.empty", "0 items"),
+    message("notifications.history.range.window", "{start}-{end} of {total}"),
+    message("notifications.history.title", "History \u2022 {filter} \u2022 {range}"),
+    message("notifications.history.empty", "No archived notifications for {filter} yet."),
+    message("notifications.history.action", "Action: {label}"),
+    message("help.title", "Keyboard Help"),
+    message("help.hint", "j/k scroll \u2022 d/u page \u2022 g/G top/bottom \u2022 mouse wheel \u2022 ?/Esc close"),
+    message("help.group.general", "General"),
+    message("help.group.help", "Help"),
+    message("help.group.settings", "Settings"),
+    message("help.group.notifications", "Notifications"),
+    message("help.group.quit", "Quit"),
+    message("help.key.closeHelp", "Close help"),
+    message("help.key.closeSettings", "Close settings"),
+    message("help.key.previousRow", "Previous row"),
+    message("help.key.nextRow", "Next row"),
+    message("help.key.activateSetting", "Activate setting"),
+    message("help.key.closeNotifications", "Close notification center"),
+    message("help.key.cycleFilter", "Cycle filter"),
+    message("help.key.quit", "Quit"),
+    message("help.key.stay", "Stay"),
+    message("quit.title", "Quit?"),
+    message("quit.body", "Quit this app?"),
+    message("quit.footer", "Y Quit \u2022 N Stay"),
+    message("mode.normal", "NORMAL"),
+    message("mode.palette", "PALETTE"),
+    message("mode.help", "HELP"),
+    message("mode.quit", "QUIT"),
+    message("mode.settings", "SETTINGS"),
+    message("mode.notices", "NOTICES"),
+    message("mode.modal", "MODAL")
+  ]
+};
+
+// node_modules/@flyingrobots/bijou-tui/dist/app-frame-i18n.js
+function interpolate(template, values) {
+  return template.replace(/\{([^}]+)\}/g, (_match, rawKey) => {
+    const value = values[rawKey];
+    switch (typeof value) {
+      case "undefined":
+      case "function":
+        return `{${rawKey}}`;
+      case "object":
+        return value === null ? "null" : JSON.stringify(value);
+      case "string":
+        return value;
+      case "boolean":
+        return value ? "true" : "false";
+      case "symbol":
+        return value.description ?? "Symbol()";
+      case "number":
+      case "bigint":
+        return value.toString();
+    }
+  });
+}
+function frameMessage(i18n, id2, fallback, values = {}) {
+  if (i18n == null) {
+    return interpolate(fallback, values);
+  }
+  try {
+    return i18n.t(frameKey(id2), values);
+  } catch {
+    return interpolate(fallback, values);
+  }
+}
+function frameKey(id2) {
+  return { namespace: FRAME_I18N_NAMESPACE, id: id2 };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/shell-quit.js
+function isShellQuitRequest(msg) {
+  if (msg.alt)
+    return false;
+  if (msg.ctrl)
+    return msg.key === "c";
+  return !msg.shift && (msg.key === "q" || msg.key === "escape");
+}
+function isShellQuitConfirmAccept(msg) {
+  if (msg.ctrl || msg.alt)
+    return false;
+  if (msg.key === "y" || msg.key === "Y")
+    return true;
+  return !msg.shift && msg.key === "enter";
+}
+function isShellQuitConfirmDismiss(msg) {
+  if (msg.ctrl || msg.alt)
+    return false;
+  if (msg.key === "n" || msg.key === "N")
+    return true;
+  return !msg.shift && (msg.key === "escape" || msg.key === "q");
+}
+function textWidth(text) {
+  return segmentGraphemes(text).reduce((width, grapheme) => width + Math.max(1, graphemeClusterWidth(grapheme)), 0);
+}
+function writeHintText(surface, x, text, style) {
+  let cursor = x;
+  for (const grapheme of segmentGraphemes(text)) {
+    const width = Math.max(1, graphemeClusterWidth(grapheme));
+    surface.set(cursor, 0, { char: grapheme, ...style, empty: false });
+    for (let offset = 1; offset < width; offset++) {
+      surface.set(cursor + offset, 0, { char: "", ...style, empty: false });
+    }
+    cursor += width;
+  }
+  return cursor;
+}
+function renderQuitHintSurface(i18n, ctx) {
+  const quitLabel = frameMessage(i18n, "help.key.quit", "Quit");
+  const stayLabel = frameMessage(i18n, "help.key.stay", "Stay");
+  const text = `Y ${quitLabel} \u2022 N ${stayLabel}`;
+  const surface = createSurface(textWidth(text), 1);
+  const keyStyle = {
+    fg: ctx?.semantic("accent").hex,
+    fgRGB: ctx?.semantic("accent").fgRGB,
+    modifiers: ["bold"]
+  };
+  const actionStyle = {
+    fg: ctx?.semantic("primary").hex,
+    fgRGB: ctx?.semantic("primary").fgRGB,
+    modifiers: ["bold"]
+  };
+  const mutedStyle = {
+    fg: ctx?.semantic("muted").hex,
+    fgRGB: ctx?.semantic("muted").fgRGB
+  };
+  let x = 0;
+  x = writeHintText(surface, x, "Y", keyStyle);
+  x = writeHintText(surface, x, ` ${quitLabel}`, actionStyle);
+  x = writeHintText(surface, x, " \u2022 ", mutedStyle);
+  x = writeHintText(surface, x, "N", keyStyle);
+  writeHintText(surface, x, ` ${stayLabel}`, actionStyle);
+  return surface;
+}
+function renderShellQuitOverlay(screenWidth, screenHeight, i18n, ctx) {
+  const title = frameMessage(i18n, "quit.title", "Quit?");
+  const bodyText = frameMessage(i18n, "quit.body", "Quit this app?");
+  const modalWidth = Math.min(40, Math.max(8, screenWidth - 4));
+  const bodyWidth = Math.max(0, modalWidth - 4);
+  return modal({
+    title,
+    body: stringToSurface(bodyText, bodyWidth, 1),
+    hint: renderQuitHintSurface(i18n, ctx),
+    borderToken: ctx?.border("primary"),
+    bgToken: ctx?.surface("elevated"),
+    ctx,
+    width: modalWidth,
+    screenWidth,
+    screenHeight
+  });
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/css/parser.js
+function parseBCSS(css) {
+  const sheet = { rules: [], mediaQueries: [] };
+  const cleanCss = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  let pos = 0;
+  while (pos < cleanCss.length) {
+    const nextBrace = cleanCss.indexOf("{", pos);
+    if (nextBrace === -1)
+      break;
+    const head = cleanCss.substring(pos, nextBrace).trim();
+    let depth = 1;
+    let end = nextBrace + 1;
+    while (depth > 0 && end < cleanCss.length) {
+      if (cleanCss[end] === "{")
+        depth++;
+      else if (cleanCss[end] === "}")
+        depth--;
+      end++;
+    }
+    const body = cleanCss.substring(nextBrace + 1, end - 1).trim();
+    if (head.startsWith("@media")) {
+      const condition = head.replace("@media", "").trim();
+      sheet.mediaQueries.push({
+        condition,
+        rules: parseRules(body)
+      });
+    } else {
+      sheet.rules.push(...parseRules(head + " { " + body + " }"));
+    }
+    pos = end;
+  }
+  return sheet;
+}
+function parseRules(css) {
+  const rules = [];
+  const regex = /([^{]+)\{([^}]+)\}/g;
+  let match;
+  while ((match = regex.exec(css)) !== null) {
+    const [, selectorSource, declarationSource] = match;
+    if (selectorSource == null || declarationSource == null)
+      continue;
+    const rawSelectors = selectorSource.split(",").map((s) => s.trim()).filter(Boolean);
+    const rawDecls = declarationSource.split(";").map((d) => d.trim()).filter(Boolean);
+    const selectors = rawSelectors.map(parseSelector);
+    const declarations = rawDecls.map(parseDeclaration);
+    rules.push({ selectors, declarations });
+  }
+  return rules;
+}
+function parseSelector(raw) {
+  const selector = { classes: [], raw };
+  const tokens = raw.split(/(?=[.#])/);
+  for (const token of tokens) {
+    if (token.startsWith(".")) {
+      selector.classes.push(token.substring(1));
+    } else if (token.startsWith("#")) {
+      selector.id = token.substring(1);
+    } else {
+      selector.type = token.trim();
+    }
+  }
+  return selector;
+}
+function parseDeclaration(raw) {
+  const parts = raw.split(":");
+  const propertySource = parts[0];
+  if (propertySource == null)
+    throw new Error("BCSS declaration is missing a property");
+  const property = propertySource.trim().toLowerCase();
+  let value = parts.slice(1).join(":").trim();
+  const important = value.endsWith("!important");
+  if (important) {
+    value = value.replace("!important", "").trim();
+  }
+  return { property, value, important };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/css/resolver.js
+function resolveStyles(identity, sheet, terminal, graph, mode = "dark") {
+  const matchedRules = [];
+  for (const rule of sheet.rules) {
+    const specificity = getMatchSpecificity(identity, rule.selectors);
+    if (specificity > 0) {
+      matchedRules.push({ rule, specificity });
+    }
+  }
+  for (const mq of sheet.mediaQueries) {
+    if (matchesMediaQuery(mq.condition, terminal)) {
+      for (const rule of mq.rules) {
+        const specificity = getMatchSpecificity(identity, rule.selectors);
+        if (specificity > 0) {
+          matchedRules.push({ rule, specificity: specificity + 0.1 });
+        }
+      }
+    }
+  }
+  matchedRules.sort((a, b) => a.specificity - b.specificity);
+  const finalStyles = {};
+  for (const { rule } of matchedRules) {
+    for (const decl of rule.declarations) {
+      if (decl.important || !isImportant(finalStyles, decl.property)) {
+        finalStyles[decl.property] = resolveValue2(decl.value, graph, mode, decl.property);
+        if (decl.important) {
+          finalStyles[`__important_${decl.property}`] = "true";
+        }
+      }
+    }
+  }
+  return finalStyles;
+}
+function resolveValue2(value, graph, mode = "dark", property = "") {
+  if (!graph)
+    return value;
+  const varRegex = /var\(([^)]+)\)/g;
+  return value.replace(varRegex, (_match, path) => {
+    if (typeof path !== "string")
+      return "inherit";
+    try {
+      const resolved = graph.get(path.trim(), mode);
+      return property === "background" ? resolved.bg ?? resolved.hex : resolved.hex;
+    } catch {
+      return "inherit";
+    }
+  });
+}
+function isImportant(styles, property) {
+  return styles[`__important_${property}`] === "true";
+}
+function getMatchSpecificity(identity, selectors) {
+  let maxSpecificity = 0;
+  for (const selector of selectors) {
+    let match = true;
+    let specificity = 0;
+    if (selector.type && selector.type !== "*") {
+      if (identity.type !== selector.type)
+        match = false;
+      specificity += 1;
+    }
+    if (selector.id) {
+      if (identity.id !== selector.id)
+        match = false;
+      specificity += 100;
+    }
+    if (selector.classes.length > 0) {
+      for (const cls of selector.classes) {
+        if (!identity.classes?.includes(cls)) {
+          match = false;
+          break;
+        }
+      }
+      specificity += selector.classes.length * 10;
+    }
+    if (match) {
+      maxSpecificity = Math.max(maxSpecificity, specificity);
+    }
+  }
+  return maxSpecificity;
+}
+function matchesMediaQuery(condition, terminal) {
+  const regex = /\((width|height)\s*(<|>|<=|>=|==|!=)\s*(\d+)\)/;
+  const match = regex.exec(condition);
+  if (!match)
+    return false;
+  const propertyName = match[1];
+  const op = match[2];
+  const rawValue = match[3];
+  if (propertyName !== "width" && propertyName !== "height" || op === void 0 || rawValue === void 0) {
+    return false;
+  }
+  const property = propertyName === "width" ? terminal.width : terminal.height;
+  const value = Number.parseInt(rawValue, 10);
+  switch (op) {
+    case "<":
+      return property < value;
+    case ">":
+      return property > value;
+    case "<=":
+      return property <= value;
+    case ">=":
+      return property >= value;
+    case "==":
+      return property === value;
+    case "!=":
+      return property !== value;
+    default:
+      return false;
+  }
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/css/install.js
+function installBCSSResolver(ctx, css) {
+  if (css == null || css.trim().length === 0)
+    return void 0;
+  const sheet = parseBCSS(css);
+  const themeMode = detectThemeMode(ctx);
+  ctx.resolveBCSS = function resolveBCSS(identity) {
+    const owner = this ?? ctx;
+    return resolveStyles(identity, sheet, {
+      width: owner.runtime.columns,
+      height: owner.runtime.rows
+    }, owner.tokenGraph, themeMode);
+  };
+  return sheet;
+}
+function detectThemeMode(ctx) {
+  const colorFgBg = ctx.runtime.env("COLORFGBG")?.split(";").pop();
+  if (colorFgBg === "15")
+    return "light";
+  if (ctx.runtime.env("TERM_PROGRAM") === "Apple_Terminal")
+    return "light";
+  return "dark";
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/view-output.js
+function isSurfaceView(value) {
+  return typeof value === "object" && value !== null && "cells" in value;
+}
+function isLayoutNodeView(value) {
+  return typeof value === "object" && value !== null && "rect" in value && "children" in value;
+}
+function normalizeViewOutput(output, size) {
+  return normalizeViewOutputInto(output, size);
+}
+function normalizeViewOutputInto(output, size, scratch) {
+  if (isSurfaceView(output)) {
+    if (scratch == null) {
+      return {
+        kind: "surface",
+        surface: output
+      };
+    }
+    const surface2 = prepareNormalizedSurface(Math.max(size.width, output.width, 0), Math.max(size.height, output.height, 0), scratch);
+    surface2.blit(output, 0, 0);
+    return {
+      kind: "surface",
+      surface: surface2
+    };
+  }
+  if (!isLayoutNodeView(output)) {
+    throw new Error("Bijou runtime views must return a Surface or LayoutNode. Raw strings are no longer supported; convert them with contentSurface(...), parseAnsiToSurface(...), or stringToSurface(...).");
+  }
+  const localization = localizeLayout(output);
+  const width = Math.max(size.width, localization.width, 0);
+  const height = Math.max(size.height, localization.height, 0);
+  const surface = prepareNormalizedSurface(width, height, scratch);
+  paintLayoutNodeWithOffset(surface, output, localization.dx, localization.dy);
+  return {
+    kind: "layout",
+    surface
+  };
+}
+function wrapViewOutputAsLayoutRoot(output, size) {
+  void size;
+  if (isSurfaceView(output)) {
+    return {
+      type: "SurfaceView",
+      rect: { x: 0, y: 0, width: output.width, height: output.height },
+      children: [],
+      surface: output
+    };
+  }
+  if (!isLayoutNodeView(output)) {
+    throw new Error("Bijou runtime views must return a Surface or LayoutNode. Raw strings are no longer supported; convert them with contentSurface(...), parseAnsiToSurface(...), or stringToSurface(...).");
+  }
+  return localizeLayoutNode(output).node;
+}
+function prepareNormalizedSurface(width, height, scratch) {
+  if (scratch?.width === width && scratch.height === height) {
+    scratch.clear();
+    return scratch;
+  }
+  return createSurface(width, height);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-buffers.js
+var BYTES_PER_CELL = 96;
+var OUTPUT_SLACK = 8192;
+var RuntimeFramebuffers = class {
+  current;
+  next;
+  output;
+  constructor(columns, rows) {
+    this.current = createSurface(columns, rows);
+    this.next = createSurface(columns, rows);
+    this.output = allocateOutput(columns, rows);
+  }
+  reset(columns, rows, invalidateFront = false) {
+    this.current = invalidateFront ? invalidatedSurface(columns, rows) : createSurface(columns, rows);
+    this.next = createSurface(columns, rows);
+    if (this.output.byteLength < outputCapacity(columns, rows)) {
+      this.output = allocateOutput(columns, rows);
+    }
+  }
+  ensure(columns, rows) {
+    if (this.current.width !== columns || this.current.height !== rows || this.next.width !== columns || this.next.height !== rows) {
+      this.reset(columns, rows);
+    }
+  }
+  adoptTarget(surface) {
+    const previousFront = this.current;
+    const previousBack = this.next;
+    this.current = surface;
+    this.next = surface === previousFront ? previousBack : previousFront;
+  }
+  replaceFront(surface) {
+    this.current = surface;
+    this.next = createSurface(surface.width, surface.height);
+  }
+};
+function allocateOutput(columns, rows) {
+  return new Uint8Array(outputCapacity(columns, rows));
+}
+function outputCapacity(columns, rows) {
+  return columns * rows * BYTES_PER_CELL + OUTPUT_SLACK;
+}
+function invalidatedSurface(columns, rows) {
+  const surface = createSurface(columns, rows);
+  surface.fill({ char: "\0", empty: false });
+  return surface;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/input-parser.js
+var ESCAPE3 = String.fromCharCode(27);
+var ESCAPE_CODE = 27;
+var X10_MOUSE_PACKET_LENGTH = 6;
+var X10_MOUSE_PREFIX = `${ESCAPE3}[M`;
+var SGR_MOUSE_PACKET_RE = new RegExp(`${ESCAPE3}\\[<\\d+;\\d+;\\d+[Mm]`, "gu");
+function splitSgrMousePackets(raw) {
+  const chunks = [];
+  let lastIndex = 0;
+  for (const match of raw.matchAll(SGR_MOUSE_PACKET_RE)) {
+    if (match.index > lastIndex) {
+      chunks.push(raw.slice(lastIndex, match.index));
+    }
+    chunks.push(match[0]);
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < raw.length)
+    chunks.push(raw.slice(lastIndex));
+  return chunks.length === 0 ? [raw] : chunks;
+}
+function parseKeyMessages(raw) {
+  const messages = [];
+  let index = 0;
+  while (index < raw.length) {
+    const token = raw.charCodeAt(index) === ESCAPE_CODE ? readEscapeKeyToken(raw, index) : readSingleKeyToken(raw, index);
+    if (token.message !== null)
+      messages.push(token.message);
+    index = token.nextIndex;
+  }
+  return messages;
+}
+function readSingleKeyToken(raw, index) {
+  const message2 = parseKey(raw.slice(index, index + 1));
+  return {
+    message: message2.key === "unknown" ? null : message2,
+    nextIndex: index + 1
+  };
+}
+function readEscapeKeyToken(raw, index) {
+  const sequenceEnd = findEscapeSequenceEnd(raw, index);
+  let message2 = null;
+  let nextIndex = index + 1;
+  for (let end = index + 1; end <= sequenceEnd; end += 1) {
+    const parsed = parseKey(raw.slice(index, end));
+    if (parsed.key !== "unknown") {
+      message2 = parsed;
+      nextIndex = end;
+    }
+  }
+  if (message2 !== null && (nextIndex > index + 1 || !isControlSequence(raw, index))) {
+    return { message: message2, nextIndex };
+  }
+  return { message: null, nextIndex: sequenceEnd };
+}
+function findEscapeSequenceEnd(raw, index) {
+  if (raw.startsWith(X10_MOUSE_PREFIX, index)) {
+    return Math.min(index + X10_MOUSE_PACKET_LENGTH, raw.length);
+  }
+  if (raw[index + 1] === "[") {
+    for (let end = index + 2; end < raw.length; end += 1) {
+      if (isCsiFinalByte(raw.charCodeAt(end)))
+        return end + 1;
+    }
+    return raw.length;
+  }
+  if (raw[index + 1] === "O")
+    return Math.min(index + 3, raw.length);
+  return index + 1;
+}
+function isControlSequence(raw, index) {
+  return raw[index + 1] === "[" || raw[index + 1] === "O";
+}
+function isCsiFinalByte(code) {
+  return code >= 64 && code <= 126;
+}
+function parseRawInputMessages(raw, mouseEnabled) {
+  const messages = [];
+  const chunks = mouseEnabled ? splitSgrMousePackets(raw) : [raw];
+  for (const chunk of chunks) {
+    if (chunk.length === 0)
+      continue;
+    if (mouseEnabled) {
+      const mouseMsg = parseMouse(chunk);
+      if (mouseMsg !== null) {
+        messages.push(mouseMsg);
+        continue;
+      }
+    }
+    messages.push(...parseKeyMessages(chunk));
+  }
+  return messages;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/eventbus-report.js
+function safeReport(state, message2, error) {
+  try {
+    void Promise.resolve(state.options?.onError?.(message2, error)).catch(() => void 0);
+  } catch {
+  }
+}
+function invokeSubscribers(state, handlers, failureMessage, invoke) {
+  for (const handler of handlers) {
+    try {
+      invoke(handler);
+    } catch (error) {
+      safeReport(state, failureMessage, error);
+    }
+  }
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/eventbus-state.js
+var DEFAULT_COMMAND_BACKPRESSURE_THRESHOLD = 1e3;
+function createEventBusState(options) {
+  return {
+    clock: resolveClock(options?.clock),
+    options,
+    backpressureThreshold: normalizeThreshold(options?.commandBackpressureThreshold),
+    subscribers: /* @__PURE__ */ new Set(),
+    quitHandlers: /* @__PURE__ */ new Set(),
+    pulseHandlers: /* @__PURE__ */ new Set(),
+    activeCommandCleanups: /* @__PURE__ */ new Set(),
+    middlewares: [],
+    disposables: [],
+    idleResolvers: /* @__PURE__ */ new Set(),
+    disposed: false,
+    pulseTimer: null,
+    pendingCommands: 0,
+    backpressureReported: false
+  };
+}
+function emitMessage(state, msg) {
+  if (state.disposed)
+    return;
+  let index = 0;
+  const dispatch = (current) => {
+    const middleware = state.middlewares[index];
+    if (middleware == null) {
+      invokeSubscribers(state, state.subscribers, "[EventBus] Subscriber threw:", (handler) => {
+        handler(current);
+      });
+      return;
+    }
+    index += 1;
+    const dispatchState = { continued: false };
+    try {
+      middleware(current, (next) => {
+        dispatchState.continued = true;
+        dispatch(next);
+      });
+    } catch (error) {
+      safeReport(state, "[EventBus] Middleware threw:", error);
+      if (!dispatchState.continued)
+        dispatch(current);
+    }
+  };
+  dispatch(msg);
+}
+function resolveIdleIfNeeded(state) {
+  if (!state.disposed && state.pendingCommands !== 0)
+    return;
+  for (const resolve of state.idleResolvers)
+    resolve();
+  state.idleResolvers.clear();
+}
+function commandDiagnostics(state) {
+  return {
+    pendingCommands: state.pendingCommands,
+    activeCommandCleanups: state.activeCommandCleanups.size,
+    backpressureThreshold: state.backpressureThreshold
+  };
+}
+function reportBackpressureIfNeeded(state) {
+  if (state.backpressureThreshold === 0 || state.pendingCommands < state.backpressureThreshold || state.backpressureReported) {
+    return;
+  }
+  state.backpressureReported = true;
+  const info = {
+    ...commandDiagnostics(state),
+    atMs: state.clock.now()
+  };
+  const message2 = `${String(state.pendingCommands)} pending; max ${String(state.backpressureThreshold)}.`;
+  try {
+    if (state.options?.onCommandBackpressure != null) {
+      state.options.onCommandBackpressure(info);
+    } else {
+      safeReport(state, message2, info);
+    }
+  } catch (error) {
+    safeReport(state, "[EventBus] onCommandBackpressure handler threw:", error);
+    safeReport(state, message2, info);
+  }
+}
+function normalizeThreshold(value) {
+  if (value == null)
+    return DEFAULT_COMMAND_BACKPRESSURE_THRESHOLD;
+  if (!Number.isFinite(value) || value <= 0)
+    return 0;
+  return Math.floor(value);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/eventbus-io.js
+function connectEventBusIO(state, io, mouseEnabled) {
+  const inputHandle = io.rawInput((raw) => {
+    if (state.disposed)
+      return;
+    for (const msg of parseRawInputMessages(raw, mouseEnabled)) {
+      emitMessage(state, msg);
+    }
+  });
+  const resizeHandle = io.onResize((columns, rows) => {
+    if (state.disposed)
+      return;
+    const msg = { type: "resize", columns, rows };
+    emitMessage(state, msg);
+  });
+  const dataHandle = io.onData?.((payload) => {
+    if (!state.disposed)
+      Reflect.apply(emitMessage, void 0, [state, payload]);
+  });
+  const handle = {
+    dispose() {
+      inputHandle.dispose();
+      resizeHandle.dispose();
+      dataHandle?.dispose();
+    }
+  };
+  state.disposables.push(handle);
+  return handle;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/eventbus-command.js
+function runCommand(state, cmd, onPulse) {
+  if (state.disposed)
+    return;
+  state.pendingCommands += 1;
+  reportBackpressureIfNeeded(state);
+  const emit = (message2) => {
+    emitMessage(state, message2);
+  };
+  const caps = {
+    onPulse,
+    sleep: (ms) => sleep(state.clock, ms),
+    defer: () => defer(state.clock),
+    now: () => state.clock.now()
+  };
+  let commandPromise;
+  try {
+    commandPromise = Promise.resolve(cmd(emit, caps));
+  } catch (error) {
+    commandPromise = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+  commandPromise.then((result) => {
+    resolveCommandResult(state, result);
+  }).catch((error) => {
+    reportCommandRejection(state, error);
+  }).finally(() => {
+    settleCommand(state);
+  });
+}
+function drainCommands(state) {
+  if (state.disposed || state.pendingCommands === 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    state.idleResolvers.add(resolve);
+  });
+}
+function resolveCommandResult(state, result) {
+  if (isCmdCleanup(result)) {
+    const cleanup = normalizeCleanup(result);
+    if (state.disposed)
+      cleanup.dispose();
+    else
+      state.activeCommandCleanups.add(cleanup);
+    return;
+  }
+  if (state.disposed)
+    return;
+  if (result === QUIT) {
+    invokeSubscribers(state, state.quitHandlers, "[EventBus] Quit subscriber threw:", (handler) => {
+      handler();
+    });
+  } else if (result !== void 0) {
+    emitMessage(state, result);
+  }
+}
+function reportCommandRejection(state, error) {
+  if (state.disposed)
+    return;
+  try {
+    if (state.options?.onCommandRejected != null) {
+      state.options.onCommandRejected(error);
+    } else {
+      safeReport(state, "[EventBus] Command rejected:", error);
+    }
+  } catch (reportError) {
+    safeReport(state, state.options?.onCommandRejected != null ? "[EventBus] onCommandRejected handler threw:" : "[EventBus] onError handler threw while reporting a command rejection:", reportError);
+    safeReport(state, "[EventBus] Original command rejection:", error);
+  }
+}
+function settleCommand(state) {
+  state.pendingCommands = Math.max(0, state.pendingCommands - 1);
+  if (state.pendingCommands < state.backpressureThreshold) {
+    state.backpressureReported = false;
+  }
+  if (!state.disposed)
+    resolveIdleIfNeeded(state);
+}
+function normalizeCleanup(cleanup) {
+  return typeof cleanup === "function" ? { dispose: cleanup } : cleanup;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/eventbus-pulse.js
+function startEventBusPulse(state, fps) {
+  if (state.disposed || state.pulseTimer != null)
+    return;
+  const intervalMs = Math.round(1e3 / fps);
+  let lastMs = state.clock.now();
+  state.pulseTimer = state.clock.setInterval(() => {
+    if (state.disposed) {
+      stopEventBusPulse(state);
+      return;
+    }
+    const nowMs = state.clock.now();
+    const dt = Math.max(0, (nowMs - lastMs) / 1e3);
+    lastMs = nowMs;
+    invokeSubscribers(state, state.pulseHandlers, "[EventBus] Pulse subscriber threw:", (handler) => {
+      handler(dt);
+    });
+    emitMessage(state, { type: "pulse", dt });
+  }, intervalMs);
+}
+function stopEventBusPulse(state) {
+  state.pulseTimer?.dispose();
+  state.pulseTimer = null;
+}
+function subscribeEventBusPulse(state, handler) {
+  state.pulseHandlers.add(handler);
+  return {
+    dispose() {
+      state.pulseHandlers.delete(handler);
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/eventbus-create.js
+function createEventBus(options) {
+  const state = createEventBusState(options);
+  const subscribePulse = (handler) => subscribeEventBusPulse(state, handler);
+  return {
+    on(handler) {
+      state.subscribers.add(handler);
+      return disposable(() => state.subscribers.delete(handler));
+    },
+    emit(message2) {
+      emitMessage(state, message2);
+    },
+    connectIO(io, ioOptions) {
+      return connectEventBusIO(state, io, ioOptions?.mouse ?? false);
+    },
+    runCmd(cmd) {
+      runCommand(state, cmd, subscribePulse);
+    },
+    onQuit(handler) {
+      state.quitHandlers.add(handler);
+      return disposable(() => state.quitHandlers.delete(handler));
+    },
+    startPulse(fps = 60) {
+      startEventBusPulse(state, fps);
+    },
+    stopPulse() {
+      stopEventBusPulse(state);
+    },
+    onPulse: subscribePulse,
+    use(middleware) {
+      state.middlewares.push(middleware);
+      return disposable(() => {
+        const index = state.middlewares.indexOf(middleware);
+        if (index !== -1)
+          state.middlewares.splice(index, 1);
+      });
+    },
+    drain() {
+      return drainCommands(state);
+    },
+    getCommandDiagnostics() {
+      return commandDiagnostics(state);
+    },
+    dispose() {
+      disposeEventBus(state);
+    }
+  };
+}
+function disposable(dispose) {
+  return {
+    dispose() {
+      dispose();
+    }
+  };
+}
+function disposeEventBus(state) {
+  state.disposed = true;
+  stopEventBusPulse(state);
+  for (const cleanup of state.activeCommandCleanups)
+    cleanup.dispose();
+  state.activeCommandCleanups.clear();
+  resolveIdleIfNeeded(state);
+  for (const handle of state.disposables)
+    handle.dispose();
+  state.disposables.length = 0;
+  state.subscribers.clear();
+  state.quitHandlers.clear();
+  state.pulseHandlers.clear();
+  state.middlewares.length = 0;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-format.js
+function formatRuntimeDetail(value) {
+  if (value instanceof Error)
+    return value.stack ?? value.message;
+  if (value == null || typeof value !== "object")
+    return String(value);
+  try {
+    const serialized = JSON.stringify(value);
+    return typeof serialized === "string" ? serialized : Object.prototype.toString.call(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
+}
+function formatModelSnapshot(snapshot) {
+  try {
+    const serialized = JSON.stringify(snapshot, null, 2);
+    return typeof serialized === "string" ? serialized : formatRuntimeDetail(snapshot);
+  } catch {
+    return "[unserializable model snapshot]";
+  }
+}
+function writeErrorLine(io, data) {
+  if (io.writeError != null) {
+    io.writeError(data);
+  } else {
+    io.write(data);
+  }
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-bus.js
+function createRuntimeBus(options, clock, ctx, routeIssue) {
+  return createEventBus({
+    clock,
+    commandBackpressureThreshold: options?.commandBackpressureThreshold,
+    onCommandBackpressure(info) {
+      const message2 = `Command backpressure: ${String(info.pendingCommands)} commands pending (threshold ${String(info.backpressureThreshold)})`;
+      writeErrorLine(ctx.io, `[EventBus] ${message2}
+`);
+      routeIssue({
+        level: "warning",
+        source: "command",
+        message: message2,
+        atMs: info.atMs
+      });
+    },
+    onCommandRejected(error) {
+      const message2 = error instanceof Error ? `${error.name}: ${error.message}` : formatRuntimeDetail(error);
+      writeErrorLine(ctx.io, `[EventBus] Command rejected: ${message2}
+`);
+      routeIssue({
+        level: "error",
+        source: "command",
+        message: message2,
+        atMs: clock.now(),
+        error
+      });
+    },
+    onError(message2, error) {
+      const detail = error instanceof Error ? `${error.name}: ${error.message}` : formatRuntimeDetail(error);
+      writeErrorLine(ctx.io, `${message2} ${detail}
+`);
+      routeIssue({
+        level: "warning",
+        source: "eventbus",
+        message: `${message2} ${detail}`,
+        atMs: clock.now(),
+        error
+      });
+    }
+  });
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-crash.js
+function enterRuntimeCrashMode(phase, error, snapshot, session, buffers, ctx, bus, viewport2, shutdown, host) {
+  if (session.crashMode)
+    return;
+  if (session.fatalError === null)
+    session.fatalError = error;
+  writeErrorLine(ctx.io, `[Runtime Error] ${formatRuntimeDetail(error)}
+`);
+  session.crashMode = true;
+  session.renderQueued = false;
+  session.renderHandle?.dispose();
+  session.renderHandle = null;
+  bus.stopPulse();
+  try {
+    const size = viewport2();
+    buffers.ensure(size.columns, size.rows);
+    const detail = formatRuntimeDetail(error);
+    const surface = stringToSurface([
+      "Bijou runtime crash",
+      "",
+      `Phase: ${phase}`,
+      "",
+      "Error",
+      detail,
+      "",
+      "Model snapshot",
+      formatModelSnapshot(snapshot),
+      "",
+      ctx.runtime.stdinIsTTY ? "Press Enter to exit." : "Stdin is not interactive; exiting automatically."
+    ].join("\n"), size.columns, size.rows);
+    host.present(buffers.current, surface, buffers.output);
+    buffers.replaceFront(surface);
+    if (!ctx.runtime.stdinIsTTY)
+      shutdown(session.fatalError);
+  } catch (renderError) {
+    writeErrorLine(ctx.io, `[Runtime Error] Failed to render crash surface: ${formatRuntimeDetail(renderError)}
+`);
+    shutdown(session.fatalError);
+  }
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/mouse-mode.js
+var DISABLE_MOUSE = "\x1B[?1000l\x1B[?1002l\x1B[?1003l\x1B[?1006l";
+var ENABLE_MOUSE_PRESS = "\x1B[?1000h\x1B[?1002l\x1B[?1003l\x1B[?1006h";
+var ENABLE_MOUSE_DRAG = "\x1B[?1000h\x1B[?1002h\x1B[?1003l\x1B[?1006h";
+var ENABLE_MOUSE_ANY = "\x1B[?1000h\x1B[?1002l\x1B[?1003h\x1B[?1006h";
+function resolveMouseMode(options) {
+  if (options?.mouseMode !== void 0)
+    return options.mouseMode;
+  return options?.mouse === true ? "drag" : void 0;
+}
+function mouseModeSequence(mode) {
+  if (mode === "press")
+    return ENABLE_MOUSE_PRESS;
+  if (mode === "any")
+    return ENABLE_MOUSE_ANY;
+  return ENABLE_MOUSE_DRAG;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-host.js
+function createRuntimeHost(ctx, options) {
+  const mouseMode = resolveMouseMode(options);
+  const useMouse = mouseMode !== void 0;
+  if (options?.presenter != null) {
+    return presenterHost(options.presenter, ctx, useMouse);
+  }
+  const restoreScreen = (options?.altScreen ?? true) || (options?.hideCursor ?? true);
+  return {
+    useMouse,
+    enter() {
+      if (restoreScreen)
+        enterScreen(ctx.io);
+      ctx.io.write(useMouse ? mouseModeSequence(mouseMode) : DISABLE_MOUSE);
+    },
+    resize() {
+      clearAndHome(ctx.io);
+    },
+    present(current, target, output) {
+      renderSurfaceFrame(ctx.io, current, target, ctx.style, output);
+    },
+    exit() {
+      if (useMouse)
+        ctx.io.write(DISABLE_MOUSE);
+      if (restoreScreen)
+        exitScreen(ctx.io);
+    }
+  };
+}
+function presenterHost(presenter, ctx, useMouse) {
+  return {
+    useMouse,
+    enter() {
+      presenter.enter?.();
+    },
+    resize(columns, rows) {
+      presenter.onResize?.(columns, rows);
+    },
+    present(current, target) {
+      presenter.present(current, target, ctx);
+    },
+    exit() {
+      presenter.exit?.();
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-input.js
+function installRuntimeInput(app, bus, ctx, clock, session, buffers, renderer, crash, shutdown, host) {
+  const execute = (commands) => {
+    for (const command of commands)
+      bus.runCmd(command);
+  };
+  bus.on((message2) => {
+    if (!session.running)
+      return;
+    if (session.crashMode) {
+      if (isKeyMsg(message2) && (message2.key === "enter" || message2.key === "c" && message2.ctrl))
+        shutdown(session.fatalError);
+      return;
+    }
+    if (isPulseMsg(message2))
+      session.currentDt = message2.dt;
+    if (isResizeMsg(message2)) {
+      const viewport2 = updateRuntimeViewport(ctx.runtime, message2.columns, message2.rows);
+      buffers.reset(viewport2.columns, viewport2.rows, true);
+      host.resize(viewport2.columns, viewport2.rows);
+    }
+    if (isKeyMsg(message2) && message2.key === "c" && message2.ctrl) {
+      const now = clock.now();
+      if (session.lastCtrlC != null && now - session.lastCtrlC < 1e3) {
+        shutdown();
+        return;
+      }
+      session.lastCtrlC = now;
+    }
+    const previous = session.model;
+    let result;
+    try {
+      result = app.update(message2, session.model);
+    } catch (error) {
+      crash("update", error, session.model);
+      return;
+    }
+    session.model = result[0];
+    if (isResizeMsg(message2) || session.model !== previous) {
+      renderer.render();
+    }
+    execute(result[1]);
+  });
+  return execute;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/pipeline-keys.js
+var RENDER_STAGE_TIMINGS_KEY = "__pipelineStageTimings";
+var RENDER_LAYOUT_ROOT_KEY = "__bijou:layoutRoot";
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/pipeline-diagnostics.js
+function isThenableCandidate(value) {
+  return (typeof value === "object" || typeof value === "function") && value !== null && "then" in value;
+}
+function isPromiseLike(value) {
+  return isThenableCandidate(value) && typeof value.then === "function";
+}
+function formatUnknownDetail(value) {
+  if (value instanceof Error)
+    return value.stack ?? value.message;
+  if (value == null || typeof value !== "object")
+    return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
+}
+function writePipelineError(state, message2, detail) {
+  const suffix = detail == null ? "" : detail instanceof Error ? ` ${detail.stack ?? detail.message}` : ` ${formatUnknownDetail(detail)}`;
+  state.ctx.io.writeError(`${message2}${suffix}
+`);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/pipeline-execution.js
+function createPipeline(options = {}) {
+  const stages = {
+    Layout: [],
+    Paint: [],
+    PostProcess: [],
+    Diff: [],
+    Output: []
+  };
+  const stageCompleteHandlers = /* @__PURE__ */ new Set();
+  const warnedAsyncMiddleware = /* @__PURE__ */ new WeakSet();
+  const STAGE_ORDER = ["Layout", "Paint", "PostProcess", "Diff", "Output"];
+  let cachedPlan = [];
+  let chainDirty = true;
+  const readNow = options.now ?? (() => globalThis.performance.now());
+  function use(stage, middleware) {
+    stages[stage].push(middleware);
+    chainDirty = true;
+  }
+  function onStageComplete(handler) {
+    stageCompleteHandlers.add(handler);
+    return {
+      dispose() {
+        stageCompleteHandlers.delete(handler);
+      }
+    };
+  }
+  function getExecutionPlan() {
+    if (chainDirty) {
+      cachedPlan = STAGE_ORDER.map((stage) => ({
+        stage,
+        middlewares: stages[stage]
+      }));
+      chainDirty = false;
+      try {
+        options.onPlanRebuild?.();
+      } catch {
+      }
+    }
+    return cachedPlan;
+  }
+  function recordStageTiming(state, timings, stage, durationMs) {
+    const timing = { stage, durationMs };
+    timings.push(timing);
+    for (const handler of stageCompleteHandlers) {
+      try {
+        handler(stage, durationMs, state);
+      } catch (err) {
+        state.ctx.io.writeError(`[Pipeline Observer Error] ${formatUnknownDetail(err)}
+`);
+      }
+    }
+  }
+  function execute(state) {
+    const plan = getExecutionPlan();
+    const timings = [];
+    state.data[RENDER_STAGE_TIMINGS_KEY] = timings;
+    const runStage = (stageIndex, middlewareIndex, stageStartMs) => {
+      if (stageIndex >= plan.length)
+        return;
+      const entry = plan[stageIndex];
+      if (entry === void 0)
+        return;
+      if (middlewareIndex >= entry.middlewares.length) {
+        recordStageTiming(state, timings, entry.stage, readNow() - stageStartMs);
+        runStage(stageIndex + 1, 0, readNow());
+        return;
+      }
+      const middleware = entry.middlewares[middlewareIndex];
+      if (middleware === void 0)
+        return;
+      let advanced = false;
+      const hasAdvanced = () => advanced;
+      const next = () => {
+        if (advanced)
+          return;
+        advanced = true;
+        runStage(stageIndex, middlewareIndex + 1, stageStartMs);
+      };
+      try {
+        const result = middleware(state, next);
+        if (isPromiseLike(result)) {
+          if (!warnedAsyncMiddleware.has(middleware)) {
+            warnedAsyncMiddleware.add(middleware);
+            writePipelineError(state, `[Pipeline Error] Async render middleware returned a Promise in ${entry.stage}; render middleware must be synchronous. Move async work into Cmd/Msg round trips.`);
+          }
+          Promise.resolve(result).catch((err) => {
+            writePipelineError(state, `[Pipeline Error] Async render middleware rejected in ${entry.stage}:`, err);
+          });
+          next();
+        }
+      } catch (err) {
+        writePipelineError(state, "[Pipeline Error]", err);
+        next();
+      }
+      if (!hasAdvanced()) {
+        recordStageTiming(state, timings, entry.stage, readNow() - stageStartMs);
+      }
+    };
+    runStage(0, 0, readNow());
+  }
+  return { use, onStageComplete, execute };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/pipeline.js
+function getRenderLayoutRoot(state) {
+  const root = state.data[RENDER_LAYOUT_ROOT_KEY];
+  return isLayoutNode(root) ? root : void 0;
+}
+function getRenderStageTimings(state) {
+  const timings = state.data[RENDER_STAGE_TIMINGS_KEY];
+  return Array.isArray(timings) ? timings : [];
+}
+function isLayoutNode(value) {
+  return typeof value === "object" && value !== null && "rect" in value && "children" in value;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/surface-budget.js
+var DEFAULT_SURFACE_BUDGET_LABEL = "surface";
+var MILLISECOND_UNIT = "ms";
+var HUNDREDTHS = 100;
+var OPAQUE_OPACITY = 1;
+function evaluateSurfaceBudget(options) {
+  const { surface, thresholds, timings = [], label = DEFAULT_SURFACE_BUDGET_LABEL } = options;
+  const warnings = [];
+  pushBudgetWarning(warnings, label, "surface-width", surface.width, thresholds.maxWidth);
+  pushBudgetWarning(warnings, label, "surface-height", surface.height, thresholds.maxHeight);
+  pushBudgetWarning(warnings, label, "surface-area", surface.width * surface.height, thresholds.maxArea);
+  if (thresholds.maxStyledCells !== void 0) {
+    pushBudgetWarning(warnings, label, "styled-cells", countStyledCells(surface), thresholds.maxStyledCells);
+  }
+  pushBudgetWarning(warnings, label, "frame-duration", timings.reduce((total, timing) => total + timing.durationMs, 0), thresholds.maxFrameDurationMs, MILLISECOND_UNIT);
+  if (thresholds.maxStageDurationMs !== void 0) {
+    for (const timing of timings) {
+      pushBudgetWarning(warnings, label, "stage-duration", timing.durationMs, thresholds.maxStageDurationMs[timing.stage], MILLISECOND_UNIT, timing.stage);
+    }
+  }
+  return warnings;
+}
+function pushBudgetWarning(warnings, label, metric, actual, limit, unit = "", stage) {
+  if (limit === void 0 || !Number.isFinite(limit) || actual <= limit) {
+    return;
+  }
+  warnings.push({
+    label,
+    metric,
+    actual,
+    limit,
+    stage,
+    message: surfaceBudgetMessage(label, metric, actual, limit, unit, stage)
+  });
+}
+function surfaceBudgetMessage(label, metric, actual, limit, unit, stage) {
+  const metricLabel = stage === void 0 ? metric : `${metric} ${stage}`;
+  return `${label} ${metricLabel} ${formatBudgetNumber(actual)}${unit} > ${formatBudgetNumber(limit)}${unit}`;
+}
+function formatBudgetNumber(value) {
+  return String(Math.round(value * HUNDREDTHS) / HUNDREDTHS);
+}
+function countStyledCells(surface) {
+  let count = 0;
+  for (let y = 0; y < surface.height; y++) {
+    for (let x = 0; x < surface.width; x++) {
+      if (isStyledCell(surface.get(x, y))) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+function isStyledCell(cell) {
+  return cell.fg !== void 0 || cell.bg !== void 0 || cell.fgRGB !== void 0 || cell.bgRGB !== void 0 || (cell.modifiers?.length ?? 0) > 0 || cell.opacity !== void 0 && cell.opacity < OPAQUE_OPACITY;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/middleware/css.js
+function bcssMiddleware(css) {
+  let cachedSheet = null;
+  return (state, next) => {
+    cachedSheet ??= parseBCSS(css);
+    state.data["bcss_sheet"] = cachedSheet;
+    next();
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/spring.part01.js
+var SPRING_PRESETS = {
+  /** Balanced default — smooth with a hint of bounce */
+  default: { stiffness: 170, damping: 26, mass: 1, precision: 0.01 },
+  /** Soft entrance — slow start, gentle settle */
+  gentle: { stiffness: 120, damping: 14, mass: 1, precision: 0.01 },
+  /** Playful — noticeable overshoot and bounce */
+  wobbly: { stiffness: 180, damping: 12, mass: 1, precision: 0.01 },
+  /** Quick snap — fast with minimal overshoot */
+  stiff: { stiffness: 210, damping: 20, mass: 1, precision: 0.01 },
+  /** Heavy — deliberate, weighty motion */
+  slow: { stiffness: 280, damping: 60, mass: 1, precision: 0.01 },
+  /** Very heavy — thick, viscous feel */
+  molasses: { stiffness: 280, damping: 120, mass: 1, precision: 0.01 }
+};
+function springStep(state, target, config, dt) {
+  const { stiffness, damping, mass, precision } = config;
+  const displacement = state.value - target;
+  const springForce = -stiffness * displacement;
+  const dampingForce = -damping * state.velocity;
+  const acceleration = (springForce + dampingForce) / mass;
+  const velocity = state.velocity + acceleration * dt;
+  const value = state.value + velocity * dt;
+  const done = Math.abs(velocity) < precision && Math.abs(value - target) < precision;
+  return { value: done ? target : value, velocity: done ? 0 : velocity, done };
+}
+function createSpringState(value) {
+  return { value, velocity: 0, done: false };
+}
+function resolveSpringConfig(config) {
+  if (config === void 0)
+    return SPRING_PRESETS.default;
+  if (typeof config === "string")
+    return SPRING_PRESETS[config];
+  return { ...SPRING_PRESETS.default, ...config };
+}
+var EASINGS = {
+  /** Linear interpolation (no easing). */
+  linear: (t) => t,
+  /** Quadratic ease-in (accelerating). */
+  easeIn: (t) => t * t,
+  /** Quadratic ease-out (decelerating). */
+  easeOut: (t) => t * (2 - t),
+  /** Quadratic ease-in-out (accelerate then decelerate). */
+  easeInOut: (t) => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t,
+  /** Cubic ease-in (accelerating). */
+  easeInCubic: (t) => t * t * t,
+  /** Cubic ease-out (decelerating). */
+  easeOutCubic: (t) => --t * t * t + 1,
+  /** Cubic ease-in-out (accelerate then decelerate). */
+  easeInOutCubic: (t) => t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
+  /** Quartic ease-in (accelerating). */
+  easeInQuart: (t) => t * t * t * t,
+  /** Quartic ease-out (decelerating). */
+  easeOutQuart: (t) => 1 - --t * t * t * t,
+  /** Quartic ease-in-out (accelerate then decelerate). */
+  easeInOutQuart: (t) => t < 0.5 ? 8 * t * t * t * t : 1 - 8 * --t * t * t * t
+};
+
+// node_modules/@flyingrobots/bijou-tui/dist/spring.part02.js
+function tweenStep(state, config, dtMs) {
+  const elapsed = Math.min(state.elapsed + dtMs, config.duration);
+  const t = config.duration > 0 ? elapsed / config.duration : 1;
+  const eased = config.ease(t);
+  const value = config.from + (config.to - config.from) * eased;
+  const done = elapsed >= config.duration;
+  return { value: done ? config.to : value, elapsed, done };
+}
+function createTweenState(from) {
+  return { value: from, elapsed: 0, done: false };
+}
+function resolveTweenConfig(config) {
+  return {
+    from: config.from ?? 0,
+    to: config.to ?? 1,
+    duration: config.duration,
+    ease: config.ease ?? EASINGS.easeOutCubic
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/motion/reconciler-geometry.js
+function hasMotion(node) {
+  return "motion" in node;
+}
+function isSameRect(a, b) {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+function resolveInitialRect(target, initial) {
+  if (initial == null)
+    return { ...target };
+  return {
+    x: target.x + (initial.x ?? 0),
+    y: target.y + (initial.y ?? 0),
+    width: initial.width ?? target.width,
+    height: initial.height ?? target.height
+  };
+}
+function lerpRect(from, to, progress) {
+  return {
+    x: lerp(from.x, to.x, progress),
+    y: lerp(from.y, to.y, progress),
+    width: lerp(from.width, to.width, progress),
+    height: lerp(from.height, to.height, progress)
+  };
+}
+function lerp(from, to, progress) {
+  return from + (to - from) * progress;
+}
+function roundRect(rect) {
+  return {
+    x: Math.round(rect.x),
+    y: Math.round(rect.y),
+    width: Math.max(0, Math.round(rect.width)),
+    height: Math.max(0, Math.round(rect.height))
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/motion/reconciler.js
+var MotionReconciler = class {
+  tracked = /* @__PURE__ */ new Map();
+  warnedTransitions = /* @__PURE__ */ new Set();
+  /**
+   * Reconcile the target layout tree with the last known positions.
+   * If a node with a known key has moved, it initiates/continues a transition.
+   */
+  reconcile(node, dt, io) {
+    const previousKeys = new Set(this.tracked.keys());
+    const seenKeys = /* @__PURE__ */ new Set();
+    this.reconcileNode(node, dt, seenKeys);
+    this.warnOnLikelyUnstableKeys(previousKeys, seenKeys, io);
+    this.pruneMissingKeys(seenKeys);
+  }
+  reconcileNode(node, dt, seenKeys) {
+    const motion = hasMotion(node) ? node.motion : void 0;
+    if (motion != null) {
+      seenKeys.add(motion.key);
+      this.processNode(node, motion, dt);
+    }
+    for (const child of node.children) {
+      this.reconcileNode(child, dt, seenKeys);
+    }
+  }
+  processNode(node, motion, dt) {
+    const key = motion.key;
+    const targetRect = { ...node.rect };
+    let state = this.tracked.get(key);
+    if (!state) {
+      const initialRect = resolveInitialRect(targetRect, motion.initial);
+      state = {
+        key,
+        targetRect,
+        currentRect: initialRect,
+        velocity: { x: 0, y: 0, w: 0, h: 0 },
+        mode: motion.transition?.type ?? "spring",
+        tweenElapsedMs: 0,
+        tweenFromRect: initialRect,
+        done: isSameRect(initialRect, targetRect)
+      };
+      this.tracked.set(key, state);
+    }
+    const nextMode = motion.transition?.type ?? state.mode;
+    const targetChanged = !isSameRect(state.targetRect, targetRect) || state.mode !== nextMode;
+    if (targetChanged) {
+      state.targetRect = targetRect;
+      state.mode = nextMode;
+      state.done = false;
+      if (nextMode === "tween") {
+        state.tweenElapsedMs = 0;
+        state.tweenFromRect = { ...state.currentRect };
+      }
+    }
+    const needsUpdate = !isSameRect(state.currentRect, state.targetRect) || !state.done;
+    if (needsUpdate && dt > 0) {
+      if (state.mode === "tween") {
+        const tween = tweenStep({ value: state.tweenElapsedMs <= 0 ? 0 : state.tweenElapsedMs, elapsed: state.tweenElapsedMs, done: false }, resolveTweenConfig({ duration: Math.max(1, motion.transition?.duration ?? 300) }), dt * 1e3);
+        state.tweenElapsedMs = tween.elapsed;
+        state.currentRect = lerpRect(state.tweenFromRect, state.targetRect, tween.value);
+        state.done = tween.done;
+      } else {
+        const config = resolveSpringConfig(motion.transition?.spring ?? "gentle");
+        const nextX = this.step(state.currentRect.x, state.targetRect.x, state.velocity.x, config, dt);
+        const nextY = this.step(state.currentRect.y, state.targetRect.y, state.velocity.y, config, dt);
+        const nextW = this.step(state.currentRect.width, state.targetRect.width, state.velocity.w, config, dt);
+        const nextH = this.step(state.currentRect.height, state.targetRect.height, state.velocity.h, config, dt);
+        state.currentRect = { x: nextX.val, y: nextY.val, width: nextW.val, height: nextH.val };
+        state.velocity = { x: nextX.vel, y: nextY.vel, w: nextW.vel, h: nextH.vel };
+        state.done = nextX.done && nextY.done && nextW.done && nextH.done;
+      }
+    }
+    node.rect = roundRect(state.currentRect);
+  }
+  warnOnLikelyUnstableKeys(previousKeys, seenKeys, io) {
+    const appeared = [...seenKeys].filter((key) => !previousKeys.has(key)).sort();
+    const disappeared = [...previousKeys].filter((key) => !seenKeys.has(key)).sort();
+    if (appeared.length === 0 || disappeared.length === 0)
+      return;
+    const signature = `${appeared.join(",")}|${disappeared.join(",")}`;
+    if (this.warnedTransitions.has(signature))
+      return;
+    this.warnedTransitions.add(signature);
+    io?.writeError(`[bijou-tui] motion(): keys [${appeared.join(", ")}] appeared on the same frame that [${disappeared.join(", ")}] disappeared. This often means motion keys are unstable across renders; use a stable key instead of a shifting index.
+`);
+  }
+  pruneMissingKeys(seenKeys) {
+    for (const key of this.tracked.keys()) {
+      if (!seenKeys.has(key)) {
+        this.tracked.delete(key);
+      }
+    }
+  }
+  step(curr, target, vel, config, dt) {
+    const s = springStep({ value: curr, velocity: vel, done: false }, target, config, dt);
+    return { val: s.value, vel: s.velocity, done: s.done };
+  }
+};
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/middleware/motion.js
+var reconciler = new MotionReconciler();
+function motionMiddleware() {
+  return (state, next) => {
+    const { ctx, dt } = state;
+    const root = getRenderLayoutRoot(state) ?? getLegacyLayoutRoot(state);
+    if (root) {
+      reconciler.reconcile(root, dt, ctx.io);
+    }
+    next();
+  };
+}
+function getLegacyLayoutRoot(state) {
+  if (typeof state !== "object" || state === null || !("layoutRoot" in state))
+    return void 0;
+  return isLayoutNode2(state.layoutRoot) ? state.layoutRoot : void 0;
+}
+function isLayoutNode2(value) {
+  return typeof value === "object" && value !== null && "rect" in value && "children" in value;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/pipeline/middleware/paint.js
+function paintMiddleware() {
+  return (state, next) => {
+    const root = getRenderLayoutRoot(state) ?? getLegacyLayoutRoot2(state);
+    if (root) {
+      paintNode(state.targetSurface, root);
+    }
+    next();
+  };
+}
+function getLegacyLayoutRoot2(state) {
+  if (typeof state !== "object" || state === null || !("layoutRoot" in state))
+    return void 0;
+  return isLayoutNode3(state.layoutRoot) ? state.layoutRoot : void 0;
+}
+function isLayoutNode3(value) {
+  return typeof value === "object" && value !== null && "rect" in value && "children" in value;
+}
+function paintNode(target, node) {
+  if (node.surface) {
+    target.blit(node.surface, node.rect.x, node.rect.y);
+  }
+  for (const child of node.children) {
+    paintNode(target, child);
+  }
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-pipeline.js
+var FATAL_RENDER_ERROR_KEY = "__fatalRenderError";
+function createRuntimePipeline(app, options, session, buffers, viewport2) {
+  const pipeline = createPipeline();
+  pipeline.use("Layout", (state, next) => {
+    try {
+      const size = viewport2();
+      state.data[RENDER_LAYOUT_ROOT_KEY] = wrapViewOutputAsLayoutRoot(app.view(session.model), { width: size.columns, height: size.rows });
+      next();
+    } catch (error) {
+      state.data[FATAL_RENDER_ERROR_KEY] = error;
+    }
+  });
+  pipeline.use("Layout", motionMiddleware());
+  if (options?.css != null) {
+    pipeline.use("Layout", bcssMiddleware(options.css));
+  }
+  pipeline.use("Paint", paintMiddleware());
+  pipeline.use("Diff", options?.presenter == null ? (state, next) => {
+    renderSurfaceFrame(state.ctx.io, state.currentSurface, state.targetSurface, state.ctx.style, state.outBuf);
+    next();
+  } : presentFrames(options.presenter));
+  pipeline.use("Output", (state, next) => {
+    buffers.adoptTarget(state.targetSurface);
+    next();
+  });
+  options?.configurePipeline?.(pipeline);
+  return pipeline;
+}
+function presentFrames(presenter) {
+  return (state, next) => {
+    try {
+      presenter.present(state.currentSurface, state.targetSurface, state.ctx);
+    } catch (error) {
+      state.data[FATAL_RENDER_ERROR_KEY] = error ?? new Error("SurfacePresenter.present() threw an empty value");
+      return;
+    }
+    next();
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-render.js
+function createRuntimeRenderer(input, buffers) {
+  const { session, clock, options, ctx } = input;
+  const pipeline = createRuntimePipeline(input.app, options, session, buffers, input.runtimeViewport);
+  const routedWarnings = /* @__PURE__ */ new Set();
+  let renderScheduled = false;
+  const schedule = () => {
+    if (renderScheduled || session.renderInFlight)
+      return;
+    renderScheduled = true;
+    const ordering = { fired: false };
+    let handle = null;
+    const scheduledHandle = clock.setTimeout(() => {
+      ordering.fired = true;
+      renderScheduled = false;
+      session.renderHandle = null;
+      handle?.dispose();
+      handle = null;
+      if (!session.renderQueued)
+        return;
+      session.renderInFlight = true;
+      session.renderQueued = false;
+      try {
+        const before = input.hooks?.beforeRender?.(session.model);
+        if (before !== void 0)
+          session.model = before;
+        const viewport2 = input.runtimeViewport();
+        buffers.ensure(viewport2.columns, viewport2.rows);
+        buffers.next.clear();
+        const state = {
+          model: session.model,
+          ctx,
+          dt: session.currentDt,
+          currentSurface: buffers.current,
+          targetSurface: buffers.next,
+          outBuf: buffers.output,
+          layoutMap: /* @__PURE__ */ new Map(),
+          data: {}
+        };
+        pipeline.execute(state);
+        const fatal = state.data[FATAL_RENDER_ERROR_KEY];
+        if (fatal !== void 0) {
+          input.crash("render", fatal, session.model);
+          return;
+        }
+        const timings = getRenderStageTimings(state);
+        if (options?.surfaceBudget != null) {
+          for (const warning of evaluateSurfaceBudget({
+            surface: state.targetSurface,
+            timings,
+            thresholds: options.surfaceBudget
+          })) {
+            if (routedWarnings.has(warning.message))
+              continue;
+            routedWarnings.add(warning.message);
+            input.routeRuntimeIssue({
+              level: "warning",
+              source: "runtime",
+              message: warning.message,
+              atMs: clock.now()
+            });
+          }
+        }
+        const after = input.hooks?.afterRender?.({
+          model: session.model,
+          dt: session.currentDt,
+          timings,
+          viewport: viewport2
+        });
+        if (after?.model !== void 0)
+          session.model = after.model;
+        if (after?.requestRender === true)
+          render();
+      } catch (error) {
+        input.crash("render", error, session.model);
+      } finally {
+        session.renderInFlight = false;
+        scheduleQueuedRender(session, schedule);
+      }
+    }, 0);
+    handle = scheduledHandle;
+    if (ordering.fired) {
+      scheduledHandle.dispose();
+      handle = null;
+    } else {
+      session.renderHandle = scheduledHandle;
+    }
+  };
+  const render = () => {
+    if (!session.running)
+      return;
+    session.renderQueued = true;
+    schedule();
+  };
+  return {
+    render,
+    hasPendingRender: () => renderScheduled || session.renderInFlight,
+    dispose() {
+      renderScheduled = false;
+      session.renderHandle?.dispose();
+      session.renderHandle = null;
+    }
+  };
+}
+function scheduleQueuedRender(session, schedule) {
+  if (session.renderQueued)
+    schedule();
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-shutdown.js
+var DRAIN_TIMEOUT_MS = 1e3;
+async function finalizeRuntime(session, renderer, bus, clock, ctx, host) {
+  if (renderer.hasPendingRender()) {
+    await new Promise((resolve) => {
+      let handle = null;
+      handle = clock.setTimeout(() => {
+        handle?.dispose();
+        handle = null;
+        resolve();
+      }, 0);
+    });
+  }
+  if (await drainWithin(bus, clock, DRAIN_TIMEOUT_MS) === "timed-out") {
+    const message2 = `Timed out waiting ${String(DRAIN_TIMEOUT_MS)}ms for pending commands to drain during shutdown.`;
+    writeErrorLine(ctx.io, `[Runtime Warning] ${message2}
+`);
+  }
+  renderer.dispose();
+  bus.stopPulse();
+  bus.dispose();
+  host.exit();
+  if (session.fatalError != null) {
+    throw session.fatalError instanceof Error ? session.fatalError : new Error(formatRuntimeDetail(session.fatalError));
+  }
+}
+async function drainWithin(bus, clock, timeout) {
+  let handle = null;
+  try {
+    return await new Promise((resolve) => {
+      let settled = false;
+      const finish = (result) => {
+        if (settled)
+          return;
+        settled = true;
+        handle?.dispose();
+        handle = null;
+        resolve(result);
+      };
+      handle = clock.setTimeout(() => {
+        finish("timed-out");
+      }, timeout);
+      void bus.drain().then(() => {
+        finish("drained");
+      }, () => {
+        finish("drained");
+      });
+    });
+  } finally {
+    disposeHandle(handle);
+  }
+}
+function disposeHandle(handle) {
+  handle?.dispose();
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-startup.js
+function createRuntimeSession(model) {
+  return {
+    model,
+    running: true,
+    lastCtrlC: null,
+    currentDt: 0.016,
+    fatalError: null,
+    crashMode: false,
+    resolveQuit: null,
+    renderQueued: false,
+    renderInFlight: false,
+    renderHandle: null
+  };
+}
+function synchronizeInitialViewport(app, session, viewport2, buffers, crash) {
+  const size = viewport2();
+  const resize = {
+    type: "resize",
+    columns: size.columns,
+    rows: size.rows
+  };
+  let commands = [];
+  try {
+    [session.model, commands] = app.update(resize, session.model);
+  } catch (error) {
+    crash("resize", error, session.model);
+    return commands;
+  }
+  const postResize = viewport2();
+  buffers.reset(postResize.columns, postResize.rows);
+  return commands;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/runtime-loop.js
+async function run(app, options) {
+  await runWithLifecycleHooks(app, options, app.runtimeHooks?.(options?.ctx ?? getDefaultContext()));
+}
+async function runWithLifecycleHooks(app, options, hooks) {
+  const ctx = options?.ctx ?? getDefaultContext();
+  const clock = resolveClock(ctx);
+  installRuntimeViewportOverlay(ctx);
+  installBCSSResolver(ctx, options?.css);
+  const viewport2 = () => readRuntimeViewport(ctx.runtime);
+  const [initialModel, initCommands] = app.init();
+  if (ctx.mode !== "interactive") {
+    const size = viewport2();
+    const normalized = normalizeViewOutput(app.view(initialModel), {
+      width: size.columns,
+      height: size.rows
+    });
+    ctx.io.write(surfaceToString(normalized.surface, ctx.style));
+    return;
+  }
+  const session = createRuntimeSession(initialModel);
+  const initialSize = viewport2();
+  const buffers = new RuntimeFramebuffers(initialSize.columns, initialSize.rows);
+  const shutdown = (error) => {
+    if (error !== void 0 && session.fatalError === null) {
+      session.fatalError = error;
+    }
+    if (!session.running)
+      return;
+    session.running = false;
+    session.resolveQuit?.();
+  };
+  const routeIssue = (issue) => {
+    const routed = app.routeRuntimeIssue?.(issue);
+    if (routed !== void 0)
+      bus.emit(routed);
+  };
+  const bus = createRuntimeBus(options, clock, ctx, routeIssue);
+  const host = createRuntimeHost(ctx, options);
+  const crash = (phase, error, snapshot) => {
+    enterRuntimeCrashMode(phase, error, snapshot, session, buffers, ctx, bus, viewport2, shutdown, host);
+  };
+  const renderer = createRuntimeRenderer({
+    app,
+    options,
+    hooks,
+    ctx,
+    clock,
+    bus,
+    session,
+    runtimeViewport: viewport2,
+    routeRuntimeIssue: routeIssue,
+    crash
+  }, buffers);
+  options?.middlewares?.forEach((middleware) => bus.use(middleware));
+  host.enter();
+  bus.connectIO(ctx.io, { mouse: host.useMouse });
+  bus.onQuit(shutdown);
+  bus.startPulse(ctx.runtime.refreshRate);
+  const execute = installRuntimeInput(app, bus, ctx, clock, session, buffers, renderer, crash, shutdown, host);
+  const resizeCommands = synchronizeInitialViewport(app, session, viewport2, buffers, crash);
+  if (!session.crashMode) {
+    renderer.render();
+    execute(initCommands);
+    execute(resizeCommands);
+  }
+  await new Promise((resolve) => {
+    session.resolveQuit = resolve;
+    if (!session.running)
+      resolve();
+  });
+  await finalizeRuntime(session, renderer, bus, clock, ctx, host);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/surface-layout.js
+function proseSurface(content, options) {
+  const finiteWidth = Number.isFinite(options.width) ? options.width : 1;
+  const width = Math.max(1, Math.floor(finiteWidth));
+  const wrapped = wrapToWidth(content, width);
+  const text = wrapped.join("\n");
+  const height = Math.max(1, wrapped.length);
+  return parseAnsiToSurface(text, width, height);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-stack-placement.js
+function sortForPlacement(items, placement) {
+  const ordered = [...items].sort((left, right) => right.createdAtMs - left.createdAtMs || right.id - left.id);
+  return placementSortSign(placement) === "bottom" ? ordered.reverse() : ordered;
+}
+function placementSortSign(placement) {
+  switch (placement) {
+    case "UPPER_LEFT":
+    case "UPPER_RIGHT":
+    case "TOP_CENTER":
+      return "top";
+    case "LOWER_LEFT":
+    case "LOWER_RIGHT":
+    case "BOTTOM_CENTER":
+      return "bottom";
+    case "CENTER":
+      return "center";
+  }
+}
+function anchoredCol(placement, width, screenWidth, margin) {
+  switch (placement) {
+    case "UPPER_LEFT":
+    case "LOWER_LEFT":
+      return margin;
+    case "UPPER_RIGHT":
+    case "LOWER_RIGHT":
+      return Math.max(margin, screenWidth - width - margin);
+    case "TOP_CENTER":
+    case "BOTTOM_CENTER":
+    case "CENTER":
+      return Math.max(0, Math.floor((screenWidth - width) / 2));
+  }
+}
+function applyAnimationOffset(placement, width, height, margin, progress) {
+  const remaining = 1 - progress;
+  const slideX = Math.round(remaining * (width + margin));
+  const slideY = Math.round(remaining * (height + margin));
+  switch (placement) {
+    case "UPPER_LEFT":
+    case "LOWER_LEFT":
+      return { rowDelta: 0, colDelta: -slideX };
+    case "UPPER_RIGHT":
+    case "LOWER_RIGHT":
+      return { rowDelta: 0, colDelta: slideX };
+    case "TOP_CENTER":
+      return { rowDelta: -slideY, colDelta: 0 };
+    case "BOTTOM_CENTER":
+      return { rowDelta: slideY, colDelta: 0 };
+    case "CENTER":
+      return { rowDelta: -slideY, colDelta: 0 };
+  }
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-card-metrics.js
+var TONE_ICONS = {
+  INFO: forceTextPresentation2("\u2139"),
+  SUCCESS: forceTextPresentation2("\u2714"),
+  WARNING: forceTextPresentation2("\u26A0"),
+  ERROR: forceTextPresentation2("\u2718")
+};
+var TONE_BORDER_KEYS = {
+  INFO: "primary",
+  SUCCESS: "success",
+  WARNING: "warning",
+  ERROR: "error"
+};
+function notificationToneIcon(tone) {
+  return TONE_ICONS[tone];
+}
+function notificationToneBorderKey(tone) {
+  return TONE_BORDER_KEYS[tone];
+}
+function measureNotificationTextWidth(item, screenWidth) {
+  const available = Math.max(18, screenWidth - 7);
+  if (item.width != null) {
+    return Math.max(18, Math.min(available, item.width));
+  }
+  const actionWidth = item.action == null ? 0 : visibleLength(item.action.label) + 6;
+  const base = Math.max(visibleLength(item.title) + 8, visibleLength(item.message) + 2, actionWidth + 2);
+  if (item.variant === "INLINE") {
+    return Math.min(available, Math.max(28, Math.max(base + 8, Math.floor(screenWidth * 0.66))));
+  }
+  return Math.min(available, Math.max(26, Math.min(52, base + 6)));
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-card-content.js
+function buildNotificationCardContent(item, options, focused) {
+  const context = options.ctx;
+  const textWidth2 = measureNotificationTextWidth(item, resolveRegion(options).width);
+  const mutedStyle = tokenToCellStyle(context?.semantic("muted"));
+  const titleStyle = withModifiers({}, ["bold"]);
+  const iconStyle = tokenToCellStyle(context?.semantic(toneSemanticKey(item.tone)));
+  const accentStyle = tokenToCellStyle(item.accentToken ?? context?.border(notificationToneBorderKey(item.tone)));
+  const backgroundStyle = tokenToCellStyle(item.bgToken ?? defaultBgToken(context));
+  const closeSurface = createSegmentSurface([
+    { text: "\u2715", style: mutedStyle }
+  ]);
+  const rows = [];
+  let actionRect;
+  if (item.variant === "INLINE") {
+    const left = createSegmentSurface([
+      { text: notificationToneIcon(item.tone), style: iconStyle },
+      { text: " " },
+      { text: item.title, style: titleStyle },
+      ...item.message.length > 0 ? [{ text: " " }, { text: item.message, style: mutedStyle }] : []
+    ]);
+    rows.push(...composeColumnRows(left, closeSurface, textWidth2, item.overflow));
+  } else {
+    const title = createSegmentSurface([
+      { text: notificationToneIcon(item.tone), style: iconStyle },
+      { text: " " },
+      { text: item.title, style: titleStyle }
+    ]);
+    rows.push(...composeColumnRows(title, closeSurface, textWidth2, item.overflow));
+    if (item.message.length > 0) {
+      rows.push(...standaloneRows(createSegmentSurface([{ text: item.message, style: mutedStyle }]), textWidth2, item.overflow));
+    }
+    if (item.variant === "ACTIONABLE") {
+      rows.push(createBlankLineSurface(textWidth2));
+      const label = item.action == null ? "Dismiss" : focused ? `[ ${item.action.label} ]` : `  ${item.action.label}  `;
+      const actionRows = standaloneRows(createSegmentSurface([
+        {
+          text: label,
+          style: focused ? withModifiers({}, ["bold"]) : {}
+        }
+      ]), textWidth2, item.overflow);
+      actionRect = {
+        row: rows.length,
+        col: 2,
+        width: textWidth2,
+        height: actionRows.length
+      };
+      rows.push(...actionRows);
+    }
+    if (item.variant === "TOAST") {
+      rows.push(createBlankLineSurface(textWidth2));
+      rows.push(...standaloneRows(createSegmentSurface([
+        {
+          text: formatTimeLabel(item.createdAtMs),
+          style: mutedStyle
+        }
+      ]), textWidth2, item.overflow));
+    }
+  }
+  return {
+    textWidth: textWidth2,
+    rows: rows.length === 0 ? [createBlankLineSurface(textWidth2)] : rows,
+    actionRect,
+    accentStyle,
+    backgroundStyle
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-card.js
+function renderNotificationSurface(item, options, focused) {
+  const { textWidth: textWidth2, rows: contentRows, actionRect, accentStyle, backgroundStyle } = buildNotificationCardContent(item, options, focused);
+  const cardWidth = textWidth2 + 3;
+  const cardHeight = contentRows.length;
+  const card = createSurface(cardWidth, cardHeight, {
+    char: " ",
+    fg: backgroundStyle.fg,
+    bg: backgroundStyle.bg,
+    modifiers: backgroundStyle.modifiers ? [...backgroundStyle.modifiers] : void 0,
+    empty: false
+  });
+  const cardPacked = isPackedSurface(card);
+  for (let y = 0; y < contentRows.length; y++) {
+    const contentRow = contentRows[y];
+    if (contentRow === void 0) {
+      continue;
+    }
+    const accentRgb = cardPacked ? (() => {
+      const accentHex = resolvedColorHex2(accentStyle.fg);
+      return accentStyle.fgRGB ?? resolvedColorRgb2(accentStyle.fg) ?? (accentHex ? parseHex2(accentHex) : void 0);
+    })() : void 0;
+    if (accentRgb) {
+      const [fR, fG, fB] = accentRgb;
+      let bR = -1, bG = 0, bB = 0;
+      const backgroundHex = resolvedColorHex2(backgroundStyle.bg);
+      const bgRgb = backgroundStyle.bgRGB ?? resolvedColorRgb2(backgroundStyle.bg) ?? (backgroundHex ? parseHex2(backgroundHex) : void 0);
+      if (bgRgb) {
+        [bR, bG, bB] = bgRgb;
+      }
+      card.setRGB(0, y, "\u258E", fR, fG, fB, bR, bG, bB, encodeModifiers(accentStyle.modifiers));
+    } else {
+      card.set(0, y, {
+        char: "\u258E",
+        fg: accentStyle.fg,
+        bg: backgroundStyle.bg,
+        fgRGB: accentStyle.fgRGB,
+        bgRGB: backgroundStyle.bgRGB,
+        modifiers: accentStyle.modifiers ? [...accentStyle.modifiers] : void 0,
+        empty: false
+      });
+    }
+    card.blit(contentRow, 2, y, 0, 0, contentRow.width, 1, {
+      char: true,
+      fg: true,
+      bg: false,
+      modifiers: true,
+      alpha: true
+    });
+  }
+  return {
+    item,
+    surface: card,
+    dismissRect: {
+      row: 0,
+      col: Math.max(0, card.width - 2),
+      width: 1,
+      height: 1
+    },
+    actionRect
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-stack-selection.js
+function createRenderEntry(item, options, focusedId) {
+  return renderNotificationSurface(item, options, focusedId === item.id);
+}
+function prepareRenderEntriesById(items, options, focusedId) {
+  const prepared = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    prepared.set(item.id, createRenderEntry(item, options, focusedId));
+  }
+  return prepared;
+}
+function selectVisibleNotificationIds(state, options, preparedEntries = prepareRenderEntriesById(state.items, options, state.focusedId)) {
+  const region = resolveRegion(options);
+  const margin = resolveOverlayMargin(region.width, region.height, options.margin);
+  const gap = resolveNotificationGap(options.gap);
+  const availableHeight = Math.max(1, region.height - margin * 2);
+  const grouped = /* @__PURE__ */ new Map();
+  for (const item of state.items) {
+    const placementItems = grouped.get(item.placement) ?? [];
+    placementItems.push(item);
+    grouped.set(item.placement, placementItems);
+  }
+  const visibleIds = /* @__PURE__ */ new Set();
+  for (const items of grouped.values()) {
+    const newestFirst = [...items].sort((left, right) => right.createdAtMs - left.createdAtMs || right.id - left.id);
+    let usedHeight = 0;
+    let keptCount = 0;
+    for (const item of newestFirst) {
+      const entry = preparedEntries.get(item.id);
+      if (entry === void 0)
+        continue;
+      const required = entry.surface.height + (keptCount > 0 ? gap : 0);
+      if (keptCount === 0 || usedHeight + required <= availableHeight) {
+        visibleIds.add(item.id);
+        usedHeight += required;
+        keptCount++;
+      }
+    }
+  }
+  return visibleIds;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-stack-overflow.js
+function renderOverflowExits(exits, placement, activeTotalHeight, region, margin, gap, preparedEntries) {
+  if (exits.length === 0)
+    return [];
+  const rendered = [...exits].sort((left, right) => right.updatedAtMs - left.updatedAtMs || right.id - left.id).flatMap((item) => preparedEntries.get(item.id) ?? []);
+  const entries = [];
+  const mode = placementSortSign(placement);
+  if (mode === "bottom") {
+    let cursor2 = Math.max(margin, region.height - activeTotalHeight - margin) - gap;
+    for (const entry of rendered) {
+      cursor2 -= entry.surface.height;
+      const baseCol = anchoredCol(placement, entry.surface.width, region.width, margin);
+      const offset = applyAnimationOffset(placement, entry.surface.width, entry.surface.height, margin, entry.item.progress);
+      entries.push({
+        ...entry,
+        row: region.row + cursor2 + offset.rowDelta,
+        col: region.col + baseCol + offset.colDelta
+      });
+      cursor2 -= gap;
+    }
+    return entries;
+  }
+  let cursor = mode === "top" ? margin + activeTotalHeight + (activeTotalHeight > 0 ? gap : 0) : Math.max(0, Math.floor((region.height + activeTotalHeight) / 2) + gap);
+  for (const entry of rendered) {
+    const baseCol = anchoredCol(placement, entry.surface.width, region.width, margin);
+    const offset = applyAnimationOffset(placement, entry.surface.width, entry.surface.height, margin, entry.item.progress);
+    entries.push({
+      ...entry,
+      row: region.row + cursor + offset.rowDelta,
+      col: region.col + baseCol + offset.colDelta
+    });
+    cursor += entry.surface.height + gap;
+  }
+  return entries;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-stack-layout.js
+function resolveNotificationOverlayEntries(state, options) {
+  const screenWidth = Math.max(0, options.screenWidth);
+  const screenHeight = Math.max(0, options.screenHeight);
+  if (screenWidth <= 0 || screenHeight <= 0)
+    return [];
+  const region = resolveRegion(options);
+  if (region.width <= 0 || region.height <= 0)
+    return [];
+  const margin = resolveOverlayMargin(region.width, region.height, options.margin);
+  const gap = resolveNotificationGap(options.gap);
+  const activePrepared = prepareRenderEntriesById(state.items, options, state.focusedId);
+  const overflowPrepared = prepareRenderEntriesById(state.overflowExits, options, state.focusedId);
+  const visibleIds = selectVisibleNotificationIds(state, options, activePrepared);
+  const grouped = /* @__PURE__ */ new Map();
+  const overflowGrouped = /* @__PURE__ */ new Map();
+  for (const item of state.items) {
+    if (!visibleIds.has(item.id))
+      continue;
+    const placementItems = grouped.get(item.placement) ?? [];
+    placementItems.push(item);
+    grouped.set(item.placement, placementItems);
+  }
+  for (const item of state.overflowExits) {
+    const placementItems = overflowGrouped.get(item.placement) ?? [];
+    placementItems.push(item);
+    overflowGrouped.set(item.placement, placementItems);
+  }
+  const entries = [];
+  const placements = /* @__PURE__ */ new Set([
+    ...grouped.keys(),
+    ...overflowGrouped.keys()
+  ]);
+  for (const placement of placements) {
+    const items = grouped.get(placement) ?? [];
+    const rendered = sortForPlacement(items, placement).flatMap((item) => activePrepared.get(item.id) ?? []);
+    const totalHeight = rendered.reduce((sum, entry) => sum + entry.surface.height, 0) + Math.max(0, rendered.length - 1) * gap;
+    const mode = placementSortSign(placement);
+    let cursor = mode === "top" ? margin : mode === "bottom" ? Math.max(margin, region.height - totalHeight - margin) : Math.max(0, Math.floor((region.height - totalHeight) / 2));
+    for (const entry of rendered) {
+      const baseRow = cursor;
+      const baseCol = anchoredCol(placement, entry.surface.width, region.width, margin);
+      const offset = applyAnimationOffset(placement, entry.surface.width, entry.surface.height, margin, entry.item.progress);
+      entries.push({
+        ...entry,
+        row: region.row + baseRow + offset.rowDelta,
+        col: region.col + baseCol + offset.colDelta
+      });
+      cursor += entry.surface.height + gap;
+    }
+    entries.push(...renderOverflowExits(overflowGrouped.get(placement) ?? [], placement, totalHeight, region, margin, gap, overflowPrepared));
+  }
+  return entries;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-stack-trim.js
+function trimNotificationsToViewport(state, options, nowMs) {
+  const visibleIds = selectVisibleNotificationIds(state, options);
+  const keptItems = state.items.filter((item) => visibleIds.has(item.id));
+  if (keptItems.length === state.items.length) {
+    const focusedId = normalizeFocusedId(keptItems, state.focusedId);
+    return focusedId === state.focusedId ? state : { ...state, focusedId };
+  }
+  const evictedItems = state.items.filter((item) => !visibleIds.has(item.id));
+  const exitStartedAtMs = nowMs ?? evictedItems.reduce((max, item) => Math.max(max, item.updatedAtMs, item.createdAtMs), 0);
+  const overflowExits = [
+    ...state.overflowExits,
+    ...evictedItems.map((item) => ({
+      ...item,
+      phase: "exiting",
+      progress: 1,
+      updatedAtMs: exitStartedAtMs,
+      exitStartedAtMs
+    }))
+  ].sort((left, right) => right.updatedAtMs - left.updatedAtMs || right.id - left.id);
+  return {
+    ...state,
+    items: keptItems,
+    overflowExits,
+    focusedId: normalizeFocusedId(keptItems, state.focusedId)
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification-stack.js
+function renderNotificationStack(state, options) {
+  return resolveNotificationOverlayEntries(state, options).map((entry) => ({
+    row: entry.row,
+    col: entry.col,
+    surface: entry.surface,
+    content: options.ctx != null ? surfaceToString(entry.surface, options.ctx.style) : renderPlainSurface(entry.surface)
+  }));
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part01.js
+function resolvedColorRgb2(ref) {
+  if (typeof ref !== "object" || ref === null || !("kind" in ref) || ref.kind !== "resolved-color" || !("rgb" in ref))
+    return void 0;
+  const rgb2 = ref.rgb;
+  if (!Array.isArray(rgb2) || rgb2.length !== 3)
+    return void 0;
+  const r = rgb2[0], g = rgb2[1], b = rgb2[2];
+  return typeof r === "number" && typeof g === "number" && typeof b === "number" ? [r, g, b] : void 0;
+}
+function resolvedColorHex2(ref) {
+  if (typeof ref === "string")
+    return ref;
+  if (typeof ref !== "object" || ref === null || !("kind" in ref) || ref.kind !== "resolved-color")
+    return void 0;
+  return "hex" in ref && typeof ref.hex === "string" ? ref.hex : void 0;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part09.js
+function toneSemanticKey(tone) {
+  switch (tone) {
+    case "INFO":
+      return "info";
+    case "SUCCESS":
+      return "success";
+    case "WARNING":
+      return "warning";
+    case "ERROR":
+      return "error";
+  }
+}
+function defaultBgToken(ctx) {
+  return ctx?.theme.theme.surface.overlay;
+}
+function formatTimeLabel(ms) {
+  return new Date(ms).toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+}
+function tokenToCellStyle(token) {
+  if (token == null)
+    return {};
+  return {
+    fg: token.hex,
+    bg: token.bg,
+    ...token.fgRGB ? { fgRGB: token.fgRGB } : {},
+    ...token.bgRGB ? { bgRGB: token.bgRGB } : {},
+    modifiers: token.modifiers
+  };
+}
+function withModifiers(style, modifiers) {
+  const next = new Set(style.modifiers ?? []);
+  for (const modifier of modifiers) {
+    next.add(modifier);
+  }
+  return {
+    ...style,
+    modifiers: next.size === 0 ? void 0 : Array.from(next)
+  };
+}
+function createSegmentSurface(segments) {
+  const graphemeSegments = segments.map((segment) => ({
+    graphemes: segmentGraphemes(segment.text),
+    style: segment.style
+  }));
+  const width = graphemeSegments.reduce((sum, segment) => sum + segment.graphemes.length, 0);
+  const surface = createSurface(width, 1);
+  let x = 0;
+  const packed2 = isPackedSurface(surface);
+  for (const segment of graphemeSegments) {
+    const s = segment.style;
+    if (packed2 && s) {
+      let fR = -1, fG = 0, fB = 0, bR = -1, bG = 0, bB = 0;
+      const fgHex = resolvedColorHex2(s.fg);
+      const fgRgb = s.fgRGB ?? resolvedColorRgb2(s.fg) ?? (fgHex ? parseHex2(fgHex) : void 0);
+      if (fgRgb) {
+        [fR, fG, fB] = fgRgb;
+      }
+      const bgHex = resolvedColorHex2(s.bg);
+      const bgRgb = s.bgRGB ?? resolvedColorRgb2(s.bg) ?? (bgHex ? parseHex2(bgHex) : void 0);
+      if (bgRgb) {
+        [bR, bG, bB] = bgRgb;
+      }
+      const fl = s.modifiers ? encodeModifiers(s.modifiers) : 0;
+      for (const char of segment.graphemes) {
+        surface.setRGB(x, 0, char, fR, fG, fB, bR, bG, bB, fl);
+        x++;
+      }
+    } else {
+      for (const char of segment.graphemes) {
+        surface.set(x, 0, {
+          char,
+          fg: s?.fg,
+          bg: s?.bg,
+          fgRGB: s?.fgRGB,
+          bgRGB: s?.bgRGB,
+          modifiers: s?.modifiers ? [...s.modifiers] : void 0,
+          empty: false
+        });
+        x++;
+      }
+    }
+  }
+  return surface;
+}
+function createBlankLineSurface(width) {
+  return createSurface(Math.max(0, width), 1);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part02.js
+var ENTER_DURATION_MS = 180;
+var EXIT_DURATION_MS = 320;
+var HISTORY_LIMIT = 250;
+function createNotificationState() {
+  return {
+    items: [],
+    overflowExits: [],
+    history: [],
+    nextId: 1
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part10.js
+function fitLineSurface(surface, width) {
+  const safeWidth = Math.max(0, width);
+  const line = createSurface(safeWidth, 1);
+  if (safeWidth > 0) {
+    line.blit(surface, 0, 0, 0, 0, safeWidth, 1);
+  }
+  return line;
+}
+function wrapLineSurface(surface, width) {
+  const safeWidth = Math.max(1, width);
+  if (surface.width === 0)
+    return [createBlankLineSurface(safeWidth)];
+  const rows = [];
+  let offset = 0;
+  while (offset < surface.width) {
+    const hardEnd = Math.min(surface.width, offset + safeWidth);
+    const end = hardEnd >= surface.width ? surface.width : wordBoundarySurfaceEnd(surface, offset, hardEnd);
+    rows.push(sliceLineSurface(surface, offset, end, safeWidth));
+    offset = hardEnd >= surface.width ? surface.width : trimLeadingSurfaceWhitespace(surface, end < hardEnd ? end + 1 : hardEnd);
+  }
+  return rows.length === 0 ? [createBlankLineSurface(safeWidth)] : rows;
+}
+function sliceLineSurface(surface, start, end, width) {
+  const row = createSurface(width, 1);
+  const span = Math.max(0, Math.min(surface.width, end) - start);
+  if (span > 0) {
+    row.blit(surface, 0, 0, start, 0, span, 1);
+  }
+  return row;
+}
+function wordBoundarySurfaceEnd(surface, start, hardEnd) {
+  let breakAt = -1;
+  for (let index = start; index < hardEnd; index++) {
+    if (isWhitespaceSurfaceCell(surface, index)) {
+      breakAt = index;
+    }
+  }
+  return breakAt > start ? breakAt : hardEnd;
+}
+function trimLeadingSurfaceWhitespace(surface, start) {
+  let offset = start;
+  while (offset < surface.width && isWhitespaceSurfaceCell(surface, offset)) {
+    offset++;
+  }
+  return offset;
+}
+function isWhitespaceSurfaceCell(surface, col) {
+  return /^\s+$/.test(surface.get(col, 0).char);
+}
+function renderPlainSurface(surface) {
+  const lines = [];
+  for (let y = 0; y < surface.height; y++) {
+    let line = "";
+    for (let x = 0; x < surface.width; x++) {
+      line += surface.get(x, y).char;
+    }
+    lines.push(line);
+  }
+  return lines.join("\n");
+}
+function standaloneRows(lineSurface2, width, overflow) {
+  if (overflow === "truncate")
+    return [fitLineSurface(lineSurface2, width)];
+  return wrapLineSurface(lineSurface2, width);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part05.js
+function defaultDurationMs(variant) {
+  switch (variant) {
+    case "ACTIONABLE":
+      return null;
+    case "INLINE":
+      return 5e3;
+    case "TOAST":
+      return 4e3;
+  }
+}
+function focusableIds(items) {
+  return items.filter((item) => item.action != null).map((item) => item.id);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part06.js
+function normalizeFocusedId(items, focusedId) {
+  const focusable = focusableIds(items);
+  if (focusable.length === 0)
+    return void 0;
+  if (focusedId != null && focusable.includes(focusedId))
+    return focusedId;
+  return focusable[focusable.length - 1];
+}
+function archiveNotifications(history, items) {
+  if (items.length === 0)
+    return history;
+  const archived = [...items].sort((left, right) => right.updatedAtMs - left.updatedAtMs || right.id - left.id);
+  return [...archived, ...history].slice(0, HISTORY_LIMIT);
+}
+function advanceExitRecord(item, nowMs) {
+  const deltaMs = Math.max(0, nowMs - item.updatedAtMs);
+  const progress = Math.max(0, item.progress - deltaMs / EXIT_DURATION_MS);
+  if (progress > 0) {
+    return {
+      active: {
+        ...item,
+        progress,
+        updatedAtMs: nowMs
+      }
+    };
+  }
+  return {
+    archived: {
+      ...item,
+      progress: 0,
+      updatedAtMs: nowMs
+    }
+  };
+}
+function pushNotification(state, spec, nowMs) {
+  const variant = spec.variant ?? "TOAST";
+  const next = {
+    id: state.nextId,
+    title: spec.title,
+    message: spec.message ?? "",
+    variant,
+    tone: spec.tone ?? "INFO",
+    width: spec.width,
+    durationMs: spec.durationMs === void 0 ? defaultDurationMs(variant) : spec.durationMs,
+    placement: spec.placement ?? "LOWER_RIGHT",
+    action: spec.action,
+    bgToken: spec.bgToken,
+    accentToken: spec.accentToken,
+    overflow: spec.overflow ?? "wrap",
+    createdAtMs: nowMs,
+    updatedAtMs: nowMs,
+    phase: "entering",
+    progress: 0
+  };
+  const items = [...state.items, next];
+  return {
+    ...state,
+    items,
+    nextId: state.nextId + 1,
+    focusedId: normalizeFocusedId(items, next.action != null ? next.id : state.focusedId)
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part08.js
+function tickNotifications(state, nowMs) {
+  const nextItems = [];
+  const archived = [];
+  const nextOverflowExits = [];
+  const archivedOverflowExits = [];
+  for (const item of state.items) {
+    const deltaMs = Math.max(0, nowMs - item.updatedAtMs);
+    if (item.phase === "entering") {
+      const progress = Math.min(1, item.progress + deltaMs / ENTER_DURATION_MS);
+      nextItems.push(progress >= 1 ? {
+        ...item,
+        phase: "visible",
+        progress: 1,
+        enteredAtMs: nowMs,
+        updatedAtMs: nowMs
+      } : {
+        ...item,
+        progress,
+        updatedAtMs: nowMs
+      });
+      continue;
+    }
+    if (item.phase === "visible") {
+      const visibleSince = item.enteredAtMs ?? item.createdAtMs;
+      if (item.durationMs != null && nowMs - visibleSince >= item.durationMs) {
+        nextItems.push({
+          ...item,
+          phase: "exiting",
+          exitStartedAtMs: nowMs,
+          updatedAtMs: nowMs
+        });
+      } else {
+        nextItems.push({
+          ...item,
+          updatedAtMs: nowMs
+        });
+      }
+      continue;
+    }
+    const result = advanceExitRecord(item, nowMs);
+    if (result.active != null) {
+      nextItems.push(result.active);
+      continue;
+    }
+    if (result.archived != null) {
+      archived.push(result.archived);
+    }
+  }
+  for (const item of state.overflowExits) {
+    const result = advanceExitRecord(item, nowMs);
+    if (result.active != null) {
+      nextOverflowExits.push(result.active);
+      continue;
+    }
+    if (result.archived != null) {
+      archivedOverflowExits.push(result.archived);
+    }
+  }
+  return {
+    ...state,
+    items: nextItems,
+    overflowExits: nextOverflowExits,
+    history: archiveNotifications(state.history, [...archived, ...archivedOverflowExits]),
+    focusedId: normalizeFocusedId(nextItems, state.focusedId)
+  };
+}
+function notificationsNeedTick(state) {
+  return state.overflowExits.length > 0 || state.items.some((item) => item.phase !== "visible" || item.durationMs != null);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/notification.part11.js
+function composeColumnRows(left, right, width, overflow) {
+  const safeWidth = Math.max(1, width);
+  const rightWidth = Math.min(right.width, safeWidth);
+  if (overflow === "truncate") {
+    const row = createSurface(safeWidth, 1);
+    const leftWidth2 = Math.max(0, safeWidth - rightWidth);
+    if (leftWidth2 > 0) {
+      row.blit(left, 0, 0, 0, 0, leftWidth2, 1);
+    }
+    if (rightWidth > 0) {
+      row.blit(right, safeWidth - rightWidth, 0, Math.max(0, right.width - rightWidth), 0, rightWidth, 1);
+    }
+    return [row];
+  }
+  const gap = rightWidth > 0 ? 1 : 0;
+  const leftWidth = Math.max(1, safeWidth - rightWidth - gap);
+  const wrappedLeft = wrapLineSurface(left, leftWidth);
+  return wrappedLeft.map((rowSurface, index) => {
+    const row = createSurface(safeWidth, 1);
+    row.blit(rowSurface, 0, 0);
+    if (index === 0 && rightWidth > 0) {
+      row.blit(right, safeWidth - rightWidth, 0, Math.max(0, right.width - rightWidth), 0, rightWidth, 1);
+    }
+    return row;
+  });
+}
+function resolveRegion(options) {
+  const screenWidth = Math.max(0, options.screenWidth);
+  const screenHeight = Math.max(0, options.screenHeight);
+  if (options.region == null) {
+    return { row: 0, col: 0, width: screenWidth, height: screenHeight };
+  }
+  return {
+    row: Math.max(0, options.region.row),
+    col: Math.max(0, options.region.col),
+    width: Math.max(0, options.region.width),
+    height: Math.max(0, options.region.height)
+  };
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/collection-surface.js
+var PRESERVE_BG_MASK = {
+  ...FULL_MASK,
+  bg: false
+};
+var MARQUEE_CACHE_LIMIT = 128;
+var marqueeLineCache = /* @__PURE__ */ new Map();
+function rowInsetForWidth(width) {
+  return width >= 3 ? 1 : 0;
+}
+function collectionRowsSurface(lines, options) {
+  const safeWidth = sanitizePositiveInt(options.width, 1);
+  const height = Math.max(1, lines.length);
+  const startCol = rowInsetForWidth(safeWidth);
+  const innerWidth = Math.max(1, safeWidth - startCol * 2);
+  const selectedBg = resolveSelectedRowBg(options.ctx);
+  const surface = createSurface(safeWidth, height, { char: " ", empty: false });
+  for (let row = 0; row < lines.length; row++) {
+    const selected = row === options.selectedRowIndex;
+    const paintSelectedBg = selected && selectedBg != null;
+    if (paintSelectedBg) {
+      surface.fill({ char: " ", bg: selectedBg, empty: false }, 0, row, safeWidth, 1);
+    }
+    const lineText = resolveRowText(lines[row] ?? "", innerWidth, selected, options.selectedRowOverflow);
+    const lineSurface2 = parseAnsiToSurface(lineText, innerWidth, 1);
+    surface.blit(lineSurface2, startCol, row, 0, 0, innerWidth, 1, paintSelectedBg ? PRESERVE_BG_MASK : FULL_MASK);
+  }
+  return surface;
+}
+function resolveRowText(line, innerWidth, selected, overflow) {
+  if (!selected || overflow == null || overflow === "clip") {
+    return clipToWidth2(line, innerWidth);
+  }
+  return marqueeToWidth(line, innerWidth, overflow);
+}
+function marqueeToWidth(line, width, options) {
+  if (width <= 0)
+    return "";
+  const cached = getCachedMarqueeLine(line);
+  if (cached.visibleWidth <= width)
+    return clipToWidth2(line, width);
+  const overflow = cached.visibleWidth - width;
+  const stepMs = Math.max(1, Math.floor(options.stepMs ?? 220));
+  const startPauseSteps = Math.max(1, Math.round(Math.max(0, options.startDelayMs ?? 700) / stepMs));
+  const endPauseSteps = Math.max(1, Math.round(Math.max(0, options.endDelayMs ?? 900) / stepMs));
+  const forwardSteps = overflow;
+  const reverseSteps = Math.max(0, overflow - 1);
+  const cycleLength = startPauseSteps + forwardSteps + endPauseSteps + reverseSteps;
+  const stepIndex = Math.floor(Math.max(0, options.elapsedMs) / stepMs) % cycleLength;
+  const offset = stepIndex < startPauseSteps ? 0 : stepIndex < startPauseSteps + forwardSteps ? stepIndex - startPauseSteps + 1 : stepIndex < startPauseSteps + forwardSteps + endPauseSteps ? overflow : overflow - 1 - (stepIndex - startPauseSteps - forwardSteps - endPauseSteps);
+  return cached.cells.slice(offset, offset + width).join("");
+}
+function resolveSelectedRowBg(ctx) {
+  return ctx?.surface("elevated").bg ?? ctx?.surface("secondary").bg ?? ctx?.surface("muted").bg;
+}
+function getCachedMarqueeLine(line) {
+  const cached = marqueeLineCache.get(line);
+  if (cached != null) {
+    marqueeLineCache.delete(line);
+    marqueeLineCache.set(line, cached);
+    return cached;
+  }
+  const visibleWidth = visibleLength(line);
+  const next = {
+    visibleWidth,
+    cells: tokenizeAnsi(line, visibleWidth)
+  };
+  marqueeLineCache.set(line, next);
+  if (marqueeLineCache.size > MARQUEE_CACHE_LIMIT) {
+    const oldestKey = marqueeLineCache.keys().next().value;
+    if (typeof oldestKey === "string") {
+      marqueeLineCache.delete(oldestKey);
+    }
+  }
+  return next;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/animate-constants.js
+var DEFAULT_SPRING_FIXED_STEP_SECONDS = 1 / 120;
+var DEFAULT_SPRING_MAX_PULSE_SECONDS = 1 / 20;
+
+// node_modules/@flyingrobots/bijou-tui/dist/animate.part02.js
+function createSpringCmd(from, to, config, integration, onFrame, onComplete) {
+  return (emit, caps) => new Promise((resolve) => {
+    let state = createSpringState(from);
+    let accumulatedSeconds = 0;
+    const handle = caps.onPulse((dt) => {
+      accumulatedSeconds = Math.min(integration.maxPulseSeconds, accumulatedSeconds + acceptedPulseSeconds(dt, integration.maxPulseSeconds));
+      let stepped = false;
+      while (accumulatedSeconds >= integration.fixedStepSeconds && !state.done) {
+        state = springStep(state, to, config, integration.fixedStepSeconds);
+        accumulatedSeconds -= integration.fixedStepSeconds;
+        stepped = true;
+      }
+      if (!stepped) {
+        return;
+      }
+      emit(onFrame(state.value));
+      if (state.done) {
+        handle.dispose();
+        if (onComplete)
+          emit(onComplete());
+        resolve(void 0);
+      }
+    });
+  });
+}
+function resolveMaxPulseSeconds(maxPulseSeconds, fixedStepSeconds) {
+  return Math.max(resolvePositiveSeconds(maxPulseSeconds, DEFAULT_SPRING_MAX_PULSE_SECONDS), resolvePositiveSeconds(fixedStepSeconds, DEFAULT_SPRING_FIXED_STEP_SECONDS));
+}
+function resolvePositiveSeconds(value, fallback) {
+  return value != null && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+function acceptedPulseSeconds(dt, maxPulseSeconds) {
+  if (!Number.isFinite(dt) || dt <= 0) {
+    return 0;
+  }
+  return Math.min(dt, maxPulseSeconds);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/animate.part03.js
+function createTweenCmd(from, to, duration, ease, onFrame, onComplete) {
+  const config = resolveTweenConfig({ from, to, duration, ease });
+  return (emit, caps) => new Promise((resolve) => {
+    let state = createTweenState(from);
+    const handle = caps.onPulse((dt) => {
+      state = tweenStep(state, config, dt * 1e3);
+      emit(onFrame(state.value));
+      if (state.done) {
+        handle.dispose();
+        if (onComplete)
+          emit(onComplete());
+        resolve(void 0);
+      }
+    });
+  });
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/animate.part01.js
+function animate(options) {
+  const { from, to, immediate = false, onFrame, onComplete } = options;
+  if (immediate) {
+    return (emit) => {
+      emit(onFrame(to));
+      if (onComplete)
+        emit(onComplete());
+      return void 0;
+    };
+  }
+  if (options.type === "tween") {
+    return createTweenCmd(from, to, options.duration, options.ease ?? EASINGS.easeOutCubic, onFrame, onComplete);
+  }
+  const config = resolveSpringConfig(options.spring);
+  return createSpringCmd(from, to, config, {
+    fixedStepSeconds: resolvePositiveSeconds(options.fixedStepSeconds, DEFAULT_SPRING_FIXED_STEP_SECONDS),
+    maxPulseSeconds: resolveMaxPulseSeconds(options.maxPulseSeconds, options.fixedStepSeconds)
+  }, onFrame, onComplete);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/browsable-list.part02.js
+function renderBrowsableListLines(state, indicator, ctx, renderItem) {
+  const pad = " ".repeat(indicator.length);
+  return state.items.map((item, index) => {
+    if (renderItem) {
+      return renderItem({
+        item,
+        index,
+        focused: index === state.focusIndex,
+        ctx
+      });
+    }
+    const prefix = index === state.focusIndex ? indicator : pad;
+    const desc = item.description == null ? "" : ctx ? ` ${ctx.style.styled(ctx.semantic("muted"), `\u2014 ${item.description}`)}` : ` \u2014 ${item.description}`;
+    return `${prefix} ${item.label}${desc}`;
+  });
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/browsable-list.part03.js
+function browsableListSurface(state, options) {
+  const indicator = options?.focusIndicator ?? "\u25B8";
+  const lines = renderBrowsableListLines(state, indicator, options?.ctx, options?.renderItem);
+  const width = options?.width != null ? Math.max(1, sanitizePositiveInt(options.width, 1)) : Math.max(1, ...lines.map((line) => visibleLength(line)));
+  if (lines.length === 0) {
+    return createSurface(width, Math.max(1, state.height));
+  }
+  const content = collectionRowsSurface(lines, {
+    width,
+    selectedRowIndex: state.focusIndex,
+    selectedRowOverflow: options?.focusedRowOverflow,
+    ctx: options?.ctx
+  });
+  return viewportSurface({
+    width,
+    height: Math.max(1, state.height),
+    content,
+    scrollY: state.scrollY,
+    showScrollbar: options?.showScrollbar ?? false
+  });
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part01.js
+var DEFAULT_RASTER_GLYPH_CHARSET = " .:-=+*#%@";
+var DEFAULT_RENDERER = {
+  kind: "charset",
+  chars: DEFAULT_RASTER_GLYPH_CHARSET,
+  order: "light-to-dark"
+};
+var DEFAULT_THRESHOLD = 0.5;
+var DEFAULT_CELL_ASPECT_RATIO = 1;
+var DEFAULT_CONTRAST = 1;
+var MIN_CONTRAST = 0.1;
+var MAX_CONTRAST = 4;
+var ORDERED_DITHER_STRENGTH = 0.2;
+var BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5]
+];
+var BRAILLE_DOT_MAP = [
+  [1, 8],
+  [2, 16],
+  [4, 32],
+  [64, 128]
+];
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part07.js
+function sanitizeCellAspectRatio(value) {
+  if (value === void 0)
+    return DEFAULT_CELL_ASPECT_RATIO;
+  if (!Number.isFinite(value) || value <= 0)
+    return DEFAULT_CELL_ASPECT_RATIO;
+  return value;
+}
+function sanitizeZoom(value) {
+  if (value === void 0)
+    return 1;
+  if (!Number.isFinite(value) || value <= 0)
+    return 1;
+  return value;
+}
+function sanitizePan(value) {
+  if (value === void 0 || !Number.isFinite(value))
+    return 0;
+  return value;
+}
+function sanitizeContrast(value) {
+  if (value === void 0 || !Number.isFinite(value) || value <= 0) {
+    return DEFAULT_CONTRAST;
+  }
+  return clampRange(value, MIN_CONTRAST, MAX_CONTRAST);
+}
+function sanitizeThreshold(value) {
+  if (value === void 0 || !Number.isFinite(value))
+    return DEFAULT_THRESHOLD;
+  return clampUnit(value);
+}
+function sanitizeDitherMode(value) {
+  return value === "ordered" ? "ordered" : "none";
+}
+function byteAt2(data, index) {
+  const value = data[index];
+  if (typeof value !== "number" || !Number.isFinite(value))
+    return 0;
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+function clampUnit(value) {
+  if (value <= 0)
+    return 0;
+  if (value >= 1)
+    return 1;
+  return value;
+}
+function clampRange(value, min, max) {
+  if (value <= min)
+    return min;
+  if (value >= max)
+    return max;
+  return value;
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part04.js
+function adjustSample(sample, x, y, adjustments) {
+  if (sample === void 0)
+    return void 0;
+  return {
+    ...sample,
+    darkness: adjustedDarkness(sample.darkness, x, y, adjustments)
+  };
+}
+function adjustedDarkness(darkness, x, y, adjustments) {
+  let next = (darkness - 0.5) * adjustments.contrast + 0.5;
+  if (adjustments.dither === "ordered") {
+    next += orderedDitherOffset(x, y);
+  }
+  return clampUnit(next);
+}
+function orderedDitherOffset(x, y) {
+  const row = BAYER_4X4[Math.abs(Math.floor(y)) % BAYER_4X4.length];
+  const value = row?.[Math.abs(Math.floor(x)) % row.length] ?? 0;
+  return (value - 7.5) / 16 * ORDERED_DITHER_STRENGTH;
+}
+function createFitTransform(frame, columns, rows, fit, cellAspectRatio, zoom, panX, panY) {
+  if (fit === "stretch") {
+    const drawWidth2 = columns * zoom;
+    const drawHeight2 = rows * zoom;
+    return {
+      scaleX: drawWidth2 / frame.width,
+      scaleY: drawHeight2 / frame.height,
+      offsetX: clampDrawOffset((columns - drawWidth2) / 2 + panX, columns, drawWidth2),
+      offsetY: clampDrawOffset((rows - drawHeight2) / 2 + panY, rows, drawHeight2),
+      drawWidth: drawWidth2,
+      drawHeight: drawHeight2
+    };
+  }
+  const visualTargetWidth = columns * cellAspectRatio;
+  const scaleX = visualTargetWidth / frame.width;
+  const scaleY = rows / frame.height;
+  const baseScale = fit === "contain" ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
+  const scale = baseScale * zoom;
+  const drawWidth = frame.width * scale / cellAspectRatio;
+  const drawHeight = frame.height * scale;
+  return {
+    scaleX: scale / cellAspectRatio,
+    scaleY: scale,
+    offsetX: clampDrawOffset((columns - drawWidth) / 2 + panX, columns, drawWidth),
+    offsetY: clampDrawOffset((rows - drawHeight) / 2 + panY, rows, drawHeight),
+    drawWidth,
+    drawHeight
+  };
+}
+function clampDrawOffset(offset, targetSize, drawSize) {
+  if (drawSize <= targetSize)
+    return (targetSize - drawSize) / 2;
+  return clampRange(offset, targetSize - drawSize, 0);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part06.js
+function cellForAccumulatedColors(char, colorMode, colors, darkColors, lightColors) {
+  if (colorMode === "none")
+    return { char, empty: false };
+  if (colorMode === "fg")
+    return colorCell(char, averagedColor(colors), void 0);
+  return colorCell(char, averagedColor(darkColors), averagedColor(lightColors));
+}
+function colorCell(char, fgRGB, bgRGB) {
+  const cell = { char, empty: false };
+  if (fgRGB !== void 0)
+    cell.fgRGB = fgRGB;
+  if (bgRGB !== void 0)
+    cell.bgRGB = bgRGB;
+  return cell;
+}
+function accumulateSampleColors(sample, colors, darkColors, lightColors, threshold) {
+  if (sample?.color === void 0)
+    return;
+  accumulateColor(colors, sample.color[0], sample.color[1], sample.color[2]);
+  if (sample.darkness >= threshold) {
+    accumulateColor(darkColors, sample.color[0], sample.color[1], sample.color[2]);
+  } else {
+    accumulateColor(lightColors, sample.color[0], sample.color[1], sample.color[2]);
+  }
+}
+function readPixel(frame, x, y) {
+  const offset = (y * frame.width + x) * 4;
+  const r = byteAt2(frame.data, offset);
+  const g = byteAt2(frame.data, offset + 1);
+  const b = byteAt2(frame.data, offset + 2);
+  const alpha = byteAt2(frame.data, offset + 3) / 255;
+  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const brightness = (1 - alpha) * 1 + alpha * luma;
+  return {
+    r,
+    g,
+    b,
+    alpha,
+    darkness: 1 - brightness
+  };
+}
+function createColorAccumulator() {
+  return { r: 0, g: 0, b: 0, count: 0 };
+}
+function accumulateColor(accumulator, r, g, b) {
+  accumulator.r += r;
+  accumulator.g += g;
+  accumulator.b += b;
+  accumulator.count++;
+}
+function averagedColor(accumulator) {
+  if (accumulator.count === 0)
+    return void 0;
+  return [
+    Math.round(accumulator.r / accumulator.count),
+    Math.round(accumulator.g / accumulator.count),
+    Math.round(accumulator.b / accumulator.count)
+  ];
+}
+function validateRgbaFrame(frame) {
+  const width = sanitizeDimension(frame.width);
+  const height = sanitizeDimension(frame.height);
+  if (width <= 0 || height <= 0) {
+    throw new RangeError("RGBA frame width and height must be positive integers.");
+  }
+  const requiredLength = width * height * 4;
+  if (frame.data.length < requiredLength) {
+    throw new RangeError(`RGBA frame data must contain at least ${String(requiredLength)} values.`);
+  }
+}
+function sanitizeDimension(value) {
+  if (!Number.isFinite(value) || value <= 0)
+    return 0;
+  return Math.floor(value);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part05.js
+function sampleTargetRect(frame, transform2, tx0, ty0, tx1, ty1) {
+  const rect = sourceRectForTargetRect(frame, transform2, tx0, ty0, tx1, ty1);
+  if (rect === void 0)
+    return void 0;
+  const colors = createColorAccumulator();
+  let totalDarkness = 0;
+  let sampleCount = 0;
+  const startX = Math.max(0, Math.floor(rect.x0));
+  const endX = Math.min(frame.width, Math.ceil(rect.x1));
+  const startY = Math.max(0, Math.floor(rect.y0));
+  const endY = Math.min(frame.height, Math.ceil(rect.y1));
+  for (let py = startY; py < endY; py++) {
+    for (let px = startX; px < endX; px++) {
+      const centerX = px + 0.5;
+      const centerY = py + 0.5;
+      if (centerX < rect.x0 || centerX > rect.x1 || centerY < rect.y0 || centerY > rect.y1) {
+        continue;
+      }
+      const pixel = readPixel(frame, px, py);
+      totalDarkness += pixel.darkness;
+      if (pixel.alpha > 0) {
+        accumulateColor(colors, pixel.r, pixel.g, pixel.b);
+      }
+      sampleCount++;
+    }
+  }
+  if (sampleCount === 0) {
+    const px = Math.max(0, Math.min(frame.width - 1, Math.floor((rect.x0 + rect.x1) / 2)));
+    const py = Math.max(0, Math.min(frame.height - 1, Math.floor((rect.y0 + rect.y1) / 2)));
+    const pixel = readPixel(frame, px, py);
+    totalDarkness = pixel.darkness;
+    if (pixel.alpha > 0) {
+      accumulateColor(colors, pixel.r, pixel.g, pixel.b);
+    }
+    sampleCount = 1;
+  }
+  return {
+    darkness: totalDarkness / sampleCount,
+    color: averagedColor(colors)
+  };
+}
+function sourceRectForTargetRect(frame, transform2, tx0, ty0, tx1, ty1) {
+  const visibleX0 = Math.max(tx0, transform2.offsetX);
+  const visibleY0 = Math.max(ty0, transform2.offsetY);
+  const visibleX1 = Math.min(tx1, transform2.offsetX + transform2.drawWidth);
+  const visibleY1 = Math.min(ty1, transform2.offsetY + transform2.drawHeight);
+  if (visibleX0 >= visibleX1 || visibleY0 >= visibleY1) {
+    return void 0;
+  }
+  const x0 = clampRange((visibleX0 - transform2.offsetX) / transform2.scaleX, 0, frame.width);
+  const y0 = clampRange((visibleY0 - transform2.offsetY) / transform2.scaleY, 0, frame.height);
+  const x1 = clampRange((visibleX1 - transform2.offsetX) / transform2.scaleX, 0, frame.width);
+  const y1 = clampRange((visibleY1 - transform2.offsetY) / transform2.scaleY, 0, frame.height);
+  if (x0 >= x1 || y0 >= y1)
+    return void 0;
+  return { x0, y0, x1, y1 };
+}
+function cellForSample(char, sample, colorMode, threshold) {
+  if (sample === void 0)
+    return { char: " ", empty: false };
+  if (colorMode === "none")
+    return { char, empty: false };
+  if (colorMode === "fg")
+    return colorCell(char, sample.color, void 0);
+  return sample.darkness >= threshold ? colorCell(char, sample.color, void 0) : colorCell(char, void 0, sample.color);
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part03.js
+function renderBraille(surface, frame, transform2, thresholdValue, colorMode, adjustments) {
+  const threshold = sanitizeThreshold(thresholdValue);
+  for (let y = 0; y < surface.height; y++) {
+    for (let x = 0; x < surface.width; x++) {
+      let code = 0;
+      const colors = createColorAccumulator();
+      const darkColors = createColorAccumulator();
+      const lightColors = createColorAccumulator();
+      for (let sy = 0; sy < 4; sy++) {
+        for (let sx = 0; sx < 2; sx++) {
+          const sample = sampleTargetRect(frame, transform2, x + sx / 2, y + sy / 4, x + (sx + 1) / 2, y + (sy + 1) / 4);
+          const adjustedSample = adjustSample(sample, x * 2 + sx, y * 4 + sy, adjustments);
+          accumulateSampleColors(adjustedSample, colors, darkColors, lightColors, threshold);
+          if ((adjustedSample?.darkness ?? -1) >= threshold) {
+            code |= BRAILLE_DOT_MAP[sy]?.[sx] ?? 0;
+          }
+        }
+      }
+      const char = String.fromCharCode(10240 + code);
+      surface.set(x, y, cellForAccumulatedColors(char, colorMode, colors, darkColors, lightColors));
+    }
+  }
+}
+function renderQuad(surface, frame, transform2, thresholdValue, colorMode, adjustments) {
+  const threshold = sanitizeThreshold(thresholdValue);
+  for (let y = 0; y < surface.height; y++) {
+    for (let x = 0; x < surface.width; x++) {
+      let mask = 0;
+      const colors = createColorAccumulator();
+      const darkColors = createColorAccumulator();
+      const lightColors = createColorAccumulator();
+      for (let sy = 0; sy < 2; sy++) {
+        for (let sx = 0; sx < 2; sx++) {
+          const sample = sampleTargetRect(frame, transform2, x + sx / 2, y + sy / 2, x + (sx + 1) / 2, y + (sy + 1) / 2);
+          const adjustedSample = adjustSample(sample, x * 2 + sx, y * 2 + sy, adjustments);
+          accumulateSampleColors(adjustedSample, colors, darkColors, lightColors, threshold);
+          if (adjustedSample !== void 0 && adjustedSample.darkness >= threshold) {
+            mask |= 1 << sy * 2 + sx;
+          }
+        }
+      }
+      const char = QUAD_CHARS[mask] ?? " ";
+      surface.set(x, y, cellForAccumulatedColors(char, colorMode, colors, darkColors, lightColors));
+    }
+  }
+}
+function glyphForDarkness(darkness, glyphs, order) {
+  if (glyphs.length === 1)
+    return glyphs[0] ?? " ";
+  const t = order === "light-to-dark" ? darkness : 1 - darkness;
+  const index = Math.round(clampUnit(t) * (glyphs.length - 1));
+  return glyphs[index] ?? glyphs[glyphs.length - 1] ?? " ";
+}
+
+// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part02.js
+var QUAD_CHARS = [
+  " ",
+  "\u2598",
+  "\u259D",
+  "\u2580",
+  "\u2596",
+  "\u258C",
+  "\u259E",
+  "\u259B",
+  "\u2597",
+  "\u259A",
+  "\u2590",
+  "\u259C",
+  "\u2584",
+  "\u2599",
+  "\u259F",
+  "\u2588"
+];
+function validateRasterGlyphCharset(chars) {
+  const glyphs = Array.from(chars);
+  if (glyphs.length === 0) {
+    throw new RangeError("Raster glyph charset must contain at least one glyph.");
+  }
+  for (const glyph of glyphs) {
+    if (glyph === "\n" || glyph === "\r") {
+      throw new RangeError("Raster glyph charset must be single-line.");
+    }
+    const codePoint = glyph.codePointAt(0);
+    if (codePoint !== void 0 && (codePoint < 32 || codePoint === 127)) {
+      throw new RangeError("Raster glyph charset cannot contain control characters.");
+    }
+  }
+  return glyphs;
+}
+function rasterToGlyphSurface(frame, options) {
+  validateRgbaFrame(frame);
+  const columns = sanitizeDimension(options.columns);
+  const rows = sanitizeDimension(options.rows);
+  const surface = createSurface(columns, rows, { char: " ", empty: false });
+  if (columns === 0 || rows === 0)
+    return surface;
+  const fit = options.fit ?? "stretch";
+  const cellAspectRatio = sanitizeCellAspectRatio(options.cellAspectRatio);
+  const zoom = sanitizeZoom(options.zoom);
+  const panX = sanitizePan(options.panX);
+  const panY = sanitizePan(options.panY);
+  const colorMode = options.colorMode ?? "none";
+  const renderer = options.renderer ?? DEFAULT_RENDERER;
+  const adjustments = {
+    contrast: sanitizeContrast(options.contrast),
+    dither: sanitizeDitherMode(options.dither)
+  };
+  const transform2 = createFitTransform(frame, columns, rows, fit, cellAspectRatio, zoom, panX, panY);
+  switch (renderer.kind) {
+    case "charset":
+      renderCharset(surface, frame, transform2, renderer, colorMode, adjustments);
+      break;
+    case "braille":
+      renderBraille(surface, frame, transform2, renderer.threshold, colorMode, adjustments);
+      break;
+    case "quad":
+      renderQuad(surface, frame, transform2, renderer.threshold, colorMode, adjustments);
+      break;
+  }
+  return surface;
+}
+function renderCharset(surface, frame, transform2, renderer, colorMode, adjustments) {
+  const glyphs = validateRasterGlyphCharset(renderer.chars ?? DEFAULT_RASTER_GLYPH_CHARSET);
+  const order = renderer.order ?? "light-to-dark";
+  for (let y = 0; y < surface.height; y++) {
+    for (let x = 0; x < surface.width; x++) {
+      const sample = sampleTargetRect(frame, transform2, x, y, x + 1, y + 1);
+      const adjustedSample = adjustSample(sample, x, y, adjustments);
+      const char = adjustedSample === void 0 ? " " : glyphForDarkness(adjustedSample.darkness, glyphs, order);
+      surface.set(x, y, cellForSample(char, adjustedSample, colorMode, DEFAULT_THRESHOLD));
+    }
+  }
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-app.js
+var STOP = /* @__PURE__ */ Symbol("bijou-web canvas stop");
+var CRASH_DISMISS = { type: "key", key: "enter", ctrl: false, alt: false, shift: false };
+function createControlChannel() {
+  const listeners = /* @__PURE__ */ new Set();
+  return {
+    onData(callback) {
+      listeners.add(callback);
+      return { dispose() {
+        listeners.delete(callback);
+      } };
+    },
+    send(payload) {
+      for (const listener of [...listeners])
+        listener(payload);
+    }
+  };
+}
+function controlApp(app, channel2 = createControlChannel()) {
+  let latest;
+  let crashed = false;
+  const guard = (work) => {
+    try {
+      return work();
+    } catch (error) {
+      crashed = true;
+      throw error;
+    }
+  };
+  const wrapped = {
+    init() {
+      const [model, commands] = app.init();
+      latest = { model };
+      return [model, commands];
+    },
+    update(msg, model) {
+      if (msg === STOP)
+        return [model, [quit()]];
+      const [next, commands] = guard(() => app.update(msg, model));
+      latest = { model: next };
+      return [next, commands];
+    },
+    view: (model) => guard(() => app.view(model)),
+    routeRuntimeIssue: (issue) => app.routeRuntimeIssue?.(issue),
+    // The app's render hooks pass through, so a framed app's perf HUD gets the run's frame timings here too.
+    runtimeHooks: (ctx) => app.runtimeHooks?.(ctx)
+  };
+  return {
+    app: wrapped,
+    model() {
+      if (latest === void 0)
+        throw new Error("the app has not been initialised yet");
+      return latest.model;
+    },
+    onData: (callback) => channel2.onData(callback),
+    requestStop() {
+      channel2.send(crashed ? CRASH_DISMISS : STOP);
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-errors.js
+var GPU_BACKEND_UNAVAILABLE_CODE = "GEORDI_E_BIJOU_BACKEND_UNAVAILABLE";
+var BijouCanvasError = class extends Error {
+  /** Stable machine-readable code. */
+  code;
+  /** For `BIJOU_WEB_CANVAS_NO_BACKEND`: why each backend was passed over. */
+  fallbackReasons;
+  constructor(code, message2, fallbackReasons = []) {
+    super(`${code}: ${message2}`);
+    this.name = "BijouCanvasError";
+    this.code = code;
+    this.fallbackReasons = fallbackReasons;
+  }
+};
+function stringField(error, field) {
+  if (typeof error !== "object" || error === null)
+    return void 0;
+  const value = Reflect.get(error, field);
+  return typeof value === "string" ? value : void 0;
+}
+function isGpuBackendUnavailable(error) {
+  return stringField(error, "code") === GPU_BACKEND_UNAVAILABLE_CODE;
+}
+function errorCode(error) {
+  return stringField(error, "code") ?? "UNKNOWN";
+}
+function errorReason(error) {
+  return stringField(error, "reason") ?? stringField(error, "detail") ?? stringField(error, "message") ?? String(error);
+}
+function abortedError() {
+  return new BijouCanvasError("BIJOU_WEB_CANVAS_ABORTED", "the mount was stopped or aborted before the presenter was ready");
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-elements.js
+var TEXTAREA_CSS = "position:absolute;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0;resize:none;overflow:hidden;white-space:pre;";
+var CANVAS_CSS = "display:block;width:100%;height:100%;";
+function isTextarea(node) {
+  return "value" in node && typeof Reflect.get(node, "focus") === "function" && typeof Reflect.get(node, "addEventListener") === "function";
+}
+function styleNode(node, css) {
+  const style = Reflect.get(node, "style");
+  if (typeof style === "object" && style !== null)
+    Reflect.set(style, "cssText", css === "canvas" ? CANVAS_CSS : TEXTAREA_CSS);
+}
+function createTextarea(container, create) {
+  if (create !== void 0)
+    return create();
+  const node = container.ownerDocument?.createElement("textarea");
+  if (node === void 0 || !isTextarea(node)) {
+    throw new BijouCanvasError("BIJOU_WEB_CANVAS_NO_TEXTAREA", "the container has no ownerDocument to create a textarea; pass options.createTextarea");
+  }
+  styleNode(node, "textarea");
+  return node;
+}
+function detachNode(container, node) {
+  if (node.parentNode === container)
+    container.removeChild(node);
+}
+function hasFocus(container, node) {
+  return container.ownerDocument?.activeElement === node;
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-frames.js
+function packed(surface, role) {
+  if (isPackedSurface(surface))
+    return surface;
+  throw new BijouCanvasError("BIJOU_WEB_CANVAS_UNPACKED_SURFACE", `the ${role} Surface has no packed storage, so its damage cannot reach a presenter`);
+}
+function blankFrame(width, height, bytes) {
+  return {
+    width,
+    height,
+    buffer: new Uint8Array(bytes),
+    sideTable: [],
+    renderDirtyWords: new Uint32Array(Math.ceil(width * height / 32))
+  };
+}
+function sameGrid(a, b) {
+  return a !== null && a.width === b.width && a.height === b.height && a.buffer.length === b.buffer.length;
+}
+function createFrameBridge(options) {
+  let presenter = null;
+  let shown = null;
+  let pending = null;
+  let spare = null;
+  let force = true;
+  let scheduled = null;
+  let disposed = false;
+  const flush = () => {
+    scheduled = null;
+    if (disposed || presenter === null || pending === null)
+      return;
+    const target = pending;
+    const refresh = force || !sameGrid(shown, target);
+    try {
+      presenter.present(shown ?? target, target, { forceFullRefresh: refresh });
+    } catch (error) {
+      disposed = true;
+      options.onFault(error);
+      return;
+    }
+    force = false;
+    target.renderDirtyWords.fill(0);
+    spare = shown;
+    shown = target;
+    pending = null;
+  };
+  const schedule = () => {
+    if (scheduled === null && !disposed)
+      scheduled = options.requestFrame(flush);
+  };
+  const pendingFor = (target) => {
+    if (pending !== null && sameGrid(pending, target))
+      return pending;
+    const reuse = spare !== null && sameGrid(spare, target) ? spare : null;
+    spare = null;
+    const frame = reuse ?? blankFrame(target.width, target.height, target.buffer.length);
+    frame.renderDirtyWords.fill(0);
+    return frame;
+  };
+  const requeue = () => {
+    force = true;
+    if (pending === null && shown !== null) {
+      pending = shown;
+      shown = null;
+    }
+    if (pending !== null)
+      schedule();
+  };
+  return {
+    present(current, target) {
+      const from = packed(current, "current");
+      const to = packed(target, "target");
+      if (disposed)
+        return;
+      const frame = pendingFor(to);
+      frame.buffer.set(to.buffer);
+      frame.sideTable = [...to.sideTable];
+      const words = frame.renderDirtyWords;
+      for (let i = 0; i < words.length; i++) {
+        words[i] = (words[i] ?? 0) | (from.renderDirtyWords[i] ?? 0) | (to.renderDirtyWords[i] ?? 0);
+      }
+      pending = frame;
+      schedule();
+    },
+    setPresenter(next) {
+      presenter = next;
+      requeue();
+    },
+    refresh() {
+      if (!disposed && presenter !== null)
+        requeue();
+    },
+    dispose() {
+      disposed = true;
+      scheduled?.dispose();
+      scheduled = null;
+      presenter = null;
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-host.js
+function isObject(value) {
+  return typeof value === "object" && value !== null;
+}
+function isObserver(value) {
+  return isObject(value) && typeof Reflect.get(value, "observe") === "function" && typeof Reflect.get(value, "disconnect") === "function";
+}
+function isMediaQuery(value) {
+  return isObject(value) && typeof Reflect.get(value, "addEventListener") === "function";
+}
+function numberAt(value, key) {
+  const field = isObject(value) ? Reflect.get(value, key) : void 0;
+  return typeof field === "number" ? field : void 0;
+}
+function boxOf(entry) {
+  if (!isObject(entry))
+    return void 0;
+  const rect = Reflect.get(entry, "contentRect");
+  const cssWidth = numberAt(rect, "width");
+  const cssHeight = numberAt(rect, "height");
+  if (cssWidth === void 0 || cssHeight === void 0)
+    return void 0;
+  const sizes = Reflect.get(entry, "devicePixelContentBoxSize");
+  const first = isObject(sizes) ? Reflect.get(sizes, 0) : void 0;
+  const width = numberAt(first, "inlineSize");
+  const height = numberAt(first, "blockSize");
+  return width === void 0 || height === void 0 || width < 1 || height < 1 ? { cssWidth, cssHeight } : { cssWidth, cssHeight, devicePixelContentBox: { width, height } };
+}
+function construct(name, args) {
+  const ctor = Reflect.get(globalThis, name);
+  return typeof ctor === "function" ? Reflect.construct(ctor, args) : void 0;
+}
+function observeResize(target, onBox) {
+  const observer = construct("ResizeObserver", [(entries) => {
+    const box = boxOf(entries[entries.length - 1]);
+    if (box !== void 0)
+      onBox(box);
+  }]);
+  if (!isObserver(observer)) {
+    throw new BijouCanvasError("BIJOU_WEB_CANVAS_NO_RESIZE_OBSERVER", "this host has no ResizeObserver; pass options.host");
+  }
+  try {
+    observer.observe(target, { box: "device-pixel-content-box" });
+  } catch {
+    observer.observe(target);
+  }
+  return () => {
+    observer.disconnect();
+  };
+}
+function devicePixelRatio() {
+  const ratio = Reflect.get(globalThis, "devicePixelRatio");
+  return typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+}
+function watchDevicePixelRatio(onChange) {
+  const matchMedia = Reflect.get(globalThis, "matchMedia");
+  if (typeof matchMedia !== "function")
+    return () => void 0;
+  const media = (text) => Reflect.apply(matchMedia, globalThis, [text]);
+  let query;
+  const listener = () => {
+    arm();
+    onChange();
+  };
+  function arm() {
+    query?.removeEventListener("change", listener);
+    const next = media(`(resolution: ${String(devicePixelRatio())}dppx)`);
+    query = isMediaQuery(next) ? next : void 0;
+    query?.addEventListener("change", listener);
+  }
+  arm();
+  return () => {
+    query?.removeEventListener("change", listener);
+    query = void 0;
+  };
+}
+var globalCanvasHost = { observeResize, devicePixelRatio, watchDevicePixelRatio };
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-contract.js
+var BIJOU_CANVAS_LADDER = ["webgpu", "webgl2", "canvas2d"];
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-ladder.js
+async function attempt(request, backend, forced) {
+  const factory = request.presenters[backend];
+  if (factory === void 0) {
+    const reason = `no ${backend} presenter factory was supplied`;
+    if (forced)
+      throw new BijouCanvasError("BIJOU_WEB_CANVAS_NO_FACTORY", reason);
+    return { ok: false, reason: { backend, code: "BIJOU_WEB_CANVAS_NO_FACTORY", reason } };
+  }
+  const canvas = request.createCanvas();
+  styleNode(canvas, "canvas");
+  request.container.appendChild(canvas);
+  let presenter;
+  try {
+    presenter = await factory(canvas, { backend, signal: request.token });
+    if (request.token.aborted)
+      throw abortedError();
+    presenter.resize(request.size());
+    return { ok: true, result: { backend, canvas, presenter } };
+  } catch (error) {
+    presenter?.dispose();
+    detachNode(request.container, canvas);
+    if (request.token.aborted)
+      throw abortedError();
+    if (forced || !request.isUnavailable(error))
+      throw error;
+    return { ok: false, reason: { backend, code: errorCode(error), reason: errorReason(error) } };
+  }
+}
+async function negotiateBackend(request) {
+  const forced = request.choice !== "auto";
+  const order = request.choice === "auto" ? BIJOU_CANVAS_LADDER : [request.choice];
+  const fallbackReasons = [];
+  for (const backend of order) {
+    if (request.token.aborted)
+      throw abortedError();
+    const outcome = await attempt(request, backend, forced);
+    if (outcome.ok)
+      return { ...outcome.result, fallbackReasons };
+    fallbackReasons.push(outcome.reason);
+  }
+  throw new BijouCanvasError("BIJOU_WEB_CANVAS_NO_BACKEND", `no backend could start: ${fallbackReasons.map((entry) => `${entry.backend}: ${entry.reason}`).join("; ")}`, fallbackReasons);
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-stage.js
+function createCanvasStage(input, first) {
+  const { container, textarea, surface, bridge } = input;
+  let live = first;
+  let queue = Promise.resolve();
+  let closed = false;
+  let released = false;
+  const pending = /* @__PURE__ */ new Set();
+  const focusTextarea = () => {
+    textarea.focus();
+  };
+  const close = () => {
+    closed = true;
+    for (const token of pending)
+      token.aborted = true;
+  };
+  container.appendChild(textarea);
+  surface.addEventListener("pointerdown", focusTextarea);
+  surface.addEventListener("pointerup", focusTextarea);
+  surface.retarget(first.canvas);
+  bridge.setPresenter(first.presenter);
+  const swap = (next) => {
+    const focused = hasFocus(container, textarea);
+    const old = live;
+    live = next;
+    surface.retarget(next.canvas);
+    bridge.setPresenter(next.presenter);
+    old.presenter.dispose();
+    detachNode(container, old.canvas);
+    if (focused && !hasFocus(container, textarea))
+      textarea.focus();
+  };
+  const run2 = async (next) => {
+    if (closed)
+      throw new BijouCanvasError("BIJOU_WEB_CANVAS_STOPPED", "switchBackend() was called after stop()");
+    const token = { aborted: false };
+    pending.add(token);
+    try {
+      swap(await negotiateBackend({ ...input.request, choice: next, token }));
+    } finally {
+      pending.delete(token);
+    }
+  };
+  return {
+    backend: () => live.backend,
+    canvas: () => live.canvas,
+    apply(geometry, repaint) {
+      try {
+        live.presenter.resize(geometry.size);
+      } catch (error) {
+        input.onFault(error);
+        return;
+      }
+      if (repaint)
+        bridge.refresh();
+    },
+    switchTo(next) {
+      const result = queue.then(() => run2(next));
+      queue = result.catch(() => void 0);
+      return result;
+    },
+    close,
+    teardown() {
+      close();
+      if (released)
+        return;
+      released = true;
+      bridge.dispose();
+      surface.removeEventListener("pointerdown", focusTextarea);
+      surface.removeEventListener("pointerup", focusTextarea);
+      surface.retarget(null);
+      live.presenter.dispose();
+      detachNode(container, live.canvas);
+      detachNode(container, textarea);
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-surface.js
+function canvasGeometry(box, dpr, cellPx) {
+  const device = box.devicePixelContentBox;
+  const canvasPx = device ?? {
+    width: Math.max(1, Math.round(box.cssWidth * dpr)),
+    height: Math.max(1, Math.round(box.cssHeight * dpr))
+  };
+  const size = device === void 0 ? { cssWidth: box.cssWidth, cssHeight: box.cssHeight, dpr } : { cssWidth: box.cssWidth, cssHeight: box.cssHeight, dpr, devicePixelContentBox: device };
+  return {
+    size,
+    canvasPx,
+    cellPx,
+    grid: {
+      columns: Math.max(1, Math.floor(canvasPx.width / cellPx.width)),
+      rows: Math.max(1, Math.floor(canvasPx.height / cellPx.height))
+    }
+  };
+}
+function hasArea(box) {
+  return box.cssWidth > 0 && box.cssHeight > 0;
+}
+function createRetargetableSurface(geometry) {
+  const registrations = [];
+  let canvas = null;
+  return {
+    addEventListener(type, listener, options) {
+      registrations.push({ type, listener, options });
+      canvas?.addEventListener(type, listener, options);
+    },
+    removeEventListener(type, listener) {
+      const index = registrations.findIndex((entry) => entry.type === type && entry.listener === listener);
+      if (index >= 0)
+        registrations.splice(index, 1);
+      canvas?.removeEventListener(type, listener);
+    },
+    getBoundingClientRect() {
+      const rect = canvas?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 };
+      const shape = geometry();
+      if (shape === null)
+        return rect;
+      const used = (cells, cellPx, total) => Math.min(1, cells * cellPx / total);
+      return {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width * used(shape.grid.columns, shape.cellPx.width, shape.canvasPx.width),
+        height: rect.height * used(shape.grid.rows, shape.cellPx.height, shape.canvasPx.height)
+      };
+    },
+    retarget(next) {
+      for (const entry of registrations)
+        canvas?.removeEventListener(entry.type, entry.listener);
+      canvas = next;
+      for (const entry of registrations)
+        canvas?.addEventListener(entry.type, entry.listener, entry.options);
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-text.js
+function runTextMount(running, model, ctx) {
+  const done = running.finally(() => {
+    ctx.io.dispose();
+  });
+  const settled = done.catch(() => void 0);
+  return {
+    backend: null,
+    fallbackReasons: [],
+    canvas: null,
+    textarea: null,
+    ctx,
+    done,
+    model,
+    cellFromPoint: (clientX, clientY) => ctx.io.cellFromPoint(clientX, clientY),
+    switchBackend: () => Promise.reject(new BijouCanvasError("BIJOU_WEB_CANVAS_NOT_INTERACTIVE", `the ${ctx.mode} output mode presents no canvas, so there is no backend to switch`)),
+    stop: () => settled
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-watch.js
+function watchCanvasBox(container, host, cellPx, signal) {
+  const token = { aborted: false };
+  let geometry = null;
+  let lastBox;
+  let listener;
+  let arrive = () => void 0;
+  let refuse = () => void 0;
+  const first = new Promise((resolve, reject) => {
+    arrive = resolve;
+    refuse = reject;
+  });
+  const update = (box) => {
+    if (!hasArea(box))
+      return;
+    lastBox = box;
+    geometry = canvasGeometry(box, host.devicePixelRatio(), cellPx);
+    arrive(geometry);
+    listener?.(geometry);
+  };
+  const onAbort = () => {
+    token.aborted = true;
+    refuse(abortedError());
+  };
+  const stopObserving = host.observeResize(container, update);
+  const stopDpr = host.watchDevicePixelRatio(() => {
+    if (lastBox !== void 0)
+      update(lastBox);
+  });
+  signal?.addEventListener("abort", onAbort);
+  let disposed = false;
+  const releaseSignal = () => {
+    signal?.removeEventListener("abort", onAbort);
+  };
+  return {
+    token,
+    geometry: () => geometry,
+    firstArea: () => first,
+    onChange(next) {
+      listener = next;
+    },
+    releaseSignal,
+    dispose() {
+      releaseSignal();
+      if (disposed)
+        return;
+      disposed = true;
+      stopObserving();
+      stopDpr();
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas-mount.js
+async function prepare(watch, request) {
+  try {
+    const geometry = await watch.firstArea();
+    return { geometry, first: await negotiateBackend(request) };
+  } catch (error) {
+    watch.dispose();
+    throw error;
+  }
+}
+function resolveApp(app, ctx) {
+  return typeof app === "function" ? app(ctx) : app;
+}
+async function mountBijouCanvas(app, container, options) {
+  if (options.signal?.aborted === true)
+    throw abortedError();
+  const clock = options.clock ?? createWebClock();
+  const contextOptions = { ...options.context, clock };
+  const mode = options.mode ?? createWebContext(contextOptions).mode;
+  if (mode !== "interactive") {
+    const textCtx = createWebInteractiveContext({ ...contextOptions, mode });
+    const textControl = controlApp(resolveApp(app, textCtx));
+    return runTextMount(run(textControl.app, { ctx: textCtx, css: options.css }), () => textControl.model(), textCtx);
+  }
+  const watch = watchCanvasBox(container, options.host ?? globalCanvasHost, options.cellPx, options.signal);
+  const surface = createRetargetableSurface(() => watch.geometry());
+  const request = {
+    presenters: options.presenters,
+    createCanvas: options.createCanvas,
+    container,
+    size: () => watch.geometry()?.size ?? { cssWidth: 1, cssHeight: 1, dpr: 1 },
+    isUnavailable: options.isBackendUnavailable ?? isGpuBackendUnavailable
+  };
+  const textarea = createTextarea(container, options.createTextarea);
+  const { geometry, first } = await prepare(watch, { ...request, choice: options.backend ?? "auto", token: watch.token });
+  watch.releaseSignal();
+  const ctx = createWebInteractiveContext({
+    ...contextOptions,
+    mode,
+    runtime: { ...options.context?.runtime, columns: geometry.grid.columns, rows: geometry.grid.rows },
+    input: { ...options.input, textarea, surface }
+  });
+  const channel2 = createControlChannel();
+  const runCtx = { ...ctx, io: { ...ctx.io, onData: (callback) => channel2.onData(callback) } };
+  let control;
+  try {
+    control = controlApp(resolveApp(app, runCtx), channel2);
+  } catch (error) {
+    watch.dispose();
+    ctx.io.dispose();
+    first.presenter.dispose();
+    detachNode(container, first.canvas);
+    throw error;
+  }
+  let fault;
+  const fail = (error) => {
+    fault ??= { error };
+    control.requestStop();
+  };
+  const bridge = createFrameBridge({ requestFrame: (callback) => clock.requestFrame(() => {
+    callback();
+  }), onFault: fail });
+  const stage = createCanvasStage({ container, textarea, surface, bridge, request, onFault: fail }, first);
+  watch.onChange((next) => {
+    const sameGrid2 = next.grid.columns === ctx.runtime.columns && next.grid.rows === ctx.runtime.rows;
+    stage.apply(next, sameGrid2);
+    ctx.runtime.resize(next.grid.columns, next.grid.rows);
+  });
+  const done = run(control.app, { ctx: runCtx, presenter: bridge, mouse: true, css: options.css }).then(() => {
+    if (fault !== void 0)
+      throw fault.error;
+  }).finally(() => {
+    stage.teardown();
+    watch.dispose();
+    ctx.io.dispose();
+  });
+  let stopping;
+  return {
+    get backend() {
+      return stage.backend();
+    },
+    fallbackReasons: first.fallbackReasons,
+    get canvas() {
+      return stage.canvas();
+    },
+    textarea,
+    ctx,
+    done,
+    model: () => control.model(),
+    cellFromPoint: (clientX, clientY) => ctx.io.cellFromPoint(clientX, clientY),
+    switchBackend: (next) => stage.switchTo(next),
+    stop() {
+      stopping ??= (async () => {
+        stage.close();
+        control.requestStop();
+        await done.catch(() => void 0);
+      })();
+      return stopping;
+    }
+  };
+}
+
+// node_modules/@flyingrobots/bijou-web/dist/canvas2d-presenter.js
+var CELL_STRIDE2 = 10;
+var FLAG_BOLD2 = 1 << 0;
+var FLAG_DIM2 = 1 << 1;
+var FLAG_STRIKETHROUGH2 = 1 << 2;
+var FLAG_INVERSE2 = 1 << 3;
+var UNDERLINE_MASK2 = 3 << 4;
+var FLAG_EMPTY2 = 1 << 7;
+var FLAG_FG_SET2 = 1 << 6;
+var FLAG_BG_SET2 = 1 << 7;
+var SIDE_TABLE_THRESHOLD2 = 61440;
+function isDirty(words, index) {
+  return ((words[index >>> 5] ?? 0) & 1 << (index & 31)) !== 0;
+}
+function decodeGlyph(buffer, offset, sideTable) {
+  const code = (buffer[offset] ?? 0) << 8 | (buffer[offset + 1] ?? 0);
+  if (code === 0)
+    return " ";
+  return code >= SIDE_TABLE_THRESHOLD2 ? sideTable[code - SIDE_TABLE_THRESHOLD2] ?? " " : String.fromCharCode(code);
+}
+function createCanvas2dPresenter(options = {}) {
+  const cellW = options.cellWidth ?? 8.4;
+  const cellH = options.cellHeight ?? 17;
+  const fontSize = options.fontSize ?? 13;
+  const fontFamily = options.fontFamily ?? '"JetBrains Mono", "SF Mono", ui-monospace, monospace';
+  const defaultFg = options.defaultFg ?? "#e2e8f0";
+  const defaultBg = options.defaultBg ?? "#070a12";
+  return (canvas) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx)
+      throw new Error("2D canvas context unavailable");
+    return {
+      resize(size) {
+        const dpr = size.dpr > 0 ? size.dpr : 1;
+        canvas.width = Math.max(1, Math.floor(size.cssWidth * dpr));
+        canvas.height = Math.max(1, Math.floor(size.cssHeight * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      },
+      present(current, target, presentCtx) {
+        const full = (presentCtx.forceFullRefresh ?? false) || current.width !== target.width || current.height !== target.height;
+        const total = target.width * target.height;
+        if (full) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = defaultBg;
+          ctx.fillRect(0, 0, target.width * cellW + 2, target.height * cellH + 2);
+        }
+        ctx.textBaseline = "top";
+        for (let i = 0; i < total; i += 1) {
+          if (!full && !isDirty(target.renderDirtyWords, i) && !isDirty(current.renderDirtyWords, i))
+            continue;
+          const off = i * CELL_STRIDE2;
+          const flags = target.buffer[off + 8] ?? 0;
+          const alphaByte = target.buffer[off + 9] ?? 0;
+          let fg = (alphaByte & FLAG_FG_SET2) !== 0 ? `rgb(${String(target.buffer[off + 2] ?? 0)},${String(target.buffer[off + 3] ?? 0)},${String(target.buffer[off + 4] ?? 0)})` : defaultFg;
+          let bg = (alphaByte & FLAG_BG_SET2) !== 0 ? `rgb(${String(target.buffer[off + 5] ?? 0)},${String(target.buffer[off + 6] ?? 0)},${String(target.buffer[off + 7] ?? 0)})` : defaultBg;
+          if ((flags & FLAG_INVERSE2) !== 0)
+            [fg, bg] = [bg, fg];
+          const x = i % target.width * cellW;
+          const y = Math.floor(i / target.width) * cellH;
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = bg;
+          ctx.fillRect(x, y, cellW + 0.5, cellH + 0.5);
+          if ((flags & FLAG_EMPTY2) !== 0)
+            continue;
+          const glyph = decodeGlyph(target.buffer, off, target.sideTable);
+          if (glyph === " ")
+            continue;
+          ctx.globalAlpha = (flags & FLAG_DIM2) !== 0 ? 0.55 : 1;
+          ctx.font = `${(flags & FLAG_BOLD2) !== 0 ? "700" : "400"} ${String(fontSize)}px ${fontFamily}`;
+          ctx.fillStyle = fg;
+          ctx.fillText(glyph, x, y + 2);
+          if ((flags & UNDERLINE_MASK2) !== 0 || (flags & FLAG_STRIKETHROUGH2) !== 0) {
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            if ((flags & UNDERLINE_MASK2) !== 0) {
+              ctx.moveTo(x, y + cellH - 2);
+              ctx.lineTo(x + cellW, y + cellH - 2);
+            }
+            if ((flags & FLAG_STRIKETHROUGH2) !== 0) {
+              ctx.moveTo(x, y + cellH * 0.5);
+              ctx.lineTo(x + cellW, y + cellH * 0.5);
+            }
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = 1;
+      },
+      dispose() {
+      }
+    };
+  };
+}
+
 // src/ports/file-preview.ts
 var FilePreviewKinds = Object.freeze({
   Loaded: "loaded",
@@ -65,20 +9539,20 @@ function scrollTextViewport(editor, deltaRows, viewportHeight) {
   const safeHeight = Math.max(MIN_SIZE, viewportHeight);
   const totalRows = Math.max(MIN_SIZE, editor.lines.length);
   const maxScrollRow = Math.max(MIN_BOUND, totalRows - safeHeight);
-  const scrollRow = clamp(editor.scrollRow + deltaRows, MIN_BOUND, maxScrollRow);
-  const cursorRow = clamp(editor.cursorRow, scrollRow, Math.min(totalRows - INDEX_OFFSET, scrollRow + safeHeight - INDEX_OFFSET));
+  const scrollRow = clamp2(editor.scrollRow + deltaRows, MIN_BOUND, maxScrollRow);
+  const cursorRow = clamp2(editor.cursorRow, scrollRow, Math.min(totalRows - INDEX_OFFSET, scrollRow + safeHeight - INDEX_OFFSET));
   const cursorLine = editor.lines[cursorRow] ?? "";
   return {
     ...editor,
     scrollRow,
     cursorRow,
-    cursorCol: clamp(editor.cursorCol, MIN_BOUND, cursorLine.length)
+    cursorCol: clamp2(editor.cursorCol, MIN_BOUND, cursorLine.length)
   };
 }
 function scrollIndexByRows(index, total, deltaRows) {
-  return clamp(index + deltaRows, MIN_BOUND, Math.max(MIN_BOUND, total - INDEX_OFFSET));
+  return clamp2(index + deltaRows, MIN_BOUND, Math.max(MIN_BOUND, total - INDEX_OFFSET));
 }
-function clamp(value, minimum, maximum) {
+function clamp2(value, minimum, maximum) {
   return Math.max(minimum, Math.min(value, maximum));
 }
 
@@ -1469,3667 +10943,6 @@ var LAYOUTS = Object.values(FOOTER_LAYOUT);
 function nextFooterLayout(layout, delta) {
   const index = Math.max(0, LAYOUTS.indexOf(layout ?? FOOTER_LAYOUT.Focused));
   return LAYOUTS[((index + delta) % LAYOUTS.length + LAYOUTS.length) % LAYOUTS.length] ?? FOOTER_LAYOUT.Focused;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/types.js
-var QUIT = /* @__PURE__ */ Symbol("QUIT");
-
-// node_modules/@flyingrobots/bijou/dist/core/numeric.js
-function normalizeFiniteInt(value) {
-  if (value == null || !Number.isFinite(value))
-    return void 0;
-  return Math.floor(value);
-}
-function sanitizeInt(value, fallback, min) {
-  const safeMin = normalizeFiniteInt(min) ?? 0;
-  const safeFallback = Math.max(safeMin, normalizeFiniteInt(fallback) ?? safeMin);
-  const safeValue = normalizeFiniteInt(value);
-  return safeValue == null ? safeFallback : Math.max(safeMin, safeValue);
-}
-function sanitizeNonNegativeInt(value, fallback = 0) {
-  return sanitizeInt(value, fallback, 0);
-}
-function sanitizePositiveInt(value, fallback = 1) {
-  return sanitizeInt(value, fallback, 1);
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/theme/color.part01.js
-function isResolvedColor(value) {
-  if (typeof value !== "object" || value === null || !("kind" in value) || value.kind !== "resolved-color")
-    return false;
-  if (!("hex" in value) || typeof value.hex !== "string" || !("rgb" in value))
-    return false;
-  const rgb2 = value.rgb;
-  return Array.isArray(rgb2) && rgb2.length === 3 && typeof rgb2[0] === "number" && typeof rgb2[1] === "number" && typeof rgb2[2] === "number";
-}
-function tryResolveColor(ref) {
-  if (ref == null)
-    return void 0;
-  if (isResolvedColor(ref))
-    return ref;
-  const rgb2 = tryHexToRgb(ref);
-  if (rgb2 == null)
-    return void 0;
-  return {
-    kind: "resolved-color",
-    hex: rgbToHex(rgb2),
-    rgb: rgb2
-  };
-}
-function colorHex(ref) {
-  if (ref == null)
-    return void 0;
-  return isResolvedColor(ref) ? ref.hex : ref;
-}
-function colorRgb(ref) {
-  return tryResolveColor(ref)?.rgb;
-}
-function hexToRgb(hex) {
-  let h = hex.startsWith("#") ? hex.slice(1) : hex;
-  if (h.length === 3) {
-    h = h.split("").map((ch) => ch + ch).join("");
-  }
-  if (h.length !== 6 || !/^[0-9a-f]{6}$/i.test(h)) {
-    throw new Error(`Invalid hex color: "${hex}"`);
-  }
-  const n = parseInt(h, 16);
-  return [n >> 16 & 255, n >> 8 & 255, n & 255];
-}
-function tryHexToRgb(hex) {
-  try {
-    return hexToRgb(hex);
-  } catch {
-    return void 0;
-  }
-}
-function rgbToHex(rgb2) {
-  const r = Math.max(0, Math.min(255, Math.round(rgb2[0])));
-  const g = Math.max(0, Math.min(255, Math.round(rgb2[1])));
-  const b = Math.max(0, Math.min(255, Math.round(rgb2[2])));
-  return "#" + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/render/packed-cell.part01.js
-var CELL_STRIDE = 10;
-var OFF_CHAR = 0;
-var OFF_FG_R = 2;
-var OFF_FG_G = 3;
-var OFF_FG_B = 4;
-var OFF_BG_R = 5;
-var OFF_BG_G = 6;
-var OFF_BG_B = 7;
-var OFF_FLAGS = 8;
-var OFF_ALPHA = 9;
-var FLAG_BOLD = 1 << 0;
-var FLAG_DIM = 1 << 1;
-var FLAG_STRIKETHROUGH = 1 << 2;
-var FLAG_INVERSE = 1 << 3;
-var UNDERLINE_SHIFT = 4;
-var UNDERLINE_MASK = 3 << UNDERLINE_SHIFT;
-var UNDERLINE_NONE = 0 << UNDERLINE_SHIFT;
-var UNDERLINE_SOLID = 1 << UNDERLINE_SHIFT;
-var UNDERLINE_CURLY = 2 << UNDERLINE_SHIFT;
-var UNDERLINE_DOTDASH = 3 << UNDERLINE_SHIFT;
-var FLAG_DASHED = 1 << 6;
-var FLAG_EMPTY = 1 << 7;
-var OPACITY_MASK = 63;
-var FLAG_FG_SET = 1 << 6;
-var FLAG_BG_SET = 1 << 7;
-var SIDE_TABLE_THRESHOLD = 61440;
-var MODIFIER_TO_FLAG = {
-  "bold": FLAG_BOLD,
-  "dim": FLAG_DIM,
-  "strikethrough": FLAG_STRIKETHROUGH,
-  "inverse": FLAG_INVERSE
-};
-var MODIFIER_UNDERLINE_MAP = {
-  "underline": UNDERLINE_SOLID,
-  "curly-underline": UNDERLINE_CURLY,
-  "dotted-underline": UNDERLINE_DOTDASH,
-  "dashed-underline": UNDERLINE_DOTDASH | FLAG_DASHED
-};
-function encodeModifiers(modifiers) {
-  if (!modifiers || modifiers.length === 0)
-    return 0;
-  let flags = 0;
-  for (const mod of modifiers) {
-    const flag = MODIFIER_TO_FLAG[mod];
-    if (flag !== void 0) {
-      flags |= flag;
-    } else {
-      const underline = MODIFIER_UNDERLINE_MAP[mod];
-      if (underline !== void 0) {
-        flags = flags & ~(UNDERLINE_MASK | FLAG_DASHED) | underline;
-      }
-    }
-  }
-  return flags;
-}
-function decodeModifiers(flags) {
-  const mods = [];
-  if (flags & FLAG_BOLD)
-    mods.push("bold");
-  if (flags & FLAG_DIM)
-    mods.push("dim");
-  if (flags & FLAG_STRIKETHROUGH)
-    mods.push("strikethrough");
-  if (flags & FLAG_INVERSE)
-    mods.push("inverse");
-  const underlineStyle = flags & UNDERLINE_MASK;
-  if (underlineStyle === UNDERLINE_SOLID) {
-    mods.push("underline");
-  } else if (underlineStyle === UNDERLINE_CURLY) {
-    mods.push("curly-underline");
-  } else if (underlineStyle === UNDERLINE_DOTDASH) {
-    mods.push(flags & FLAG_DASHED ? "dashed-underline" : "dotted-underline");
-  }
-  return mods.length > 0 ? mods : void 0;
-}
-function hexVal(c) {
-  if (c >= 48 && c <= 57)
-    return c - 48;
-  if (c >= 97 && c <= 102)
-    return c - 87;
-  if (c >= 65 && c <= 70)
-    return c - 55;
-  return -1;
-}
-function hexPair(c1, c2) {
-  const hi2 = hexVal(c1);
-  const lo = hexVal(c2);
-  if (hi2 < 0 || lo < 0)
-    return -1;
-  return hi2 << 4 | lo;
-}
-var RGB_OUT = [0, 0, 0];
-
-// node_modules/@flyingrobots/bijou/dist/core/render/packed-cell.part02.js
-function parseHex(hex) {
-  if (hex.length !== 7 || hex.charCodeAt(0) !== 35)
-    return void 0;
-  const r = hexPair(hex.charCodeAt(1), hex.charCodeAt(2));
-  const g = hexPair(hex.charCodeAt(3), hex.charCodeAt(4));
-  const b = hexPair(hex.charCodeAt(5), hex.charCodeAt(6));
-  if (r < 0 || g < 0 || b < 0)
-    return void 0;
-  RGB_OUT[0] = r;
-  RGB_OUT[1] = g;
-  RGB_OUT[2] = b;
-  return RGB_OUT;
-}
-var HEX_BYTE = Array.from({ length: 256 }, (_value, i) => (i < 16 ? "0" : "") + i.toString(16));
-function toHex(r, g, b) {
-  return "#" + (HEX_BYTE[r] ?? "00") + (HEX_BYTE[g] ?? "00") + (HEX_BYTE[b] ?? "00");
-}
-function encodeOpacity(opacity) {
-  if (opacity === void 0 || opacity >= 1)
-    return 63;
-  if (opacity <= 0)
-    return 0;
-  return Math.round(opacity * 63);
-}
-function decodeOpacity(quantized) {
-  if (quantized >= 63)
-    return 1;
-  if (quantized <= 0)
-    return 0;
-  return quantized / 63;
-}
-var CHAR_EMPTY = 0;
-function encodeChar(char, sideTable) {
-  if (char.length === 0)
-    return CHAR_EMPTY;
-  if (char.length === 1) {
-    const code = char.charCodeAt(0);
-    if (code < SIDE_TABLE_THRESHOLD)
-      return code;
-  }
-  let idx = sideTable.indexOf(char);
-  if (idx === -1) {
-    idx = sideTable.length;
-    sideTable.push(char);
-  }
-  return SIDE_TABLE_THRESHOLD + idx;
-}
-function decodeChar(code, sideTable) {
-  if (code === CHAR_EMPTY)
-    return "";
-  if (code >= SIDE_TABLE_THRESHOLD) {
-    const idx = code - SIDE_TABLE_THRESHOLD;
-    return sideTable[idx] ?? " ";
-  }
-  return String.fromCodePoint(code);
-}
-function packCell(buf, cellIndex, charCode, fgR, fgG, fgB, fgSet, bgR, bgG, bgB, bgSet, flags, opacity) {
-  const off = cellIndex * CELL_STRIDE;
-  buf[off + OFF_CHAR] = charCode & 255;
-  buf[off + OFF_CHAR + 1] = charCode >> 8 & 255;
-  buf[off + OFF_FG_R] = fgR;
-  buf[off + OFF_FG_G] = fgG;
-  buf[off + OFF_FG_B] = fgB;
-  buf[off + OFF_BG_R] = bgR;
-  buf[off + OFF_BG_G] = bgG;
-  buf[off + OFF_BG_B] = bgB;
-  buf[off + OFF_FLAGS] = flags;
-  buf[off + OFF_ALPHA] = opacity & OPACITY_MASK | (fgSet ? FLAG_FG_SET : 0) | (bgSet ? FLAG_BG_SET : 0);
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/render/safe-read.js
-var TEXT_MODIFIERS = /* @__PURE__ */ new Set([
-  "bold",
-  "dim",
-  "strikethrough",
-  "inverse",
-  "underline",
-  "curly-underline",
-  "dotted-underline",
-  "dashed-underline"
-]);
-function byteAt(buf, index) {
-  return buf[index] ?? 0;
-}
-function wordAt(buf, index) {
-  return buf[index] ?? 0;
-}
-function rgbAt(buf, index) {
-  return [byteAt(buf, index), byteAt(buf, index + 1), byteAt(buf, index + 2)];
-}
-function hexAt(buf, index) {
-  return toHex(...rgbAt(buf, index));
-}
-function sgrByteHex(parts, index) {
-  return parseInt(parts[index] ?? "0", 10).toString(16).padStart(2, "0");
-}
-function cellAt(cells, index) {
-  const cell = cells[index];
-  if (cell === void 0)
-    throw new Error(`surface cell ${String(index)} is out of bounds`);
-  return cell;
-}
-function cellModifiers(modifiers) {
-  if (modifiers === void 0)
-    return void 0;
-  const normalized = modifiers.filter((modifier) => TEXT_MODIFIERS.has(modifier));
-  return normalized.length > 0 ? normalized : void 0;
-}
-function cellToken(cell) {
-  return {
-    hex: colorHex(cell.fg) ?? "",
-    bg: colorHex(cell.bg),
-    modifiers: cellModifiers(cell.modifiers)
-  };
-}
-
-// node_modules/@flyingrobots/bijou/dist/ports/surface.js
-var FULL_MASK = {
-  char: true,
-  fg: true,
-  bg: true,
-  modifiers: true,
-  alpha: true
-};
-function maskCell(cell, mask) {
-  return {
-    char: mask.char ? cell.char : " ",
-    fg: mask.fg ? cell.fg : void 0,
-    bg: mask.bg ? cell.bg : void 0,
-    fgRGB: mask.fg ? cell.fgRGB : void 0,
-    bgRGB: mask.bg ? cell.bgRGB : void 0,
-    modifiers: mask.modifiers ? cell.modifiers : void 0,
-    empty: mask.alpha ? cell.empty ?? false : false,
-    opacity: mask.alpha ? cell.opacity ?? 1 : 1
-  };
-}
-function cloneCell(cell) {
-  return {
-    char: cell.char,
-    fg: cell.fg,
-    bg: cell.bg,
-    fgRGB: cell.fgRGB,
-    bgRGB: cell.bgRGB,
-    modifiers: cell.modifiers,
-    empty: cell.empty,
-    opacity: cell.opacity
-  };
-}
-function copyCellInto(target, source) {
-  target.char = source.char;
-  target.fg = source.fg;
-  target.bg = source.bg;
-  target.fgRGB = source.fgRGB;
-  target.bgRGB = source.bgRGB;
-  target.modifiers = source.modifiers;
-  target.empty = source.empty;
-  target.opacity = source.opacity;
-}
-function isPackedSurface(s) {
-  return "buffer" in s && s.buffer instanceof Uint8Array;
-}
-function hexD(c) {
-  if (c >= 97)
-    return c - 87;
-  if (c >= 65)
-    return c - 55;
-  return c - 48;
-}
-function inlineHexRGB(hex, out, off) {
-  if (hex.length !== 7)
-    return false;
-  const c1 = hex.charCodeAt(1), c2 = hex.charCodeAt(2);
-  const c3 = hex.charCodeAt(3), c4 = hex.charCodeAt(4);
-  const c5 = hex.charCodeAt(5), c6 = hex.charCodeAt(6);
-  out[off] = hexD(c1) << 4 | hexD(c2);
-  out[off + 1] = hexD(c3) << 4 | hexD(c4);
-  out[off + 2] = hexD(c5) << 4 | hexD(c6);
-  return true;
-}
-function writeColorRefInto(ref, rgb2, out, off) {
-  if (rgb2 !== void 0) {
-    out[off] = rgb2[0];
-    out[off + 1] = rgb2[1];
-    out[off + 2] = rgb2[2];
-    return true;
-  }
-  if (ref == null)
-    return false;
-  if (isResolvedColor(ref)) {
-    out[off] = ref.rgb[0];
-    out[off + 1] = ref.rgb[1];
-    out[off + 2] = ref.rgb[2];
-    return true;
-  }
-  return inlineHexRGB(ref, out, off);
-}
-function encodeCellIntoBuf(buf, idx, cell, sideTable) {
-  const off = idx * CELL_STRIDE;
-  const charCode = encodeChar(cell.char, sideTable);
-  buf[off + OFF_CHAR] = charCode & 255;
-  buf[off + OFF_CHAR + 1] = charCode >> 8 & 255;
-  let alphaBits = 0;
-  if (writeColorRefInto(cell.fg, cell.fgRGB, buf, off + OFF_FG_R)) {
-    alphaBits |= FLAG_FG_SET;
-  } else {
-    buf[off + OFF_FG_R] = 0;
-    buf[off + OFF_FG_G] = 0;
-    buf[off + OFF_FG_B] = 0;
-  }
-  if (writeColorRefInto(cell.bg, cell.bgRGB, buf, off + OFF_BG_R)) {
-    alphaBits |= FLAG_BG_SET;
-  } else {
-    buf[off + OFF_BG_R] = 0;
-    buf[off + OFF_BG_G] = 0;
-    buf[off + OFF_BG_B] = 0;
-  }
-  buf[off + OFF_FLAGS] = encodeModifiers(cell.modifiers) | (cell.empty ? FLAG_EMPTY : 0);
-  buf[off + OFF_ALPHA] = encodeOpacity(cell.opacity) & OPACITY_MASK | alphaBits;
-}
-function decodeCellFromBuf(buf, idx, sideTable) {
-  const off = idx * CELL_STRIDE;
-  const charCode = byteAt(buf, off + OFF_CHAR) | byteAt(buf, off + OFF_CHAR + 1) << 8;
-  const alphaByte = byteAt(buf, off + OFF_ALPHA);
-  const flags = byteAt(buf, off + OFF_FLAGS);
-  const fgSet = (alphaByte & FLAG_FG_SET) !== 0;
-  const bgSet = (alphaByte & FLAG_BG_SET) !== 0;
-  const fgRGB = fgSet ? rgbAt(buf, off + OFF_FG_R) : void 0;
-  const bgRGB = bgSet ? rgbAt(buf, off + OFF_BG_R) : void 0;
-  return {
-    char: decodeChar(charCode, sideTable),
-    fg: fgSet ? hexAt(buf, off + OFF_FG_R) : void 0,
-    bg: bgSet ? hexAt(buf, off + OFF_BG_R) : void 0,
-    fgRGB,
-    bgRGB,
-    modifiers: decodeModifiers(flags & ~FLAG_EMPTY),
-    empty: (flags & FLAG_EMPTY) !== 0,
-    opacity: decodeOpacity(alphaByte & OPACITY_MASK)
-  };
-}
-function syncCellFromBuf(cell, buf, idx, sideTable, exactOpacity) {
-  const decoded = decodeCellFromBuf(buf, idx, sideTable);
-  cell.char = decoded.char;
-  cell.fg = colorHex(decoded.fg);
-  cell.bg = colorHex(decoded.bg);
-  cell.fgRGB = colorRgb(decoded.fg);
-  cell.bgRGB = colorRgb(decoded.bg);
-  cell.modifiers = decoded.modifiers;
-  cell.empty = decoded.empty;
-  cell.opacity = exactOpacity ?? decoded.opacity;
-}
-function applyMaskToBuf(buf, idx, source, mask, sideTable) {
-  if (source.empty)
-    return;
-  const off = idx * CELL_STRIDE;
-  if (mask.char) {
-    const charCode = encodeChar(source.char, sideTable);
-    buf[off + OFF_CHAR] = charCode & 255;
-    buf[off + OFF_CHAR + 1] = charCode >> 8 & 255;
-  }
-  if (mask.fg) {
-    if (writeColorRefInto(source.fg, source.fgRGB, buf, off + OFF_FG_R)) {
-      buf[off + OFF_ALPHA] = byteAt(buf, off + OFF_ALPHA) | FLAG_FG_SET;
-    } else {
-      buf[off + OFF_FG_R] = 0;
-      buf[off + OFF_FG_G] = 0;
-      buf[off + OFF_FG_B] = 0;
-      buf[off + OFF_ALPHA] = byteAt(buf, off + OFF_ALPHA) & ~FLAG_FG_SET;
-    }
-  }
-  if (mask.bg) {
-    if (writeColorRefInto(source.bg, source.bgRGB, buf, off + OFF_BG_R)) {
-      buf[off + OFF_ALPHA] = byteAt(buf, off + OFF_ALPHA) | FLAG_BG_SET;
-    } else {
-      buf[off + OFF_BG_R] = 0;
-      buf[off + OFF_BG_G] = 0;
-      buf[off + OFF_BG_B] = 0;
-      buf[off + OFF_ALPHA] = byteAt(buf, off + OFF_ALPHA) & ~FLAG_BG_SET;
-    }
-  }
-  if (mask.modifiers) {
-    const modFlags = encodeModifiers(source.modifiers);
-    const existing = byteAt(buf, off + OFF_FLAGS);
-    buf[off + OFF_FLAGS] = existing & FLAG_EMPTY | modFlags;
-  }
-  if (mask.alpha) {
-    const existing = byteAt(buf, off + OFF_FLAGS);
-    buf[off + OFF_FLAGS] = existing & ~FLAG_EMPTY;
-    const alphaByte = byteAt(buf, off + OFF_ALPHA);
-    const opacityBits = encodeOpacity(source.opacity ?? 1);
-    buf[off + OFF_ALPHA] = alphaByte & ~OPACITY_MASK | opacityBits;
-  }
-}
-function createSurface(width, height, fill) {
-  const w = sanitizeNonNegativeInt(width, 0);
-  const h = sanitizeNonNegativeInt(height, 0);
-  const size = w * h;
-  const defaultCell = fill ?? { char: " ", empty: true };
-  const sideTable = [];
-  const buf = new Uint8Array(size * CELL_STRIDE);
-  const dirtyWords = new Uint32Array(Math.ceil(size / 32));
-  const renderDirtyWords = new Uint32Array(Math.ceil(size / 32));
-  const cells = Array.from({ length: size }, () => cloneCell(defaultCell));
-  for (let i = 0; i < size; i++) {
-    encodeCellIntoBuf(buf, i, defaultCell, sideTable);
-  }
-  function markDirty(idx) {
-    const wordIndex = idx >> 5, bit = 1 << (idx & 31);
-    dirtyWords[wordIndex] = wordAt(dirtyWords, wordIndex) | bit;
-    renderDirtyWords[wordIndex] = wordAt(renderDirtyWords, wordIndex) | bit;
-  }
-  function ensureClean(idx) {
-    const wordIndex = idx >> 5;
-    const word = wordAt(dirtyWords, wordIndex);
-    const bit = 1 << (idx & 31);
-    if (word & bit) {
-      const cell = cellAt(cells, idx);
-      syncCellFromBuf(cell, buf, idx, sideTable, cell.opacity);
-      dirtyWords[wordIndex] = word & ~bit;
-    }
-  }
-  function markAllClean() {
-    dirtyWords.fill(0);
-    renderDirtyWords.fill(0);
-  }
-  function markAllDirty() {
-    dirtyWords.fill(4294967295);
-    renderDirtyWords.fill(4294967295);
-  }
-  function markAllRenderClean() {
-    renderDirtyWords.fill(0);
-  }
-  const surface = {
-    width: w,
-    height: h,
-    cells,
-    buffer: buf,
-    sideTable,
-    renderDirtyWords,
-    markAllDirty,
-    markAllRenderClean,
-    clear() {
-      if (size > 0) {
-        encodeCellIntoBuf(buf, 0, defaultCell, sideTable);
-        for (let i = 1; i < size; i++) {
-          const off = i * CELL_STRIDE;
-          buf.set(buf.subarray(0, CELL_STRIDE), off);
-        }
-      }
-      for (let i = 0; i < size; i++)
-        copyCellInto(cellAt(cells, i), defaultCell);
-      markAllClean();
-    },
-    get(x, y, mask = FULL_MASK) {
-      if (x < 0 || x >= w || y < 0 || y >= h) {
-        return { char: " ", empty: true };
-      }
-      const idx = y * w + x;
-      ensureClean(idx);
-      return maskCell(cellAt(cells, idx), mask);
-    },
-    set(x, y, cell, mask = FULL_MASK) {
-      if (x < 0 || x >= w || y < 0 || y >= h)
-        return;
-      if (cell.empty)
-        return;
-      const idx = y * w + x;
-      if (mask === FULL_MASK) {
-        encodeCellIntoBuf(buf, idx, cell, sideTable);
-      } else {
-        applyMaskToBuf(buf, idx, cell, mask, sideTable);
-      }
-      if (mask.alpha) {
-        cellAt(cells, idx).opacity = cell.opacity ?? 1;
-      }
-      markDirty(idx);
-    },
-    setRGB(x, y, char, fgR, fgG, fgB, bgR, bgG, bgB, flags = 0) {
-      if (x < 0 || x >= w || y < 0 || y >= h)
-        return;
-      const idx = y * w + x;
-      const charCode = typeof char === "string" ? encodeChar(char, sideTable) : char;
-      const fgSet = fgR >= 0;
-      const bgSet = bgR >= 0;
-      packCell(buf, idx, charCode, fgSet ? fgR : 0, fgSet ? fgG : 0, fgSet ? fgB : 0, fgSet, bgSet ? bgR : 0, bgSet ? bgG : 0, bgSet ? bgB : 0, bgSet, flags, 63);
-      cellAt(cells, idx).opacity = 1;
-      markDirty(idx);
-    },
-    fill(cell, fx = 0, fy = 0, fw = w, fh = h, mask = FULL_MASK) {
-      const xStart = Math.max(0, fx);
-      const yStart = Math.max(0, fy);
-      const xEnd = Math.min(w, xStart + fw);
-      const yEnd = Math.min(h, yStart + fh);
-      if (xStart >= xEnd || yStart >= yEnd)
-        return;
-      if (mask === FULL_MASK && !cell.empty) {
-        const template = new Uint8Array(CELL_STRIDE);
-        encodeCellIntoBuf(template, 0, cell, sideTable);
-        for (let y = yStart; y < yEnd; y++) {
-          for (let x = xStart; x < xEnd; x++) {
-            const idx = y * w + x;
-            const off = idx * CELL_STRIDE;
-            buf.set(template, off);
-            markDirty(idx);
-          }
-        }
-      } else {
-        for (let y = yStart; y < yEnd; y++) {
-          for (let x = xStart; x < xEnd; x++) {
-            const idx = y * w + x;
-            applyMaskToBuf(buf, idx, cell, mask, sideTable);
-            markDirty(idx);
-          }
-        }
-      }
-    },
-    blit(source, dx, dy, sx = 0, sy = 0, sw = source.width, sh = source.height, mask = FULL_MASK) {
-      const sX = Math.max(0, sx);
-      const sY = Math.max(0, sy);
-      const sW = Math.min(sw - (sX - sx), source.width - sX);
-      const sH = Math.min(sh - (sY - sy), source.height - sY);
-      if (sW <= 0 || sH <= 0)
-        return;
-      const dX = dx + (sX - sx);
-      const dY = dy + (sY - sy);
-      const xStart = Math.max(0, dX);
-      const yStart = Math.max(0, dY);
-      const srcXStart = sX + (xStart - dX);
-      const srcYStart = sY + (yStart - dY);
-      const blitW = Math.min(w - xStart, sW - (srcXStart - sX));
-      const blitH = Math.min(h - yStart, sH - (srcYStart - sY));
-      if (blitW <= 0 || blitH <= 0)
-        return;
-      const srcPacked = isPackedSurface(source);
-      if (srcPacked && mask === FULL_MASK) {
-        const sBuf = source.buffer;
-        const sSide = source.sideTable;
-        for (let i = 0; i < blitH; i++) {
-          const targetY = yStart + i;
-          const sourceY = srcYStart + i;
-          const tRowBase = targetY * w;
-          const sRowBase = sourceY * source.width;
-          for (let j = 0; j < blitW; j++) {
-            const sOff = (sRowBase + srcXStart + j) * CELL_STRIDE;
-            if (byteAt(sBuf, sOff + OFF_FLAGS) & FLAG_EMPTY)
-              continue;
-            const tOff = (tRowBase + xStart + j) * CELL_STRIDE;
-            buf.set(sBuf.subarray(sOff, sOff + CELL_STRIDE), tOff);
-            const charCode = byteAt(sBuf, sOff) | byteAt(sBuf, sOff + 1) << 8;
-            if (charCode >= SIDE_TABLE_THRESHOLD) {
-              const srcChar = sSide[charCode - SIDE_TABLE_THRESHOLD] ?? " ";
-              const tCharCode = encodeChar(srcChar, sideTable);
-              buf[tOff + OFF_CHAR] = tCharCode & 255;
-              buf[tOff + OFF_CHAR + 1] = tCharCode >> 8 & 255;
-            }
-            markDirty(tRowBase + xStart + j);
-          }
-        }
-        return;
-      }
-      for (let i = 0; i < blitH; i++) {
-        const targetY = yStart + i;
-        const sourceY = srcYStart + i;
-        const tRowOffset = targetY * w;
-        for (let j = 0; j < blitW; j++) {
-          const targetX = xStart + j;
-          const sourceX = srcXStart + j;
-          const tIdx = tRowOffset + targetX;
-          const srcCell = source.get(sourceX, sourceY);
-          applyMaskToBuf(buf, tIdx, srcCell, mask, sideTable);
-          markDirty(tIdx);
-        }
-      }
-    },
-    transform(source, matrix, options = {}) {
-      const { charMap = {}, mask = FULL_MASK } = options;
-      const [a, b, c, d, tx, ty] = matrix;
-      const det = a * d - b * c;
-      if (Math.abs(det) < 1e-4)
-        return;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const srcX = Math.round((d * (x - tx) - b * (y - ty)) / det);
-          const srcY = Math.round((a * (y - ty) - c * (x - tx)) / det);
-          if (srcX >= 0 && srcX < source.width && srcY >= 0 && srcY < source.height) {
-            const sourceCell = source.get(srcX, srcY);
-            if (sourceCell.empty)
-              continue;
-            const transformedCell = { ...sourceCell };
-            const transformedChar = charMap[transformedCell.char];
-            if (transformedChar !== void 0) {
-              transformedCell.char = transformedChar;
-            }
-            const idx = y * w + x;
-            applyMaskToBuf(buf, idx, transformedCell, mask, sideTable);
-            markDirty(idx);
-          }
-        }
-      }
-    },
-    getRow(y, rx = 0, rw = w - rx, mask = FULL_MASK) {
-      if (y < 0 || y >= h)
-        return [];
-      const xStart = Math.max(0, rx);
-      const count = Math.min(w - xStart, rw);
-      if (count <= 0)
-        return [];
-      const base = y * w + xStart;
-      for (let i = 0; i < count; i++)
-        ensureClean(base + i);
-      return cells.slice(base, base + count).map((c) => maskCell(c, mask));
-    },
-    setRow(y, rowCells, sx = 0, mask = FULL_MASK) {
-      if (y < 0 || y >= h)
-        return;
-      const xStart = Math.max(0, sx);
-      const count = Math.min(w - xStart, rowCells.length);
-      for (let i = 0; i < count; i++) {
-        const idx = y * w + xStart + i;
-        applyMaskToBuf(buf, idx, cellAt(rowCells, i), mask, sideTable);
-        markDirty(idx);
-      }
-    },
-    clone() {
-      const s = createSurface(w, h);
-      s.buffer.set(buf);
-      for (const entry of sideTable) {
-        if (!s.sideTable.includes(entry)) {
-          s.sideTable.push(entry);
-        }
-      }
-      s.markAllDirty();
-      return s;
-    }
-  };
-  return surface;
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/text/grapheme.js
-var _segmenter;
-function segmenter() {
-  _segmenter ??= new Intl.Segmenter("en", { granularity: "grapheme" });
-  return _segmenter;
-}
-function isWideChar(cp) {
-  if (cp >= 65281 && cp <= 65376)
-    return true;
-  if (cp >= 65504 && cp <= 65510)
-    return true;
-  if (cp >= 11904 && cp <= 12255)
-    return true;
-  if (cp >= 12288 && cp <= 13311)
-    return true;
-  if (cp >= 13312 && cp <= 19903)
-    return true;
-  if (cp >= 19968 && cp <= 40959)
-    return true;
-  if (cp >= 44032 && cp <= 55203)
-    return true;
-  if (cp >= 63744 && cp <= 64255)
-    return true;
-  if (cp >= 65072 && cp <= 65103)
-    return true;
-  if (cp >= 131072 && cp <= 262143)
-    return true;
-  if (cp >= 127744 && cp <= 129535)
-    return true;
-  if (cp >= 129536 && cp <= 129647)
-    return true;
-  if (cp >= 129648 && cp <= 129791)
-    return true;
-  if (cp >= 128512 && cp <= 128591)
-    return true;
-  if (cp >= 128640 && cp <= 128767)
-    return true;
-  if (cp >= 127456 && cp <= 127487)
-    return true;
-  if (cp >= 126976 && cp <= 127023)
-    return true;
-  return false;
-}
-function segmentGraphemes(str) {
-  const segments = segmenter().segment(str);
-  const result = [];
-  for (const { segment } of segments) {
-    result.push(segment);
-  }
-  return result;
-}
-var ANSI_SGR_RE = /\x1b\[[0-9;]*m/;
-var ANSI_OSC8_RE = /\x1b]8;;[^\x1b\x07]*(?:\x1b\\|\x07)/g;
-var ANSI_CONTROL_SEQUENCE_RE = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x1b\x07]*(?:\x1b\\|\x07)|[PX^_][\s\S]*?(?:\x1b\\|\x07)|[@-_])/g;
-function stripAnsi(str) {
-  return str.replace(ANSI_OSC8_RE, "").replace(new RegExp(ANSI_SGR_RE, "g"), "");
-}
-function sanitizeTerminalText(str, options = {}) {
-  const allowAnsiStyling = options.allowAnsiStyling ?? false;
-  const allowHyperlinks = options.allowHyperlinks ?? false;
-  const tabWidth = Math.max(1, Math.floor(options.tabWidth ?? 2));
-  const placeholders = [];
-  let text = str.replace(/\r\n?/g, "\n").replace(/\t/g, " ".repeat(tabWidth));
-  if (allowHyperlinks) {
-    text = stashTerminalSequences(text, ANSI_OSC8_RE, placeholders);
-  }
-  if (allowAnsiStyling) {
-    text = stashTerminalSequences(text, new RegExp(ANSI_SGR_RE, "g"), placeholders);
-  }
-  text = stripUnsafeControlChars(text.replace(ANSI_CONTROL_SEQUENCE_RE, ""));
-  return restoreTerminalSequences(text, placeholders);
-}
-function stashTerminalSequences(text, pattern, placeholders) {
-  return text.replace(pattern, (match) => {
-    const index = placeholders.push(match) - 1;
-    return `\uE000${String(index)}\uE001`;
-  });
-}
-function restoreTerminalSequences(text, placeholders) {
-  return text.replace(/\uE000(\d+)\uE001/g, (_match, rawIndex) => {
-    const index = Number.parseInt(rawIndex, 10);
-    return placeholders[index] ?? "";
-  });
-}
-function stripUnsafeControlChars(text) {
-  let result = "";
-  for (const ch of text) {
-    const cp = ch.codePointAt(0);
-    if (cp === void 0)
-      continue;
-    if (cp >= 0 && cp <= 8 || cp >= 11 && cp <= 31 || cp === 127)
-      continue;
-    result += ch;
-  }
-  return result;
-}
-function graphemeClusterWidth(grapheme) {
-  let maxWidth = 1;
-  let hasEmojiPresentation = false;
-  for (const ch of grapheme) {
-    const cp = ch.codePointAt(0);
-    if (cp === void 0)
-      continue;
-    if (cp === 65039) {
-      hasEmojiPresentation = true;
-      continue;
-    }
-    if (cp === 8205 || cp >= 65024 && cp <= 65038 || cp >= 917760 && cp <= 917999) {
-      continue;
-    }
-    if (isWideChar(cp)) {
-      maxWidth = 2;
-      break;
-    }
-  }
-  if (hasEmojiPresentation && maxWidth < 2)
-    maxWidth = 2;
-  return maxWidth;
-}
-function graphemeWidth(str) {
-  const clean = stripAnsi(str);
-  if (clean.length === 0)
-    return 0;
-  let width = 0;
-  for (const { segment } of segmenter().segment(clean)) {
-    width += graphemeClusterWidth(segment);
-  }
-  return width;
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/text/clip.js
-function clipToWidth(str, maxWidth) {
-  if (maxWidth <= 0)
-    return "";
-  const stripped = str.replace(new RegExp(ANSI_SGR_RE, "g"), "");
-  const graphemes = segmentGraphemes(stripped);
-  let result = "";
-  let visible = 0;
-  let inEscape = false;
-  let escBuf = "";
-  let hasStyle = false;
-  let gi = 0;
-  let i = 0;
-  while (i < str.length) {
-    const ch = str[i];
-    if (ch === void 0)
-      break;
-    if (ch === "\x1B") {
-      inEscape = true;
-      escBuf = ch;
-      i++;
-      continue;
-    }
-    if (inEscape) {
-      escBuf += ch;
-      if (ch === "m") {
-        inEscape = false;
-        result += escBuf;
-        escBuf = "";
-        hasStyle = true;
-      }
-      i++;
-      continue;
-    }
-    if (gi >= graphemes.length)
-      break;
-    const grapheme = graphemes[gi];
-    if (grapheme === void 0)
-      break;
-    const gWidth = graphemeClusterWidth(grapheme);
-    if (visible + gWidth > maxWidth) {
-      if (hasStyle)
-        result += "\x1B[0m";
-      break;
-    }
-    result += grapheme;
-    visible += gWidth;
-    gi++;
-    i += grapheme.length;
-  }
-  return result;
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/ansi.js
-var RESET_SGR = "\x1B[0m";
-var ESC = "\x1B";
-var CLEAR_LINE = `${ESC}[K`;
-
-// node_modules/@flyingrobots/bijou/dist/core/text/wrap.js
-function tokenizeAnsiText(str) {
-  const regex = new RegExp(`${ANSI_SGR_RE.source}|${ANSI_OSC8_RE.source}`, "g");
-  const tokens = [];
-  let lastIndex = 0;
-  for (const match of str.matchAll(regex)) {
-    const index = match.index;
-    if (index > lastIndex) {
-      const raw = str.slice(lastIndex, index);
-      for (const grapheme of segmentGraphemes(raw)) {
-        tokens.push({
-          kind: "grapheme",
-          raw: grapheme,
-          width: graphemeClusterWidth(grapheme)
-        });
-      }
-    }
-    tokens.push({ kind: "ansi", raw: match[0] });
-    lastIndex = index + match[0].length;
-  }
-  if (lastIndex < str.length) {
-    const raw = str.slice(lastIndex);
-    for (const grapheme of segmentGraphemes(raw)) {
-      tokens.push({
-        kind: "grapheme",
-        raw: grapheme,
-        width: graphemeClusterWidth(grapheme)
-      });
-    }
-  }
-  return tokens;
-}
-function prepareWrappedText(str) {
-  const source = str ?? "";
-  return {
-    source,
-    lines: source.split("\n").map((line) => ({
-      tokens: tokenizeAnsiText(line)
-    }))
-  };
-}
-function isResetEscape(raw) {
-  return raw === RESET_SGR;
-}
-var ESC2 = String.fromCharCode(27);
-var BEL = String.fromCharCode(7);
-var OSC8_PREFIX = `${ESC2}]8;;`;
-var OSC8_CLOSE = `${OSC8_PREFIX}${ESC2}\\`;
-var OSC8_CLOSE_BEL = `${OSC8_PREFIX}${BEL}`;
-function isOsc8Escape(raw) {
-  return raw.startsWith(OSC8_PREFIX);
-}
-function isOsc8Close(raw) {
-  return raw === OSC8_CLOSE || raw === OSC8_CLOSE_BEL;
-}
-function finalizeWrappedLine(raw, activeStyle, activeOsc8) {
-  let result = raw;
-  if (activeOsc8.length > 0 && !result.endsWith(OSC8_CLOSE) && !result.endsWith(OSC8_CLOSE_BEL)) {
-    result += OSC8_CLOSE;
-  }
-  if (activeStyle.length > 0 && !result.endsWith(RESET_SGR)) {
-    result += RESET_SGR;
-  }
-  return result;
-}
-function activeAnsiPrefix(activeStyle, activeOsc8) {
-  return [
-    ...tokenizeAnsiText(activeOsc8),
-    ...tokenizeAnsiText(activeStyle)
-  ].filter((part) => part.kind === "ansi");
-}
-function isWhitespaceToken(token) {
-  return token.kind === "grapheme" && /^\s+$/.test(token.raw);
-}
-function tokensWidth(tokens) {
-  let width = 0;
-  for (const token of tokens) {
-    if (token.kind === "grapheme")
-      width += token.width;
-  }
-  return width;
-}
-function tokensRaw(tokens) {
-  return tokens.map((token) => token.raw).join("");
-}
-function trimLeadingWhitespaceTokens(tokens) {
-  const trimmed = [];
-  let dropping = true;
-  for (const token of tokens) {
-    if (dropping && isWhitespaceToken(token))
-      continue;
-    if (token.kind === "grapheme")
-      dropping = false;
-    trimmed.push(token);
-  }
-  return trimmed;
-}
-function wrapPreparedLine(line, maxWidth) {
-  if (line.tokens.length === 0)
-    return [""];
-  if (maxWidth <= 0)
-    return [""];
-  const lines = [];
-  let currentTokens = [];
-  let currentWidth = 0;
-  let activeStyle = "";
-  let activeOsc8 = "";
-  let lastBreakIndex = -1;
-  let activeStyleAtLastBreak = "";
-  let activeOsc8AtLastBreak = "";
-  for (const token of line.tokens) {
-    if (token.kind === "ansi") {
-      currentTokens.push(token);
-      if (isOsc8Escape(token.raw)) {
-        activeOsc8 = isOsc8Close(token.raw) ? "" : token.raw;
-        continue;
-      }
-      activeStyle = isResetEscape(token.raw) ? "" : activeStyle + token.raw;
-      continue;
-    }
-    currentTokens.push(token);
-    currentWidth += token.width;
-    if (isWhitespaceToken(token)) {
-      lastBreakIndex = currentTokens.length - 1;
-      activeStyleAtLastBreak = activeStyle;
-      activeOsc8AtLastBreak = activeOsc8;
-    }
-    if (currentWidth <= maxWidth) {
-      continue;
-    }
-    if (lastBreakIndex >= 0) {
-      const lineTokens2 = currentTokens.slice(0, lastBreakIndex);
-      if (tokensWidth(lineTokens2) > 0) {
-        lines.push(finalizeWrappedLine(tokensRaw(lineTokens2), activeStyleAtLastBreak, activeOsc8AtLastBreak));
-      }
-      const remainder = trimLeadingWhitespaceTokens(currentTokens.slice(lastBreakIndex + 1));
-      const prefix2 = activeAnsiPrefix(activeStyleAtLastBreak, activeOsc8AtLastBreak);
-      currentTokens = prefix2.length === 0 ? remainder : [...prefix2, ...remainder];
-      currentWidth = tokensWidth(currentTokens);
-      activeStyle = activeStyleAtLastBreak;
-      activeOsc8 = activeOsc8AtLastBreak;
-      lastBreakIndex = -1;
-      activeStyleAtLastBreak = activeStyle;
-      activeOsc8AtLastBreak = activeOsc8;
-      continue;
-    }
-    const lineTokens = currentTokens.slice(0, -1);
-    if (tokensWidth(lineTokens) > 0) {
-      lines.push(finalizeWrappedLine(tokensRaw(lineTokens), activeStyle, activeOsc8));
-    }
-    const prefix = activeAnsiPrefix(activeStyle, activeOsc8);
-    currentTokens = prefix.length === 0 ? [token] : [...prefix, token];
-    currentWidth = token.width;
-  }
-  if (currentWidth > 0) {
-    lines.push(finalizeWrappedLine(tokensRaw(currentTokens), activeStyle, activeOsc8));
-  }
-  return lines.length > 0 ? lines : [""];
-}
-function wrapPreparedTextToWidth(prepared, maxWidth) {
-  return prepared.lines.flatMap((line) => wrapPreparedLine(line, maxWidth));
-}
-function wrapToWidth(str, maxWidth) {
-  return wrapPreparedTextToWidth(prepareWrappedText(str), maxWidth);
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/bg-fill.js
-var ANSI_SGR_GLOBAL_RE = new RegExp(ANSI_SGR_RE.source, "g");
-function shouldApplyBg(ctx) {
-  if (!ctx)
-    return false;
-  if (ctx.theme.noColor)
-    return false;
-  if (ctx.mode === "pipe" || ctx.mode === "accessible")
-    return false;
-  return true;
-}
-
-// node_modules/@flyingrobots/bijou/dist/core/render/differ.js
-var ANSI_ESCAPE = String.fromCharCode(27);
-function hasVisibleStyle(cell) {
-  return cell.fg !== void 0 || cell.bg !== void 0 || (cell.modifiers?.length ?? 0) > 0;
-}
-function stringToSurface(text, width, height) {
-  const surface = createSurface(width, height);
-  const plainText = sanitizeTerminalText(text);
-  const lines = plainText.split("\n");
-  for (let y = 0; y < Math.min(height, lines.length); y++) {
-    const line = lines[y] ?? "";
-    const gs = segmentGraphemes(line);
-    let x = 0;
-    for (const char of gs) {
-      if (x >= width)
-        break;
-      x += writeSurfaceGrapheme(surface, x, y, char);
-    }
-  }
-  return surface;
-}
-function parseAnsiToSurface(text, width, height) {
-  const surface = createSurface(width, height);
-  const safeText = sanitizeTerminalText(text, {
-    allowAnsiStyling: true,
-    allowHyperlinks: true
-  });
-  const lines = safeText.replace(ANSI_OSC8_RE, "").split("\n");
-  const ANSI_RE2 = new RegExp(ANSI_ESCAPE + "\\[([0-9;]*)m", "g");
-  for (let y = 0; y < Math.min(height, lines.length); y++) {
-    const line = lines[y] ?? "";
-    let x = 0;
-    let currentFg;
-    let currentBg;
-    const currentMods = /* @__PURE__ */ new Set();
-    const matches = Array.from(line.matchAll(ANSI_RE2));
-    let lastIndex = 0;
-    for (const match of matches) {
-      const matchIndex = match.index;
-      const part = line.slice(lastIndex, matchIndex);
-      const gs2 = segmentGraphemes(part);
-      for (const char of gs2) {
-        if (x >= width)
-          break;
-        x += writeSurfaceGrapheme(surface, x, y, char, {
-          fg: currentFg,
-          bg: currentBg,
-          modifiers: Array.from(currentMods)
-        });
-      }
-      const codeStr = match[1] ?? "";
-      if (codeStr === "0" || codeStr === "") {
-        currentFg = void 0;
-        currentBg = void 0;
-        currentMods.clear();
-      } else {
-        const parts = codeStr.split(";");
-        let i = 0;
-        while (i < parts.length) {
-          const code = parts[i] ?? "";
-          if (code === "0") {
-            currentFg = void 0;
-            currentBg = void 0;
-            currentMods.clear();
-          } else if (code === "1")
-            currentMods.add("bold");
-          else if (code === "2")
-            currentMods.add("dim");
-          else if (code === "3")
-            currentMods.add("italic");
-          else if (code === "4")
-            currentMods.add("underline");
-          else if (code === "7")
-            currentMods.add("inverse");
-          else if (code === "9")
-            currentMods.add("strike");
-          else if (code === "22") {
-            currentMods.delete("bold");
-            currentMods.delete("dim");
-          } else if (code === "23")
-            currentMods.delete("italic");
-          else if (code === "24")
-            currentMods.delete("underline");
-          else if (code === "27")
-            currentMods.delete("inverse");
-          else if (code === "29")
-            currentMods.delete("strike");
-          else if (code === "39")
-            currentFg = void 0;
-          else if (code === "49")
-            currentBg = void 0;
-          else if (code === "38" && parts[i + 1] === "2") {
-            const r = sgrByteHex(parts, i + 2);
-            const g = sgrByteHex(parts, i + 3);
-            const b = sgrByteHex(parts, i + 4);
-            currentFg = "#" + r + g + b;
-            i += 4;
-          } else if (code === "48" && parts[i + 1] === "2") {
-            const r = sgrByteHex(parts, i + 2);
-            const g = sgrByteHex(parts, i + 3);
-            const b = sgrByteHex(parts, i + 4);
-            currentBg = "#" + r + g + b;
-            i += 4;
-          }
-          i++;
-        }
-      }
-      lastIndex = matchIndex + match[0].length;
-    }
-    const remaining = line.slice(lastIndex);
-    const gs = segmentGraphemes(remaining);
-    for (const char of gs) {
-      if (x >= width)
-        break;
-      x += writeSurfaceGrapheme(surface, x, y, char, {
-        fg: currentFg,
-        bg: currentBg,
-        modifiers: Array.from(currentMods)
-      });
-    }
-  }
-  return surface;
-}
-function writeSurfaceGrapheme(surface, x, y, char, style) {
-  if (x >= surface.width)
-    return 0;
-  const width = Math.max(1, graphemeClusterWidth(char));
-  if (isPackedSurface(surface) && (style?.fg || style?.bg)) {
-    const fg = colorRgb(style.fg);
-    let fR = -1, fG = 0, fB = 0;
-    if (fg) {
-      fR = fg[0];
-      fG = fg[1];
-      fB = fg[2];
-    }
-    const bg = colorRgb(style.bg);
-    let bR = -1, bG = 0, bB = 0;
-    if (bg) {
-      bR = bg[0];
-      bG = bg[1];
-      bB = bg[2];
-    }
-    surface.setRGB(x, y, char, fR, fG, fB, bR, bG, bB);
-    for (let offset = 1; offset < width && x + offset < surface.width; offset++) {
-      surface.setRGB(x + offset, y, "", fR, fG, fB, bR, bG, bB);
-    }
-  } else {
-    surface.set(x, y, { char, ...style, empty: false });
-    for (let offset = 1; offset < width && x + offset < surface.width; offset++) {
-      surface.set(x + offset, y, { char: "", ...style, empty: false });
-    }
-  }
-  return width;
-}
-function surfaceToString(surface, style) {
-  const lines = [];
-  for (let y = 0; y < surface.height; y++) {
-    let line = "";
-    for (let x = 0; x < surface.width; x++) {
-      const cell = surface.get(x, y);
-      line += hasVisibleStyle(cell) ? style.styled(cellToken(cell), cell.char) : cell.char;
-    }
-    lines.push(line);
-  }
-  return lines.join("\n");
-}
-var EMPTY_PACKED = new Uint8Array(CELL_STRIDE);
-EMPTY_PACKED[0] = 32;
-EMPTY_PACKED[8] = FLAG_EMPTY;
-EMPTY_PACKED[9] = 63;
-var textEncoder = new TextEncoder();
-var textDecoder = new TextDecoder("utf-8");
-
-// node_modules/@flyingrobots/bijou-tui/dist/commands.js
-function quit() {
-  return () => QUIT;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/viewport.part01.js
-var ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function stripAnsi2(str) {
-  return str.replace(ANSI_RE, "");
-}
-function visibleLength(str) {
-  return graphemeWidth(str);
-}
-var clipToWidth2 = clipToWidth;
-
-// node_modules/@flyingrobots/bijou-tui/dist/viewport.part02.js
-function sliceAnsi(str, startCol, endCol) {
-  const stripped = stripAnsi2(str);
-  const graphemes = segmentGraphemes(stripped);
-  let visible = 0;
-  let inEscape = false;
-  let escBuf = "";
-  let activeAnsi = "";
-  let result = "";
-  let collecting = false;
-  let hasStyle = false;
-  let didBreakAtEnd = false;
-  let gi = 0;
-  let i = 0;
-  while (i < str.length) {
-    const ch = str.charAt(i);
-    if (ch === "\x1B") {
-      inEscape = true;
-      escBuf = ch;
-      i++;
-      continue;
-    }
-    if (inEscape) {
-      escBuf += ch;
-      if (ch === "m") {
-        inEscape = false;
-        if (collecting) {
-          result += escBuf;
-          hasStyle = true;
-        } else {
-          activeAnsi += escBuf;
-        }
-        escBuf = "";
-      }
-      i++;
-      continue;
-    }
-    if (gi >= graphemes.length)
-      break;
-    const grapheme = graphemes[gi];
-    if (grapheme === void 0)
-      break;
-    const gWidth = graphemeClusterWidth(grapheme);
-    if (visible >= endCol) {
-      if (hasStyle)
-        result += "\x1B[0m";
-      didBreakAtEnd = true;
-      break;
-    }
-    if (visible + gWidth > startCol) {
-      if (!collecting) {
-        collecting = true;
-        result = activeAnsi;
-        if (activeAnsi.length > 0)
-          hasStyle = true;
-      }
-      result += grapheme;
-    }
-    visible += gWidth;
-    gi++;
-    i += grapheme.length;
-  }
-  if (collecting && hasStyle && !didBreakAtEnd)
-    result += "\x1B[0m";
-  return result;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/viewport.part03.js
-function tokenizeAnsi(str, width) {
-  const stripped = stripAnsi2(str);
-  const graphemes = segmentGraphemes(stripped);
-  const result = [];
-  let inEscape = false;
-  let escBuf = "";
-  let activeAnsi = "";
-  let gi = 0;
-  let i = 0;
-  let visibleCount = 0;
-  while (i < str.length && visibleCount < width) {
-    const ch = str.charAt(i);
-    if (ch === "\x1B") {
-      inEscape = true;
-      escBuf = ch;
-      i++;
-      continue;
-    }
-    if (inEscape) {
-      escBuf += ch;
-      if (ch === "m") {
-        inEscape = false;
-        activeAnsi += escBuf;
-        escBuf = "";
-      }
-      i++;
-      continue;
-    }
-    if (gi >= graphemes.length)
-      break;
-    const grapheme = graphemes[gi];
-    if (grapheme === void 0)
-      break;
-    const gWidth = graphemeClusterWidth(grapheme);
-    if (visibleCount + gWidth > width)
-      break;
-    const styledGrapheme = activeAnsi + grapheme + "\x1B[0m";
-    result.push(styledGrapheme);
-    if (gWidth === 2)
-      result.push("");
-    visibleCount += gWidth;
-    gi++;
-    i += grapheme.length;
-  }
-  while (result.length < width) {
-    result.push(" ");
-  }
-  return result;
-}
-var SCROLLBAR_TRACK = "\u2502";
-var SCROLLBAR_THUMB = "\u2588";
-var SCROLLBAR_TRACK_CELL = { char: SCROLLBAR_TRACK, empty: false };
-var SCROLLBAR_THUMB_CELL = { char: SCROLLBAR_THUMB, empty: false };
-function renderScrollbar(viewportHeight, totalLines, scrollY, trackChar = SCROLLBAR_TRACK, thumbChar = SCROLLBAR_THUMB) {
-  if (totalLines <= viewportHeight) {
-    return Array.from({ length: viewportHeight }).fill(" ");
-  }
-  const thumbSize = Math.max(1, Math.round(viewportHeight / totalLines * viewportHeight));
-  const maxScroll = totalLines - viewportHeight;
-  const scrollFraction = maxScroll > 0 ? scrollY / maxScroll : 0;
-  const thumbStart = Math.round(scrollFraction * (viewportHeight - thumbSize));
-  const bar = [];
-  for (let i = 0; i < viewportHeight; i++) {
-    bar.push(i >= thumbStart && i < thumbStart + thumbSize ? thumbChar : trackChar);
-  }
-  return bar;
-}
-function resolveViewportContentWidth(width, needsScrollbar, scrollbarMode) {
-  if (!needsScrollbar)
-    return width;
-  return scrollbarMode === "overlay" ? width : Math.max(0, width - 1);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/viewport.part04.js
-function overlayScrollbarChar(line, width, railChar) {
-  if (width <= 0)
-    return "";
-  if (width === 1)
-    return railChar;
-  const prefixWidth = width - 1;
-  const prefix = sliceAnsi(line, 0, prefixWidth);
-  const prefixVisible = visibleLength(prefix);
-  return prefix + " ".repeat(Math.max(0, prefixWidth - prefixVisible)) + railChar;
-}
-function viewport(options) {
-  const { width, height, content, scrollY = 0, scrollX = 0, showScrollbar = true, scrollbarMode = "gutter", scrollbarTrackChar = SCROLLBAR_TRACK, scrollbarThumbChar = SCROLLBAR_THUMB } = options;
-  const allLines = content.split("\n");
-  const totalLines = allLines.length;
-  const maxScroll = Math.max(0, totalLines - height);
-  const clampedY = Math.max(0, Math.min(scrollY, maxScroll));
-  const needsScrollbar = showScrollbar && totalLines > height;
-  const contentWidth = resolveViewportContentWidth(width, needsScrollbar, scrollbarMode);
-  const visibleSlice = allLines.slice(clampedY, clampedY + height);
-  while (visibleSlice.length < height) {
-    visibleSlice.push("");
-  }
-  const rendered = visibleSlice.map((line) => {
-    let sliced;
-    if (scrollX > 0) {
-      sliced = sliceAnsi(line, scrollX, scrollX + contentWidth);
-    } else {
-      const vis = visibleLength(line);
-      sliced = vis > contentWidth ? clipToWidth2(line, contentWidth) : line;
-    }
-    const slicedVis = visibleLength(sliced);
-    return slicedVis < contentWidth ? sliced + " ".repeat(contentWidth - slicedVis) : sliced;
-  });
-  if (needsScrollbar) {
-    const bar = renderScrollbar(height, totalLines, clampedY, scrollbarTrackChar, scrollbarThumbChar);
-    return rendered.map((line, i) => scrollbarMode === "overlay" ? overlayScrollbarChar(line, width, bar[i] ?? " ") : line + (bar[i] ?? " ")).join("\n");
-  }
-  return rendered.join("\n");
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/layout-node-surface.js
-function layoutNodeToSurface(node) {
-  const localization = localizeLayout(node);
-  const surface = createSurface(localization.width, localization.height);
-  paintLayoutNodeWithOffset(surface, node, localization.dx, localization.dy);
-  return surface;
-}
-function localizeLayout(node) {
-  const bounds = measureLayoutBounds(node);
-  return {
-    width: Math.max(0, bounds.maxX - bounds.minX),
-    height: Math.max(0, bounds.maxY - bounds.minY),
-    dx: -bounds.minX,
-    dy: -bounds.minY
-  };
-}
-function paintLayoutNodeWithOffset(target, node, dx, dy) {
-  if (node.surface) {
-    target.blit(node.surface, node.rect.x + dx, node.rect.y + dy);
-  }
-  for (const child of node.children) {
-    paintLayoutNodeWithOffset(target, child, dx, dy);
-  }
-}
-function measureLayoutBounds(node) {
-  let minX = node.rect.x;
-  let minY = node.rect.y;
-  let maxX = node.rect.x + node.rect.width;
-  let maxY = node.rect.y + node.rect.height;
-  for (const child of node.children) {
-    const childBounds = measureLayoutBounds(child);
-    minX = Math.min(minX, childBounds.minX);
-    minY = Math.min(minY, childBounds.minY);
-    maxX = Math.max(maxX, childBounds.maxX);
-    maxY = Math.max(maxY, childBounds.maxY);
-  }
-  return { minX, minY, maxX, maxY };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/viewport.part06.js
-function normalizeViewportContent(content) {
-  if (isSurfaceContent(content))
-    return content;
-  return layoutNodeToSurface(content);
-}
-function isSurfaceContent(value) {
-  return "cells" in value;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/viewport.part05.js
-function viewportSurface(options) {
-  const { width, height, content, scrollY = 0, scrollX = 0, showScrollbar = true, scrollbarMode = "gutter", scrollbarTrackChar = SCROLLBAR_TRACK, scrollbarThumbChar = SCROLLBAR_THUMB, scrollbarTrackCell = SCROLLBAR_TRACK_CELL, scrollbarThumbCell = SCROLLBAR_THUMB_CELL } = options;
-  const safeWidth = Math.max(0, Math.floor(width));
-  const safeHeight = Math.max(0, Math.floor(height));
-  if (typeof content === "string") {
-    return parseAnsiToSurface(viewport({
-      width: safeWidth,
-      height: safeHeight,
-      content,
-      scrollY,
-      scrollX,
-      showScrollbar,
-      scrollbarMode,
-      scrollbarTrackChar,
-      scrollbarThumbChar
-    }), safeWidth, safeHeight);
-  }
-  const normalizedContent = normalizeViewportContent(content);
-  const result = createSurface(safeWidth, safeHeight, { char: " ", empty: false });
-  const totalLines = normalizedContent.height;
-  const maxScroll = Math.max(0, totalLines - safeHeight);
-  const clampedY = Math.max(0, Math.min(scrollY, maxScroll));
-  const needsScrollbar = showScrollbar && totalLines > safeHeight;
-  const contentWidth = resolveViewportContentWidth(safeWidth, needsScrollbar, scrollbarMode);
-  if (contentWidth > 0 && safeHeight > 0) {
-    result.blit(normalizedContent, 0, 0, Math.max(0, scrollX), clampedY, contentWidth, safeHeight);
-  }
-  if (needsScrollbar && safeWidth > 0) {
-    const bar = renderScrollbar(safeHeight, totalLines, clampedY, scrollbarTrackChar, scrollbarThumbChar);
-    const scrollbarX = safeWidth - 1;
-    for (let y = 0; y < safeHeight; y++) {
-      const rail = bar[y] ?? " ";
-      const cell = rail === scrollbarThumbChar ? scrollbarThumbCell : scrollbarTrackCell;
-      result.set(scrollbarX, y, { ...cell, char: rail, empty: false });
-    }
-  }
-  return result;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part03.js
-function styleFromToken(token, ctx) {
-  if (!ctx || token == null)
-    return {};
-  const style = {
-    fg: token.hex,
-    bg: token.bg,
-    modifiers: token.modifiers ? [...token.modifiers] : void 0
-  };
-  if (token.fgRGB)
-    style.fgRGB = token.fgRGB;
-  if (token.bgRGB)
-    style.bgRGB = token.bgRGB;
-  return style;
-}
-function backgroundStyleFromToken(token, ctx) {
-  if (!ctx || !shouldApplyBg(ctx) || !token?.bg)
-    return {};
-  const style = { bg: token.bg };
-  if (token.bgRGB)
-    style.bgRGB = token.bgRGB;
-  return style;
-}
-function mergeStyles(base, extra) {
-  const modifiers = [...base.modifiers ?? [], ...extra.modifiers ?? []];
-  const fg = extra.fg ?? base.fg;
-  const bg = extra.bg ?? base.bg;
-  return {
-    fg,
-    bg,
-    // When extra.fg overrides base.fg, use extra's fgRGB (may be
-    // undefined — correctly clearing the pre-parsed cache so the
-    // differ falls back to inlineHexRGB for the new hex string).
-    // When extra.fg is absent, inherit base's fgRGB if available.
-    fgRGB: extra.fg != null ? extra.fgRGB : extra.fgRGB ?? base.fgRGB,
-    bgRGB: extra.bg != null ? extra.bgRGB : extra.bgRGB ?? base.bgRGB,
-    modifiers: modifiers.length > 0 ? Array.from(new Set(modifiers)) : void 0
-  };
-}
-function withFallbackBackground(style, background) {
-  if (style.bg != null || style.bgRGB != null)
-    return style;
-  if (background.bg == null && background.bgRGB == null)
-    return style;
-  return {
-    ...style,
-    bg: background.bg,
-    bgRGB: background.bgRGB
-  };
-}
-function plainSurfaceToString(surface) {
-  const lines = [];
-  for (let y = 0; y < surface.height; y++) {
-    let line = "";
-    for (let x = 0; x < surface.width; x++) {
-      line += surface.get(x, y).char;
-    }
-    lines.push(line);
-  }
-  return lines.join("\n");
-}
-function overlayContentFromSurface(surface, ctx) {
-  return ctx ? surfaceToString(surface, ctx.style) : plainSurfaceToString(surface);
-}
-function setStyledCell(surface, x, y, char, style, numStyle) {
-  if (numStyle && isPackedSurface(surface)) {
-    surface.setRGB(x, y, char, numStyle.fR, numStyle.fG, numStyle.fB, numStyle.bR, numStyle.bG, numStyle.bB, numStyle.fl);
-  } else {
-    surface.set(x, y, { char, ...style, empty: false });
-  }
-}
-function setStyledGrapheme(surface, x, y, char, style, numStyle) {
-  if (x >= surface.width)
-    return 0;
-  const width = Math.max(1, graphemeClusterWidth(char));
-  setStyledCell(surface, x, y, char, style, numStyle);
-  for (let offset = 1; offset < width && x + offset < surface.width; offset++) {
-    setStyledCell(surface, x + offset, y, "", style);
-  }
-  return width;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part01.js
-function resolvedColorRgb(ref) {
-  const rgb2 = isResolvedColorRecord(ref) ? ref["rgb"] : void 0;
-  return isRgbTuple(rgb2) ? rgb2 : void 0;
-}
-function resolvedColorHex(ref) {
-  if (typeof ref === "string")
-    return ref;
-  const hex = isResolvedColorRecord(ref) ? ref["hex"] : void 0;
-  return typeof hex === "string" ? hex : void 0;
-}
-function isResolvedColorRecord(ref) {
-  return typeof ref === "object" && ref !== null && "kind" in ref && ref.kind === "resolved-color";
-}
-function isRgbTuple(value) {
-  return Array.isArray(value) && value.length === 3 && value.every((channel) => typeof channel === "number");
-}
-var BORDER = {
-  tl: "\u250C",
-  // ┌
-  tr: "\u2510",
-  // ┐
-  bl: "\u2514",
-  // └
-  br: "\u2518",
-  // ┘
-  h: "\u2500",
-  // ─
-  v: "\u2502"
-  // │
-};
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part04.js
-function lineSurface(text, style = {}) {
-  if (text.length === 0)
-    return createSurface(0, 1);
-  const plain = stripAnsi(text);
-  const width = Math.max(0, visibleLength(text));
-  if (width === 0)
-    return createSurface(0, 1);
-  if (plain !== text && style.fg == null && style.bg == null && style.modifiers == null) {
-    return parseAnsiToSurface(text, width, 1);
-  }
-  const graphemes = segmentGraphemes(plain);
-  const surface = createSurface(width, 1);
-  let ns;
-  if (isPackedSurface(surface)) {
-    let fR = -1, fG = 0, fB = 0, bR = -1, bG = 0, bB = 0;
-    const fgHex = resolvedColorHex(style.fg);
-    const fgRgb = style.fgRGB ?? resolvedColorRgb(style.fg) ?? (fgHex ? parseHex(fgHex) : void 0);
-    if (fgRgb) {
-      [fR, fG, fB] = fgRgb;
-    }
-    const bgHex = resolvedColorHex(style.bg);
-    const bgRgb = style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex(bgHex) : void 0);
-    if (bgRgb) {
-      [bR, bG, bB] = bgRgb;
-    }
-    ns = { fR, fG, fB, bR, bG, bB, fl: style.modifiers ? encodeModifiers(style.modifiers) : 0 };
-  }
-  let x = 0;
-  for (const grapheme of graphemes) {
-    if (x >= width)
-      break;
-    x += setStyledGrapheme(surface, x, 0, grapheme, style, ns);
-  }
-  return surface;
-}
-function lineWithInheritedBackground(line, style) {
-  if (style.bg == null && style.bgRGB == null || line.width === 0)
-    return line;
-  const result = line.clone();
-  const packedSurface = isPackedSurface(result) ? result : void 0;
-  const bgHex = resolvedColorHex(style.bg);
-  const rgb2 = packedSurface ? style.bgRGB ?? resolvedColorRgb(style.bg) ?? (bgHex ? parseHex(bgHex) : void 0) : void 0;
-  if (packedSurface && rgb2) {
-    const [bgR, bgG, bgB] = rgb2;
-    const buf = packedSurface.buffer;
-    for (let i = 0; i < result.width; i++) {
-      const off = i * CELL_STRIDE;
-      const flags = buf[off + OFF_FLAGS] ?? 0;
-      const alpha = buf[off + OFF_ALPHA] ?? 0;
-      if (flags & FLAG_EMPTY)
-        continue;
-      if (alpha & FLAG_BG_SET)
-        continue;
-      buf[off + 5] = bgR;
-      buf[off + 6] = bgG;
-      buf[off + 7] = bgB;
-      buf[off + OFF_ALPHA] = alpha | FLAG_BG_SET;
-    }
-    packedSurface.markAllDirty();
-    return result;
-  }
-  for (let x = 0; x < result.width; x++) {
-    const cell = result.get(x, 0);
-    if (cell.empty)
-      continue;
-    result.set(x, 0, {
-      ...cell,
-      bg: cell.bg ?? style.bg,
-      bgRGB: cell.bgRGB ?? style.bgRGB,
-      empty: false
-    });
-  }
-  return result;
-}
-function surfaceRows(surface, maxWidth) {
-  const width = maxWidth != null ? Math.max(0, Math.min(surface.width, maxWidth)) : surface.width;
-  if (surface.height <= 0)
-    return [createSurface(width, 1)];
-  const rows = [];
-  for (let y = 0; y < surface.height; y++) {
-    const row = createSurface(width, 1);
-    if (width > 0)
-      row.blit(surface, 0, 0, 0, y, width, 1);
-    rows.push(row);
-  }
-  return rows;
-}
-function contentLines(content, maxWidth) {
-  if (typeof content === "string") {
-    return content.split("\n").map((line) => lineSurface(maxWidth != null ? clipToWidth2(line, maxWidth) : line));
-  }
-  return surfaceRows(content, maxWidth);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/design-language.js
-var TUI_SPACING = {
-  /** Smallest layout unit in a character grid. */
-  cell: 1,
-  /** Preferred structural rhythm for sections and outer spacing. */
-  rhythm: 2,
-  /** Tight inline gap used inside compact controls. */
-  inlineGap: 1,
-  /** Preferred edge inset for roomy overlays. */
-  overlayMargin: 2,
-  /** Minimum edge inset for compact viewports. */
-  compactOverlayMargin: 1,
-  /** Default gap between stacked transient notifications. */
-  notificationGap: 1
-};
-var COMPACT_VIEWPORT_WIDTH = 52;
-var COMPACT_VIEWPORT_HEIGHT = 16;
-function normalizeNonNegativeInt(value, fallback) {
-  return sanitizeNonNegativeInt(value, fallback);
-}
-function isCompactViewport(width, height) {
-  return sanitizeNonNegativeInt(width, 0) < COMPACT_VIEWPORT_WIDTH || sanitizeNonNegativeInt(height, 0) < COMPACT_VIEWPORT_HEIGHT;
-}
-function resolveOverlayMargin(width, height, margin) {
-  return normalizeNonNegativeInt(margin, isCompactViewport(width, height) ? TUI_SPACING.compactOverlayMargin : TUI_SPACING.overlayMargin);
-}
-function resolveNotificationGap(gap) {
-  return normalizeNonNegativeInt(gap, TUI_SPACING.notificationGap);
-}
-function clampCenteredPosition(totalSize, itemSize, preferredInset) {
-  const centered = Math.floor((totalSize - itemSize) / 2);
-  const max = Math.max(0, totalSize - itemSize);
-  if (max >= preferredInset * 2) {
-    return Math.min(max - preferredInset, Math.max(preferredInset, centered));
-  }
-  return Math.max(0, Math.min(max, centered));
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/icon-presentation.js
-var TEXT_PRESENTATION_SELECTOR2 = "\uFE0E";
-function forceTextPresentation2(icon) {
-  return `${icon}${TEXT_PRESENTATION_SELECTOR2}`;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part05.js
-function renderBoxSurface(lines, borderStyle, fillStyle, innerWidthOverride) {
-  const paintedBorderStyle = withFallbackBackground(borderStyle, fillStyle);
-  const innerWidth = innerWidthOverride ?? lines.reduce((max, line) => Math.max(max, line.width), 0);
-  const width = innerWidth + 4;
-  const height = lines.length + 2;
-  const surface = createSurface(width, height);
-  setStyledCell(surface, 0, 0, BORDER.tl, paintedBorderStyle);
-  for (let x = 1; x < width - 1; x++)
-    setStyledCell(surface, x, 0, BORDER.h, paintedBorderStyle);
-  setStyledCell(surface, width - 1, 0, BORDER.tr, paintedBorderStyle);
-  setStyledCell(surface, 0, height - 1, BORDER.bl, paintedBorderStyle);
-  for (let x = 1; x < width - 1; x++)
-    setStyledCell(surface, x, height - 1, BORDER.h, paintedBorderStyle);
-  setStyledCell(surface, width - 1, height - 1, BORDER.br, paintedBorderStyle);
-  for (const [index, sourceLine] of lines.entries()) {
-    const y = index + 1;
-    setStyledCell(surface, 0, y, BORDER.v, paintedBorderStyle);
-    for (let x = 1; x < width - 1; x++)
-      setStyledCell(surface, x, y, " ", fillStyle);
-    setStyledCell(surface, width - 1, y, BORDER.v, paintedBorderStyle);
-    const line = lineWithInheritedBackground(sourceLine, fillStyle);
-    if (line.width > 0 && innerWidth > 0) {
-      surface.blit(line, 2, y, 0, 0, Math.min(line.width, innerWidth), 1);
-    }
-  }
-  return surface;
-}
-function modal(options) {
-  const { title, body, hint, screenWidth, screenHeight, ctx } = options;
-  const lines = [];
-  if (title != null) {
-    lines.push(lineSurface(title, ctx ? { modifiers: ["bold"] } : {}), createSurface(0, 1));
-  }
-  lines.push(...contentLines(body));
-  if (hint != null) {
-    lines.push(createSurface(0, 1));
-    if (typeof hint === "string") {
-      lines.push(lineSurface(hint, styleFromToken(ctx?.semantic("muted"), ctx)));
-    } else {
-      lines.push(...surfaceRows(hint));
-    }
-  }
-  const surface = renderBoxSurface(lines, styleFromToken(options.borderToken, ctx), backgroundStyleFromToken(options.bgToken, ctx), options.width != null ? Math.max(0, options.width - 4) : void 0);
-  const margin = resolveOverlayMargin(screenWidth, screenHeight, options.margin);
-  const row = clampCenteredPosition(screenHeight, surface.height, margin);
-  const col = clampCenteredPosition(screenWidth, surface.width, margin);
-  return { content: overlayContentFromSurface(surface, ctx), surface, row, col };
-}
-var TOAST_ICONS = {
-  success: forceTextPresentation2("\u2714"),
-  // ✔
-  error: forceTextPresentation2("\u2718"),
-  // ✘
-  info: forceTextPresentation2("\u2139")
-  // ℹ
-};
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part09.js
-function surfaceFromContent(content) {
-  const lines = content.split("\n");
-  const width = Math.max(1, ...lines.map((line) => visibleLength(line)));
-  const height = Math.max(1, lines.length);
-  return parseAnsiToSurface(content, width, height);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part02.js
-function compositeSurface(background, overlays, options) {
-  const result = background.clone();
-  return compositeSurfaceInto(result, result, overlays, options);
-}
-function compositeSurfaceInto(background, target, overlays, options) {
-  if (target !== background) {
-    target.clear();
-    target.blit(background, 0, 0);
-  }
-  if (options?.dim) {
-    const packed = isPackedSurface(target);
-    if (packed) {
-      const buf = target.buffer;
-      const size = target.width * target.height;
-      for (let i = 0; i < size; i++) {
-        const off = i * CELL_STRIDE;
-        const flags = buf[off + OFF_FLAGS] ?? 0;
-        if (flags & FLAG_EMPTY)
-          continue;
-        if ((buf[off] ?? 0) === 32 && (buf[off + 1] ?? 0) === 0)
-          continue;
-        buf[off + OFF_FLAGS] = flags | FLAG_DIM;
-      }
-      target.markAllDirty();
-    } else {
-      for (let y = 0; y < target.height; y++) {
-        for (let x = 0; x < target.width; x++) {
-          const cell = target.get(x, y);
-          if (cell.empty || cell.char === " ")
-            continue;
-          const modifiers = cell.modifiers ?? [];
-          if (!modifiers.includes("dim")) {
-            target.set(x, y, { ...cell, modifiers: [...modifiers, "dim"], empty: false });
-          }
-        }
-      }
-    }
-  }
-  for (const overlay of overlays) {
-    target.blit(overlay.surface ?? surfaceFromContent(overlay.content), overlay.col, overlay.row);
-  }
-  return target;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part08.js
-function resolveDrawerDimensions(options, region) {
-  if (options.anchor === "top" || options.anchor === "bottom") {
-    const anchor2 = options.anchor;
-    const heightRaw = options.height;
-    if (!Number.isFinite(heightRaw)) {
-      throw new Error(`drawer(): "height" is required for anchor "${anchor2}"`);
-    }
-    const height2 = clamp2(Math.floor(heightRaw), 0, region.height);
-    const width2 = region.width;
-    const col2 = region.col;
-    const row2 = anchor2 === "top" ? region.row : region.row + region.height - height2;
-    return { width: width2, height: height2, row: Math.max(region.row, row2), col: col2 };
-  }
-  const anchor = options.anchor ?? "right";
-  const widthRaw = options.width;
-  if (typeof widthRaw !== "number" || !Number.isFinite(widthRaw)) {
-    throw new Error(`drawer(): "width" is required for anchor "${anchor}"`);
-  }
-  const width = clamp2(Math.floor(widthRaw), 0, region.width);
-  const height = region.height;
-  const row = region.row;
-  const col = anchor === "left" ? region.col : region.col + region.width - width;
-  return { width, height, row, col: Math.max(region.col, col) };
-}
-function clampRegion(region, screenWidth, screenHeight) {
-  const sw = Math.floor(screenWidth);
-  const sh = Math.floor(screenHeight);
-  if (region == null) {
-    return {
-      row: 0,
-      col: 0,
-      width: Math.floor(Math.max(0, sw)),
-      height: Math.floor(Math.max(0, sh))
-    };
-  }
-  const row = Math.floor(clamp2(region.row, 0, Math.max(0, sh)));
-  const col = Math.floor(clamp2(region.col, 0, Math.max(0, sw)));
-  const maxWidth = Math.max(0, sw - col);
-  const maxHeight = Math.max(0, sh - row);
-  return {
-    row,
-    col,
-    width: Math.floor(clamp2(region.width, 0, maxWidth)),
-    height: Math.floor(clamp2(region.height, 0, maxHeight))
-  };
-}
-function clamp2(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/overlay.part07.js
-function drawer(options) {
-  const { content, screenWidth, screenHeight, title, ctx } = options;
-  const region = clampRegion(options.region, screenWidth, screenHeight);
-  const dims = resolveDrawerDimensions(options, region);
-  const { width, height, row, col } = dims;
-  const innerWidth = Math.max(0, width - 4);
-  const fillStyle = backgroundStyleFromToken(options.bgToken, ctx);
-  const borderStyle = withFallbackBackground(styleFromToken(options.borderToken, ctx), fillStyle);
-  const titleStyle = ctx ? { modifiers: ["bold"] } : {};
-  const surface = createSurface(width, height);
-  if (width === 0 || height === 0) {
-    return { content: overlayContentFromSurface(surface, ctx), surface, row, col };
-  }
-  for (let x = 0; x < width; x++) {
-    const topChar = x === 0 ? BORDER.tl : x === width - 1 ? BORDER.tr : BORDER.h;
-    setStyledCell(surface, x, 0, topChar, borderStyle);
-    if (height > 1) {
-      const bottomChar = x === 0 ? BORDER.bl : x === width - 1 ? BORDER.br : BORDER.h;
-      setStyledCell(surface, x, height - 1, bottomChar, borderStyle);
-    }
-  }
-  if (title != null && width > 2) {
-    const titleLine = lineSurface(title, titleStyle);
-    const spanWidth = Math.min(width - 2, titleLine.width + 2);
-    const startX = 1 + Math.max(0, Math.floor((width - 2 - spanWidth) / 2));
-    setStyledCell(surface, startX, 0, " ", borderStyle);
-    const mergedTitleStyle = mergeStyles(borderStyle, titleStyle);
-    for (let x = 0; x < Math.min(titleLine.width, Math.max(0, spanWidth - 2)); x++) {
-      setStyledCell(surface, startX + 1 + x, 0, titleLine.get(x, 0).char, mergedTitleStyle);
-    }
-    if (spanWidth >= 2) {
-      setStyledCell(surface, startX + spanWidth - 1, 0, " ", borderStyle);
-    }
-  }
-  const rows = contentLines(content, innerWidth);
-  const availableHeight = Math.max(0, height - 2);
-  for (let i = 0; i < availableHeight; i++) {
-    const y = i + 1;
-    if (width >= 1)
-      setStyledCell(surface, 0, y, BORDER.v, borderStyle);
-    for (let x = 1; x < Math.max(1, width - 1); x++) {
-      if (x < width - 1)
-        setStyledCell(surface, x, y, " ", fillStyle);
-    }
-    if (width >= 2)
-      setStyledCell(surface, width - 1, y, BORDER.v, borderStyle);
-    const line = lineWithInheritedBackground(rows[i] ?? createSurface(0, 1), fillStyle);
-    if (line.width > 0 && innerWidth > 0 && width >= 4) {
-      surface.blit(line, 2, y, 0, 0, Math.min(line.width, innerWidth), 1);
-    }
-  }
-  return {
-    content: overlayContentFromSurface(surface, ctx),
-    surface,
-    row,
-    col
-  };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/app-frame-i18n.js
-var FRAME_I18N_NAMESPACE = "bijou.shell";
-var FRAME_I18N_CATALOG = {
-  namespace: FRAME_I18N_NAMESPACE,
-  entries: [
-    message("key.group.frame", "Frame"),
-    message("key.group.dock", "Dock"),
-    message("key.group.scroll", "Scroll"),
-    message("key.group.shell", "Shell"),
-    message("key.toggleHelp", "Toggle help"),
-    message("key.togglePerfHud", "Toggle perf HUD"),
-    message("key.prevTab", "Previous tab"),
-    message("key.nextTab", "Next tab"),
-    message("key.nextPane", "Next pane"),
-    message("key.prevPane", "Previous pane"),
-    message("key.search", "Search"),
-    message("key.openPalette", "Open command palette"),
-    message("key.toggleThemeMode", "Toggle theme mode"),
-    message("key.toggleMinimize", "Fold/unfold pane"),
-    message("key.toggleMaximize", "Full-screen pane"),
-    message("key.dockUp", "Move pane up"),
-    message("key.dockDown", "Move pane down"),
-    message("key.dockLeft", "Move pane left"),
-    message("key.dockRight", "Move pane right"),
-    message("key.scrollDown", "Scroll down"),
-    message("key.scrollUp", "Scroll up"),
-    message("key.pageDown", "Page down"),
-    message("key.pageUp", "Page up"),
-    message("key.top", "Top"),
-    message("key.bottom", "Bottom"),
-    message("key.scrollLeft", "Scroll left"),
-    message("key.scrollRight", "Scroll right"),
-    message("key.settings", "Settings"),
-    message("key.notifications", "Notifications"),
-    message("palette.title", "Command Palette"),
-    message("palette.hint", "Enter select \u2022 Esc close"),
-    message("search.title", "Search"),
-    message("perfHud.title", "Perf HUD"),
-    message("settings.title", "Settings"),
-    message("settings.footer", "F2/Esc close \u2022 \u2191/\u2193 rows \u2022 Enter toggle \u2022 / search \u2022 q quit"),
-    message("settings.section.shell", "Shell"),
-    message("settings.shellTheme.label", "Shell theme"),
-    message("settings.shellTheme.description", "Current theme: {theme}. Options: {options}."),
-    message("settings.shellTheme.feedback", "Shell theme set to {theme}."),
-    message("settings.shellTheme.modeUnsupported", "Shell theme {theme} has no alternate mode."),
-    message("notifications.title", "Notifications"),
-    message("notifications.footer", "Shift+N close \u2022 f filter \u2022 j/k scroll \u2022 q quit"),
-    message("notifications.cue.liveArchived", "notices:{liveCount}+{archivedCount}"),
-    message("notifications.cue.liveOnly", "notices:{liveCount}"),
-    message("notifications.cue.archivedOnly", "notices:{archivedCount}"),
-    message("notifications.filter.all", "All"),
-    message("notifications.filter.actionable", "Actionable"),
-    message("notifications.summary.liveArchived", "Live: {liveCount} \u2022 Archived: {archivedCount}"),
-    message("notifications.summary.filter", "Filter: {filter}"),
-    message("notifications.currentStack", "Current stack"),
-    message("notifications.history.range.empty", "0 items"),
-    message("notifications.history.range.window", "{start}-{end} of {total}"),
-    message("notifications.history.title", "History \u2022 {filter} \u2022 {range}"),
-    message("notifications.history.empty", "No archived notifications for {filter} yet."),
-    message("notifications.history.action", "Action: {label}"),
-    message("help.title", "Keyboard Help"),
-    message("help.hint", "j/k scroll \u2022 d/u page \u2022 g/G top/bottom \u2022 mouse wheel \u2022 ?/Esc close"),
-    message("help.group.general", "General"),
-    message("help.group.help", "Help"),
-    message("help.group.settings", "Settings"),
-    message("help.group.notifications", "Notifications"),
-    message("help.group.quit", "Quit"),
-    message("help.key.closeHelp", "Close help"),
-    message("help.key.closeSettings", "Close settings"),
-    message("help.key.previousRow", "Previous row"),
-    message("help.key.nextRow", "Next row"),
-    message("help.key.activateSetting", "Activate setting"),
-    message("help.key.closeNotifications", "Close notification center"),
-    message("help.key.cycleFilter", "Cycle filter"),
-    message("help.key.quit", "Quit"),
-    message("help.key.stay", "Stay"),
-    message("quit.title", "Quit?"),
-    message("quit.body", "Quit this app?"),
-    message("quit.footer", "Y Quit \u2022 N Stay"),
-    message("mode.normal", "NORMAL"),
-    message("mode.palette", "PALETTE"),
-    message("mode.help", "HELP"),
-    message("mode.quit", "QUIT"),
-    message("mode.settings", "SETTINGS"),
-    message("mode.notices", "NOTICES"),
-    message("mode.modal", "MODAL")
-  ]
-};
-function message(id2, value) {
-  return {
-    key: { namespace: FRAME_I18N_NAMESPACE, id: id2 },
-    kind: "message",
-    sourceLocale: "en",
-    values: { en: value }
-  };
-}
-function interpolate(template, values) {
-  return template.replace(/\{([^}]+)\}/g, (_match, rawKey) => {
-    const value = values[rawKey];
-    switch (typeof value) {
-      case "undefined":
-      case "function":
-        return `{${rawKey}}`;
-      case "object":
-        return value === null ? "null" : JSON.stringify(value);
-      case "string":
-        return value;
-      case "boolean":
-        return value ? "true" : "false";
-      case "symbol":
-        return value.description ?? "Symbol()";
-      case "number":
-      case "bigint":
-        return value.toString();
-    }
-  });
-}
-function frameMessage(i18n, id2, fallback, values = {}) {
-  if (i18n == null) {
-    return interpolate(fallback, values);
-  }
-  try {
-    return i18n.t(frameKey(id2), values);
-  } catch {
-    return interpolate(fallback, values);
-  }
-}
-function frameKey(id2) {
-  return { namespace: FRAME_I18N_NAMESPACE, id: id2 };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/shell-quit.js
-function isShellQuitRequest(msg) {
-  if (msg.alt)
-    return false;
-  if (msg.ctrl)
-    return msg.key === "c";
-  return !msg.shift && (msg.key === "q" || msg.key === "escape");
-}
-function isShellQuitConfirmAccept(msg) {
-  if (msg.ctrl || msg.alt)
-    return false;
-  if (msg.key === "y" || msg.key === "Y")
-    return true;
-  return !msg.shift && msg.key === "enter";
-}
-function isShellQuitConfirmDismiss(msg) {
-  if (msg.ctrl || msg.alt)
-    return false;
-  if (msg.key === "n" || msg.key === "N")
-    return true;
-  return !msg.shift && (msg.key === "escape" || msg.key === "q");
-}
-function textWidth(text) {
-  return segmentGraphemes(text).reduce((width, grapheme) => width + Math.max(1, graphemeClusterWidth(grapheme)), 0);
-}
-function writeHintText(surface, x, text, style) {
-  let cursor = x;
-  for (const grapheme of segmentGraphemes(text)) {
-    const width = Math.max(1, graphemeClusterWidth(grapheme));
-    surface.set(cursor, 0, { char: grapheme, ...style, empty: false });
-    for (let offset = 1; offset < width; offset++) {
-      surface.set(cursor + offset, 0, { char: "", ...style, empty: false });
-    }
-    cursor += width;
-  }
-  return cursor;
-}
-function renderQuitHintSurface(i18n, ctx) {
-  const quitLabel = frameMessage(i18n, "help.key.quit", "Quit");
-  const stayLabel = frameMessage(i18n, "help.key.stay", "Stay");
-  const text = `Y ${quitLabel} \u2022 N ${stayLabel}`;
-  const surface = createSurface(textWidth(text), 1);
-  const keyStyle = {
-    fg: ctx?.semantic("accent").hex,
-    fgRGB: ctx?.semantic("accent").fgRGB,
-    modifiers: ["bold"]
-  };
-  const actionStyle = {
-    fg: ctx?.semantic("primary").hex,
-    fgRGB: ctx?.semantic("primary").fgRGB,
-    modifiers: ["bold"]
-  };
-  const mutedStyle = {
-    fg: ctx?.semantic("muted").hex,
-    fgRGB: ctx?.semantic("muted").fgRGB
-  };
-  let x = 0;
-  x = writeHintText(surface, x, "Y", keyStyle);
-  x = writeHintText(surface, x, ` ${quitLabel}`, actionStyle);
-  x = writeHintText(surface, x, " \u2022 ", mutedStyle);
-  x = writeHintText(surface, x, "N", keyStyle);
-  writeHintText(surface, x, ` ${stayLabel}`, actionStyle);
-  return surface;
-}
-function renderShellQuitOverlay(screenWidth, screenHeight, i18n, ctx) {
-  const title = frameMessage(i18n, "quit.title", "Quit?");
-  const bodyText = frameMessage(i18n, "quit.body", "Quit this app?");
-  const modalWidth = Math.min(40, Math.max(8, screenWidth - 4));
-  const bodyWidth = Math.max(0, modalWidth - 4);
-  return modal({
-    title,
-    body: stringToSurface(bodyText, bodyWidth, 1),
-    hint: renderQuitHintSurface(i18n, ctx),
-    borderToken: ctx?.border("primary"),
-    bgToken: ctx?.surface("elevated"),
-    ctx,
-    width: modalWidth,
-    screenWidth,
-    screenHeight
-  });
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/spring.part01.js
-var SPRING_PRESETS = {
-  /** Balanced default — smooth with a hint of bounce */
-  default: { stiffness: 170, damping: 26, mass: 1, precision: 0.01 },
-  /** Soft entrance — slow start, gentle settle */
-  gentle: { stiffness: 120, damping: 14, mass: 1, precision: 0.01 },
-  /** Playful — noticeable overshoot and bounce */
-  wobbly: { stiffness: 180, damping: 12, mass: 1, precision: 0.01 },
-  /** Quick snap — fast with minimal overshoot */
-  stiff: { stiffness: 210, damping: 20, mass: 1, precision: 0.01 },
-  /** Heavy — deliberate, weighty motion */
-  slow: { stiffness: 280, damping: 60, mass: 1, precision: 0.01 },
-  /** Very heavy — thick, viscous feel */
-  molasses: { stiffness: 280, damping: 120, mass: 1, precision: 0.01 }
-};
-function springStep(state, target, config, dt) {
-  const { stiffness, damping, mass, precision } = config;
-  const displacement = state.value - target;
-  const springForce = -stiffness * displacement;
-  const dampingForce = -damping * state.velocity;
-  const acceleration = (springForce + dampingForce) / mass;
-  const velocity = state.velocity + acceleration * dt;
-  const value = state.value + velocity * dt;
-  const done = Math.abs(velocity) < precision && Math.abs(value - target) < precision;
-  return { value: done ? target : value, velocity: done ? 0 : velocity, done };
-}
-function createSpringState(value) {
-  return { value, velocity: 0, done: false };
-}
-function resolveSpringConfig(config) {
-  if (config === void 0)
-    return SPRING_PRESETS.default;
-  if (typeof config === "string")
-    return SPRING_PRESETS[config];
-  return { ...SPRING_PRESETS.default, ...config };
-}
-var EASINGS = {
-  /** Linear interpolation (no easing). */
-  linear: (t) => t,
-  /** Quadratic ease-in (accelerating). */
-  easeIn: (t) => t * t,
-  /** Quadratic ease-out (decelerating). */
-  easeOut: (t) => t * (2 - t),
-  /** Quadratic ease-in-out (accelerate then decelerate). */
-  easeInOut: (t) => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t,
-  /** Cubic ease-in (accelerating). */
-  easeInCubic: (t) => t * t * t,
-  /** Cubic ease-out (decelerating). */
-  easeOutCubic: (t) => --t * t * t + 1,
-  /** Cubic ease-in-out (accelerate then decelerate). */
-  easeInOutCubic: (t) => t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
-  /** Quartic ease-in (accelerating). */
-  easeInQuart: (t) => t * t * t * t,
-  /** Quartic ease-out (decelerating). */
-  easeOutQuart: (t) => 1 - --t * t * t * t,
-  /** Quartic ease-in-out (accelerate then decelerate). */
-  easeInOutQuart: (t) => t < 0.5 ? 8 * t * t * t * t : 1 - 8 * --t * t * t * t
-};
-
-// node_modules/@flyingrobots/bijou-tui/dist/spring.part02.js
-function tweenStep(state, config, dtMs) {
-  const elapsed = Math.min(state.elapsed + dtMs, config.duration);
-  const t = config.duration > 0 ? elapsed / config.duration : 1;
-  const eased = config.ease(t);
-  const value = config.from + (config.to - config.from) * eased;
-  const done = elapsed >= config.duration;
-  return { value: done ? config.to : value, elapsed, done };
-}
-function createTweenState(from) {
-  return { value: from, elapsed: 0, done: false };
-}
-function resolveTweenConfig(config) {
-  return {
-    from: config.from ?? 0,
-    to: config.to ?? 1,
-    duration: config.duration,
-    ease: config.ease ?? EASINGS.easeOutCubic
-  };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/surface-layout.js
-function proseSurface(content, options) {
-  const finiteWidth = Number.isFinite(options.width) ? options.width : 1;
-  const width = Math.max(1, Math.floor(finiteWidth));
-  const wrapped = wrapToWidth(content, width);
-  const text = wrapped.join("\n");
-  const height = Math.max(1, wrapped.length);
-  return parseAnsiToSurface(text, width, height);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/collection-surface.js
-var PRESERVE_BG_MASK = {
-  ...FULL_MASK,
-  bg: false
-};
-var MARQUEE_CACHE_LIMIT = 128;
-var marqueeLineCache = /* @__PURE__ */ new Map();
-function rowInsetForWidth(width) {
-  return width >= 3 ? 1 : 0;
-}
-function collectionRowsSurface(lines, options) {
-  const safeWidth = sanitizePositiveInt(options.width, 1);
-  const height = Math.max(1, lines.length);
-  const startCol = rowInsetForWidth(safeWidth);
-  const innerWidth = Math.max(1, safeWidth - startCol * 2);
-  const selectedBg = resolveSelectedRowBg(options.ctx);
-  const surface = createSurface(safeWidth, height, { char: " ", empty: false });
-  for (let row = 0; row < lines.length; row++) {
-    const selected = row === options.selectedRowIndex;
-    const paintSelectedBg = selected && selectedBg != null;
-    if (paintSelectedBg) {
-      surface.fill({ char: " ", bg: selectedBg, empty: false }, 0, row, safeWidth, 1);
-    }
-    const lineText = resolveRowText(lines[row] ?? "", innerWidth, selected, options.selectedRowOverflow);
-    const lineSurface2 = parseAnsiToSurface(lineText, innerWidth, 1);
-    surface.blit(lineSurface2, startCol, row, 0, 0, innerWidth, 1, paintSelectedBg ? PRESERVE_BG_MASK : FULL_MASK);
-  }
-  return surface;
-}
-function resolveRowText(line, innerWidth, selected, overflow) {
-  if (!selected || overflow == null || overflow === "clip") {
-    return clipToWidth2(line, innerWidth);
-  }
-  return marqueeToWidth(line, innerWidth, overflow);
-}
-function marqueeToWidth(line, width, options) {
-  if (width <= 0)
-    return "";
-  const cached = getCachedMarqueeLine(line);
-  if (cached.visibleWidth <= width)
-    return clipToWidth2(line, width);
-  const overflow = cached.visibleWidth - width;
-  const stepMs = Math.max(1, Math.floor(options.stepMs ?? 220));
-  const startPauseSteps = Math.max(1, Math.round(Math.max(0, options.startDelayMs ?? 700) / stepMs));
-  const endPauseSteps = Math.max(1, Math.round(Math.max(0, options.endDelayMs ?? 900) / stepMs));
-  const forwardSteps = overflow;
-  const reverseSteps = Math.max(0, overflow - 1);
-  const cycleLength = startPauseSteps + forwardSteps + endPauseSteps + reverseSteps;
-  const stepIndex = Math.floor(Math.max(0, options.elapsedMs) / stepMs) % cycleLength;
-  const offset = stepIndex < startPauseSteps ? 0 : stepIndex < startPauseSteps + forwardSteps ? stepIndex - startPauseSteps + 1 : stepIndex < startPauseSteps + forwardSteps + endPauseSteps ? overflow : overflow - 1 - (stepIndex - startPauseSteps - forwardSteps - endPauseSteps);
-  return cached.cells.slice(offset, offset + width).join("");
-}
-function resolveSelectedRowBg(ctx) {
-  return ctx?.surface("elevated").bg ?? ctx?.surface("secondary").bg ?? ctx?.surface("muted").bg;
-}
-function getCachedMarqueeLine(line) {
-  const cached = marqueeLineCache.get(line);
-  if (cached != null) {
-    marqueeLineCache.delete(line);
-    marqueeLineCache.set(line, cached);
-    return cached;
-  }
-  const visibleWidth = visibleLength(line);
-  const next = {
-    visibleWidth,
-    cells: tokenizeAnsi(line, visibleWidth)
-  };
-  marqueeLineCache.set(line, next);
-  if (marqueeLineCache.size > MARQUEE_CACHE_LIMIT) {
-    const oldestKey = marqueeLineCache.keys().next().value;
-    if (typeof oldestKey === "string") {
-      marqueeLineCache.delete(oldestKey);
-    }
-  }
-  return next;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification-card.js
-var TONE_ICONS = {
-  INFO: forceTextPresentation2("\u2139"),
-  SUCCESS: forceTextPresentation2("\u2714"),
-  WARNING: forceTextPresentation2("\u26A0"),
-  ERROR: forceTextPresentation2("\u2718")
-};
-var TONE_BORDER_KEYS = {
-  INFO: "primary",
-  SUCCESS: "success",
-  WARNING: "warning",
-  ERROR: "error"
-};
-function measureTextWidth(item, screenWidth) {
-  const available = Math.max(18, screenWidth - 7);
-  if (item.width != null) {
-    return Math.max(18, Math.min(available, item.width));
-  }
-  const titleWidth = visibleLength(item.title);
-  const messageWidth = visibleLength(item.message);
-  const buttonWidth = item.action == null ? 0 : visibleLength(item.action.label) + 6;
-  const base = Math.max(titleWidth + 8, messageWidth + 2, buttonWidth + 2);
-  if (item.variant === "INLINE") {
-    const target = Math.max(base + 8, Math.floor(screenWidth * 0.66));
-    return Math.min(available, Math.max(28, target));
-  }
-  return Math.min(available, Math.max(26, Math.min(52, base + 6)));
-}
-function renderNotificationSurface(item, options, focused) {
-  const ctx = options.ctx;
-  const textWidth2 = measureTextWidth(item, resolveRegion(options).width);
-  const mutedStyle = tokenToCellStyle(ctx?.semantic("muted"));
-  const titleStyle = withModifiers({}, ["bold"]);
-  const iconStyle = tokenToCellStyle(ctx?.semantic(toneSemanticKey(item.tone)));
-  const accentStyle = tokenToCellStyle(item.accentToken ?? ctx?.border(TONE_BORDER_KEYS[item.tone]));
-  const backgroundStyle = tokenToCellStyle(item.bgToken ?? defaultBgToken(ctx));
-  const closeSurface = createSegmentSurface([{ text: "\u2715", style: mutedStyle }]);
-  const icon = TONE_ICONS[item.tone];
-  const overflow = item.overflow;
-  const rows = [];
-  let actionRect;
-  if (item.variant === "INLINE") {
-    const left = createSegmentSurface([
-      { text: icon, style: iconStyle },
-      { text: " " },
-      { text: item.title, style: titleStyle },
-      ...item.message.length > 0 ? [
-        { text: " " },
-        { text: item.message, style: mutedStyle }
-      ] : []
-    ]);
-    rows.push(...composeColumnRows(left, closeSurface, textWidth2, overflow));
-  } else {
-    const titleLeft = createSegmentSurface([
-      { text: icon, style: iconStyle },
-      { text: " " },
-      { text: item.title, style: titleStyle }
-    ]);
-    rows.push(...composeColumnRows(titleLeft, closeSurface, textWidth2, overflow));
-    if (item.message.length > 0) {
-      const messageSurface = createSegmentSurface([{ text: item.message, style: mutedStyle }]);
-      rows.push(...standaloneRows(messageSurface, textWidth2, overflow));
-    }
-    if (item.variant === "ACTIONABLE") {
-      rows.push(createBlankLineSurface(textWidth2));
-      const actionLabel = item.action == null ? "Dismiss" : focused ? `[ ${item.action.label} ]` : `  ${item.action.label}  `;
-      const actionStyle = focused ? withModifiers({}, ["bold"]) : {};
-      const actionRows = standaloneRows(createSegmentSurface([{ text: actionLabel, style: actionStyle }]), textWidth2, overflow);
-      actionRect = {
-        row: rows.length,
-        col: 2,
-        width: textWidth2,
-        height: actionRows.length
-      };
-      rows.push(...actionRows);
-    }
-    if (item.variant === "TOAST") {
-      rows.push(createBlankLineSurface(textWidth2));
-      const timestampSurface = createSegmentSurface([{ text: formatTimeLabel(item.createdAtMs), style: mutedStyle }]);
-      rows.push(...standaloneRows(timestampSurface, textWidth2, overflow));
-    }
-  }
-  const contentRows = rows.length === 0 ? [createBlankLineSurface(textWidth2)] : rows;
-  const cardWidth = textWidth2 + 3;
-  const cardHeight = contentRows.length;
-  const card = createSurface(cardWidth, cardHeight, {
-    char: " ",
-    fg: backgroundStyle.fg,
-    bg: backgroundStyle.bg,
-    modifiers: backgroundStyle.modifiers ? [...backgroundStyle.modifiers] : void 0,
-    empty: false
-  });
-  const cardPacked = isPackedSurface(card);
-  for (let y = 0; y < contentRows.length; y++) {
-    const contentRow = contentRows[y];
-    if (contentRow === void 0) {
-      continue;
-    }
-    const accentRgb = cardPacked ? (() => {
-      const accentHex = resolvedColorHex2(accentStyle.fg);
-      return accentStyle.fgRGB ?? resolvedColorRgb2(accentStyle.fg) ?? (accentHex ? parseHex(accentHex) : void 0);
-    })() : void 0;
-    if (accentRgb) {
-      const [fR, fG, fB] = accentRgb;
-      let bR = -1, bG = 0, bB = 0;
-      const backgroundHex = resolvedColorHex2(backgroundStyle.bg);
-      const bgRgb = backgroundStyle.bgRGB ?? resolvedColorRgb2(backgroundStyle.bg) ?? (backgroundHex ? parseHex(backgroundHex) : void 0);
-      if (bgRgb) {
-        [bR, bG, bB] = bgRgb;
-      }
-      card.setRGB(0, y, "\u258E", fR, fG, fB, bR, bG, bB, encodeModifiers(accentStyle.modifiers));
-    } else {
-      card.set(0, y, {
-        char: "\u258E",
-        fg: accentStyle.fg,
-        bg: backgroundStyle.bg,
-        fgRGB: accentStyle.fgRGB,
-        bgRGB: backgroundStyle.bgRGB,
-        modifiers: accentStyle.modifiers ? [...accentStyle.modifiers] : void 0,
-        empty: false
-      });
-    }
-    card.blit(contentRow, 2, y, 0, 0, contentRow.width, 1, {
-      char: true,
-      fg: true,
-      bg: false,
-      modifiers: true,
-      alpha: true
-    });
-  }
-  return {
-    item,
-    surface: card,
-    dismissRect: {
-      row: 0,
-      col: Math.max(0, card.width - 2),
-      width: 1,
-      height: 1
-    },
-    actionRect
-  };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification-stack.js
-function sortForPlacement(items, placement) {
-  const ordered = [...items].sort((left, right) => right.createdAtMs - left.createdAtMs || right.id - left.id);
-  return placementSortSign(placement) === "bottom" ? ordered.reverse() : ordered;
-}
-function placementSortSign(placement) {
-  switch (placement) {
-    case "UPPER_LEFT":
-    case "UPPER_RIGHT":
-    case "TOP_CENTER":
-      return "top";
-    case "LOWER_LEFT":
-    case "LOWER_RIGHT":
-    case "BOTTOM_CENTER":
-      return "bottom";
-    case "CENTER":
-      return "center";
-  }
-}
-function anchoredCol(placement, width, screenWidth, margin) {
-  switch (placement) {
-    case "UPPER_LEFT":
-    case "LOWER_LEFT":
-      return margin;
-    case "UPPER_RIGHT":
-    case "LOWER_RIGHT":
-      return Math.max(margin, screenWidth - width - margin);
-    case "TOP_CENTER":
-    case "BOTTOM_CENTER":
-    case "CENTER":
-      return Math.max(0, Math.floor((screenWidth - width) / 2));
-  }
-}
-function applyAnimationOffset(placement, width, height, margin, progress) {
-  const remaining = 1 - progress;
-  const slideX = Math.round(remaining * (width + margin));
-  const slideY = Math.round(remaining * (height + margin));
-  switch (placement) {
-    case "UPPER_LEFT":
-    case "LOWER_LEFT":
-      return { rowDelta: 0, colDelta: -slideX };
-    case "UPPER_RIGHT":
-    case "LOWER_RIGHT":
-      return { rowDelta: 0, colDelta: slideX };
-    case "TOP_CENTER":
-      return { rowDelta: -slideY, colDelta: 0 };
-    case "BOTTOM_CENTER":
-      return { rowDelta: slideY, colDelta: 0 };
-    case "CENTER":
-      return { rowDelta: -slideY, colDelta: 0 };
-  }
-}
-function createRenderEntry(item, options, focusedId) {
-  return renderNotificationSurface(item, options, focusedId === item.id);
-}
-function prepareRenderEntriesById(items, options, focusedId) {
-  const prepared = /* @__PURE__ */ new Map();
-  for (const item of items) {
-    prepared.set(item.id, createRenderEntry(item, options, focusedId));
-  }
-  return prepared;
-}
-function selectVisibleNotificationIds(state, options, preparedEntries = prepareRenderEntriesById(state.items, options, state.focusedId)) {
-  const region = resolveRegion(options);
-  const margin = resolveOverlayMargin(region.width, region.height, options.margin);
-  const gap = resolveNotificationGap(options.gap);
-  const availableHeight = Math.max(1, region.height - margin * 2);
-  const grouped = /* @__PURE__ */ new Map();
-  for (const item of state.items) {
-    const placementItems = grouped.get(item.placement) ?? [];
-    placementItems.push(item);
-    grouped.set(item.placement, placementItems);
-  }
-  const visibleIds = /* @__PURE__ */ new Set();
-  for (const items of grouped.values()) {
-    const newestFirst = [...items].sort((left, right) => right.createdAtMs - left.createdAtMs || right.id - left.id);
-    let usedHeight = 0;
-    let keptCount = 0;
-    for (const item of newestFirst) {
-      const entry = preparedEntries.get(item.id);
-      if (entry === void 0)
-        continue;
-      const required = entry.surface.height + (keptCount > 0 ? gap : 0);
-      if (keptCount === 0 || usedHeight + required <= availableHeight) {
-        visibleIds.add(item.id);
-        usedHeight += required;
-        keptCount++;
-      }
-    }
-  }
-  return visibleIds;
-}
-function trimNotificationsToViewport(state, options, nowMs) {
-  const visibleIds = selectVisibleNotificationIds(state, options);
-  const keptItems = state.items.filter((item) => visibleIds.has(item.id));
-  if (keptItems.length === state.items.length) {
-    const focusedId = normalizeFocusedId(keptItems, state.focusedId);
-    return focusedId === state.focusedId ? state : { ...state, focusedId };
-  }
-  const evictedItems = state.items.filter((item) => !visibleIds.has(item.id));
-  const exitStartedAtMs = nowMs ?? evictedItems.reduce((max, item) => Math.max(max, item.updatedAtMs, item.createdAtMs), 0);
-  const overflowExits = [
-    ...state.overflowExits,
-    ...evictedItems.map((item) => ({
-      ...item,
-      phase: "exiting",
-      progress: 1,
-      updatedAtMs: exitStartedAtMs,
-      exitStartedAtMs
-    }))
-  ].sort((left, right) => right.updatedAtMs - left.updatedAtMs || right.id - left.id);
-  return {
-    ...state,
-    items: keptItems,
-    overflowExits,
-    focusedId: normalizeFocusedId(keptItems, state.focusedId)
-  };
-}
-function renderOverflowExits(exits, placement, activeTotalHeight, region, margin, gap, preparedEntries) {
-  if (exits.length === 0)
-    return [];
-  const rendered = [...exits].sort((left, right) => right.updatedAtMs - left.updatedAtMs || right.id - left.id).flatMap((item) => preparedEntries.get(item.id) ?? []);
-  const entries = [];
-  const mode = placementSortSign(placement);
-  if (mode === "bottom") {
-    let cursor2 = Math.max(margin, region.height - activeTotalHeight - margin) - gap;
-    for (const entry of rendered) {
-      cursor2 -= entry.surface.height;
-      const baseCol = anchoredCol(placement, entry.surface.width, region.width, margin);
-      const offset = applyAnimationOffset(placement, entry.surface.width, entry.surface.height, margin, entry.item.progress);
-      entries.push({
-        ...entry,
-        row: region.row + cursor2 + offset.rowDelta,
-        col: region.col + baseCol + offset.colDelta
-      });
-      cursor2 -= gap;
-    }
-    return entries;
-  }
-  let cursor = mode === "top" ? margin + activeTotalHeight + (activeTotalHeight > 0 ? gap : 0) : Math.max(0, Math.floor((region.height + activeTotalHeight) / 2) + gap);
-  for (const entry of rendered) {
-    const baseCol = anchoredCol(placement, entry.surface.width, region.width, margin);
-    const offset = applyAnimationOffset(placement, entry.surface.width, entry.surface.height, margin, entry.item.progress);
-    entries.push({
-      ...entry,
-      row: region.row + cursor + offset.rowDelta,
-      col: region.col + baseCol + offset.colDelta
-    });
-    cursor += entry.surface.height + gap;
-  }
-  return entries;
-}
-function resolveNotificationOverlayEntries(state, options) {
-  const screenWidth = Math.max(0, options.screenWidth);
-  const screenHeight = Math.max(0, options.screenHeight);
-  if (screenWidth <= 0 || screenHeight <= 0)
-    return [];
-  const region = resolveRegion(options);
-  if (region.width <= 0 || region.height <= 0)
-    return [];
-  const margin = resolveOverlayMargin(region.width, region.height, options.margin);
-  const gap = resolveNotificationGap(options.gap);
-  const activePrepared = prepareRenderEntriesById(state.items, options, state.focusedId);
-  const overflowPrepared = prepareRenderEntriesById(state.overflowExits, options, state.focusedId);
-  const visibleIds = selectVisibleNotificationIds(state, options, activePrepared);
-  const grouped = /* @__PURE__ */ new Map();
-  const overflowGrouped = /* @__PURE__ */ new Map();
-  for (const item of state.items) {
-    if (!visibleIds.has(item.id))
-      continue;
-    const placementItems = grouped.get(item.placement) ?? [];
-    placementItems.push(item);
-    grouped.set(item.placement, placementItems);
-  }
-  for (const item of state.overflowExits) {
-    const placementItems = overflowGrouped.get(item.placement) ?? [];
-    placementItems.push(item);
-    overflowGrouped.set(item.placement, placementItems);
-  }
-  const entries = [];
-  const placements = /* @__PURE__ */ new Set([
-    ...grouped.keys(),
-    ...overflowGrouped.keys()
-  ]);
-  for (const placement of placements) {
-    const items = grouped.get(placement) ?? [];
-    const rendered = sortForPlacement(items, placement).flatMap((item) => activePrepared.get(item.id) ?? []);
-    const totalHeight = rendered.reduce((sum, entry) => sum + entry.surface.height, 0) + Math.max(0, rendered.length - 1) * gap;
-    const mode = placementSortSign(placement);
-    let cursor = mode === "top" ? margin : mode === "bottom" ? Math.max(margin, region.height - totalHeight - margin) : Math.max(0, Math.floor((region.height - totalHeight) / 2));
-    for (const entry of rendered) {
-      const baseRow = cursor;
-      const baseCol = anchoredCol(placement, entry.surface.width, region.width, margin);
-      const offset = applyAnimationOffset(placement, entry.surface.width, entry.surface.height, margin, entry.item.progress);
-      entries.push({
-        ...entry,
-        row: region.row + baseRow + offset.rowDelta,
-        col: region.col + baseCol + offset.colDelta
-      });
-      cursor += entry.surface.height + gap;
-    }
-    entries.push(...renderOverflowExits(overflowGrouped.get(placement) ?? [], placement, totalHeight, region, margin, gap, overflowPrepared));
-  }
-  return entries;
-}
-function renderNotificationStack(state, options) {
-  return resolveNotificationOverlayEntries(state, options).map((entry) => ({
-    row: entry.row,
-    col: entry.col,
-    surface: entry.surface,
-    content: options.ctx != null ? surfaceToString(entry.surface, options.ctx.style) : renderPlainSurface(entry.surface)
-  }));
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part01.js
-function resolvedColorRgb2(ref) {
-  if (typeof ref !== "object" || ref === null || !("kind" in ref) || ref.kind !== "resolved-color" || !("rgb" in ref))
-    return void 0;
-  const rgb2 = ref.rgb;
-  if (!Array.isArray(rgb2) || rgb2.length !== 3)
-    return void 0;
-  const r = rgb2[0], g = rgb2[1], b = rgb2[2];
-  return typeof r === "number" && typeof g === "number" && typeof b === "number" ? [r, g, b] : void 0;
-}
-function resolvedColorHex2(ref) {
-  if (typeof ref === "string")
-    return ref;
-  if (typeof ref !== "object" || ref === null || !("kind" in ref) || ref.kind !== "resolved-color")
-    return void 0;
-  return "hex" in ref && typeof ref.hex === "string" ? ref.hex : void 0;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part09.js
-function toneSemanticKey(tone) {
-  switch (tone) {
-    case "INFO":
-      return "info";
-    case "SUCCESS":
-      return "success";
-    case "WARNING":
-      return "warning";
-    case "ERROR":
-      return "error";
-  }
-}
-function defaultBgToken(ctx) {
-  return ctx?.theme.theme.surface.overlay;
-}
-function formatTimeLabel(ms) {
-  return new Date(ms).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit"
-  });
-}
-function tokenToCellStyle(token) {
-  if (token == null)
-    return {};
-  return {
-    fg: token.hex,
-    bg: token.bg,
-    ...token.fgRGB ? { fgRGB: token.fgRGB } : {},
-    ...token.bgRGB ? { bgRGB: token.bgRGB } : {},
-    modifiers: token.modifiers
-  };
-}
-function withModifiers(style, modifiers) {
-  const next = new Set(style.modifiers ?? []);
-  for (const modifier of modifiers) {
-    next.add(modifier);
-  }
-  return {
-    ...style,
-    modifiers: next.size === 0 ? void 0 : Array.from(next)
-  };
-}
-function createSegmentSurface(segments) {
-  const graphemeSegments = segments.map((segment) => ({
-    graphemes: segmentGraphemes(segment.text),
-    style: segment.style
-  }));
-  const width = graphemeSegments.reduce((sum, segment) => sum + segment.graphemes.length, 0);
-  const surface = createSurface(width, 1);
-  let x = 0;
-  const packed = isPackedSurface(surface);
-  for (const segment of graphemeSegments) {
-    const s = segment.style;
-    if (packed && s) {
-      let fR = -1, fG = 0, fB = 0, bR = -1, bG = 0, bB = 0;
-      const fgHex = resolvedColorHex2(s.fg);
-      const fgRgb = s.fgRGB ?? resolvedColorRgb2(s.fg) ?? (fgHex ? parseHex(fgHex) : void 0);
-      if (fgRgb) {
-        [fR, fG, fB] = fgRgb;
-      }
-      const bgHex = resolvedColorHex2(s.bg);
-      const bgRgb = s.bgRGB ?? resolvedColorRgb2(s.bg) ?? (bgHex ? parseHex(bgHex) : void 0);
-      if (bgRgb) {
-        [bR, bG, bB] = bgRgb;
-      }
-      const fl = s.modifiers ? encodeModifiers(s.modifiers) : 0;
-      for (const char of segment.graphemes) {
-        surface.setRGB(x, 0, char, fR, fG, fB, bR, bG, bB, fl);
-        x++;
-      }
-    } else {
-      for (const char of segment.graphemes) {
-        surface.set(x, 0, {
-          char,
-          fg: s?.fg,
-          bg: s?.bg,
-          fgRGB: s?.fgRGB,
-          bgRGB: s?.bgRGB,
-          modifiers: s?.modifiers ? [...s.modifiers] : void 0,
-          empty: false
-        });
-        x++;
-      }
-    }
-  }
-  return surface;
-}
-function createBlankLineSurface(width) {
-  return createSurface(Math.max(0, width), 1);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part02.js
-var ENTER_DURATION_MS = 180;
-var EXIT_DURATION_MS = 320;
-var HISTORY_LIMIT = 250;
-function createNotificationState() {
-  return {
-    items: [],
-    overflowExits: [],
-    history: [],
-    nextId: 1
-  };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part10.js
-function fitLineSurface(surface, width) {
-  const safeWidth = Math.max(0, width);
-  const line = createSurface(safeWidth, 1);
-  if (safeWidth > 0) {
-    line.blit(surface, 0, 0, 0, 0, safeWidth, 1);
-  }
-  return line;
-}
-function wrapLineSurface(surface, width) {
-  const safeWidth = Math.max(1, width);
-  if (surface.width === 0)
-    return [createBlankLineSurface(safeWidth)];
-  const rows = [];
-  let offset = 0;
-  while (offset < surface.width) {
-    const hardEnd = Math.min(surface.width, offset + safeWidth);
-    const end = hardEnd >= surface.width ? surface.width : wordBoundarySurfaceEnd(surface, offset, hardEnd);
-    rows.push(sliceLineSurface(surface, offset, end, safeWidth));
-    offset = hardEnd >= surface.width ? surface.width : trimLeadingSurfaceWhitespace(surface, end < hardEnd ? end + 1 : hardEnd);
-  }
-  return rows.length === 0 ? [createBlankLineSurface(safeWidth)] : rows;
-}
-function sliceLineSurface(surface, start, end, width) {
-  const row = createSurface(width, 1);
-  const span = Math.max(0, Math.min(surface.width, end) - start);
-  if (span > 0) {
-    row.blit(surface, 0, 0, start, 0, span, 1);
-  }
-  return row;
-}
-function wordBoundarySurfaceEnd(surface, start, hardEnd) {
-  let breakAt = -1;
-  for (let index = start; index < hardEnd; index++) {
-    if (isWhitespaceSurfaceCell(surface, index)) {
-      breakAt = index;
-    }
-  }
-  return breakAt > start ? breakAt : hardEnd;
-}
-function trimLeadingSurfaceWhitespace(surface, start) {
-  let offset = start;
-  while (offset < surface.width && isWhitespaceSurfaceCell(surface, offset)) {
-    offset++;
-  }
-  return offset;
-}
-function isWhitespaceSurfaceCell(surface, col) {
-  return /^\s+$/.test(surface.get(col, 0).char);
-}
-function renderPlainSurface(surface) {
-  const lines = [];
-  for (let y = 0; y < surface.height; y++) {
-    let line = "";
-    for (let x = 0; x < surface.width; x++) {
-      line += surface.get(x, y).char;
-    }
-    lines.push(line);
-  }
-  return lines.join("\n");
-}
-function standaloneRows(lineSurface2, width, overflow) {
-  if (overflow === "truncate")
-    return [fitLineSurface(lineSurface2, width)];
-  return wrapLineSurface(lineSurface2, width);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part05.js
-function defaultDurationMs(variant) {
-  switch (variant) {
-    case "ACTIONABLE":
-      return null;
-    case "INLINE":
-      return 5e3;
-    case "TOAST":
-      return 4e3;
-  }
-}
-function focusableIds(items) {
-  return items.filter((item) => item.action != null).map((item) => item.id);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part06.js
-function normalizeFocusedId(items, focusedId) {
-  const focusable = focusableIds(items);
-  if (focusable.length === 0)
-    return void 0;
-  if (focusedId != null && focusable.includes(focusedId))
-    return focusedId;
-  return focusable[focusable.length - 1];
-}
-function archiveNotifications(history, items) {
-  if (items.length === 0)
-    return history;
-  const archived = [...items].sort((left, right) => right.updatedAtMs - left.updatedAtMs || right.id - left.id);
-  return [...archived, ...history].slice(0, HISTORY_LIMIT);
-}
-function advanceExitRecord(item, nowMs) {
-  const deltaMs = Math.max(0, nowMs - item.updatedAtMs);
-  const progress = Math.max(0, item.progress - deltaMs / EXIT_DURATION_MS);
-  if (progress > 0) {
-    return {
-      active: {
-        ...item,
-        progress,
-        updatedAtMs: nowMs
-      }
-    };
-  }
-  return {
-    archived: {
-      ...item,
-      progress: 0,
-      updatedAtMs: nowMs
-    }
-  };
-}
-function pushNotification(state, spec, nowMs) {
-  const variant = spec.variant ?? "TOAST";
-  const next = {
-    id: state.nextId,
-    title: spec.title,
-    message: spec.message ?? "",
-    variant,
-    tone: spec.tone ?? "INFO",
-    width: spec.width,
-    durationMs: spec.durationMs === void 0 ? defaultDurationMs(variant) : spec.durationMs,
-    placement: spec.placement ?? "LOWER_RIGHT",
-    action: spec.action,
-    bgToken: spec.bgToken,
-    accentToken: spec.accentToken,
-    overflow: spec.overflow ?? "wrap",
-    createdAtMs: nowMs,
-    updatedAtMs: nowMs,
-    phase: "entering",
-    progress: 0
-  };
-  const items = [...state.items, next];
-  return {
-    ...state,
-    items,
-    nextId: state.nextId + 1,
-    focusedId: normalizeFocusedId(items, next.action != null ? next.id : state.focusedId)
-  };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part08.js
-function tickNotifications(state, nowMs) {
-  const nextItems = [];
-  const archived = [];
-  const nextOverflowExits = [];
-  const archivedOverflowExits = [];
-  for (const item of state.items) {
-    const deltaMs = Math.max(0, nowMs - item.updatedAtMs);
-    if (item.phase === "entering") {
-      const progress = Math.min(1, item.progress + deltaMs / ENTER_DURATION_MS);
-      nextItems.push(progress >= 1 ? {
-        ...item,
-        phase: "visible",
-        progress: 1,
-        enteredAtMs: nowMs,
-        updatedAtMs: nowMs
-      } : {
-        ...item,
-        progress,
-        updatedAtMs: nowMs
-      });
-      continue;
-    }
-    if (item.phase === "visible") {
-      const visibleSince = item.enteredAtMs ?? item.createdAtMs;
-      if (item.durationMs != null && nowMs - visibleSince >= item.durationMs) {
-        nextItems.push({
-          ...item,
-          phase: "exiting",
-          exitStartedAtMs: nowMs,
-          updatedAtMs: nowMs
-        });
-      } else {
-        nextItems.push({
-          ...item,
-          updatedAtMs: nowMs
-        });
-      }
-      continue;
-    }
-    const result = advanceExitRecord(item, nowMs);
-    if (result.active != null) {
-      nextItems.push(result.active);
-      continue;
-    }
-    if (result.archived != null) {
-      archived.push(result.archived);
-    }
-  }
-  for (const item of state.overflowExits) {
-    const result = advanceExitRecord(item, nowMs);
-    if (result.active != null) {
-      nextOverflowExits.push(result.active);
-      continue;
-    }
-    if (result.archived != null) {
-      archivedOverflowExits.push(result.archived);
-    }
-  }
-  return {
-    ...state,
-    items: nextItems,
-    overflowExits: nextOverflowExits,
-    history: archiveNotifications(state.history, [...archived, ...archivedOverflowExits]),
-    focusedId: normalizeFocusedId(nextItems, state.focusedId)
-  };
-}
-function notificationsNeedTick(state) {
-  return state.overflowExits.length > 0 || state.items.some((item) => item.phase !== "visible" || item.durationMs != null);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/notification.part11.js
-function composeColumnRows(left, right, width, overflow) {
-  const safeWidth = Math.max(1, width);
-  const rightWidth = Math.min(right.width, safeWidth);
-  if (overflow === "truncate") {
-    const row = createSurface(safeWidth, 1);
-    const leftWidth2 = Math.max(0, safeWidth - rightWidth);
-    if (leftWidth2 > 0) {
-      row.blit(left, 0, 0, 0, 0, leftWidth2, 1);
-    }
-    if (rightWidth > 0) {
-      row.blit(right, safeWidth - rightWidth, 0, Math.max(0, right.width - rightWidth), 0, rightWidth, 1);
-    }
-    return [row];
-  }
-  const gap = rightWidth > 0 ? 1 : 0;
-  const leftWidth = Math.max(1, safeWidth - rightWidth - gap);
-  const wrappedLeft = wrapLineSurface(left, leftWidth);
-  return wrappedLeft.map((rowSurface, index) => {
-    const row = createSurface(safeWidth, 1);
-    row.blit(rowSurface, 0, 0);
-    if (index === 0 && rightWidth > 0) {
-      row.blit(right, safeWidth - rightWidth, 0, Math.max(0, right.width - rightWidth), 0, rightWidth, 1);
-    }
-    return row;
-  });
-}
-function resolveRegion(options) {
-  const screenWidth = Math.max(0, options.screenWidth);
-  const screenHeight = Math.max(0, options.screenHeight);
-  if (options.region == null) {
-    return { row: 0, col: 0, width: screenWidth, height: screenHeight };
-  }
-  return {
-    row: Math.max(0, options.region.row),
-    col: Math.max(0, options.region.col),
-    width: Math.max(0, options.region.width),
-    height: Math.max(0, options.region.height)
-  };
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/animate.js
-var DEFAULT_SPRING_FIXED_STEP_SECONDS = 1 / 120;
-var DEFAULT_SPRING_MAX_PULSE_SECONDS = 1 / 20;
-function animate(options) {
-  const { from, to, immediate = false, onFrame, onComplete } = options;
-  if (immediate) {
-    return (emit) => {
-      emit(onFrame(to));
-      if (onComplete)
-        emit(onComplete());
-      return void 0;
-    };
-  }
-  if (options.type === "tween") {
-    return createTweenCmd(from, to, options.duration, options.ease ?? EASINGS.easeOutCubic, onFrame, onComplete);
-  }
-  const config = resolveSpringConfig(options.spring);
-  return createSpringCmd(from, to, config, {
-    fixedStepSeconds: resolvePositiveSeconds(options.fixedStepSeconds, DEFAULT_SPRING_FIXED_STEP_SECONDS),
-    maxPulseSeconds: resolveMaxPulseSeconds(options.maxPulseSeconds, options.fixedStepSeconds)
-  }, onFrame, onComplete);
-}
-function createSpringCmd(from, to, config, integration, onFrame, onComplete) {
-  return (emit, caps) => new Promise((resolve) => {
-    let state = createSpringState(from);
-    let accumulatedSeconds = 0;
-    const handle = caps.onPulse((dt) => {
-      accumulatedSeconds = Math.min(integration.maxPulseSeconds, accumulatedSeconds + acceptedPulseSeconds(dt, integration.maxPulseSeconds));
-      let stepped = false;
-      while (accumulatedSeconds >= integration.fixedStepSeconds && !state.done) {
-        state = springStep(state, to, config, integration.fixedStepSeconds);
-        accumulatedSeconds -= integration.fixedStepSeconds;
-        stepped = true;
-      }
-      if (!stepped) {
-        return;
-      }
-      emit(onFrame(state.value));
-      if (state.done) {
-        handle.dispose();
-        if (onComplete)
-          emit(onComplete());
-        resolve(void 0);
-      }
-    });
-  });
-}
-function resolveMaxPulseSeconds(maxPulseSeconds, fixedStepSeconds) {
-  return Math.max(resolvePositiveSeconds(maxPulseSeconds, DEFAULT_SPRING_MAX_PULSE_SECONDS), resolvePositiveSeconds(fixedStepSeconds, DEFAULT_SPRING_FIXED_STEP_SECONDS));
-}
-function resolvePositiveSeconds(value, fallback) {
-  return value != null && Number.isFinite(value) && value > 0 ? value : fallback;
-}
-function acceptedPulseSeconds(dt, maxPulseSeconds) {
-  if (!Number.isFinite(dt) || dt <= 0) {
-    return 0;
-  }
-  return Math.min(dt, maxPulseSeconds);
-}
-function createTweenCmd(from, to, duration, ease, onFrame, onComplete) {
-  const config = resolveTweenConfig({ from, to, duration, ease });
-  return (emit, caps) => new Promise((resolve) => {
-    let state = createTweenState(from);
-    const handle = caps.onPulse((dt) => {
-      state = tweenStep(state, config, dt * 1e3);
-      emit(onFrame(state.value));
-      if (state.done) {
-        handle.dispose();
-        if (onComplete)
-          emit(onComplete());
-        resolve(void 0);
-      }
-    });
-  });
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/browsable-list.js
-function renderBrowsableListLines(state, indicator, ctx, renderItem) {
-  const pad = " ".repeat(indicator.length);
-  return state.items.map((item, index) => {
-    if (renderItem) {
-      return renderItem({
-        item,
-        index,
-        focused: index === state.focusIndex,
-        ctx
-      });
-    }
-    const prefix = index === state.focusIndex ? indicator : pad;
-    const desc = item.description == null ? "" : ctx ? ` ${ctx.style.styled(ctx.semantic("muted"), `\u2014 ${item.description}`)}` : ` \u2014 ${item.description}`;
-    return `${prefix} ${item.label}${desc}`;
-  });
-}
-function browsableListSurface(state, options) {
-  const indicator = options?.focusIndicator ?? "\u25B8";
-  const lines = renderBrowsableListLines(state, indicator, options?.ctx, options?.renderItem);
-  const width = options?.width != null ? Math.max(1, sanitizePositiveInt(options.width, 1)) : Math.max(1, ...lines.map((line) => visibleLength(line)));
-  if (lines.length === 0) {
-    return createSurface(width, Math.max(1, state.height));
-  }
-  const content = collectionRowsSurface(lines, {
-    width,
-    selectedRowIndex: state.focusIndex,
-    selectedRowOverflow: options?.focusedRowOverflow,
-    ctx: options?.ctx
-  });
-  return viewportSurface({
-    width,
-    height: Math.max(1, state.height),
-    content,
-    scrollY: state.scrollY,
-    showScrollbar: options?.showScrollbar ?? false
-  });
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part01.js
-var DEFAULT_RASTER_GLYPH_CHARSET = " .:-=+*#%@";
-var DEFAULT_RENDERER = {
-  kind: "charset",
-  chars: DEFAULT_RASTER_GLYPH_CHARSET,
-  order: "light-to-dark"
-};
-var DEFAULT_THRESHOLD = 0.5;
-var DEFAULT_CELL_ASPECT_RATIO = 1;
-var DEFAULT_CONTRAST = 1;
-var MIN_CONTRAST = 0.1;
-var MAX_CONTRAST = 4;
-var ORDERED_DITHER_STRENGTH = 0.2;
-var BAYER_4X4 = [
-  [0, 8, 2, 10],
-  [12, 4, 14, 6],
-  [3, 11, 1, 9],
-  [15, 7, 13, 5]
-];
-var BRAILLE_DOT_MAP = [
-  [1, 8],
-  [2, 16],
-  [4, 32],
-  [64, 128]
-];
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part07.js
-function sanitizeCellAspectRatio(value) {
-  if (value === void 0)
-    return DEFAULT_CELL_ASPECT_RATIO;
-  if (!Number.isFinite(value) || value <= 0)
-    return DEFAULT_CELL_ASPECT_RATIO;
-  return value;
-}
-function sanitizeZoom(value) {
-  if (value === void 0)
-    return 1;
-  if (!Number.isFinite(value) || value <= 0)
-    return 1;
-  return value;
-}
-function sanitizePan(value) {
-  if (value === void 0 || !Number.isFinite(value))
-    return 0;
-  return value;
-}
-function sanitizeContrast(value) {
-  if (value === void 0 || !Number.isFinite(value) || value <= 0) {
-    return DEFAULT_CONTRAST;
-  }
-  return clampRange(value, MIN_CONTRAST, MAX_CONTRAST);
-}
-function sanitizeThreshold(value) {
-  if (value === void 0 || !Number.isFinite(value))
-    return DEFAULT_THRESHOLD;
-  return clampUnit(value);
-}
-function sanitizeDitherMode(value) {
-  return value === "ordered" ? "ordered" : "none";
-}
-function byteAt2(data, index) {
-  const value = data[index];
-  if (typeof value !== "number" || !Number.isFinite(value))
-    return 0;
-  return Math.max(0, Math.min(255, Math.round(value)));
-}
-function clampUnit(value) {
-  if (value <= 0)
-    return 0;
-  if (value >= 1)
-    return 1;
-  return value;
-}
-function clampRange(value, min, max) {
-  if (value <= min)
-    return min;
-  if (value >= max)
-    return max;
-  return value;
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part04.js
-function adjustSample(sample, x, y, adjustments) {
-  if (sample === void 0)
-    return void 0;
-  return {
-    ...sample,
-    darkness: adjustedDarkness(sample.darkness, x, y, adjustments)
-  };
-}
-function adjustedDarkness(darkness, x, y, adjustments) {
-  let next = (darkness - 0.5) * adjustments.contrast + 0.5;
-  if (adjustments.dither === "ordered") {
-    next += orderedDitherOffset(x, y);
-  }
-  return clampUnit(next);
-}
-function orderedDitherOffset(x, y) {
-  const row = BAYER_4X4[Math.abs(Math.floor(y)) % BAYER_4X4.length];
-  const value = row?.[Math.abs(Math.floor(x)) % row.length] ?? 0;
-  return (value - 7.5) / 16 * ORDERED_DITHER_STRENGTH;
-}
-function createFitTransform(frame, columns, rows, fit, cellAspectRatio, zoom, panX, panY) {
-  if (fit === "stretch") {
-    const drawWidth2 = columns * zoom;
-    const drawHeight2 = rows * zoom;
-    return {
-      scaleX: drawWidth2 / frame.width,
-      scaleY: drawHeight2 / frame.height,
-      offsetX: clampDrawOffset((columns - drawWidth2) / 2 + panX, columns, drawWidth2),
-      offsetY: clampDrawOffset((rows - drawHeight2) / 2 + panY, rows, drawHeight2),
-      drawWidth: drawWidth2,
-      drawHeight: drawHeight2
-    };
-  }
-  const visualTargetWidth = columns * cellAspectRatio;
-  const scaleX = visualTargetWidth / frame.width;
-  const scaleY = rows / frame.height;
-  const baseScale = fit === "contain" ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
-  const scale = baseScale * zoom;
-  const drawWidth = frame.width * scale / cellAspectRatio;
-  const drawHeight = frame.height * scale;
-  return {
-    scaleX: scale / cellAspectRatio,
-    scaleY: scale,
-    offsetX: clampDrawOffset((columns - drawWidth) / 2 + panX, columns, drawWidth),
-    offsetY: clampDrawOffset((rows - drawHeight) / 2 + panY, rows, drawHeight),
-    drawWidth,
-    drawHeight
-  };
-}
-function clampDrawOffset(offset, targetSize, drawSize) {
-  if (drawSize <= targetSize)
-    return (targetSize - drawSize) / 2;
-  return clampRange(offset, targetSize - drawSize, 0);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part06.js
-function cellForAccumulatedColors(char, colorMode, colors, darkColors, lightColors) {
-  if (colorMode === "none")
-    return { char, empty: false };
-  if (colorMode === "fg")
-    return colorCell(char, averagedColor(colors), void 0);
-  return colorCell(char, averagedColor(darkColors), averagedColor(lightColors));
-}
-function colorCell(char, fgRGB, bgRGB) {
-  const cell = { char, empty: false };
-  if (fgRGB !== void 0)
-    cell.fgRGB = fgRGB;
-  if (bgRGB !== void 0)
-    cell.bgRGB = bgRGB;
-  return cell;
-}
-function accumulateSampleColors(sample, colors, darkColors, lightColors, threshold) {
-  if (sample?.color === void 0)
-    return;
-  accumulateColor(colors, sample.color[0], sample.color[1], sample.color[2]);
-  if (sample.darkness >= threshold) {
-    accumulateColor(darkColors, sample.color[0], sample.color[1], sample.color[2]);
-  } else {
-    accumulateColor(lightColors, sample.color[0], sample.color[1], sample.color[2]);
-  }
-}
-function readPixel(frame, x, y) {
-  const offset = (y * frame.width + x) * 4;
-  const r = byteAt2(frame.data, offset);
-  const g = byteAt2(frame.data, offset + 1);
-  const b = byteAt2(frame.data, offset + 2);
-  const alpha = byteAt2(frame.data, offset + 3) / 255;
-  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  const brightness = (1 - alpha) * 1 + alpha * luma;
-  return {
-    r,
-    g,
-    b,
-    alpha,
-    darkness: 1 - brightness
-  };
-}
-function createColorAccumulator() {
-  return { r: 0, g: 0, b: 0, count: 0 };
-}
-function accumulateColor(accumulator, r, g, b) {
-  accumulator.r += r;
-  accumulator.g += g;
-  accumulator.b += b;
-  accumulator.count++;
-}
-function averagedColor(accumulator) {
-  if (accumulator.count === 0)
-    return void 0;
-  return [
-    Math.round(accumulator.r / accumulator.count),
-    Math.round(accumulator.g / accumulator.count),
-    Math.round(accumulator.b / accumulator.count)
-  ];
-}
-function validateRgbaFrame(frame) {
-  const width = sanitizeDimension(frame.width);
-  const height = sanitizeDimension(frame.height);
-  if (width <= 0 || height <= 0) {
-    throw new RangeError("RGBA frame width and height must be positive integers.");
-  }
-  const requiredLength = width * height * 4;
-  if (frame.data.length < requiredLength) {
-    throw new RangeError(`RGBA frame data must contain at least ${String(requiredLength)} values.`);
-  }
-}
-function sanitizeDimension(value) {
-  if (!Number.isFinite(value) || value <= 0)
-    return 0;
-  return Math.floor(value);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part05.js
-function sampleTargetRect(frame, transform2, tx0, ty0, tx1, ty1) {
-  const rect = sourceRectForTargetRect(frame, transform2, tx0, ty0, tx1, ty1);
-  if (rect === void 0)
-    return void 0;
-  const colors = createColorAccumulator();
-  let totalDarkness = 0;
-  let sampleCount = 0;
-  const startX = Math.max(0, Math.floor(rect.x0));
-  const endX = Math.min(frame.width, Math.ceil(rect.x1));
-  const startY = Math.max(0, Math.floor(rect.y0));
-  const endY = Math.min(frame.height, Math.ceil(rect.y1));
-  for (let py = startY; py < endY; py++) {
-    for (let px = startX; px < endX; px++) {
-      const centerX = px + 0.5;
-      const centerY = py + 0.5;
-      if (centerX < rect.x0 || centerX > rect.x1 || centerY < rect.y0 || centerY > rect.y1) {
-        continue;
-      }
-      const pixel = readPixel(frame, px, py);
-      totalDarkness += pixel.darkness;
-      if (pixel.alpha > 0) {
-        accumulateColor(colors, pixel.r, pixel.g, pixel.b);
-      }
-      sampleCount++;
-    }
-  }
-  if (sampleCount === 0) {
-    const px = Math.max(0, Math.min(frame.width - 1, Math.floor((rect.x0 + rect.x1) / 2)));
-    const py = Math.max(0, Math.min(frame.height - 1, Math.floor((rect.y0 + rect.y1) / 2)));
-    const pixel = readPixel(frame, px, py);
-    totalDarkness = pixel.darkness;
-    if (pixel.alpha > 0) {
-      accumulateColor(colors, pixel.r, pixel.g, pixel.b);
-    }
-    sampleCount = 1;
-  }
-  return {
-    darkness: totalDarkness / sampleCount,
-    color: averagedColor(colors)
-  };
-}
-function sourceRectForTargetRect(frame, transform2, tx0, ty0, tx1, ty1) {
-  const visibleX0 = Math.max(tx0, transform2.offsetX);
-  const visibleY0 = Math.max(ty0, transform2.offsetY);
-  const visibleX1 = Math.min(tx1, transform2.offsetX + transform2.drawWidth);
-  const visibleY1 = Math.min(ty1, transform2.offsetY + transform2.drawHeight);
-  if (visibleX0 >= visibleX1 || visibleY0 >= visibleY1) {
-    return void 0;
-  }
-  const x0 = clampRange((visibleX0 - transform2.offsetX) / transform2.scaleX, 0, frame.width);
-  const y0 = clampRange((visibleY0 - transform2.offsetY) / transform2.scaleY, 0, frame.height);
-  const x1 = clampRange((visibleX1 - transform2.offsetX) / transform2.scaleX, 0, frame.width);
-  const y1 = clampRange((visibleY1 - transform2.offsetY) / transform2.scaleY, 0, frame.height);
-  if (x0 >= x1 || y0 >= y1)
-    return void 0;
-  return { x0, y0, x1, y1 };
-}
-function cellForSample(char, sample, colorMode, threshold) {
-  if (sample === void 0)
-    return { char: " ", empty: false };
-  if (colorMode === "none")
-    return { char, empty: false };
-  if (colorMode === "fg")
-    return colorCell(char, sample.color, void 0);
-  return sample.darkness >= threshold ? colorCell(char, sample.color, void 0) : colorCell(char, void 0, sample.color);
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part03.js
-function renderBraille(surface, frame, transform2, thresholdValue, colorMode, adjustments) {
-  const threshold = sanitizeThreshold(thresholdValue);
-  for (let y = 0; y < surface.height; y++) {
-    for (let x = 0; x < surface.width; x++) {
-      let code = 0;
-      const colors = createColorAccumulator();
-      const darkColors = createColorAccumulator();
-      const lightColors = createColorAccumulator();
-      for (let sy = 0; sy < 4; sy++) {
-        for (let sx = 0; sx < 2; sx++) {
-          const sample = sampleTargetRect(frame, transform2, x + sx / 2, y + sy / 4, x + (sx + 1) / 2, y + (sy + 1) / 4);
-          const adjustedSample = adjustSample(sample, x * 2 + sx, y * 4 + sy, adjustments);
-          accumulateSampleColors(adjustedSample, colors, darkColors, lightColors, threshold);
-          if ((adjustedSample?.darkness ?? -1) >= threshold) {
-            code |= BRAILLE_DOT_MAP[sy]?.[sx] ?? 0;
-          }
-        }
-      }
-      const char = String.fromCharCode(10240 + code);
-      surface.set(x, y, cellForAccumulatedColors(char, colorMode, colors, darkColors, lightColors));
-    }
-  }
-}
-function renderQuad(surface, frame, transform2, thresholdValue, colorMode, adjustments) {
-  const threshold = sanitizeThreshold(thresholdValue);
-  for (let y = 0; y < surface.height; y++) {
-    for (let x = 0; x < surface.width; x++) {
-      let mask = 0;
-      const colors = createColorAccumulator();
-      const darkColors = createColorAccumulator();
-      const lightColors = createColorAccumulator();
-      for (let sy = 0; sy < 2; sy++) {
-        for (let sx = 0; sx < 2; sx++) {
-          const sample = sampleTargetRect(frame, transform2, x + sx / 2, y + sy / 2, x + (sx + 1) / 2, y + (sy + 1) / 2);
-          const adjustedSample = adjustSample(sample, x * 2 + sx, y * 2 + sy, adjustments);
-          accumulateSampleColors(adjustedSample, colors, darkColors, lightColors, threshold);
-          if (adjustedSample !== void 0 && adjustedSample.darkness >= threshold) {
-            mask |= 1 << sy * 2 + sx;
-          }
-        }
-      }
-      const char = QUAD_CHARS[mask] ?? " ";
-      surface.set(x, y, cellForAccumulatedColors(char, colorMode, colors, darkColors, lightColors));
-    }
-  }
-}
-function glyphForDarkness(darkness, glyphs, order) {
-  if (glyphs.length === 1)
-    return glyphs[0] ?? " ";
-  const t = order === "light-to-dark" ? darkness : 1 - darkness;
-  const index = Math.round(clampUnit(t) * (glyphs.length - 1));
-  return glyphs[index] ?? glyphs[glyphs.length - 1] ?? " ";
-}
-
-// node_modules/@flyingrobots/bijou-tui/dist/raster-glyph.part02.js
-var QUAD_CHARS = [
-  " ",
-  "\u2598",
-  "\u259D",
-  "\u2580",
-  "\u2596",
-  "\u258C",
-  "\u259E",
-  "\u259B",
-  "\u2597",
-  "\u259A",
-  "\u2590",
-  "\u259C",
-  "\u2584",
-  "\u2599",
-  "\u259F",
-  "\u2588"
-];
-function validateRasterGlyphCharset(chars) {
-  const glyphs = Array.from(chars);
-  if (glyphs.length === 0) {
-    throw new RangeError("Raster glyph charset must contain at least one glyph.");
-  }
-  for (const glyph of glyphs) {
-    if (glyph === "\n" || glyph === "\r") {
-      throw new RangeError("Raster glyph charset must be single-line.");
-    }
-    const codePoint = glyph.codePointAt(0);
-    if (codePoint !== void 0 && (codePoint < 32 || codePoint === 127)) {
-      throw new RangeError("Raster glyph charset cannot contain control characters.");
-    }
-  }
-  return glyphs;
-}
-function rasterToGlyphSurface(frame, options) {
-  validateRgbaFrame(frame);
-  const columns = sanitizeDimension(options.columns);
-  const rows = sanitizeDimension(options.rows);
-  const surface = createSurface(columns, rows, { char: " ", empty: false });
-  if (columns === 0 || rows === 0)
-    return surface;
-  const fit = options.fit ?? "stretch";
-  const cellAspectRatio = sanitizeCellAspectRatio(options.cellAspectRatio);
-  const zoom = sanitizeZoom(options.zoom);
-  const panX = sanitizePan(options.panX);
-  const panY = sanitizePan(options.panY);
-  const colorMode = options.colorMode ?? "none";
-  const renderer = options.renderer ?? DEFAULT_RENDERER;
-  const adjustments = {
-    contrast: sanitizeContrast(options.contrast),
-    dither: sanitizeDitherMode(options.dither)
-  };
-  const transform2 = createFitTransform(frame, columns, rows, fit, cellAspectRatio, zoom, panX, panY);
-  switch (renderer.kind) {
-    case "charset":
-      renderCharset(surface, frame, transform2, renderer, colorMode, adjustments);
-      break;
-    case "braille":
-      renderBraille(surface, frame, transform2, renderer.threshold, colorMode, adjustments);
-      break;
-    case "quad":
-      renderQuad(surface, frame, transform2, renderer.threshold, colorMode, adjustments);
-      break;
-  }
-  return surface;
-}
-function renderCharset(surface, frame, transform2, renderer, colorMode, adjustments) {
-  const glyphs = validateRasterGlyphCharset(renderer.chars ?? DEFAULT_RASTER_GLYPH_CHARSET);
-  const order = renderer.order ?? "light-to-dark";
-  for (let y = 0; y < surface.height; y++) {
-    for (let x = 0; x < surface.width; x++) {
-      const sample = sampleTargetRect(frame, transform2, x, y, x + 1, y + 1);
-      const adjustedSample = adjustSample(sample, x, y, adjustments);
-      const char = adjustedSample === void 0 ? " " : glyphForDarkness(adjustedSample.darkness, glyphs, order);
-      surface.set(x, y, cellForSample(char, adjustedSample, colorMode, DEFAULT_THRESHOLD));
-    }
-  }
 }
 
 // src/domain/errors.ts
@@ -7486,13 +13299,13 @@ function tokenizeVimKeys(keys) {
   const tokens = [];
   let index = 0;
   while (index < keys.length) {
-    const read = readToken(keys, index);
+    const read = readToken2(keys, index);
     tokens.push(...read.tokens);
     index = read.nextIndex;
   }
   return tokens;
 }
-function readToken(keys, index) {
+function readToken2(keys, index) {
   for (const reader of TOKEN_READERS) {
     const read = reader(keys, index);
     if (read != null) {
@@ -7921,10 +13734,10 @@ function parseCommandLineSyntax(keys, tokens) {
   return completeSyntax({ ...draft, commandLine: { text: textToken.text } });
 }
 function parserContext(keys, tokens) {
-  const modifiers = readModifiers(tokens);
+  const modifiers = readModifiers2(tokens);
   return { keys, modifiers, primaryIndex: modifiers.index, tokens };
 }
-function readModifiers(tokens) {
+function readModifiers2(tokens) {
   let count;
   let register;
   let index = 0;
@@ -10245,7 +16058,7 @@ var INLINE_COMPLETION_ITEM_STEP2 = 1;
 function renderInlineCompletionPopup(options) {
   const geometry = resolveInlineCompletionPopupGeometry(options);
   const surface = createSurface(geometry.width, geometry.height);
-  fillSurface(surface, options.theme.surface.drawer);
+  fillSurface2(surface, options.theme.surface.drawer);
   const firstItemIndex = firstVisibleCompletionIndex(
     options,
     geometry.visibleItemCount
@@ -10352,7 +16165,7 @@ function paintText(surface, text, bounds, token) {
   applyToken(line, token);
   surface.blit(line, bounds.x, bounds.y);
 }
-function fillSurface(surface, token) {
+function fillSurface2(surface, token) {
   surface.fill({
     char: " ",
     fg: token.fg,
@@ -14010,8 +19823,8 @@ var DEGREES_PER_TURN = 360;
 var HALF_TURN = 180;
 var ZERO = 0;
 var ONE = 1;
-function toLinear(channel) {
-  const ratio = channel / SRGB_MAX;
+function toLinear(channel2) {
+  const ratio = channel2 / SRGB_MAX;
   return ratio <= GAMMA_THRESHOLD_ENCODED ? ratio / GAMMA_LINEAR_SLOPE : Math.pow((ratio + GAMMA_OFFSET) / GAMMA_SCALE, GAMMA_EXPONENT);
 }
 function toEncoded(linear) {
@@ -14019,7 +19832,7 @@ function toEncoded(linear) {
   const ratio = clamped <= GAMMA_THRESHOLD_LINEAR ? clamped * GAMMA_LINEAR_SLOPE : GAMMA_SCALE * Math.pow(clamped, GAMMA_INVERSE_EXPONENT) - GAMMA_OFFSET;
   return Math.round(ratio * SRGB_MAX);
 }
-function rgbToOklch(rgb2) {
+function rgbToOklch2(rgb2) {
   const linear = [toLinear(rgb2[0]), toLinear(rgb2[1]), toLinear(rgb2[2])];
   const cone = transform(LINEAR_RGB_TO_CONE, linear);
   const compressed = [Math.cbrt(cone[0]), Math.cbrt(cone[1]), Math.cbrt(cone[2])];
@@ -14031,7 +19844,7 @@ function rgbToOklch(rgb2) {
     hue: hue < ZERO ? hue + DEGREES_PER_TURN : hue
   };
 }
-function oklchToRgb(color2) {
+function oklchToRgb2(color2) {
   const radians = color2.hue * 2 * Math.PI / DEGREES_PER_TURN;
   const greenRed = color2.chroma * Math.cos(radians);
   const blueYellow = color2.chroma * Math.sin(radians);
@@ -14053,9 +19866,9 @@ var MIN_SURFACE_TEXT_CONTRAST_RATIO = 4.5;
 var MIN_ACCENT_CONTRAST_RATIO = 3;
 var CONTRAST_LIGHTNESS_STEP = 0.02;
 var MAX_CONTRAST_STEPS = 60;
-var CONTRAST_LUMINANCE_OFFSET = 0.05;
+var CONTRAST_LUMINANCE_OFFSET2 = 0.05;
 var SRGB_LINEAR_THRESHOLD = 0.04045;
-var SRGB_LINEAR_DIVISOR = 12.92;
+var SRGB_LINEAR_DIVISOR2 = 12.92;
 var SRGB_OFFSET = 0.055;
 var SRGB_SCALE = 1.055;
 var SRGB_EXPONENT = 2.4;
@@ -14081,7 +19894,7 @@ function contrastAdjustedPalette(palette) {
   };
 }
 function legibleOn(color2, backgrounds, minContrastRatio) {
-  const origin = rgbToOklch(color2);
+  const origin = rgbToOklch2(color2);
   if (passesContrast(color2, backgrounds, minContrastRatio)) {
     return color2;
   }
@@ -14097,7 +19910,7 @@ function legibleOn(color2, backgrounds, minContrastRatio) {
 function nearestPassing(origin, offset, backgrounds, minContrastRatio) {
   for (const direction of [DARKER, LIGHTER]) {
     const lightness = clampLightness(origin.lightness + direction * offset);
-    const rgb2 = oklchToRgb({ ...origin, lightness });
+    const rgb2 = oklchToRgb2({ ...origin, lightness });
     if (passesContrast(rgb2, backgrounds, minContrastRatio)) {
       return rgb2;
     }
@@ -14105,13 +19918,13 @@ function nearestPassing(origin, offset, backgrounds, minContrastRatio) {
   return void 0;
 }
 function furthestFrom(origin, backgrounds) {
-  const darkest = oklchToRgb({ ...origin, lightness: LIGHTNESS_FLOOR });
-  const lightest = oklchToRgb({ ...origin, lightness: LIGHTNESS_CEILING });
+  const darkest = oklchToRgb2({ ...origin, lightness: LIGHTNESS_FLOOR });
+  const lightest = oklchToRgb2({ ...origin, lightness: LIGHTNESS_CEILING });
   return worstContrast(darkest, backgrounds) >= worstContrast(lightest, backgrounds) ? darkest : lightest;
 }
 function worstContrast(color2, backgrounds) {
   return backgrounds.reduce(
-    (worst, background) => Math.min(worst, contrastRatio(color2, background)),
+    (worst, background2) => Math.min(worst, contrastRatio(color2, background2)),
     Number.POSITIVE_INFINITY
   );
 }
@@ -14120,25 +19933,25 @@ function clampLightness(value) {
 }
 function passesContrast(color2, backgrounds, minContrastRatio) {
   return backgrounds.every(
-    (background) => contrastRatio(color2, background) >= minContrastRatio
+    (background2) => contrastRatio(color2, background2) >= minContrastRatio
   );
 }
-function contrastRatio(foreground, background) {
-  const foregroundLuminance = relativeLuminance(foreground);
-  const backgroundLuminance = relativeLuminance(background);
+function contrastRatio(foreground2, background2) {
+  const foregroundLuminance = relativeLuminance2(foreground2);
+  const backgroundLuminance = relativeLuminance2(background2);
   const lighter = Math.max(foregroundLuminance, backgroundLuminance);
   const darker = Math.min(foregroundLuminance, backgroundLuminance);
-  return (lighter + CONTRAST_LUMINANCE_OFFSET) / (darker + CONTRAST_LUMINANCE_OFFSET);
+  return (lighter + CONTRAST_LUMINANCE_OFFSET2) / (darker + CONTRAST_LUMINANCE_OFFSET2);
 }
-function relativeLuminance(color2) {
+function relativeLuminance2(color2) {
   const red = linearizedColorChannel(color2[0]);
   const green = linearizedColorChannel(color2[1]);
   const blue = linearizedColorChannel(color2[2]);
   return red * LUMINANCE_RED_WEIGHT + green * LUMINANCE_GREEN_WEIGHT + blue * LUMINANCE_BLUE_WEIGHT;
 }
-function linearizedColorChannel(channel) {
-  const normalized = channel / COLOR_CHANNEL_MAX;
-  return normalized <= SRGB_LINEAR_THRESHOLD ? normalized / SRGB_LINEAR_DIVISOR : ((normalized + SRGB_OFFSET) / SRGB_SCALE) ** SRGB_EXPONENT;
+function linearizedColorChannel(channel2) {
+  const normalized = channel2 / COLOR_CHANNEL_MAX;
+  return normalized <= SRGB_LINEAR_THRESHOLD ? normalized / SRGB_LINEAR_DIVISOR2 : ((normalized + SRGB_OFFSET) / SRGB_SCALE) ** SRGB_EXPONENT;
 }
 
 // src/ui/filled-selection-token.ts
@@ -14146,10 +19959,10 @@ var MIN_SELECTION_CONTRAST = 4.5;
 var HEX_RADIX = 16;
 var HEX_PAIR_WIDTH = 2;
 function filledSelectionToken(theme) {
-  const background = theme.cursor.normal.bgRGB;
-  const foreground = theme.surface.workspace.bgRGB;
-  const fgRGB = background == null || foreground == null ? theme.cursor.normal.fgRGB : legibleOn(foreground, [background], MIN_SELECTION_CONTRAST);
-  const fg = fgRGB == null ? theme.cursor.normal.fg : `#${fgRGB.map((channel) => channel.toString(HEX_RADIX).padStart(HEX_PAIR_WIDTH, "0")).join("")}`;
+  const background2 = theme.cursor.normal.bgRGB;
+  const foreground2 = theme.surface.workspace.bgRGB;
+  const fgRGB = background2 == null || foreground2 == null ? theme.cursor.normal.fgRGB : legibleOn(foreground2, [background2], MIN_SELECTION_CONTRAST);
+  const fg = fgRGB == null ? theme.cursor.normal.fg : `#${fgRGB.map((channel2) => channel2.toString(HEX_RADIX).padStart(HEX_PAIR_WIDTH, "0")).join("")}`;
   return { ...theme.cursor.normal, fg, fgRGB, modifiers: [JEDIT_TEXT_MODIFIER.Bold] };
 }
 
@@ -14178,13 +19991,13 @@ var LABEL_SUFFIX = ": ";
 var CHARACTER_STEP = 1;
 function renderFileSearchInput(options) {
   if (options.width <= 0) return createSurface(0, INPUT_HEIGHT);
-  const window2 = inputWindow(options);
-  const content = options.state.input.length === 0 ? clipToWidth2(options.placeholder, options.width - window2.prefixWidth) : window2.text;
-  const surface = stringToSurface(fitLine(`${window2.prefix}${content}`, options.width), options.width, INPUT_HEIGHT);
+  const window = inputWindow(options);
+  const content = options.state.input.length === 0 ? clipToWidth2(options.placeholder, options.width - window.prefixWidth) : window.text;
+  const surface = stringToSurface(fitLine(`${window.prefix}${content}`, options.width), options.width, INPUT_HEIGHT);
   applyInputToken(surface, fileSearchInputToken(options.theme));
-  if (options.focused && window2.cursorColumn < options.width) {
-    const cell = surface.get(window2.cursorColumn, 0);
-    surface.set(window2.cursorColumn, 0, { ...cell, ...inputCellStyle(options.theme.cursor.insert), empty: false });
+  if (options.focused && window.cursorColumn < options.width) {
+    const cell = surface.get(window.cursorColumn, 0);
+    surface.set(window.cursorColumn, 0, { ...cell, ...inputCellStyle(options.theme.cursor.insert), empty: false });
   }
   return surface;
 }
@@ -14208,10 +20021,10 @@ function inputWindow(options) {
   };
 }
 function fileSearchCursorAtColumn(options, column) {
-  const window2 = inputWindow(options);
+  const window = inputWindow(options);
   const characters = Array.from(options.state.input);
-  let position = window2.prefixWidth;
-  for (let index = window2.startIndex; index < characters.length; index += CHARACTER_STEP) {
+  let position = window.prefixWidth;
+  for (let index = window.startIndex; index < characters.length; index += CHARACTER_STEP) {
     if (column <= position) return index;
     position += visibleLineLength(characters[index] ?? EMPTY_INPUT);
   }
@@ -14860,13 +20673,13 @@ function renderSettingsDrawer(options) {
 }
 function renderSettingsDrawerFallback(options, content) {
   const surface = createSurface(options.width, options.height);
-  fillSurface2(surface, options.theme.surface.drawer);
+  fillSurface3(surface, options.theme.surface.drawer);
   surface.blit(content, SETTINGS_FALLBACK_CONTENT_X, SETTINGS_FALLBACK_CONTENT_Y);
   return surface;
 }
 function renderSettingsDrawerBody(options) {
   const surface = createSurface(options.width, options.height);
-  fillSurface2(surface, options.theme.surface.drawer);
+  fillSurface3(surface, options.theme.surface.drawer);
   paintText2(surface, options.closeHint ?? SETTINGS_CLOSE_HINT, SETTINGS_LEFT_PAD, SETTINGS_HINT_ROW, settingsHintToken(options));
   const firstVisibleRow2 = firstVisibleSettingsRow(options.rows, options.selectedIndex, options.height);
   for (const layout of settingsRowLayouts(options.rows, firstVisibleRow2)) {
@@ -14916,9 +20729,9 @@ function settingsHintToken(options) {
     options.theme.source.get(JEDIT_SOURCE_TOKEN.Comment) ?? options.theme.surface.drawer
   );
 }
-function settingsDrawerTextToken(theme, foreground) {
+function settingsDrawerTextToken(theme, foreground2) {
   return {
-    ...foreground,
+    ...foreground2,
     bg: theme.surface.drawer.bg,
     bgRGB: theme.surface.drawer.bgRGB
   };
@@ -14986,7 +20799,7 @@ function paintText2(surface, text, x, y, token) {
   applyToken2(line, token);
   surface.blit(line, x, y);
 }
-function fillSurface2(surface, token) {
+function fillSurface3(surface, token) {
   surface.fill({
     char: " ",
     fg: token.fg,
@@ -15481,20 +21294,20 @@ function buildMarkdownTokens(draft) {
   ]);
 }
 function styleTokenFromDraft(draft) {
-  const foreground = draft.foregroundColor == null ? void 0 : colorEffectFromPaint(draft.foregroundColor);
-  const background = draft.backgroundColor == null ? void 0 : colorEffectFromPaint(draft.backgroundColor);
+  const foreground2 = draft.foregroundColor == null ? void 0 : colorEffectFromPaint(draft.foregroundColor);
+  const background2 = draft.backgroundColor == null ? void 0 : colorEffectFromPaint(draft.backgroundColor);
   return {
     char: draft.char,
-    hex: foreground?.from.hex,
-    fg: foreground?.from.hex,
-    fgRGB: foreground?.from.rgb,
-    bg: background?.from.hex,
-    bgRGB: background?.from.rgb,
+    hex: foreground2?.from.hex,
+    fg: foreground2?.from.hex,
+    fgRGB: foreground2?.from.rgb,
+    bg: background2?.from.hex,
+    bgRGB: background2?.from.rgb,
     modifiers: draft.modifiers,
-    foregroundEffect: foreground,
-    backgroundEffect: background,
-    foregroundVariables: foreground == null ? [] : variablesForEffect(foreground),
-    backgroundVariables: background == null ? [] : variablesForEffect(background),
+    foregroundEffect: foreground2,
+    backgroundEffect: background2,
+    foregroundVariables: foreground2 == null ? [] : variablesForEffect(foreground2),
+    backgroundVariables: background2 == null ? [] : variablesForEffect(background2),
     gradient: draft.gradient,
     spring: draft.spring
   };
@@ -15532,9 +21345,9 @@ function clampChannel(value) {
   return Math.max(COLOR_CHANNEL_MIN, Math.min(COLOR_CHANNEL_MAX2, Math.round(value)));
 }
 function rgbHex(red, green, blue) {
-  return `#${hexPair2(red)}${hexPair2(green)}${hexPair2(blue)}`;
+  return `#${hexPair3(red)}${hexPair3(green)}${hexPair3(blue)}`;
 }
-function hexPair2(value) {
+function hexPair3(value) {
   return value.toString(HEX_RADIX2).padStart(HEX_PAIR_WIDTH2, "0");
 }
 
@@ -16236,7 +22049,7 @@ function emphasizeFooterPhrases(surface, range, phrases, token) {
 
 // src/ui/workspace-footer-surface-utils.ts
 var SURFACE_FILL_CHAR = " ";
-function fillSurface3(surface, token) {
+function fillSurface4(surface, token) {
   surface.fill({
     char: SURFACE_FILL_CHAR,
     bg: token.bg,
@@ -16274,18 +22087,18 @@ var FOOTER_PRIMARY_ROW = 0;
 var FOOTER_ROWS = 2;
 var FOOTER_SECONDARY_ROW = 1;
 var MIN_FOOTER_CONTENT_WIDTH = 1;
-function renderWorkspaceCommandLineFooter(state, width, background) {
+function renderWorkspaceCommandLineFooter(state, width, background2) {
   const surface = createSurface(width, FOOTER_ROWS);
-  fillSurface3(surface, background);
+  fillSurface4(surface, background2);
   if (width <= FOOTER_ORIGIN) {
     return surface;
   }
-  const primary = commandLinePrimaryLine(state, width, background);
+  const primary = commandLinePrimaryLine(state, width, background2);
   const secondary = footerLineSurface(
     state.contextLine,
     [],
     width,
-    background,
+    background2,
     state.i18n.direction
   );
   surface.blit(primary.surface, primary.x, FOOTER_PRIMARY_ROW);
@@ -16299,16 +22112,16 @@ function workspaceCommandLineFooterHintLine(i18n) {
     i18n.t(COMMAND_LINE_HINT_ESC_CANCEL_KEY)
   ].join(FOOTER_HINT_SEPARATOR)}]`;
 }
-function commandLinePrimaryLine(state, width, background) {
-  return commandLineInvalid(state) ? invalidCommandLineSurface(state, width, background) : footerLineSurface(
+function commandLinePrimaryLine(state, width, background2) {
+  return commandLineInvalid(state) ? invalidCommandLineSurface(state, width, background2) : footerLineSurface(
     `${COMMAND_LINE_PREFIX2}${state.commandLine.input}`,
     [],
     width,
-    background,
+    background2,
     state.i18n.direction
   );
 }
-function invalidCommandLineSurface(state, width, background) {
+function invalidCommandLineSurface(state, width, background2) {
   const message2 = state.i18n.t(COMMAND_LINE_INVALID_MESSAGE_KEY);
   const text = [
     COMMAND_LINE_PREFIX2,
@@ -16318,13 +22131,13 @@ function invalidCommandLineSurface(state, width, background) {
   ].join("");
   return footerLineSurface(
     text,
-    invalidCommandLineStyleRanges(state, message2, background),
+    invalidCommandLineStyleRanges(state, message2, background2),
     width,
-    background,
+    background2,
     state.i18n.direction
   );
 }
-function invalidCommandLineStyleRanges(state, message2, background) {
+function invalidCommandLineStyleRanges(state, message2, background2) {
   const inputStart = COMMAND_LINE_PREFIX2.length;
   const inputEnd = inputStart + state.commandLine.input.length;
   const messageStart = inputEnd + COMMAND_LINE_INVALID_SEPARATOR.length;
@@ -16332,25 +22145,25 @@ function invalidCommandLineStyleRanges(state, message2, background) {
     {
       start: inputStart,
       end: inputEnd,
-      token: state.commandLineError ?? background
+      token: state.commandLineError ?? background2
     },
     {
       start: messageStart,
       end: messageStart + message2.length,
-      token: invalidMessageToken(background)
+      token: invalidMessageToken(background2)
     }
   ];
 }
-function invalidMessageToken(background) {
+function invalidMessageToken(background2) {
   return {
-    ...background,
+    ...background2,
     modifiers: [JEDIT_TEXT_MODIFIER.Dim]
   };
 }
 function commandLineInvalid(state) {
   return state.commandLine.dispatchPosture?.kind === COMMAND_LINE_INVALID_KIND;
 }
-function footerLineSurface(text, ranges, width, background, direction) {
+function footerLineSurface(text, ranges, width, background2, direction) {
   const content = footerLineContent(text, width);
   const contentWidth = Math.max(
     MIN_FOOTER_CONTENT_WIDTH,
@@ -16361,7 +22174,7 @@ function footerLineSurface(text, ranges, width, background, direction) {
     contentWidth,
     FOOTER_LINE_HEIGHT
   );
-  applyBackground(lineSurface2, background);
+  applyBackground(lineSurface2, background2);
   applyStyleRanges(lineSurface2, ranges);
   return {
     surface: lineSurface2,
@@ -16401,9 +22214,9 @@ var GLOBAL_ROW = 1;
 var GAP = FOOTER_GAP;
 function renderFooterLayout(options) {
   options = { ...options, background: options.presentation.mutedToken };
-  const { presentation, width, background } = options;
+  const { presentation, width, background: background2 } = options;
   const surface = createSurface(width, presentation.hidden ? ONE_ROW2 : footerLayoutRows(presentation.layout));
-  surface.fill({ char: " ", fg: background.fg, fgRGB: background.fgRGB, bg: background.bg, bgRGB: background.bgRGB });
+  surface.fill({ char: " ", fg: background2.fg, fgRGB: background2.fgRGB, bg: background2.bg, bgRGB: background2.bgRGB });
   if (width <= 0) return surface;
   const compact = presentation.hidden || presentation.layout === FOOTER_LAYOUT.Compact;
   if (presentation.filterInput != null) paintFilter(surface, options);
@@ -16412,13 +22225,13 @@ function renderFooterLayout(options) {
   else paintLocal(surface, options);
   if (!compact) {
     const globalLine = joinFooterSides(presentation.workspace, presentation.globalSummary, width, presentation.direction);
-    paintLine(surface, globalLine, { row: GLOBAL_ROW, x: 0, width }, background);
+    paintLine(surface, globalLine, { row: GLOBAL_ROW, x: 0, width }, background2);
   }
   paintGlobalEmphasis(surface, options);
   return surface;
 }
 function paintLocal(surface, options) {
-  const { presentation, width, background } = options;
+  const { presentation, width, background: background2 } = options;
   const compact = presentation.hidden || presentation.layout === FOOTER_LAYOUT.Compact;
   const globalWidth = footerGlobalWidth({ width, summary: presentation.globalCompact, compact });
   const localWidth = width - globalWidth;
@@ -16428,7 +22241,7 @@ function paintLocal(surface, options) {
     surface,
     fitLine(`${GAP}${presentation.globalCompact}`, globalWidth),
     { row: LOCAL_ROW, x: rtl ? 0 : localWidth, width: globalWidth },
-    background
+    background2
   );
 }
 function paintPaneStatuses(surface, options) {
@@ -16610,16 +22423,16 @@ function editorFooterPostureFits(editorPath, textPosture, width) {
   const posture = editorFooterPostureText(textPosture);
   return visibleLineLength(editorPath) + FOOTER_POSTURE_GAP + visibleLineLength(posture) <= width;
 }
-function rightAlignedEditorPostureLineSurface(editorPath, textPosture, width, background) {
+function rightAlignedEditorPostureLineSurface(editorPath, textPosture, width, background2) {
   const surface = createSurface(width, FOOTER_LINE_HEIGHT2);
-  fillSurface3(surface, background);
+  fillSurface4(surface, background2);
   const posture = editorFooterPostureText(textPosture);
   const postureWidth = visibleLineLength(posture);
   const pathWidth = Math.max(0, width - postureWidth - FOOTER_POSTURE_GAP);
   const pathLine = stringToSurface(fitLine(editorPath, pathWidth), pathWidth, FOOTER_LINE_HEIGHT2);
   const postureLine = stringToSurface(posture, postureWidth, FOOTER_LINE_HEIGHT2);
-  applyBackground(pathLine, background);
-  applyBackground(postureLine, background);
+  applyBackground(pathLine, background2);
+  applyBackground(postureLine, background2);
   surface.blit(pathLine, FOOTER_ORIGIN2, FOOTER_PRIMARY_ROW2);
   surface.blit(postureLine, width - postureLine.width, FOOTER_PRIMARY_ROW2);
   return { surface, x: FOOTER_ORIGIN2 };
@@ -16633,28 +22446,28 @@ var FOOTER_LINE_HEIGHT3 = 1;
 var FOOTER_ORIGIN3 = 0;
 var MIN_FOOTER_CONTENT_WIDTH2 = 1;
 function fillFooterSurface(surface, token) {
-  fillSurface3(surface, token);
+  fillSurface4(surface, token);
 }
-function footerLineSurface2(text, width, background, direction) {
+function footerLineSurface2(text, width, background2, direction) {
   const content = footerLineContent2(text, width);
   const contentWidth = Math.max(MIN_FOOTER_CONTENT_WIDTH2, Math.min(width, visibleLineLength(content)));
   const lineSurface2 = stringToSurface(fitLine(content, contentWidth), contentWidth, FOOTER_LINE_HEIGHT3);
-  applyBackground(lineSurface2, background);
+  applyBackground(lineSurface2, background2);
   return {
     surface: lineSurface2,
     x: direction === I18N_TEXT_DIRECTION.Rtl ? width - lineSurface2.width : FOOTER_ORIGIN3
   };
 }
-function footerSecondaryLineSurface(state, fallbackText, width, background) {
+function footerSecondaryLineSurface(state, fallbackText, width, background2) {
   return shouldRightAlignEditorPosture(state, width) ? rightAlignedEditorPostureLineSurface(
     state.editorPath,
     state.textPosture,
     width,
-    background
+    background2
   ) : footerLineSurface2(
     secondaryFallbackText(state, fallbackText, width),
     width,
-    background,
+    background2,
     state.direction
   );
 }
@@ -16759,11 +22572,11 @@ function centerLine(text, width) {
   const right = width - visible - left;
   return `${" ".repeat(left)}${clipped}${" ".repeat(right)}`;
 }
-function renderWorkspaceFooter(state, width, background) {
+function renderWorkspaceFooter(state, width, background2) {
   if (state.footerPresentation != null) return renderFooterLayout({
     presentation: state.footerPresentation,
     width,
-    background,
+    background: background2,
     command: state.commandLine?.active ? {
       i18n: state.i18n,
       commandLine: state.commandLine,
@@ -16772,7 +22585,7 @@ function renderWorkspaceFooter(state, width, background) {
     } : void 0
   });
   const surface = createSurface(width, FOOTER_ROWS2);
-  fillFooterSurface(surface, background);
+  fillFooterSurface(surface, background2);
   if (width <= FOOTER_ORIGIN4) {
     return surface;
   }
@@ -16780,11 +22593,11 @@ function renderWorkspaceFooter(state, width, background) {
     return renderWorkspaceCommandLineFooter(
       { i18n: state.i18n, commandLine: state.commandLine, contextLine: workspaceCommandLineFooterHintLine(state.i18n), commandLineError: state.commandLineError },
       width,
-      background
+      background2
     );
   }
   const [primary, secondary] = workspaceFooterLines(state);
-  const primaryLine = footerLineSurface2(primary, width, background, state.i18n.direction);
+  const primaryLine = footerLineSurface2(primary, width, background2, state.i18n.direction);
   const secondaryLine = footerSecondaryLineSurface(
     {
       direction: state.i18n.direction,
@@ -16794,7 +22607,7 @@ function renderWorkspaceFooter(state, width, background) {
     },
     secondary,
     width,
-    background
+    background2
   );
   surface.blit(primaryLine.surface, primaryLine.x, FOOTER_PRIMARY_ROW3);
   surface.blit(secondaryLine.surface, secondaryLine.x, FOOTER_SECONDARY_ROW2);
@@ -17316,21 +23129,21 @@ function themeLogoInk(theme) {
     if (hit != null) {
       return hit;
     }
-    const mapped = recolour(rgbToOklch(artwork), ramp);
+    const mapped = recolour(rgbToOklch2(artwork), ramp);
     cache.set(key, mapped);
     return mapped;
   };
 }
 function logoRamp(theme) {
-  const lightnesses = JIM_LOGO_PALETTE.map((entry) => rgbToOklch(entry).lightness);
+  const lightnesses = JIM_LOGO_PALETTE.map((entry) => rgbToOklch2(entry).lightness);
   const darkest = Math.min(...lightnesses);
   const lightest = Math.max(...lightnesses);
-  const foreground = theme.mode === JEDIT_THEME_MODE.Dark ? WHITE : BLACK;
-  const background = theme.mode === JEDIT_THEME_MODE.Dark ? BLACK : WHITE;
-  const ground = theme.surface.workspace.bgRGB ?? background;
-  const ink = rgbToOklch(theme.chrome.titleLogo.fgRGB ?? foreground);
+  const foreground2 = theme.mode === JEDIT_THEME_MODE.Dark ? WHITE : BLACK;
+  const background2 = theme.mode === JEDIT_THEME_MODE.Dark ? BLACK : WHITE;
+  const ground = theme.surface.workspace.bgRGB ?? background2;
+  const ink = rgbToOklch2(theme.chrome.titleLogo.fgRGB ?? foreground2);
   return {
-    shadow: separated(rgbToOklch(theme.chrome.titleLogoShadow.fgRGB ?? foreground), ink, ground),
+    shadow: separated(rgbToOklch2(theme.chrome.titleLogoShadow.fgRGB ?? foreground2), ink, ground),
     ink,
     ground,
     darkest,
@@ -17341,7 +23154,7 @@ function separated(shadow, ink, ground) {
   if (Math.abs(ink.lightness - shadow.lightness) >= MIN_RAMP_SPAN) {
     return shadow;
   }
-  const away = ink.lightness >= rgbToOklch(ground).lightness ? ONE2 : -ONE2;
+  const away = ink.lightness >= rgbToOklch2(ground).lightness ? ONE2 : -ONE2;
   return { ...shadow, lightness: clamp3(ink.lightness - away * MIN_RAMP_SPAN) };
 }
 function recolour(artwork, ramp) {
@@ -17350,9 +23163,9 @@ function recolour(artwork, ramp) {
   const themeHue = mixHue(ramp.shadow.hue, ramp.ink.hue, rank);
   const chromaShare = MIN_CHROMA_SHARE + (ONE2 - MIN_CHROMA_SHARE) * colourfulness;
   return legibleOn(
-    oklchToRgb({
-      lightness: lerp(ramp.shadow.lightness, ramp.ink.lightness, rank),
-      chroma: lerp(ramp.shadow.chroma, ramp.ink.chroma, rank) * chromaShare,
+    oklchToRgb2({
+      lightness: lerp2(ramp.shadow.lightness, ramp.ink.lightness, rank),
+      chroma: lerp2(ramp.shadow.chroma, ramp.ink.chroma, rank) * chromaShare,
       hue: mixHue(themeHue, artwork.hue, HUE_RETENTION * colourfulness)
     }),
     [ramp.ground],
@@ -17362,7 +23175,7 @@ function recolour(artwork, ramp) {
 function clamp3(value) {
   return Math.min(ONE2, Math.max(ZERO2, value));
 }
-function lerp(from, to, amount) {
+function lerp2(from, to, amount) {
   return from + (to - from) * amount;
 }
 
@@ -17522,10 +23335,10 @@ function createJimLogoFrame() {
   return { width: size, height: size, data };
 }
 function unpackIndices(count) {
-  const packed = decodeBase64(JIM_LOGO_PACKED_INDICES);
+  const packed2 = decodeBase64(JIM_LOGO_PACKED_INDICES);
   const indices = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) {
-    const byte = packed[i >> 1] ?? 0;
+    const byte = packed2[i >> 1] ?? 0;
     indices[i] = (i % 2 === 0 ? byte >> HIGH_NIBBLE_SHIFT : byte) & LOW_NIBBLE_MASK;
   }
   return indices;
@@ -17553,7 +23366,7 @@ function decodeBase64(text) {
 }
 
 // src/app/workspace/surface-fill.ts
-function fillSurface4(surface, token) {
+function fillSurface5(surface, token) {
   surface.fill({
     char: " ",
     fg: token.fg,
@@ -17596,7 +23409,7 @@ function renderFileExplorerPreview(model, width, height) {
   const entry = selectedFileSearchEntry(model);
   if (entry?.kind !== FileEntryKinds.File) return void 0;
   const surface = createSurface(width, height);
-  fillSurface4(surface, model.jeditTheme.surface.workspace);
+  fillSurface5(surface, model.jeditTheme.surface.workspace);
   const innerWidth = Math.max(0, width - PREVIEW_PAD * PAD_MULTIPLIER);
   const header = `${model.i18n.t(PREVIEW_LABEL)} \xB7 ${entry.name}`;
   const label = stringToSurface(fitBlock(header, innerWidth, 1), innerWidth, 1);
@@ -18086,7 +23899,7 @@ function renderViewer(model, width, height) {
     return renderJimLogoScreen(width, height, model.jeditTheme);
   }
   const surface = createSurface(width, height);
-  fillSurface4(surface, model.jeditTheme.surface.workspace);
+  fillSurface5(surface, model.jeditTheme.surface.workspace);
   if (model.viewMode === ViewModes.Preview && isWorkspaceMarkdownFile(editor.path)) {
     return renderPreview(surface, editor, model.jeditTheme, width, height);
   }
@@ -18365,7 +24178,7 @@ var HEADER_GAP = "  ";
 var QUERY_SEPARATOR = ": ";
 function renderFileExplorer(model, width, height) {
   const surface = createSurface(width, height);
-  fillSurface4(surface, model.jeditTheme.surface.drawer);
+  fillSurface5(surface, model.jeditTheme.surface.drawer);
   const innerWidth = Math.max(MIN_WIDTH, width - DRAWER_INNER_PAD * PAD_MULTIPLIER2);
   const query = fileSearchState(model).input;
   const header = query.length === 0 ? `${model.i18n.t(HEADER_COPY.Files)}${HEADER_GAP}${model.i18n.t(HEADER_COPY.FilterHint)}` : `${model.i18n.t(HEADER_COPY.Filter)}${QUERY_SEPARATOR}${query}`;
@@ -18405,7 +24218,7 @@ function renderDrawer(kind, model, width, height) {
 }
 function renderGraftDrawer(model, width, height) {
   const surface = createSurface(width, height);
-  fillSurface4(surface, model.jeditTheme.surface.drawer);
+  fillSurface5(surface, model.jeditTheme.surface.drawer);
   const innerWidth = Math.max(MIN_VIEWPORT_DIMENSION2, width - DRAWER_INNER_PAD * DRAWER_PAD_MULTIPLIER);
   const innerHeight = Math.max(MIN_VIEWPORT_DIMENSION2, height - DRAWER_INNER_PAD * DRAWER_PAD_MULTIPLIER);
   const lines = renderGraftDrawerLines(model, innerWidth, innerHeight);
@@ -18465,7 +24278,7 @@ function resolveGraftDiagnosticsPanelWidth(columns) {
 }
 function renderGraftDiagnosticsPanel(options) {
   const surface = createSurface(options.width, options.height);
-  fillSurface5(surface, options.theme.surface.drawer);
+  fillSurface6(surface, options.theme.surface.drawer);
   paintText3(surface, panelTitle(options), DIAGNOSTICS_LEFT_PAD, DIAGNOSTICS_HEADER_ROW, titleToken(options));
   paintText3(surface, DIAGNOSTICS_CLOSE_HINT, DIAGNOSTICS_LEFT_PAD, DIAGNOSTICS_HINT_ROW, hintToken(options));
   paintProse(surface, {
@@ -18561,7 +24374,7 @@ function paintProse(surface, options) {
     Math.min(options.maxRows, prose.height)
   );
 }
-function fillSurface5(surface, token) {
+function fillSurface6(surface, token) {
   surface.fill({
     char: " ",
     fg: token.fg,
@@ -18643,7 +24456,7 @@ function resolveStartupFileDrawerMaxWidth(screenWidth) {
 }
 function createStartupFileModalBody(options) {
   const surface = createSurface(options.width, options.height);
-  fillSurface6(surface, options.theme.surface.drawer);
+  fillSurface7(surface, options.theme.surface.drawer);
   paintText4(
     surface,
     options.cwd,
@@ -18760,7 +24573,7 @@ function paintText4(surface, text, y, token) {
   applyToken5(line, token);
   surface.blit(line, 0, y);
 }
-function fillSurface6(surface, token) {
+function fillSurface7(surface, token) {
   surface.fill({
     char: " ",
     fg: token.fg,
@@ -18919,7 +24732,7 @@ function renderWhyInlinePanel(options) {
   const width = Math.max(WHY_PANEL_MIN_WIDTH, Math.floor(options.width));
   const rows = whyPanelRows(options, width);
   const surface = createSurface(width, rows.length);
-  fillSurface7(surface, options.theme.surface.drawer);
+  fillSurface8(surface, options.theme.surface.drawer);
   paintRule(surface, whyPanelToneToken(options));
   rows.forEach((row, y) => paintText5(surface, row, y, options.theme.surface.drawer));
   return surface;
@@ -18976,7 +24789,7 @@ function chunkWhyPanelWord(word, width) {
   }
   return chunks;
 }
-function fillSurface7(surface, token) {
+function fillSurface8(surface, token) {
   surface.fill({
     char: " ",
     fg: token.fg,
@@ -19758,7 +25571,7 @@ function createWorkspaceRenderer() {
 }
 function renderWorkspaceWithViewer(model, viewerContent) {
   const screen = createSurface(model.columns, model.rows);
-  fillSurface4(screen, model.jeditTheme.surface.workspace);
+  fillSurface5(screen, model.jeditTheme.surface.workspace);
   if (model.columns < MIN_COLUMNS || model.rows < MIN_ROWS) {
     screen.blit(renderSmallTerminalNotice(model.columns, model.rows), 0, 0);
     return renderFeedback(screen, model);
@@ -22211,153 +28024,8 @@ function createWebWorkspaceDependencies(options) {
 // src/web/mount-jim-browser.ts
 var CELL_W = 8.4;
 var CELL_H = 17;
-var KEY_MAP = {
-  ArrowUp: "up",
-  ArrowDown: "down",
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  Enter: "enter",
-  Escape: "escape",
-  Backspace: "backspace",
-  Delete: "delete",
-  Tab: "tab",
-  Home: "home",
-  End: "end",
-  PageUp: "pageup",
-  PageDown: "pagedown"
-};
-function toCssColor(color2, fallback) {
-  if (typeof color2 === "string") return color2;
-  if (color2 && typeof color2 === "object" && "hex" in color2) {
-    return String(color2.hex);
-  }
-  return fallback;
-}
-function drawSurfaceCell(ctx, cell, col, row) {
-  const x = col * CELL_W;
-  const y = row * CELL_H;
-  const bg = toCssColor(cell.bg);
-  if (bg) {
-    ctx.fillStyle = bg;
-    ctx.fillRect(x, y, CELL_W + 0.5, CELL_H + 0.5);
-  }
-  if (!cell.empty && cell.char && cell.char !== " ") {
-    ctx.fillStyle = toCssColor(cell.fg, "#e2e8f0") ?? "#e2e8f0";
-    ctx.fillText(cell.char, x, y + 2);
-  }
-}
-function sizeCanvasToSurface(canvas, surface, dpr) {
-  const targetW = Math.max(1, Math.floor(surface.width * CELL_W * dpr));
-  const targetH = Math.max(1, Math.floor(surface.height * CELL_H * dpr));
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
-  }
-}
-function renderSurfaceToCanvas(surface, canvas) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  sizeCanvasToSurface(canvas, surface, dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#070a12";
-  ctx.fillRect(0, 0, surface.width * CELL_W, surface.height * CELL_H);
-  ctx.textBaseline = "top";
-  ctx.font = '13px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
-  for (let row = 0; row < surface.height; row += 1) {
-    for (let col = 0; col < surface.width; col += 1) {
-      drawSurfaceCell(ctx, surface.get(col, row), col, row);
-    }
-  }
-}
-function mapDomKey(event) {
-  const mapped = KEY_MAP[event.key];
-  const key = mapped ?? (event.key.length === 1 ? event.key : event.key.toLowerCase());
-  return { type: "key", key, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
-}
-function createPulseController(isStopped) {
-  const listeners = /* @__PURE__ */ new Set();
-  let rafId = 0;
-  let lastFrameMs = performance.now();
-  const step = (now) => {
-    if (isStopped()) return;
-    const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1e3));
-    lastFrameMs = now;
-    for (const listener of listeners) listener(dt);
-    rafId = listeners.size > 0 ? window.requestAnimationFrame(step) : 0;
-  };
-  const capabilities = {
-    onPulse(cb) {
-      listeners.add(cb);
-      if (!rafId && !isStopped()) {
-        lastFrameMs = performance.now();
-        rafId = window.requestAnimationFrame(step);
-      }
-      return { dispose: () => listeners.delete(cb) };
-    },
-    sleep: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
-  };
-  return {
-    capabilities,
-    dispose() {
-      listeners.clear();
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    }
-  };
-}
-function createCanvasElement(container) {
-  const canvas = document.createElement("canvas");
-  canvas.style.width = "100%";
-  canvas.style.height = "100%";
-  canvas.style.display = "block";
-  canvas.tabIndex = 0;
-  container.replaceChildren(canvas);
-  return canvas;
-}
-function isSurfaceView(view) {
-  return typeof view === "object" && view !== null && "width" in view && "height" in view && "get" in view;
-}
-function createRuntimeDriver(runtime, canvas) {
-  let [model, cmds] = runtime.init();
-  let stopped = false;
-  const pulse = createPulseController(() => stopped);
-  const paint = () => {
-    if (stopped) return;
-    const view = runtime.view(model);
-    if (isSurfaceView(view)) renderSurfaceToCanvas(view, canvas);
-  };
-  const dispatch = (msg) => {
-    if (stopped) return;
-    const [nextModel, nextCmds] = runtime.update(msg, model);
-    model = nextModel;
-    paint();
-    runCmds(nextCmds);
-  };
-  const runCmds = (cmdList) => {
-    for (const cmd of cmdList) {
-      void Promise.resolve(cmd(dispatch, pulse.capabilities)).then((out) => {
-        if (typeof out === "object" && out !== null && "type" in out) dispatch(out);
-      });
-    }
-  };
-  paint();
-  runCmds(cmds);
-  return {
-    paint,
-    dispatch,
-    stop() {
-      stopped = true;
-      pulse.dispose();
-    }
-  };
-}
-function mountJimBrowser(container, options) {
-  const fsBundle = createWebFileSystem(options.files, { storage: options.storage, onSave: options.onSave });
+function buildWorkspaceApp(container, options, fsBundle) {
   const rect = container.getBoundingClientRect();
-  const canvas = createCanvasElement(container);
   const deps = createWebWorkspaceDependencies({
     fsBundle,
     initialColumns: Math.max(40, Math.floor((rect.width || 640) / CELL_W)),
@@ -22367,24 +28035,101 @@ function mountJimBrowser(container, options) {
       if (path) options.onChange?.(path, text);
     }
   });
-  const driver = createRuntimeDriver(createWorkspaceRuntime(deps), canvas);
-  const onKeyDown = (event) => {
-    if (event.metaKey) return;
-    event.preventDefault();
-    driver.dispatch(mapDomKey(event));
+  const runtime = createWorkspaceRuntime(deps);
+  return {
+    init: () => runtime.init(),
+    update: (msg, model) => runtime.update(msg, model),
+    view: (model) => runtime.view(model)
   };
-  canvas.addEventListener("keydown", onKeyDown);
+}
+function wrapContext2d(ctx) {
+  return {
+    get fillStyle() {
+      return typeof ctx.fillStyle === "string" ? ctx.fillStyle : "#000";
+    },
+    set fillStyle(v) {
+      ctx.fillStyle = v;
+    },
+    get strokeStyle() {
+      return typeof ctx.strokeStyle === "string" ? ctx.strokeStyle : "#000";
+    },
+    set strokeStyle(v) {
+      ctx.strokeStyle = v;
+    },
+    get font() {
+      return ctx.font;
+    },
+    set font(v) {
+      ctx.font = v;
+    },
+    get textBaseline() {
+      return ctx.textBaseline;
+    },
+    set textBaseline(v) {
+      if (v === "top" || v === "middle" || v === "bottom") ctx.textBaseline = v;
+    },
+    get globalAlpha() {
+      return ctx.globalAlpha;
+    },
+    set globalAlpha(v) {
+      ctx.globalAlpha = v;
+    },
+    get lineWidth() {
+      return ctx.lineWidth;
+    },
+    set lineWidth(v) {
+      ctx.lineWidth = v;
+    },
+    setTransform: (...args) => ctx.setTransform(...args),
+    fillRect: (x, y, w, h) => ctx.fillRect(x, y, w, h),
+    fillText: (t, x, y) => ctx.fillText(t, x, y),
+    beginPath: () => ctx.beginPath(),
+    moveTo: (x, y) => ctx.moveTo(x, y),
+    lineTo: (x, y) => ctx.lineTo(x, y),
+    stroke: () => ctx.stroke()
+  };
+}
+function wrapCanvasElement(canvas) {
+  return {
+    get width() {
+      return canvas.width;
+    },
+    set width(v) {
+      canvas.width = v;
+    },
+    get height() {
+      return canvas.height;
+    },
+    set height(v) {
+      canvas.height = v;
+    },
+    getContext(type) {
+      const ctx = canvas.getContext(type);
+      return ctx ? wrapContext2d(ctx) : null;
+    }
+  };
+}
+async function mountJimBrowser(container, options) {
+  const fsBundle = createWebFileSystem(options.files, {
+    storage: options.storage,
+    onSave: options.onSave
+  });
+  const app = buildWorkspaceApp(container, options, fsBundle);
+  const basePresenter = createCanvas2dPresenter({ cellWidth: CELL_W, cellHeight: CELL_H });
+  const mounted = await mountBijouCanvas(app, container, {
+    backend: "canvas2d",
+    presenters: { canvas2d: (canvas, init) => basePresenter(wrapCanvasElement(canvas), init) },
+    createCanvas: () => document.createElement("canvas"),
+    cellPx: { width: CELL_W, height: CELL_H }
+  });
   return {
     setFile(filePath, content, fileOpts) {
       fsBundle.setFile(filePath, content, fileOpts);
-      driver.paint();
     },
     getFile: (filePath) => fsBundle.getFile(filePath)?.content,
-    paint: driver.paint,
-    stop() {
-      driver.stop();
-      canvas.removeEventListener("keydown", onKeyDown);
-    }
+    paint() {
+    },
+    stop: () => mounted.stop()
   };
 }
 export {
