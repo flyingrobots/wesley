@@ -48,7 +48,10 @@ async function checkEditor(mode) {
   const stopped = new Promise((resolve) => chrome.once('close', resolve));
   try {
     await once(chrome, 'spawn');
-    const command = browserCommands(chrome);
+    const requestedResources = new Set();
+    const command = browserCommands(chrome, ({ method, params }) => {
+      if (method === 'Network.requestWillBeSent') requestedResources.add(params.request.url);
+    });
     // The first command includes Chrome and profile startup on the CI runner.
     const { targetId } = await command(
       'Target.createTarget',
@@ -114,6 +117,17 @@ async function checkEditor(mode) {
       assert.deepEqual(result, { glyphs: true, quit: true, forcedQuit: true });
     }
 
+    if (mode === 'textarea' && process.argv.includes('--model-emitters')) {
+      await evaluate(`(${observeExternalModels.toString()})()`, 12_000);
+      for (const asset of ['wesley_rust_web.mjs', 'wesley_rust_web_bg.wasm', 'typescript.mjs']) {
+        assert.ok(
+          [...requestedResources].some((name) => name.endsWith('/emitters/' + asset)),
+          `Missing ${asset} request`
+        );
+      }
+      console.log('The playground tabs and terminal used both external model emitters.');
+    }
+
     const focusContrast = await evaluate('document.body.dataset.focusContrast');
     console.log(
       `Playground ${mode} accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`
@@ -142,7 +156,7 @@ async function closedWithin(stopped) {
   }
 }
 
-function browserCommands(chrome) {
+function browserCommands(chrome, observeEvent) {
   const requests = new Map();
   let nextId = 0;
   let buffer = '';
@@ -155,6 +169,10 @@ function browserCommands(chrome) {
     buffer = messages.pop();
     for (const message of messages) {
       const response = JSON.parse(message);
+      if (response.method) {
+        observeEvent(response);
+        continue;
+      }
       const request = requests.get(response.id);
       if (!request) continue;
       if (response.error) request.reject(new Error(response.error.message));
@@ -238,6 +256,43 @@ async function observeJimBehavior() {
     quit: await checkEditor(':quit'),
     forcedQuit: await checkEditor(':q!')
   };
+}
+
+async function observeExternalModels() {
+  const { document, MutationObserver, Event } = globalThis;
+  const wait = (condition) =>
+    new Promise((resolve) => {
+      if (condition()) {
+        resolve();
+        return;
+      }
+      const observer = new MutationObserver(() => {
+        if (condition()) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  const terminal = document.getElementById('pg-term-output');
+  const input = document.getElementById('pg-term-input');
+  const form = document.getElementById('pg-term-form');
+  for (const [key, language, model, printer] of [
+    ['rs', 'rust', 'pub struct User', 'pub type DateTime = String;\n#[derive('],
+    ['ts', 'typescript', 'export interface User', '\n    id: string;']
+  ]) {
+    document.getElementById(`pg-tab-${key}`).click();
+    const panel = document.getElementById(`pg-panel-${key}`);
+    await wait(() => panel.textContent.includes(model));
+    if (!panel.textContent.includes(printer))
+      throw new Error(`Unexpected ${language} preview printer`);
+    input.value = `wesley emit ${language}`;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await wait(() => terminal.lastElementChild?.textContent.includes(model));
+    if (!terminal.lastElementChild.textContent.includes(printer)) {
+      throw new Error(`Unexpected ${language} terminal printer`);
+    }
+  }
 }
 
 function browserChecks(mode) {

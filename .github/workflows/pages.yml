@@ -66,10 +66,6 @@ jobs:
           cp target/wasm32-unknown-unknown/release/wesley_wasm.wasm site/wesley_wasm.wasm
       - name: Exercise the Wasm compiler from JavaScript
         run: node scripts/playground-wasm-smoke.mjs site/wesley_wasm.wasm
-      - name: Verify playground cleanup and accessibility
-        run: |
-          node --test scripts/playground-smoke-cleanup.test.mjs
-          node scripts/playground-accessibility-smoke.mjs
       - name: Check out the Rust browser emitter
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -129,6 +125,10 @@ jobs:
           node scripts/stage-browser-rust-licenses.mjs "$metadata" "$licenses/rust-dependencies"
       - name: Exercise the external emitters from JavaScript
         run: node scripts/playground-external-emitters-smoke.mjs site
+      - name: Verify playground cleanup, accessibility, and browser models
+        run: |
+          node --test scripts/playground-smoke-cleanup.test.mjs
+          node scripts/playground-accessibility-smoke.mjs --model-emitters
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9

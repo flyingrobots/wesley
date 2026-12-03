@@ -12,6 +12,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The playground generates Rust and TypeScript workbench files and terminal output with the external browser emitters. Their printers control spacing and indentation (#882).
+
 - Workspace Clippy requires explicit clones in Rust code, including the Wasm browser bridge (#837).
 
 - The Pages build packages the pinned external Rust and TypeScript browser emitters and verifies that each can generate a model from the browser compiler’s IR (#882).

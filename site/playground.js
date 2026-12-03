@@ -7,6 +7,11 @@ const LEGACY_PLAYGROUND_COMMANDS = new Map([
 ]);
 
 const WORKSPACE_SCHEMA = '/workspace/schema.graphql';
+const MODEL_EMITTERS = {
+  rust: { name: 'Rust', path: './emitters/wesley_rust_web.mjs' },
+  typescript: { name: 'TypeScript', path: './emitters/typescript.mjs' }
+};
+
 const WORKSPACE_ARTIFACTS = {
   ir: { key: 'irJson', path: '/workspace/build/wesley.ir.json' },
   sql: { key: 'sql', path: '/workspace/build/schema.sql' },
@@ -126,9 +131,22 @@ async function openPGlite() {
   return new PGlite();
 }
 
+async function loadDefaultModelEmitter(key, attempt) {
+  const url = new URL(MODEL_EMITTERS[key].path, import.meta.url);
+  // Some browsers retain failed imports in the document's module map.
+  if (attempt > 1) url.searchParams.set('retry', String(attempt));
+  const bindings = await import(url);
+  if (key === 'rust') {
+    await bindings.default();
+    return bindings.emitRust;
+  }
+  return (_json, ir) => bindings.emitModels(ir);
+}
+
 export function initPlayground({
   document = globalThis.document,
   loadCompiler = loadWesleyWasm,
+  loadModelEmitter = loadDefaultModelEmitter,
   loadEditor = () => import('./jim-web.js'),
   openDatabase = openPGlite
 } = {}) {
@@ -173,6 +191,8 @@ export function initPlayground({
   let debounceTimer = null;
   let activeFile = 0;
   let lastCompiled = null;
+  const modelEmitters = new Map();
+  let terminalRevision = 0;
   let db = null;
   let applyingSchema = null;
   const cmdHistory = [];
@@ -235,6 +255,34 @@ export function initPlayground({
     }
   }
 
+  function modelEmitter(key) {
+    const previous = modelEmitters.get(key);
+    if (previous?.pending) return previous.pending;
+    const attempt = (previous?.attempt ?? 0) + 1;
+    const pending = Promise.resolve()
+      .then(() => loadModelEmitter(key, attempt))
+      .catch((error) => {
+        modelEmitters.set(key, { attempt });
+        throw error;
+      });
+    modelEmitters.set(key, { attempt, pending });
+    return pending;
+  }
+
+  async function generateModel(compiled, key, ir) {
+    let result;
+    try {
+      const emit = await modelEmitter(key);
+      result = { ok: true, text: await emit(compiled.irJson, ir) };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      result = { ok: false, text: `${MODEL_EMITTERS[key].name} generation failed: ${reason}` };
+    }
+    compiled[key] = result.ok ? result.text : `// ${result.text}`;
+    if (lastCompiled === compiled) refreshCompilation();
+    return result;
+  }
+
   function runCompile() {
     clearTimeout(debounceTimer);
     if (!compileWasm) return;
@@ -246,6 +294,11 @@ export function initPlayground({
         const ir = JSON.parse(res.irJson);
         lastCompiled.sql = irToPostgresSql(ir);
         lastCompiled.zod = irToZod(ir);
+        lastCompiled.models = {};
+        for (const [key, { name }] of Object.entries(MODEL_EMITTERS)) {
+          lastCompiled[key] = `// Generating ${name}…`;
+          lastCompiled.models[key] = generateModel(lastCompiled, key, ir);
+        }
       }
     } catch (error) {
       lastCompiled = {
@@ -330,6 +383,7 @@ export function initPlayground({
     appendTerm(`playground> ${entered}`, 'term-line--cmd');
 
     if (cmd === 'clear') {
+      terminalRevision += 1;
       termOutEl.replaceChildren();
       return;
     }
@@ -370,10 +424,13 @@ export function initPlayground({
       appendTerm(lastCompiled.irJson);
     } else if (cmd.startsWith('wesley schema hash')) {
       appendTerm(lastCompiled.registryHash, 'term-line--ok');
-    } else if (cmd.startsWith('wesley emit rust')) {
-      appendTerm(lastCompiled.rust);
-    } else if (cmd.startsWith('wesley emit typescript')) {
-      appendTerm(lastCompiled.typescript);
+    } else if (cmd.startsWith('wesley emit rust') || cmd.startsWith('wesley emit typescript')) {
+      const key = cmd.startsWith('wesley emit rust') ? 'rust' : 'typescript';
+      const commandRevision = terminalRevision;
+      const result = await lastCompiled.models[key];
+      if (terminalRevision === commandRevision) {
+        appendTerm(result.text, result.ok ? '' : 'term-line--err');
+      }
     } else if (cmd === 'preview sql') {
       appendTerm(lastCompiled.sql);
     } else if (cmd === 'db apply') {
@@ -448,6 +505,8 @@ export function initPlayground({
       if (typeof persisted === 'string' && persisted !== editorEl.value) {
         editorEl.value = persisted;
         runCompile();
+      } else {
+        refreshCompilation();
       }
     } catch (error) {
       jimHandle = null;
@@ -529,7 +588,7 @@ export function initPlayground({
     .then((fn) => {
       compileWasm = fn;
       runCompile();
-      appendTerm('wesley_wasm.wasm loaded (wesley-core + rust/ts emitters).', 'term-line--ok');
+      appendTerm('wesley_wasm.wasm loaded (wesley-core).', 'term-line--ok');
       return fn;
     })
     .catch((err) => {
