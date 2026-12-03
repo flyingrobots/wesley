@@ -67,16 +67,23 @@ fn bench_ir_fixture_corpus_covers_scale_shapes() {
             "extension-folding-schema"
         ]
     );
-    assert!(
-        fixtures
+    let fixture = |name| {
+        &fixtures
             .iter()
-            .any(|fixture| fixture.schema.contains("extend type Thing"))
+            .find(|fixture| fixture.name == name)
+            .unwrap()
+            .schema
+    };
+    assert_eq!(
+        fixture("extension-folding-schema")
+            .matches("extend type Thing")
+            .count(),
+        90
     );
-    assert!(
-        fixtures
-            .iter()
-            .any(|fixture| fixture.schema.contains("directive @tag"))
-    );
+    let directives = fixture("directive-heavy-schema");
+    assert_eq!(directives.matches("type Query @tag(").count(), 1);
+    assert_eq!(directives.matches("arg: String @tag(").count(), 120);
+    assert_eq!(directives.matches("): String @tag(").count(), 120);
 }
 
 #[test]
