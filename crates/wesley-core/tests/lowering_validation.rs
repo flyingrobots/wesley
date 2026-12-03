@@ -1,16 +1,9 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use wesley_core::{
     ApolloLoweringAdapter, LoweringPort, TypeDefinition, TypeKind, compute_registry_hash,
-    normalize_schema_sdl, to_canonical_json,
+    normalize_schema_sdl,
 };
-
-fn get_fixture_path(name: &str) -> PathBuf {
-    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    path.push("../../test/fixtures/ir-parity");
-    path.push(name);
-    path
-}
 
 fn get_parser_diagnostic_fixture_path(name: &str) -> PathBuf {
     let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -23,8 +16,8 @@ fn create_adapter() -> ApolloLoweringAdapter {
     ApolloLoweringAdapter::new(3)
 }
 
-async fn validate_schema(name: &str) {
-    let sdl_path = get_fixture_path(&format!("{}.graphql", name));
+async fn validate_schema(sdl_path: &Path) {
+    let name = sdl_path.file_stem().unwrap().to_str().unwrap();
     let sdl = fs::read_to_string(sdl_path).expect("Failed to read SDL fixture");
 
     let adapter = create_adapter();
@@ -34,53 +27,42 @@ async fn validate_schema(name: &str) {
         .expect("Failed to lower SDL to L1 IR");
 
     let actual_hash = compute_registry_hash(&ir).expect("Failed to compute IR hash");
-    let mut parity_ir = ir.clone();
+    // Class 5 (change detection): the reviewed registry hash and IR describe this fixture.
+    let hash_path = sdl_path.with_extension("l1.hash");
+    let expected_hash = fs::read_to_string(&hash_path)
+        .unwrap_or_else(|error| panic!("read reviewed hash {}: {error}", hash_path.display()));
+    assert_eq!(actual_hash, expected_hash.trim(), "{name} registry hash");
+
+    let json_path = sdl_path.with_extension("l1.json");
+    let json = fs::read_to_string(&json_path)
+        .unwrap_or_else(|error| panic!("read reviewed IR {}: {error}", json_path.display()));
+    let expected_ir: serde_json::Value = serde_json::from_str(&json).expect("reviewed IR is JSON");
+    let mut parity_ir = ir;
     parity_ir.metadata = None;
-    let actual_json = to_canonical_json(&parity_ir).expect("Failed to canonicalize IR");
+    let actual_ir = serde_json::to_value(parity_ir).expect("lowered IR serializes");
+    assert_eq!(actual_ir, expected_ir, "{name} lowered IR");
+}
 
-    let hash_path = get_fixture_path(&format!("{}.l1.hash", name));
-    let json_path = get_fixture_path(&format!("{}.l1.json", name));
-
-    if !hash_path.exists() {
-        println!("Initializing L1 gold master for {}", name);
-        fs::write(&hash_path, &actual_hash).unwrap();
-        fs::write(&json_path, serde_json::to_string_pretty(&ir).unwrap()).unwrap();
-    } else {
-        let expected_hash = fs::read_to_string(&hash_path).unwrap().trim().to_string();
-        if actual_hash != expected_hash {
-            let diff_json_path = get_fixture_path(&format!("{}.l1.actual.json", name));
-            fs::write(&diff_json_path, actual_json).unwrap();
-            panic!(
-                "L1 Hash mismatch for {}.\nExpected: {}\nActual: {}\nActual JSON written to: {:?}",
-                name, expected_hash, actual_hash, diff_json_path
-            );
-        }
+#[tokio::test]
+async fn every_parity_schema_matches_its_reviewed_hash_and_ir() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/ir-parity");
+    let mut schemas = fs::read_dir(directory)
+        .expect("read parity fixture directory")
+        .map(|entry| entry.expect("read fixture entry").path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "graphql")
+        })
+        .collect::<Vec<_>>();
+    schemas.sort();
+    assert!(!schemas.is_empty(), "no parity schemas were discovered");
+    for path in &schemas {
+        validate_schema(path).await;
     }
-}
-
-#[tokio::test]
-async fn test_lower_small_schema() {
-    validate_schema("small-schema").await;
-}
-
-#[tokio::test]
-async fn test_lower_medium_schema() {
-    validate_schema("medium-schema").await;
-}
-
-#[tokio::test]
-async fn test_lower_large_schema() {
-    validate_schema("large-schema").await;
-}
-
-#[tokio::test]
-async fn test_lower_directive_heavy_schema() {
-    validate_schema("directive-heavy-schema").await;
-}
-
-#[tokio::test]
-async fn test_lower_schema_extensions_schema() {
-    validate_schema("schema-extensions-schema").await;
+    eprintln!(
+        "checked {} SDL, hash and JSON fixture triples",
+        schemas.len()
+    );
 }
 
 #[tokio::test]
