@@ -110,7 +110,8 @@ function renderTableResult(container, result) {
       const val = rows[r][fields[c].name];
       td.textContent = Array.isArray(val)
         ? JSON.stringify(val, serializeDatabaseArrayValue)
-        : String(val ?? 'NULL');
+        : String(val ?? 'SQL NULL');
+      if (val === null || val === undefined) td.className = 'db-null';
       tr.appendChild(td);
     }
     tbody.appendChild(tr);

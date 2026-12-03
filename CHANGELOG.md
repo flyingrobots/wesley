@@ -26,6 +26,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The playground labels missing scalar values as SQL NULL and distinguishes them from literal text in the query table (#993).
+
 - The playground preserves SQL NULL, literal `NULL` text, and nested dimensions in database query arrays (#966).
 
 - The Jim browser editor draws packed glyphs in little-endian order and stays open after quit commands. The Chrome smoke test retries temporary profile cleanup when a browser process is still writing files.

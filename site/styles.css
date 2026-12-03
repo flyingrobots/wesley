@@ -748,6 +748,10 @@ body {
   color: #7dd3fc;
 }
 
+.db-table .db-null {
+  font-style: italic;
+}
+
 .stage-num {
   display: inline-block;
   margin-bottom: 10px;
