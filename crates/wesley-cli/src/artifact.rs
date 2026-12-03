@@ -1,0 +1,263 @@
+//! Installation of generated artifacts.
+mod access;
+
+use crate::error::CliError;
+use std::fs::{self, File};
+use std::io;
+use std::path::Path;
+
+pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|source| CliError::Io {
+            label: format!("{label} directory"),
+            path: parent.to_path_buf(),
+            source: source.to_string(),
+        })?;
+    }
+
+    replace(path, |file| {
+        std::io::Write::write_all(file, content.as_bytes())
+    })
+    .map_err(|source| CliError::Io {
+        label: label.to_string(),
+        path: path.to_path_buf(),
+        source: source.to_string(),
+    })
+}
+
+fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    // Resolve existing links so their targets receive the new contents.
+    let destination = match path.symlink_metadata() {
+        Ok(metadata) if metadata.is_symlink() => path.canonicalize()?,
+        Ok(_) => path.to_owned(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => path.to_owned(),
+        Err(error) => return Err(error),
+    };
+    let existing = match destination.metadata() {
+        Ok(metadata) if metadata.is_file() => Some(File::options().write(true).open(&destination)?),
+        Ok(_) => return Err(io::Error::other("output must be a regular file")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    let builder = {
+        let mut builder = builder;
+        if existing.is_none() {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(std::fs::Permissions::from_mode(0o666));
+        }
+        builder
+    };
+    let mut temporary = builder.tempfile_in(parent)?;
+    let replacing = existing.is_some();
+    if let Some(original) = existing {
+        access::prepare(&destination, &original, &temporary)?;
+        #[cfg(windows)]
+        {
+            drop(original);
+            temporary = copy_windows_streams(&destination, temporary)?;
+        }
+    }
+    write(temporary.as_file_mut())?;
+    temporary.as_file().sync_all()?;
+    if !replacing {
+        // A concurrently created destination has never had its access checked.
+        temporary.persist_noclobber(destination)?;
+    } else {
+        install_existing(temporary, &destination)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
+    temporary.persist(destination)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn copy_windows_streams(
+    destination: &Path,
+    temporary: tempfile::NamedTempFile,
+) -> io::Result<tempfile::NamedTempFile> {
+    // Windows CopyFileEx copies all NTFS data streams. Close the original
+    // staging handle for the copy, then truncate only the unnamed stream.
+    let path = temporary.into_temp_path();
+    fs::copy(destination, &path)?;
+    let file = File::options().read(true).write(true).open(&path)?;
+    let staging = tempfile::NamedTempFile::from_parts(file, path);
+    let original = File::open(destination)?;
+    access::prepare(destination, &original, &staging)?;
+    staging.as_file().set_len(0)?;
+    Ok(staging)
+}
+
+#[cfg(windows)]
+fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
+    // A same-directory rename publishes a single complete entry. ReplaceFileW
+    // can remove the old destination even when it reports a failed installation.
+    let mut staging = temporary.into_temp_path();
+    fs::rename(&staging, destination)?;
+    staging.disable_cleanup(true);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn a_destination_created_during_generation_keeps_its_contents() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("new.rs");
+        let result = replace(&path, |file| {
+            fs::write(&path, b"other writer")?;
+            file.write_all(b"generated")
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(path)?, b"other writer");
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn replacement_preserves_a_named_posix_acl() -> io::Result<()> {
+        use xattr::FileExt;
+
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("out.rs");
+        fs::write(&path, b"old")?;
+        // Linux POSIX ACL xattr version 2; a named user gets no access,
+        // while the other class has read permission.
+        let mut acl = 2_u32.to_le_bytes().to_vec();
+        for (tag, perm, id) in [
+            (1_u16, 6_u16, u32::MAX),
+            (2, 0, 65534),
+            (4, 4, u32::MAX),
+            (16, 4, u32::MAX),
+            (32, 4, u32::MAX),
+        ] {
+            acl.extend(tag.to_le_bytes());
+            acl.extend(perm.to_le_bytes());
+            acl.extend(id.to_le_bytes());
+        }
+        let attr = "system.posix_acl_access";
+        File::open(&path)?.set_xattr(attr, &acl)?;
+        replace(&path, |file| file.write_all(b"new"))?;
+        assert_eq!(File::open(&path)?.get_xattr(attr)?, Some(acl));
+        assert_eq!(fs::read(path)?, b"new");
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_preserves_windows_named_streams() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("out.rs");
+        let stream = dir.path().join("out.rs:Zone.Identifier");
+        fs::write(&path, b"old")?;
+        fs::write(&stream, b"[ZoneTransfer]\r\nZoneId=3\r\n")?;
+        replace(&path, |file| file.write_all(b"new"))?;
+        assert_eq!(fs::read(path)?, b"new");
+        assert_eq!(fs::read(stream)?, b"[ZoneTransfer]\r\nZoneId=3\r\n");
+        Ok(())
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn unrelated_file_data_survives_generation() -> io::Result<()> {
+        use xattr::FileExt;
+        #[cfg(target_os = "linux")]
+        let names = ["user.wesley.example"];
+        #[cfg(target_os = "macos")]
+        let names = ["user.wesley.example", "com.apple.ResourceFork"];
+        for name in names {
+            let dir = tempfile::tempdir()?;
+            let path = dir.path().join("out.rs");
+            fs::write(&path, b"previous")?;
+            File::open(&path)?.set_xattr(name, b"independent data")?;
+            let result = replace(&path, |file| file.write_all(b"new"));
+            assert_eq!(
+                File::open(&path)?.get_xattr(name)?,
+                Some(b"independent data".to_vec()),
+                "replacement discarded {name}"
+            );
+            let expected: &[u8] = if result.is_ok() { b"new" } else { b"previous" };
+            assert_eq!(fs::read(path)?, expected);
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_unrelated_inherited_acl_is_refused_before_writing() -> io::Result<()> {
+        use std::process::Command;
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("generated.rs");
+        fs::write(&path, b"previous")?;
+        assert!(
+            Command::new("/bin/chmod")
+                .args(["+a", "user:nobody allow read,file_inherit"])
+                .arg(dir.path())
+                .status()?
+                .success()
+        );
+        let result = replace(&path, |_| {
+            panic!("staging permissions must be checked first")
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(fs::read(path)?, b"previous");
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn replacement_does_not_drop_a_restrictive_acl() -> io::Result<()> {
+        use std::process::Command;
+
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("out.rs");
+        fs::write(&path, b"previous")?;
+        assert!(
+            Command::new("/bin/chmod")
+                .args(["+a", "user:nobody deny read"])
+                .arg(&path)
+                .status()?
+                .success()
+        );
+        let result = replace(&path, |file| file.write_all(b"new"));
+        let acl = Command::new("/bin/ls").arg("-led").arg(&path).output()?;
+        assert!(acl.status.success());
+        assert!(
+            String::from_utf8_lossy(&acl.stdout).contains("user:nobody deny read"),
+            "replacement discarded the restrictive ACL"
+        );
+        let expected: &[u8] = if result.is_ok() { b"new" } else { b"previous" };
+        assert_eq!(fs::read(&path)?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn failed_write_preserves_the_complete_previous_artifact() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("generated.rs");
+        std::fs::write(&path, "previous")?;
+        let result = replace(&path, |file| {
+            file.write_all(b"incomplete")?;
+            Err(io::Error::other("injected write failure"))
+        });
+        assert_eq!(result.unwrap_err().to_string(), "injected write failure");
+        assert_eq!(std::fs::read_to_string(path)?, "previous");
+        assert_eq!(dir.path().read_dir()?.count(), 1);
+        Ok(())
+    }
+}

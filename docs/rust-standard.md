@@ -550,6 +550,8 @@ Row 2.2 completed after adoption. Cargo declares the Rust 1.88 workspace floor a
 
 Row 2.3 completed after adoption. The workspace now declares the four stable formatter settings in [rustfmt.toml](../rustfmt.toml).
 
+Rule 10.2’s numeric casts have been removed from the compiler, emitters and repository tooling. Generation digests retain their two big-endian 64-bit length prefixes.
+
 All seven members now inherit the workspace lint table. Cargo forbids `unsafe_code` for their targets, including examples and integration tests. The remaining Rust and Clippy lints in rule 3.1 are tracked in [#837](https://github.com/flyingrobots/wesley/issues/837).
 
 The Rust product preflight also runs the workspace tests and documentation examples in the release profile with all features enabled (rule 24).
