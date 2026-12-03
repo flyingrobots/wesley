@@ -497,6 +497,233 @@ function initHero() {
     rasp.stop(now + 0.98);
   }
 
+  function playStarChime(freq = 2093) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.04, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.65);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.7);
+  }
+
+  function playWhoosh(duration = 1.1, lowFreq = 140, highFreq = 950, gainVal = 0.22) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const len = Math.floor(ac.sampleRate * duration);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(1.8, now);
+    filter.frequency.setValueAtTime(lowFreq, now);
+    filter.frequency.exponentialRampToValueAtTime(highFreq, now + duration * 0.45);
+    filter.frequency.exponentialRampToValueAtTime(lowFreq * 0.8, now + duration);
+
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gainVal, now + duration * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ac.destination);
+    src.start(now);
+    src.stop(now + duration + 0.02);
+  }
+
+  function playHudChirp(open = true) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(open ? 780 : 1240, now);
+    osc.frequency.exponentialRampToValueAtTime(open ? 1320 : 540, now + 0.08);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.08, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  function playTypeBurst(duration = 1.35) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const count = Math.floor(duration / 0.075);
+    for (let i = 0; i < count; i += 1) {
+      const t = ac.currentTime + i * 0.075;
+      const osc = ac.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1750 + (i % 5) * 140, t);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.018, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.018);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.022);
+    }
+  }
+
+  function playBeamLaser(duration = 2.9) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+
+    // Power-up hum
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(95, now);
+    osc.frequency.exponentialRampToValueAtTime(145, now + 0.35);
+    osc.frequency.linearRampToValueAtTime(118, now + duration);
+
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.exponentialRampToValueAtTime(1600, now + 0.4);
+    filter.frequency.exponentialRampToValueAtTime(320, now + duration);
+
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.15);
+    g.gain.setValueAtTime(0.12, now + duration - 0.45);
+    g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(filter);
+    filter.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.05);
+
+    // Crystalline compilation sparkles along the wavefront
+    for (let i = 0; i < 16; i += 1) {
+      const t = now + 0.22 + i * 0.16;
+      const chime = ac.createOscillator();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(880 + (i % 6) * 220, t);
+      const cg = ac.createGain();
+      cg.gain.setValueAtTime(0.001, t);
+      cg.gain.linearRampToValueAtTime(0.045, t + 0.01);
+      cg.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+      chime.connect(cg);
+      cg.connect(ac.destination);
+      chime.start(t);
+      chime.stop(t + 0.2);
+    }
+  }
+
+  function playCratesMaterialize() {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const notes = [523.25, 659.25, 783.99];
+    for (let i = 0; i < notes.length; i += 1) {
+      const t = ac.currentTime + i * 0.16;
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(notes[i], t);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.35);
+    }
+  }
+
+  function playCratePopAndRain() {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    for (let i = 0; i < 3; i += 1) {
+      const t = ac.currentTime + i * 0.065;
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(160 + i * 30, t);
+      osc.frequency.exponentialRampToValueAtTime(48, t + 0.18);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    }
+  }
+
+  function playWesleyDrop() {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const sub = ac.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(98, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + 0.9);
+    const sg = ac.createGain();
+    sg.gain.setValueAtTime(0.001, now);
+    sg.gain.linearRampToValueAtTime(0.32, now + 0.08);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+    sub.connect(sg);
+    sg.connect(ac.destination);
+    sub.start(now);
+    sub.stop(now + 1.85);
+  }
+
+  function playTick(pitchHz) {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(pitchHz, now);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.045, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.045);
+  }
+
+  function playExplosion() {
+    const ac = ensureAudio();
+    if (!ac || ac.state !== 'running') return;
+    playWhoosh(0.7, 90, 1400, 0.28);
+    const now = ac.currentTime;
+    const chord = [261.63, 392.0, 523.25, 659.25];
+    for (let i = 0; i < chord.length; i += 1) {
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(chord[i], now);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.06, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 1.1);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 1.15);
+    }
+  }
+
   const tParam = Number.parseFloat(new URLSearchParams(window.location.search).get('t') || '');
   const seekTime = Number.isFinite(tParam) ? Math.max(0, tParam) : null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1351,6 +1578,7 @@ function initHero() {
         .to(targetEl, { rotationX: 90, opacity: 0.25, duration: step.flip, ease: 'power2.in' }, cursor)
         .call(() => {
           targetEl.textContent = step.word;
+          playTick(440 + i * 55);
           gsap.set(targetEl, { rotationX: -90 });
         })
         .to(targetEl, { rotationX: 0, opacity: 1, duration: step.flip, ease: 'power2.out' });
@@ -1365,6 +1593,7 @@ function initHero() {
         const ex = rect.left + rect.width * 0.45;
         const ey = rect.top + rect.height * 0.5;
         spawnSparks(ex, ey, 46);
+        playExplosion();
         targetEl.textContent = 'ANYTHING.';
         targetEl.dataset.anything = 'true';
         gsap.set(targetEl, { rotationX: 0, scale: 0.55, opacity: 0 });
@@ -1397,19 +1626,25 @@ function initHero() {
   const tl = gsap.timeline({ paused: true });
 
   // 1. Twinkle in empty dark space (0.0s -> 1.4s)
-  tl.addLabel('stars', 0);
+  tl.addLabel('stars', 0)
+    .call(() => playStarChime(1760), [], 0.25)
+    .call(() => playStarChime(2349), [], 0.78);
 
   // 2. GraphQL slab emerges from behind and tilts forward (1.4s -> 3.5s)
   tl.addLabel('graphql-enter', 1.4);
-  tl.to(state, { planeAlpha: 1, duration: 0.45, ease: 'power2.out' }, 'graphql-enter')
+  tl.call(() => playWhoosh(1.4, 110, 680, 0.24), [], 'graphql-enter')
+    .to(state, { planeAlpha: 1, duration: 0.45, ease: 'power2.out' }, 'graphql-enter')
     .to(state, { planeZ: 460, planeY: 58, planePitch: 0.92, duration: 2.1, ease: 'power3.out' }, 'graphql-enter');
 
   // 3. FIRST PAUSE — GraphQL SDL HUD (3.5s -> 7.2s)
   tl.addLabel('hud-sdl', 3.5);
-  tl.to(state, { hud1Line: 1, duration: 0.24, ease: 'power2.out' }, 'hud-sdl')
+  tl.call(() => playHudChirp(true), [], 'hud-sdl')
+    .to(state, { hud1Line: 1, duration: 0.24, ease: 'power2.out' }, 'hud-sdl')
     .to(state, { hud1Expand: 1, duration: 0.28, ease: 'power2.out' }, 'hud-sdl+=0.2')
     .to(state, { hud1Arm: 1, duration: 0.34, ease: 'power2.out' }, 'hud-sdl+=0.36')
+    .call(() => playTypeBurst(1.3), [], 'hud-sdl+=0.55')
     .to(state, { hud1Type: 1, duration: 1.35, ease: 'none' }, 'hud-sdl+=0.55')
+    .call(() => playHudChirp(false), [], 'hud-sdl+=2.95')
     .to(state, { hud1Arm: 0, duration: 0.26, ease: 'power2.in' }, 'hud-sdl+=2.95')
     .to(state, { hud1Type: 0, duration: 0.12, ease: 'none' }, 'hud-sdl+=2.95')
     .to(state, { hud1Expand: 0, duration: 0.24, ease: 'power2.in' }, 'hud-sdl+=3.18')
@@ -1417,17 +1652,21 @@ function initHero() {
 
   // 4. UNPAUSE — Slides into the distance while orange beam shoots in & compiles (7.25s -> 10.55s)
   tl.addLabel('beam-hit', 7.25);
-  tl.to(state, { planeZ: 710, planeY: 42, duration: 3.3, ease: 'none' }, 'beam-hit')
+  tl.call(() => playBeamLaser(3.0), [], 'beam-hit')
+    .to(state, { planeZ: 710, planeY: 42, duration: 3.3, ease: 'none' }, 'beam-hit')
     .to(state, { beamIn: 1, beamPower: 1, duration: 0.22, ease: 'power2.out' }, 'beam-hit')
     .to(state, { waveRadius: 1.25, duration: 2.85, ease: 'power1.inOut' }, 'beam-hit+=0.15')
     .to(state, { beamPower: 0, duration: 0.35, ease: 'power2.in' }, 'beam-hit+=2.95');
 
   // 5. SECOND PAUSE — JSON-IR HUD (10.55s -> 14.35s)
   tl.addLabel('hud-ir', 10.55);
-  tl.to(state, { hud2Line: 1, duration: 0.24, ease: 'power2.out' }, 'hud-ir')
+  tl.call(() => playHudChirp(true), [], 'hud-ir')
+    .to(state, { hud2Line: 1, duration: 0.24, ease: 'power2.out' }, 'hud-ir')
     .to(state, { hud2Expand: 1, duration: 0.28, ease: 'power2.out' }, 'hud-ir+=0.2')
     .to(state, { hud2Arm: 1, duration: 0.34, ease: 'power2.out' }, 'hud-ir+=0.36')
+    .call(() => playTypeBurst(1.4), [], 'hud-ir+=0.55')
     .to(state, { hud2Type: 1, duration: 1.45, ease: 'none' }, 'hud-ir+=0.55')
+    .call(() => playHudChirp(false), [], 'hud-ir+=3.05')
     .to(state, { hud2Arm: 0, duration: 0.26, ease: 'power2.in' }, 'hud-ir+=3.05')
     .to(state, { hud2Type: 0, duration: 0.12, ease: 'none' }, 'hud-ir+=3.05')
     .to(state, { hud2Expand: 0, duration: 0.24, ease: 'power2.in' }, 'hud-ir+=3.28')
@@ -1436,11 +1675,15 @@ function initHero() {
   // 6. PART II PAUSE — JSON-IR slides up, 3 crates pixelate in, HUD 3 explains extensions (14.4s -> 19.8s)
   tl.addLabel('extensions-pause', 14.4);
   tl.to(state, { planeY: -175, planeZ: 920, duration: 0.9, ease: 'power2.inOut' }, 'extensions-pause')
+    .call(() => playCratesMaterialize(), [], 'extensions-pause+=0.5')
     .to(state, { crateAlpha: 1, cratePixelIn: 1, duration: 1.0, ease: 'power2.out' }, 'extensions-pause+=0.45')
+    .call(() => playHudChirp(true), [], 'extensions-pause+=1.5')
     .to(state, { hud3Line: 1, duration: 0.24, ease: 'power2.out' }, 'extensions-pause+=1.5')
     .to(state, { hud3Expand: 1, duration: 0.28, ease: 'power2.out' }, 'extensions-pause+=1.7')
     .to(state, { hud3Arm: 1, duration: 0.34, ease: 'power2.out' }, 'extensions-pause+=1.86')
+    .call(() => playTypeBurst(1.4), [], 'extensions-pause+=2.05')
     .to(state, { hud3Type: 1, duration: 1.45, ease: 'none' }, 'extensions-pause+=2.05')
+    .call(() => playHudChirp(false), [], 'extensions-pause+=4.55')
     .to(state, { hud3Arm: 0, duration: 0.24, ease: 'power2.in' }, 'extensions-pause+=4.55')
     .to(state, { hud3Type: 0, duration: 0.12, ease: 'none' }, 'extensions-pause+=4.55')
     .to(state, { hud3Expand: 0, duration: 0.24, ease: 'power2.in' }, 'extensions-pause+=4.78')
@@ -1448,22 +1691,29 @@ function initHero() {
 
   // 7. UNPAUSE — Copies peel off into crates, main JSON-IR explodes into raining pixels, crates rumble & pop, 3 slabs fly & bank into horizon (19.8s -> 24.4s)
   tl.addLabel('lower-burst', 19.8);
-  tl.to(state, { peelProgress: 1, duration: 1.15, ease: 'power2.inOut' }, 'lower-burst')
+  tl.call(() => playWhoosh(0.85, 520, 160, 0.18), [], 'lower-burst')
+    .to(state, { peelProgress: 1, duration: 1.15, ease: 'power2.inOut' }, 'lower-burst')
     .call(spawnIrRain, [], 'lower-burst+=0.22')
     .to(state, { irDissolve: 1, planeAlpha: 0, duration: 0.08, ease: 'none' }, 'lower-burst+=0.22')
     .to(state, { crateRumble: 1, duration: 0.25, ease: 'power2.in' }, 'lower-burst+=0.85')
     .to(state, { crateRumble: 0, duration: 0.2, ease: 'power2.out' }, 'lower-burst+=1.15')
+    .call(() => playCratePopAndRain(), [], 'lower-burst+=1.1')
     .to(state, { popProgress: 1, duration: 0.7, ease: 'power2.out' }, 'lower-burst+=1.1')
     .to(state, { outSlabAlpha: 1, outSlabRise: 1, duration: 0.9, ease: 'power3.out' }, 'lower-burst+=1.2')
     .to(state, { crateAlpha: 0, duration: 0.5, ease: 'power2.in' }, 'lower-burst+=2.2')
     // Fly into horizon: left banks left, center twinkles into vanishing point, right banks right
+    .call(() => playWhoosh(1.2, 220, 1100, 0.22), [], 'lower-burst+=2.8')
     .to(state, { outSlabFlight: 1, duration: 1.55, ease: 'power2.in' }, 'lower-burst+=2.75')
     .call(() => playEagleScreech(0.9), [], 'lower-burst+=3.35');
 
   // 8. "WESLEY" emerges from behind, moving toward vanishing point, and stops centered (24.1s -> 26.9s)
   tl.addLabel('wesley-enter', 24.1);
-  tl.to(state, { wordmarkAlpha: 1, duration: 0.55, ease: 'power2.out' }, 'wesley-enter')
-    .call(() => playEagleScreech(1.1), [], 'wesley-enter+=0.25')
+  tl.call(() => playWhoosh(1.3, 95, 520, 0.26), [], 'wesley-enter')
+    .to(state, { wordmarkAlpha: 1, duration: 0.55, ease: 'power2.out' }, 'wesley-enter')
+    .call(() => {
+      playWesleyDrop();
+      playEagleScreech(1.1);
+    }, [], 'wesley-enter+=0.25')
     .to(state, { wordmarkZ: 420, duration: 2.8, ease: 'power4.out' }, 'wesley-enter')
     .to(state, { wordmarkSettle: 1, duration: 0.9, ease: 'power2.out' }, 'wesley-enter+=1.9')
     .call(showOverlay, [], 'wesley-enter+=2.55');
