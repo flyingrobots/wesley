@@ -19,6 +19,7 @@ on:
       - '.cargo/**'
       - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-smoke-cleanup*.mjs'
+      - 'scripts/playground-external-emitters-smoke.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -34,6 +35,7 @@ on:
       - '.cargo/**'
       - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-smoke-cleanup*.mjs'
+      - 'scripts/playground-external-emitters-smoke.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -66,6 +68,47 @@ jobs:
         run: |
           node --test scripts/playground-smoke-cleanup.test.mjs
           node scripts/playground-accessibility-smoke.mjs
+      - name: Check out the Rust browser emitter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: flyingrobots/wesley-rust
+          ref: db8fd8424f6f66524dbcb6d72c1e902d645e049d
+          path: .external-emitters/rust
+          persist-credentials: false
+      - name: Check out the TypeScript browser emitter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: flyingrobots/wesley-typescript
+          ref: bc1adb67809a2eac664ab68cf34019714e31f667
+          path: .external-emitters/typescript
+          persist-credentials: false
+      - name: Build the external Rust emitter
+        run: |
+          rust_target="$RUNNER_TEMP/wesley-rust-target"
+          bindings="$RUNNER_TEMP/wesley-rust-web"
+          cargo build --locked --release --target wasm32-unknown-unknown \
+            --manifest-path .external-emitters/rust/Cargo.toml --target-dir "$rust_target" \
+            -p wesley-rust-web
+          cargo install wasm-bindgen-cli --locked --version 0.2.130 --root "$RUNNER_TEMP/wasm-bindgen"
+          "$RUNNER_TEMP/wasm-bindgen/bin/wasm-bindgen" --target web --no-typescript \
+            --out-dir "$bindings" "$rust_target/wasm32-unknown-unknown/release/wesley_rust_web.wasm"
+          mkdir -p site/emitters
+          cp "$bindings/wesley_rust_web.js" site/emitters/wesley_rust_web.mjs
+          cp "$bindings/wesley_rust_web_bg.wasm" site/emitters/
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install the external TypeScript emitter dependencies
+        working-directory: .external-emitters/typescript
+        run: |
+          npm install --global bun@1.4.5
+          bun install --frozen-lockfile
+      - name: Build the external TypeScript emitter
+        run: |
+          bun build .external-emitters/typescript/typescript/src/models.ts \
+            --target browser --minify --outfile site/emitters/typescript.mjs
+      - name: Exercise the external emitters from JavaScript
+        run: node scripts/playground-external-emitters-smoke.mjs site
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
