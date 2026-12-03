@@ -193,6 +193,20 @@ const HUD_RGB = '241, 245, 249';
 const HUD_SDL_TEXT = 'Declare your shapes once, in GraphQL SDL.';
 const HUD_IR_TEXT = 'WESLEY compiles your GraphQL SDL into JSON-IR.';
 const HUD_EXT_TEXT = 'Wesley extensions lower the JSON IR into anything.';
+const COMPILE_TARGETS = [
+  { word: 'Postgres', hold: 0.62, flip: 0.18 },
+  { word: 'Rust', hold: 0.52, flip: 0.16 },
+  { word: 'TypeScript', hold: 0.44, flip: 0.14 },
+  { word: 'Python', hold: 0.36, flip: 0.12 },
+  { word: 'JSON Schema', hold: 0.28, flip: 0.1 },
+  { word: 'pgTAP', hold: 0.2, flip: 0.085 },
+  { word: 'Protobuf', hold: 0.14, flip: 0.07 },
+  { word: 'Prisma Schema', hold: 0.09, flip: 0.055 },
+  { word: 'OpenAPI', hold: 0.06, flip: 0.045 },
+  { word: 'Go', hold: 0.045, flip: 0.038 },
+  { word: 'SQLite', hold: 0.035, flip: 0.032 },
+  { word: 'Zod', hold: 0.025, flip: 0.026 }
+];
 
 const PACKAGES = [
   { name: 'Postgres', badge: 'SQL', xOffset: -230, accent: 'rgba(125, 211, 252, 0.85)' },
@@ -373,9 +387,10 @@ function drawFilledQuad(ctx, p0, p1, p2, p3, fillStyle) {
 function initHero() {
   const canvas = document.getElementById('hero-canvas');
   const overlay = document.getElementById('hero-overlay');
+  const targetEl = document.getElementById('compile-target');
   const skipBtn = document.getElementById('skip-btn');
   const replayBtn = document.getElementById('replay-btn');
-  if (!canvas || !overlay || !skipBtn || !replayBtn) return;
+  if (!canvas || !overlay || !targetEl || !skipBtn || !replayBtn) return;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -397,6 +412,7 @@ function initHero() {
   let height = 0;
   let dpr = 1;
   let overlayShown = false;
+  let carouselTl = null;
 
   const tParam = Number.parseFloat(new URLSearchParams(window.location.search).get('t') || '');
   const seekTime = Number.isFinite(tParam) ? Math.max(0, tParam) : null;
@@ -1086,17 +1102,71 @@ function initHero() {
     renderWordmark();
   }
 
-  function showOverlay() {
+  function startCompileCarousel(instantFinal = false) {
+    if (carouselTl) {
+      carouselTl.kill();
+      carouselTl = null;
+    }
+    if (instantFinal) {
+      targetEl.textContent = 'ANYTHING.';
+      targetEl.dataset.anything = 'true';
+      gsap.set(targetEl, { clearProps: 'transform,opacity' });
+      return;
+    }
+
+    targetEl.textContent = COMPILE_TARGETS[0].word;
+    targetEl.dataset.anything = 'false';
+    gsap.set(targetEl, { rotationX: 0, scale: 1, opacity: 1 });
+
+    carouselTl = gsap.timeline();
+    let cursor = 0.55;
+
+    for (let i = 1; i < COMPILE_TARGETS.length; i += 1) {
+      const step = COMPILE_TARGETS[i];
+      carouselTl
+        .to(targetEl, { rotationX: 90, opacity: 0.25, duration: step.flip, ease: 'power2.in' }, cursor)
+        .call(() => {
+          targetEl.textContent = step.word;
+          gsap.set(targetEl, { rotationX: -90 });
+        })
+        .to(targetEl, { rotationX: 0, opacity: 1, duration: step.flip, ease: 'power2.out' });
+      cursor += step.flip * 2 + step.hold;
+    }
+
+    // Explode & reveal "ANYTHING."
+    carouselTl
+      .to(targetEl, { scale: 1.28, opacity: 0, duration: 0.08, ease: 'power2.in' }, cursor)
+      .call(() => {
+        const rect = targetEl.getBoundingClientRect();
+        const ex = rect.left + rect.width * 0.45;
+        const ey = rect.top + rect.height * 0.5;
+        spawnSparks(ex, ey, 46);
+        targetEl.textContent = 'ANYTHING.';
+        targetEl.dataset.anything = 'true';
+        gsap.set(targetEl, { rotationX: 0, scale: 0.55, opacity: 0 });
+      })
+      .to(targetEl, { scale: 1, opacity: 1, duration: 0.45, ease: 'back.out(2.2)' });
+  }
+
+  function showOverlay(instantFinal = false) {
     if (overlayShown) return;
     overlayShown = true;
     overlay.dataset.visible = 'true';
     skipBtn.hidden = true;
+    startCompileCarousel(instantFinal);
   }
 
   function hideOverlay() {
     overlayShown = false;
     overlay.dataset.visible = 'false';
     skipBtn.hidden = false;
+    if (carouselTl) {
+      carouselTl.kill();
+      carouselTl = null;
+    }
+    targetEl.textContent = COMPILE_TARGETS[0].word;
+    targetEl.dataset.anything = 'false';
+    gsap.set(targetEl, { clearProps: 'transform,opacity' });
   }
 
   // Master GSAP Timeline
@@ -1191,7 +1261,7 @@ function initHero() {
     sparks.length = 0;
     wesleySmoke.length = 0;
     tl.progress(1);
-    showOverlay();
+    showOverlay(reducedMotion);
     render(0.016);
   }
 
@@ -1214,7 +1284,7 @@ function initHero() {
     state.starTime = seekTime;
     tl.seek(seekTime);
     if (seekTime >= 26.65) {
-      showOverlay();
+      showOverlay(true);
     }
     render(0.016);
   } else {

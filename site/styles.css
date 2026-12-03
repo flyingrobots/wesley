@@ -90,6 +90,22 @@ body {
   color: var(--muted);
 }
 
+.compile-target {
+  display: inline-block;
+  min-width: 11ch;
+  text-align: left;
+  text-transform: none;
+  font-weight: 700;
+  color: #f8fafc;
+  transform-origin: 50% 55%;
+  will-change: transform, opacity;
+}
+
+.compile-target[data-anything='true'] {
+  color: #ff9a3c;
+  text-shadow: 0 0 18px rgba(255, 122, 26, 0.65);
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
