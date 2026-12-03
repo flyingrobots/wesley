@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use thiserror::Error;
 use wesley_core::{
-    Field, SemanticLoweringError, SemanticProfile, WesleyIR, compute_registry_hash,
+    Field, SemanticLoweringError, SemanticProfile, WesleyError, WesleyIR, compute_registry_hash,
     lower_schema_sdl, lower_schema_sdl_with_profile,
 };
 use wesley_ir::{SemanticIrV1, SemanticProfileId};
@@ -336,4 +336,104 @@ fn refuses_an_unsupported_shape_version_at_envelope_construction() {
     let error = SemanticIrV1::new(profile.identity.clone(), shape, json!({}))
         .expect_err("a profiled envelope must carry a supported shape version");
     assert_eq!(error.received(), "9.0.0");
+}
+
+#[test]
+fn missing_model_is_refused_even_when_the_model_type_is_nullable() {
+    let mut document = json!({
+        "apiVersion": "wesley.semantic-ir/v1",
+        "profile": "sample.contract/v1",
+        "shapeIr": { "version": "1.0.0", "types": [] },
+        "model": null
+    });
+    let explicit: SemanticIrV1<Option<String>> =
+        serde_json::from_value(document.clone()).expect("nullable model admits explicit null");
+    assert_eq!(
+        explicit
+            .model_for(SampleProfile::new().identity())
+            .expect("matching profile"),
+        &None
+    );
+    document
+        .as_object_mut()
+        .expect("envelope object")
+        .remove("model");
+    assert!(
+        serde_json::from_value::<SemanticIrV1<Option<String>>>(document).is_err(),
+        "a missing model is distinct from an explicit null model"
+    );
+}
+
+#[test]
+fn embedded_enum_directives_require_shape_version_one_one() {
+    let profile = SampleProfile::new();
+    let shape = lower_schema_sdl("directive @tag on ENUM_VALUE\nenum Kind { VALUE @tag }")
+        .expect("enum annotations lower to version 1.1.0");
+    let mut document = serde_json::to_value(
+        SemanticIrV1::new(profile.identity.clone(), shape.clone(), json!({}))
+            .expect("shape version 1.1.0 can have enum annotations"),
+    )
+    .expect("envelope serializes");
+    serde_json::from_value::<SemanticIrV1<Value>>(document.clone()).expect("1.1.0 decodes");
+    *document
+        .pointer_mut("/shapeIr/version")
+        .expect("shape version exists") = json!("1.0.0");
+    assert!(
+        serde_json::from_value::<SemanticIrV1<Value>>(document.clone()).is_err(),
+        "1.0.0 does not allow enum directives on the wire"
+    );
+    *document
+        .pointer_mut("/shapeIr/enumValueDirectives")
+        .expect("directives present") = json!({});
+    assert!(
+        serde_json::from_value::<SemanticIrV1<Value>>(document).is_err(),
+        "1.0.0 rejects even an explicitly empty enum directive map"
+    );
+    let mut wrong = shape;
+    wrong.version = "1.0.0".to_owned();
+    assert!(
+        SemanticIrV1::new(profile.identity.clone(), wrong, json!({})).is_err(),
+        "construction rejects the same version-dependent mismatch"
+    );
+}
+
+#[test]
+fn unresolved_field_type_never_reaches_the_profile() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL.replace("optionalNonNull: String!", "optionalNonNull: Unresolved!");
+    lower_schema_sdl(&source).expect("the plain lowerer keeps the original reference behavior");
+    let error =
+        lower_schema_sdl_with_profile(&source, &profile).expect_err("unresolved shape is refused");
+    assert!(matches!(
+        error,
+        SemanticLoweringError::Shape(WesleyError::LoweringError { message, .. })
+        if message.contains("Sample.optionalNonNull") && message.contains("Unresolved")
+    ));
+    assert_eq!(profile.calls.get(), 0);
+}
+
+#[test]
+fn declared_arguments_outside_the_profile_contract_are_not_ignored() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL
+        .replace("pattern: String)", "pattern: String, future: Boolean)")
+        .replace("required: false)", "required: false, future: true)");
+    lower_schema_sdl(&source).expect("structural lowering follows the caller's declared arguments");
+    let error = lower_schema_sdl_with_profile(&source, &profile)
+        .expect_err("the profile must refuse its unknown argument");
+    assert!(error.to_string().contains("Sample.optionalNonNull"));
+    assert!(error.to_string().contains("future"));
+}
+
+#[test]
+fn declared_pattern_with_the_wrong_profile_type_is_not_ignored() {
+    let profile = SampleProfile::new();
+    let source = SAMPLE_SDL
+        .replace("pattern: String", "pattern: Int")
+        .replace(r#""^[A-Z]\\.[0-9]{2}$""#, "42");
+    lower_schema_sdl(&source).expect("structural lowering accepts an Int declared in SDL");
+    let error = lower_schema_sdl_with_profile(&source, &profile)
+        .expect_err("the profile must require a pattern string");
+    assert!(error.to_string().contains("Sample.requiredNullable"));
+    assert!(error.to_string().contains("pattern"));
 }
