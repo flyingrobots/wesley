@@ -12,7 +12,7 @@ use std::{
     ffi::OsString,
     fs::File,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -35,20 +35,27 @@ impl Output {
         self.values.push(serde_json::to_value(value)?);
         Ok(())
     }
-    pub(crate) fn input(&mut self, path: &Path, label: &str, result: &Result<String, CliError>) {
+    pub(crate) fn input(
+        &mut self,
+        path: &Path,
+        label: &str,
+        result: &Result<String, CliError>,
+    ) -> Result<(), CliError> {
         use sha2::{Digest, Sha256};
+        let path = serde_json::to_value(path)?;
         self.inputs.push(match result {
             Ok(s) => {
                 json!({"path":path,"role":label,"sha256":hex::encode(Sha256::digest(s.as_bytes()))})
             }
             Err(_) => json!({"path":path,"role":label,"error":"input.unavailable"}),
         });
+        Ok(())
     }
 }
 
 struct Run {
     id: String,
-    path: PathBuf,
+    path: String,
     receipt: File,
     seq: u64,
     machine: bool,
@@ -122,7 +129,7 @@ impl Run {
         }
         Ok(())
     }
-    fn perform(&mut self, args: &[String], raw: &[String], cwd: &Path) -> io::Result<u8> {
+    fn perform(&mut self, args: &[String], raw: &[String], cwd: &str) -> io::Result<u8> {
         let (cmd, help, all) = invocation::route(args);
         let bootstrap = self.emit(
             "run",
@@ -133,7 +140,7 @@ impl Run {
         let inputs = if discovery {
             Vec::new()
         } else {
-            invocation::declared_inputs(&cmd, args, cwd)
+            invocation::declared_inputs(&cmd, args, Path::new(cwd))
         };
         self.common(
             "receipt.head",
@@ -238,7 +245,10 @@ pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
         Ok(c) => c,
         Err(e) => return startup(&id, e.to_string(), machine),
     };
-    let (path, receipt) = match storage::reserve(&id, &cwd) {
+    let Some(cwd) = cwd.to_str() else {
+        return startup(&id, "working directory is not UTF-8".into(), machine);
+    };
+    let (path, receipt) = match storage::reserve(&id, Path::new(cwd)) {
         Ok(r) => r,
         Err(e) => return startup(&id, format!("cannot create receipt: {e}"), machine),
     };
@@ -250,7 +260,7 @@ pub(crate) fn execute(values: impl Iterator<Item = OsString>) -> u8 {
         machine,
         ending: false,
     };
-    match run.perform(&args, &raw, &cwd) {
+    match run.perform(&args, &raw, cwd) {
         Ok(status) => status,
         Err(e) => {
             if !run.ending {

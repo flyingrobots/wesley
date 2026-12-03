@@ -5,7 +5,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(PathBuf, File)> {
+pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(String, File)> {
     let local = cwd.join(".parley-vous");
     if let Ok(receipt) =
         hygienic_directory(&local).and_then(|()| create(&local.join("receipts"), run))
@@ -59,12 +59,16 @@ fn hygienic_directory(dir: &Path) -> io::Result<()> {
     }
 }
 
-fn create(dir: &Path, run: &str) -> io::Result<(PathBuf, File)> {
+fn create(dir: &Path, run: &str) -> io::Result<(String, File)> {
+    let path = dir
+        .join(format!("{run}.jsonl"))
+        .into_os_string()
+        .into_string()
+        .map_err(|_| io::Error::other("receipt path is not UTF-8"))?;
     fs::create_dir_all(dir)?;
     if fs::symlink_metadata(dir)?.file_type().is_symlink() {
         return Err(io::Error::other("receipt directory is a symbolic link"));
     }
-    let path = dir.join(format!("{run}.jsonl"));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

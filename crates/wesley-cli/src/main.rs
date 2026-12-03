@@ -1056,7 +1056,7 @@ fn read_file(output: &mut Output, path: &PathBuf, label: &str) -> Result<String,
         path: path.clone(),
         source: source.to_string(),
     });
-    output.input(path, label, &result);
+    output.input(path, label, &result)?;
     result
 }
 
@@ -1341,7 +1341,7 @@ fn read_git_file(
     let revision_spec = format!("{revision}:{git_path}");
 
     let result = git_stdout(&repo_root, ["show", revision_spec.as_str()]);
-    output.input(Path::new(&revision_spec), "historical schema", &result);
+    output.input(Path::new(&revision_spec), "historical schema", &result)?;
     let contents = result?;
     Ok((revision_spec, contents))
 }
