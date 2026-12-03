@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import process from 'node:process';
 import test from 'node:test';
 
 test('workspace Clippy rejects implicit String clones', () => {
@@ -29,13 +30,21 @@ test('workspace Clippy rejects implicit String clones', () => {
       [
         'clippy',
         '--locked',
+        '--offline',
+        '--target-dir',
+        join(scratch, 'target'),
         '-p',
         'wesley-core',
         '--example',
         'implicit_clone_probe',
         '--message-format=json'
       ],
-      { cwd: scratch, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
+      {
+        cwd: scratch,
+        encoding: 'utf8',
+        env: { ...process.env, CARGO_BUILD_BUILD_DIR: join(scratch, 'build') },
+        maxBuffer: 8 * 1024 * 1024
+      }
     );
     assert.ifError(cargo.error);
     const messages = cargo.stdout
