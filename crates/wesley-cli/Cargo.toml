@@ -18,6 +18,9 @@ path = "src/main.rs"
 
 [dependencies]
 tempfile = "3"
+hex = "0.4"
+getrandom = "0.3.4"
+sha2 = "0.11.1"
 serde = "1.0"
 serde_json = "1.0"
 wesley-core = { path = "../wesley-core", version = "=0.3.0-alpha.5" }
@@ -32,3 +35,6 @@ xattr = "1.7"
 
 [target.'cfg(windows)'.dependencies]
 windows-permissions = "0.2.4"
+
+[dev-dependencies]
+jsonschema = { version = "0.63", default-features = false }

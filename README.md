@@ -20,10 +20,10 @@ type Query {
 
 _Listing 1. A shop exposes a product with a required identifier through a nullable query field._
 
-Ask Wesley to lower the schema and print the IR as JSON.
+Wesley writes a stream of JSON Lines by default, with separate records for the start of the run, its result, and its end. To inspect just the IR, use `--json` to select its JSON representation and `--human` to print it without the surrounding records.
 
 ```bash
-wesley schema lower --schema shop.graphql --json
+wesley schema lower --schema shop.graphql --json --human
 ```
 
 _Listing 2. The compiler reads the schema from the named file and writes its representation to standard output._
@@ -52,6 +52,8 @@ The [getting-started tutorial](docs/getting-started.md) takes a larger schema th
 ## Generate code or build a target
 
 The CLI in this checkout still includes the Rust and TypeScript emitters. For their command syntax, see the [CLI reference](docs/cli.md). The external language targets have their own repositories, [wesley-rust](https://github.com/flyingrobots/wesley-rust) and [wesley-typescript](https://github.com/flyingrobots/wesley-typescript). Their status sections identify which crates are available today and which parts of each emitter are still moving.
+
+For machine consumers, the default output is a versioned JSON Lines run. The examples above select human output so the IR can be read directly. [Extract the IR from a successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before handing it to an external generator.
 
 For another target, start with the [compiler contract](docs/topics/compiler/README.md). The [worked generator](https://github.com/flyingrobots/wesley-brainfuck) demonstrates how an external program binds its inputs and output to a provenance manifest.
 

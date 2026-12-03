@@ -20,7 +20,7 @@ const check = args.includes('--check');
 const PAGE = 'docs/cli.md';
 
 function run(argv) {
-  const result = spawnSync(wesley, argv, { encoding: 'utf8', timeout: 10_000 });
+  const result = spawnSync(wesley, ['--human', ...argv], { encoding: 'utf8', timeout: 10_000 });
   if (result.error) {
     console.error(`\`wesley ${argv.join(' ')}\` did not finish: ${result.error.message}`);
     process.exit(2);

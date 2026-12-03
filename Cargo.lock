@@ -1410,8 +1410,12 @@ name = "wesley-cli"
 version = "0.3.0-alpha.5"
 dependencies = [
  "exacl",
+ "getrandom",
+ "hex",
+ "jsonschema",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "wesley-core",
  "wesley-emit-rust",
@@ -1551,6 +1555,7 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "jsonschema",
  "ninelives",
  "pulldown-cmark",
  "semver",
