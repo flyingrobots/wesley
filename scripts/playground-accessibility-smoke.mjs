@@ -47,7 +47,13 @@ async function checkEditor(mode) {
   try {
     await once(chrome, 'spawn');
     const command = browserCommands(chrome);
-    const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+    // The first command includes Chrome and profile startup on the CI runner.
+    const { targetId } = await command(
+      'Target.createTarget',
+      { url: 'about:blank' },
+      undefined,
+      15_000
+    );
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     await command('Network.enable', {}, sessionId);
     await command('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] }, sessionId);
@@ -148,11 +154,14 @@ function browserCommands(chrome) {
     }
   });
 
-  return async (method, params, sessionId) => {
+  return async (method, params, sessionId, timeoutMs = 5000) => {
     const id = ++nextId;
     const { promise, resolve, reject } = Promise.withResolvers();
     requests.set(id, { resolve, reject });
-    const deadline = setTimeout(() => reject(new Error(`Chrome did not answer ${method}`)), 5000);
+    const deadline = setTimeout(
+      () => reject(new Error(`Chrome did not answer ${method}`)),
+      timeoutMs
+    );
     try {
       chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
       return await promise;
