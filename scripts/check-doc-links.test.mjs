@@ -76,7 +76,7 @@ test('YAML metadata does not create headings, while a leading rule can precede a
   assert.equal(metadata.status, 1, metadata.stdout);
   assert.match(metadata.stderr, /README\.md: #status-accepted/);
   assert.doesNotMatch(metadata.stderr, /README\.md: #guide/);
-  const thematic = check(t, '---\n\nReal section\n---\n\n[good](#real-section)');
+  const thematic = check(t, '---\n\nAPI: Reference\n---\n\n[good](#api-reference)');
   assert.equal(thematic.status, 0, thematic.stderr);
 });
 

@@ -15,12 +15,12 @@ function textContent(node) {
   return node.nodeName === '#text' ? node.value : (node.childNodes ?? []).map(textContent).join('');
 }
 
-// GitHub renders a leading YAML mapping as metadata, outside the heading tree.
-// A thematic break followed by an ordinary Setext heading remains Markdown.
+// Wesley's YAML metadata starts immediately after the opening delimiter.
+// A blank line after the delimiter keeps it as a Markdown thematic break.
 function markdownBody(source) {
   const normalized = source.replace(/\r\n?/g, '\n');
   const block = /^\uFEFF?---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(normalized);
-  if (!block) return source;
+  if (!block || /^[ \t]*\n/.test(block[1])) return source;
   try {
     const metadata = load(block[1], { schema: FAILSAFE_SCHEMA });
     if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
