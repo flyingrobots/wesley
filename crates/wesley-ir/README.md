@@ -1,12 +1,28 @@
 # wesley-ir
 
-Serializable types for Wesley's GraphQL intermediate representation. Targets
-can depend on this crate without installing the compiler. The IR's wire version
-is independent of the Cargo package version.
+Use `wesley-ir` to read the JSON intermediate representation (IR) produced by the Wesley compiler. It supplies the serializable schema types and the wire-version check. External targets can depend on this crate alone.
 
-Deserialize the IR as `WesleyIR`, then call `ensure_supported_version` before
-using the document. The reader accepts versions `1.0.0` and `1.1.0`; version
-`1.1.0` records directive applications on enum members in
-`enumValueDirectives`. The [JSON Schema] is the wire contract for other languages.
+To run the example against this source revision, use Rust 1.85 or newer and a [Wesley checkout](https://github.com/flyingrobots/wesley) named `wesley`. From its parent directory, run `cargo new wesley-example` and `cd wesley-example`. Add the reader and JSON parser, then put Listing 2 in `src/main.rs`.
 
-[JSON Schema]: https://github.com/flyingrobots/wesley/blob/main/schemas/ir.schema.json
+```bash
+cargo add --path ../wesley/crates/wesley-ir
+cargo add serde_json@1
+```
+
+_Listing 1. These dependencies let a Rust target read an IR document without installing the compiler._
+
+`WesleyIR` deserializes the document. Call `ensure_supported_version` before interpreting its fields.
+
+```rust
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let schema: wesley_ir::WesleyIR =
+        serde_json::from_str(r#"{"version":"1.0.0","types":[]}"#)?;
+    schema.ensure_supported_version().map_err(|error| error.to_string())?;
+    assert!(schema.types.is_empty());
+    Ok(())
+}
+```
+
+_Listing 2. Read an empty schema and check its version before using its list of types._
+
+Run `cargo run`. The reader accepts wire versions `1.0.0` and `1.1.0`. Version `1.1.0` records directive applications on enum members in `enumValueDirectives`. Cargo package versions follow a separate release sequence. The [JSON Schema](https://github.com/flyingrobots/wesley/blob/main/schemas/ir.schema.json) describes the wire contract for targets in other languages.
