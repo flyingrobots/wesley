@@ -5,9 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 test('the smoke names the early DevTools failure when the browser cannot start', () => {
-  const script = fileURLToPath(
-    new URL('../../scripts/playground-accessibility-smoke.mjs', import.meta.url)
-  );
+  const script = fileURLToPath(new URL('./playground-accessibility-smoke.mjs', import.meta.url));
   // Node rejects Chrome's flags and closes the pipe before any response.
   const result = spawnSync(process.execPath, [script], {
     encoding: 'utf8',

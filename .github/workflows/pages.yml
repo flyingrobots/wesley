@@ -19,6 +19,7 @@ on:
       - '.cargo/**'
       - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-smoke-cleanup*.mjs'
+      - 'scripts/playground-smoke-startup.test.mjs'
       - 'scripts/playground-external-emitters-smoke.mjs'
       - 'scripts/stage-browser-rust-licenses.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
@@ -36,6 +37,7 @@ on:
       - '.cargo/**'
       - 'scripts/playground-accessibility-smoke.mjs'
       - 'scripts/playground-smoke-cleanup*.mjs'
+      - 'scripts/playground-smoke-startup.test.mjs'
       - 'scripts/playground-external-emitters-smoke.mjs'
       - 'scripts/stage-browser-rust-licenses.mjs'
       - 'scripts/playground-wasm-smoke.mjs'
@@ -127,7 +129,7 @@ jobs:
         run: node scripts/playground-external-emitters-smoke.mjs site
       - name: Verify playground cleanup, accessibility, and browser models
         run: |
-          node --test scripts/playground-smoke-cleanup.test.mjs
+          node --test scripts/playground-smoke-cleanup.test.mjs scripts/playground-smoke-startup.test.mjs
           node scripts/playground-accessibility-smoke.mjs --model-emitters
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
