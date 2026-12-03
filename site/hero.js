@@ -1016,14 +1016,15 @@ function initHero() {
     ctx.globalAlpha = 1;
   }
 
-  function renderHudBox(lineP, expandP, armP, typeP, text, targetPt, boxCyRatio = 0.19) {
-    if (lineP <= 0.01 || !targetPt) return;
+  function renderHudBox(lineP, expandP, armP, typeP, text, targets, boxCyRatio = 0.19) {
+    const targetList = Array.isArray(targets) ? targets : targets ? [targets] : [];
+    if (lineP <= 0.01 || targetList.length === 0) return;
 
     const cx = width * 0.5;
     const boxW = clamp(width * 0.46, 280, 520);
     const boxH = 72;
     const boxCx = cx;
-    const boxCy = clamp(height * boxCyRatio, 68, 170);
+    const boxCy = clamp(height * boxCyRatio, 68, height - 140);
 
     const curW = boxW * lineP;
     const curH = Math.max(2, boxH * expandP);
@@ -1035,39 +1036,52 @@ function initHero() {
     if (armP > 0.01) {
       const startX = boxCx;
       const startY = boxCy + curH * 0.5;
-      const elbowY = lerp(startY, targetPt.y, 0.42);
-      const endX = targetPt.x;
-      const endY = targetPt.y;
+      const primary = targetList[Math.floor(targetList.length / 2)];
+      const elbowY = lerp(startY, primary.y, 0.36);
 
-      const totalLen = Math.abs(elbowY - startY) + Math.hypot(endX - startX, endY - elbowY);
+      const trunkLen = Math.max(1, Math.abs(elbowY - startY));
+      const maxBranchLen = targetList.reduce(
+        (acc, pt) => Math.max(acc, Math.hypot(pt.x - startX, pt.y - elbowY)),
+        1
+      );
+      const totalLen = trunkLen + maxBranchLen;
       const drawLen = totalLen * armP;
-      const seg1Len = Math.abs(elbowY - startY);
 
       ctx.strokeStyle = `rgba(${HUD_RGB}, 0.88)`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
-      if (drawLen <= seg1Len) {
+      if (drawLen <= trunkLen) {
         ctx.lineTo(startX, startY + drawLen);
+        ctx.stroke();
       } else {
         ctx.lineTo(startX, elbowY);
-        const seg2Frac = clamp((drawLen - seg1Len) / Math.max(1, totalLen - seg1Len), 0, 1);
-        ctx.lineTo(lerp(startX, endX, seg2Frac), lerp(elbowY, endY, seg2Frac));
+        ctx.stroke();
+        const branchFrac = clamp((drawLen - trunkLen) / maxBranchLen, 0, 1);
+        for (let t = 0; t < targetList.length; t += 1) {
+          const pt = targetList[t];
+          ctx.beginPath();
+          ctx.moveTo(startX, elbowY);
+          ctx.lineTo(lerp(startX, pt.x, branchFrac), lerp(elbowY, pt.y, branchFrac));
+          ctx.stroke();
+        }
       }
-      ctx.stroke();
 
       if (armP > 0.92) {
         const dotAlpha = (armP - 0.92) / 0.08;
-        ctx.fillStyle = `rgba(${HUD_RGB}, ${dotAlpha})`;
-        ctx.beginPath();
-        ctx.arc(endX, endY, 4, 0, Math.PI * 2);
-        ctx.fill();
+        for (let t = 0; t < targetList.length; t += 1) {
+          const pt = targetList[t];
+          ctx.fillStyle = `rgba(${HUD_RGB}, ${dotAlpha})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.8, 0, Math.PI * 2);
+          ctx.fill();
 
-        ctx.strokeStyle = `rgba(${HUD_RGB}, ${0.45 * dotAlpha})`;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(endX, endY, 9, 0, Math.PI * 2);
-        ctx.stroke();
+          ctx.strokeStyle = `rgba(${HUD_RGB}, ${0.45 * dotAlpha})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 8.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
     }
 
@@ -1135,6 +1149,71 @@ function initHero() {
     }));
   }
 
+  function renderCrateLogo(index, bx, by, accent) {
+    ctx.save();
+    ctx.translate(bx, by + 4);
+    if (index === 0) {
+      // Postgres elephant silhouette
+      ctx.strokeStyle = accent;
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.16)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(-4, -3, 12, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.quadraticCurveTo(13, 0, 11, 10);
+      ctx.quadraticCurveTo(10, 15, 14, 15);
+      ctx.lineTo(7, 15);
+      ctx.quadraticCurveTo(5, 11, 5, 6);
+      ctx.lineTo(-1, 6);
+      ctx.lineTo(-1, 14);
+      ctx.lineTo(-6, 14);
+      ctx.lineTo(-6, 7);
+      ctx.quadraticCurveTo(-15, 7, -15, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(2, -5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (index === 1) {
+      // TypeScript rounded square badge
+      ctx.fillStyle = 'rgba(49, 120, 198, 0.28)';
+      ctx.strokeStyle = '#60a5fa';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-16, -16, 32, 32, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '800 15px "Inter", system-ui, sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TS', 2, 2);
+    } else {
+      // Rust cog + R emblem
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.7;
+      const teeth = 10;
+      ctx.beginPath();
+      for (let t = 0; t < teeth * 2; t += 1) {
+        const a = (t * Math.PI) / teeth;
+        const r = t % 2 === 0 ? 17 : 13.5;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (t === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.font = '800 14px "Inter", system-ui, sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('R', 0, 1);
+    }
+    ctx.restore();
+  }
+
   function renderCrates() {
     if (state.crateAlpha <= 0.01 && state.cratePixelIn <= 0.01) return;
 
@@ -1192,12 +1271,8 @@ function initHero() {
         ctx.strokeRect(-cr.w * 0.52, -7, cr.w * 1.04, 14);
         ctx.restore();
 
-        // Crate label
-        ctx.font = `600 ${width < 600 ? 12 : 14}px "JetBrains Mono", "SF Mono", ui-monospace, monospace`;
-        ctx.fillStyle = '#f8fafc';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(cr.name, bx, by + 6);
+        // Crate logo
+        renderCrateLogo(i, bx, by, cr.accent);
       }
 
       // Orange pop flash at crate top
@@ -1616,10 +1691,10 @@ function initHero() {
     const hud2Pt = projectPoint(hud2Pt3d.x, hud2Pt3d.y, hud2Pt3d.z, cx, cy, focal);
     renderHudBox(state.hud2Line, state.hud2Expand, state.hud2Arm, state.hud2Type, HUD_IR_TEXT, hud2Pt, 0.19);
 
-    // HUD 3 targets the middle (TypeScript) crate
+    // HUD 3 sits in the gap below the JSON-IR slab and branches to all 3 crates
     const crates = getCratePositions();
-    const hud3Pt = { x: crates[1].x, y: crates[1].y - crates[1].h * 0.5 + 4 };
-    renderHudBox(state.hud3Line, state.hud3Expand, state.hud3Arm, state.hud3Type, HUD_EXT_TEXT, hud3Pt, 0.49);
+    const hud3Targets = crates.map((cr) => ({ x: cr.x, y: cr.y - cr.h * 0.5 + 4 }));
+    renderHudBox(state.hud3Line, state.hud3Expand, state.hud3Arm, state.hud3Type, HUD_EXT_TEXT, hud3Targets, 0.48);
   }
 
   function renderWordmark() {
