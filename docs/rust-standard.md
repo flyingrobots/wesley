@@ -546,6 +546,8 @@ exempt: each line below is a debt with a direction.
 
 Row 2.1 completed after adoption. All seven members now use edition 2024, and the root toolchain pins Rust 1.100.1.
 
+Row 2.2 completed after adoption. Cargo declares the Rust 1.88 workspace floor and the Rust 1.85 standalone IR floor. CI checks both.
+
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
 contract and are not debts.

@@ -1,10 +1,10 @@
 # Architecture
 
-Wesley has six publishable Rust crates, the `xtask` runner, and Node repository tooling. This page
-says what each part owns and how a schema moves through them. It describes the
-code as it is; for why a change was made, read the commit and the pull request.
+Wesley has six publishable Rust crates, the `xtask` runner, and Node repository tooling. This page says what each part owns and how a schema moves through them. It describes the code as it is; for why a change was made, read the commit and the pull request.
 
 ## The pipeline
+
+Wesley reads SDL along two paths. Both start with the same input, and the model emitters can use their results together.
 
 ```text
 GraphQL SDL
@@ -21,17 +21,15 @@ GraphQL SDL
                                                    └──►  LE-binary codecs in TypeScript
 ```
 
-The SDL is parsed twice. `lower_schema_sdl` produces the L1 IR.
-`list_schema_operations_sdl` parses the same text again, independently, to list
-the root operations; it does not read the IR. A change to lowering therefore
-does not automatically change the operation list, and the two must be kept in
-agreement by tests.
+_Figure 1. The lowerer and operation reader feed the schema comparison and code generation paths._
 
-The emitters never see SDL. They take the IR and the operation list, which is
-why two emitters cannot disagree about what a field is: neither of them parsed
-it.
+The SDL is parsed twice. `lower_schema_sdl` produces the L1 IR. `list_schema_operations_sdl` parses the same text again, independently, to list the root operations; it does not read the IR. A change to lowering therefore does not automatically change the operation list, and the two must be kept in agreement by tests.
+
+The emitters never see SDL. They take the IR and the operation list, which is why two emitters cannot disagree about what a field is: neither of them parsed it.
 
 ## The crates
+
+Choose the smallest library that owns the data you consume.
 
 | Crate                    | In release | Owns                                               |
 | ------------------------ | ---------- | -------------------------------------------------- |
@@ -42,67 +40,33 @@ it.
 | `wesley-emit-typescript` | yes        | TypeScript output                                  |
 | `wesley-cli`             | yes        | The `wesley` binary                                |
 
-The published crates are versioned in lockstep and pin each other exactly
-(`=X.Y.Z`), so a given `wesley-cli` always builds against the `wesley-core` it
-was released with.
+_Table 1. Responsibilities of the crates and tools in the workspace._
+
+The published crates are versioned in lockstep and pin each other exactly (`=X.Y.Z`), so a given `wesley-cli` always builds against the `wesley-core` it was released with.
 
 ### wesley-ir
 
-Targets use `wesley-ir` to deserialize the L1 IR without the compiler.
-Other languages use [the IR JSON Schema](../schemas/ir.schema.json).
+Targets use `wesley-ir` to deserialize the L1 IR without the compiler. Other languages use [the IR JSON Schema](../schemas/ir.schema.json).
 
-The IR carries a wire version independently of the Cargo package version.
-Lowering emits `1.1.0` when an enum member has directive applications.
-`enumValues` lists member names in SDL order. The optional
-`enumValueDirectives` object maps enum names to their annotated members and the directive uses on each member.
-Each member has an ordered array of applications. Each application carries its
-`name` and an `arguments` object, empty for a directive without arguments.
-Interleaved and repeated directive names retain their SDL order.
-Targets decide what the applications mean.
+The IR carries a wire version independently of the Cargo package version. Lowering emits `1.1.0` when an enum member has directive applications. `enumValues` lists member names in SDL order. The optional `enumValueDirectives` object maps enum names to their annotated members and the directive uses on each member. Each member has an ordered array of applications. Each application carries its `name` and an `arguments` object, empty for a directive without arguments. Interleaved and repeated directive names retain their SDL order. Targets decide what the applications mean.
 
-Documents without enum-value applications retain version `1.0.0` and their
-existing hashes. The Rust reader accepts both versions through
-`WesleyIR::ensure_supported_version`. An older reader that supports only
-`1.0.0` rejects the newer version before using its fields.
+Documents without enum-value applications retain version `1.0.0` and their existing hashes. The Rust reader accepts both versions through `WesleyIR::ensure_supported_version`. An older reader that supports only `1.0.0` rejects the newer version before using its fields.
 
-An optional field added with compatible meaning is a minor version change.
-Removing or renaming a field, making an optional field required, or changing
-a field's type or meaning requires a major version change. Corrections that
-leave the wire contract unchanged can keep the same version. The initial
-checked contract includes the optional `directiveDefinitions` already emitted
-by the compiler. Historically open objects still accept undeclared extension
-fields. The schema now checks the types of fields that Wesley already emits,
-such as a field's argument list. Custom values at those field names can fail
-validation. CI checks real lowering with a stricter producer view of the same
-schema, so new typed fields must also be declared there.
+An optional field added with compatible meaning is a minor version change. Removing or renaming a field, making an optional field required, or changing a field's type or meaning requires a major version change. Corrections that leave the wire contract unchanged can keep the same version. The initial checked contract includes the optional `directiveDefinitions` already emitted by the compiler. Historically open objects still accept undeclared extension fields. The schema now checks the types of fields that Wesley already emits, such as a field's argument list. Custom values at those field names can fail validation. CI checks real lowering with a stricter producer view of the same schema, so new typed fields must also be declared there.
 
 ### wesley-core
 
 The compiler kernel depends on `wesley-ir` for the serialized types.
 
-- `adapters::apollo` parses SDL with `apollo-parser` and lowers it. The entry
-  points are re-exported at the crate root: `lower_schema_sdl`,
-  `normalize_schema_sdl`, `diff_schema_sdl`, `list_schema_operations_sdl`,
-  `resolve_operation_selections`, and `extract_operation_directive_args`.
-- `domain::ir` re-exports the L1 IR types and defines the hashes. Use
-  `compute_registry_hash` for an IR and `compute_content_hash` for text.
-- `domain::schema_delta` classifies each difference between two schemas as safe
-  or breaking.
-- `domain::operation` and `domain::operation_artifact` describe root operations
-  and the artifacts compiled from them.
+- `adapters::apollo` parses SDL with `apollo-parser` and lowers it. The entry points are re-exported at the crate root: `lower_schema_sdl`, `normalize_schema_sdl`, `diff_schema_sdl`, `list_schema_operations_sdl`, `resolve_operation_selections`, and `extract_operation_directive_args`.
+- `domain::ir` re-exports the L1 IR types and defines the hashes. Use `compute_registry_hash` for an IR and `compute_content_hash` for text.
+- `domain::schema_delta` classifies each difference between two schemas as safe or breaking.
+- `domain::operation` and `domain::operation_artifact` describe root operations and the artifacts compiled from them.
 - `domain::project_manifest` reads `wesley.config.json` and its YAML forms.
 
-The kernel is synchronous. An async `LoweringPort`, and a wrapper that adds a
-cooperative timeout through the `ninelives` crate, sit behind the `resilience`
-feature. That feature is on by default. With
-`default-features = false` the crate compiles without `tokio`, `tower`,
-`ninelives`, or `async-trait`, and `cargo xtask lean-core-check` fails the build
-if any of them comes back.
+The kernel is synchronous. An async `LoweringPort`, and a wrapper that adds a cooperative timeout through the `ninelives` crate, sit behind the `resilience` feature. That feature is on by default. With `default-features = false` the crate compiles without `tokio`, `tower`, `ninelives`, or `async-trait`, and `cargo xtask lean-core-check` fails the build if any of them comes back.
 
-Directives are lowered as data: a name and its arguments, attached to the type
-or field they were written on. A directive the core attaches no meaning to, such
-as `@audited(level: 2)`, is lowered unchanged and means whatever the tool that
-reads the IR says it means, as long as the schema declares it.
+Directives are lowered as data: a name and its arguments, attached to the type or field they were written on. A directive the core attaches no meaning to, such as `@audited(level: 2)`, is lowered unchanged and means whatever the tool that reads the IR says it means, as long as the schema declares it.
 
 The L1 IR also carries the directive definitions the schema declares, in `directiveDefinitions`: each one's canonical name, description, arguments with their types and defaults, sorted locations, and whether it is repeatable, sorted by name. Lowering holds every usage of a declared directive to its definition, and every usage of a GraphQL built-in (`@deprecated`, `@specifiedBy`, `@oneOf`, `@skip`, `@include`) to the specification's definition: the location must be one the definition lists, every argument must be declared, every required argument present, every literal must fit its declared type, and a directive may repeat at one site only if its definition is repeatable. The definitions are checked as well: argument types must be input types the schema defines, and defaults must fit them. A violation is a lowering error in the `directive` area that names the directive, the location, and the schema coordinate, such as `OBJECT 'A'` or `FIELD_DEFINITION 'A.id'`. Usages are recorded exactly as written; an omitted argument's default lives on the definition and is not copied into the usage. These checks live in `adapters/apollo/directive_definitions.rs`, `directive_usage.rs`, and `directive_literal.rs`.
 
@@ -112,28 +76,19 @@ The core knows no directive families of its own. Every directive is recorded und
 
 ### wesley-emit-codec
 
-Lowers the IR to a plan for the little-endian binary codecs: which values are
-scalars, enums, nested structs, options, or lists, and in what order. The Rust
-and TypeScript emitters both consume this plan, so they share one decision about
-structure and field order. That is not a guarantee that the bytes agree: each
-emitter still renders its own implementation against its own `Writer` and
-`Reader`, and no test yet round-trips a value between the two languages. The
-[testing standard](testing-standard.md) records that gap.
+Lowers the IR to a plan for the little-endian binary codecs: which values are scalars, enums, nested structs, options, or lists, and in what order. The Rust and TypeScript emitters both consume this plan, so they share one decision about structure and field order. That is not a guarantee that the bytes agree: each emitter still renders its own implementation against its own `Writer` and `Reader`, and no test yet round-trips a value between the two languages. The [testing standard](testing-standard.md) records that gap.
 
 ### wesley-emit-rust and wesley-emit-typescript
 
-The model emitters build a syntax model of the output and print it.
-`emit_rust` and `emit_typescript` take an IR. The
-`..._with_operations` forms also take the root operations and add a request
-type, a response type, and metadata for each.
+The model emitters build a syntax model of the output and print it. `emit_rust` and `emit_typescript` take an IR. The `..._with_operations` forms also take the root operations and add a request type, a response type, and metadata for each.
 
 ### wesley-cli
 
-Parses the command line, reads files, calls the libraries for the compiler
-work, and prints the result. `wesley doctor` reports whether the pieces it needs are
-present.
+Parses the command line, reads files, calls the libraries for the compiler work, and prints the result. `wesley doctor` reports whether the pieces it needs are present.
 
 ## Repository layout
+
+When tracing a failing contract, start with its schema, the fixture used to exercise it and the crate that owns its implementation.
 
 ```text
 crates/       the publishable Rust crates
@@ -145,12 +100,10 @@ scripts/      Node and shell helpers used by the hooks and by CI
 .continuum/   the release profile
 ```
 
+_Listing 1. Source, contracts, fixtures and automation have distinct homes in the checkout._
+
+For example, to trace an unexpected IR field, compare the declaration in `schemas/ir.schema.json` with the output checked by the [compiler contract suites](topics/compiler/test-plan.md).
+
 ## Automation
 
-`cargo xtask` is the entry point for everything a contributor or a workflow
-runs: `preflight`, `docs-check`, `docs-replay`, `built-cli`, `lean-core-check`,
-`release-prep-guard`, `release-check`, `release-guard`,
-`release-autotag-plan`, `package-crates`, and `publish-crates`. Run
-`cargo xtask help` for the list.
-[CI](ci.md) says which of them run where, and [RELEASE.md](../RELEASE.md) covers
-the release commands.
+`cargo xtask` is the entry point for everything a contributor or a workflow runs: `preflight`, `docs-check`, `docs-replay`, `built-cli`, `lean-core-check`, `release-prep-guard`, `release-check`, `release-guard`, `release-autotag-plan`, `package-crates`, and `publish-crates`. Run `cargo xtask help` for the list. [CI](ci.md) says which of them run where, and [RELEASE.md](../RELEASE.md) covers the release commands.
