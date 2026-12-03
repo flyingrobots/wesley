@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 use wesley_core::{
-    compute_registry_hash, normalize_schema_sdl, to_canonical_json, ApolloLoweringAdapter,
-    LoweringPort, TypeDefinition, TypeKind,
+    compute_registry_hash, normalize_schema_sdl, ApolloLoweringAdapter, LoweringPort,
+    TypeDefinition, TypeKind,
 };
 
 fn get_fixture_path(name: &str) -> PathBuf {
@@ -34,28 +34,20 @@ async fn validate_schema(name: &str) {
         .expect("Failed to lower SDL to L1 IR");
 
     let actual_hash = compute_registry_hash(&ir).expect("Failed to compute IR hash");
-    let mut parity_ir = ir.clone();
+    // Class 5 (change detection): the reviewed registry hash and IR describe this fixture.
+    let hash_path = get_fixture_path(&format!("{name}.l1.hash"));
+    let expected_hash = fs::read_to_string(&hash_path)
+        .unwrap_or_else(|error| panic!("read reviewed hash {}: {error}", hash_path.display()));
+    assert_eq!(actual_hash, expected_hash.trim(), "{name} registry hash");
+
+    let json_path = get_fixture_path(&format!("{name}.l1.json"));
+    let json = fs::read_to_string(&json_path)
+        .unwrap_or_else(|error| panic!("read reviewed IR {}: {error}", json_path.display()));
+    let expected_ir: serde_json::Value = serde_json::from_str(&json).expect("reviewed IR is JSON");
+    let mut parity_ir = ir;
     parity_ir.metadata = None;
-    let actual_json = to_canonical_json(&parity_ir).expect("Failed to canonicalize IR");
-
-    let hash_path = get_fixture_path(&format!("{}.l1.hash", name));
-    let json_path = get_fixture_path(&format!("{}.l1.json", name));
-
-    if !hash_path.exists() {
-        println!("Initializing L1 gold master for {}", name);
-        fs::write(&hash_path, &actual_hash).unwrap();
-        fs::write(&json_path, serde_json::to_string_pretty(&ir).unwrap()).unwrap();
-    } else {
-        let expected_hash = fs::read_to_string(&hash_path).unwrap().trim().to_string();
-        if actual_hash != expected_hash {
-            let diff_json_path = get_fixture_path(&format!("{}.l1.actual.json", name));
-            fs::write(&diff_json_path, actual_json).unwrap();
-            panic!(
-                "L1 Hash mismatch for {}.\nExpected: {}\nActual: {}\nActual JSON written to: {:?}",
-                name, expected_hash, actual_hash, diff_json_path
-            );
-        }
-    }
+    let actual_ir = serde_json::to_value(parity_ir).expect("lowered IR serializes");
+    assert_eq!(actual_ir, expected_ir, "{name} lowered IR");
 }
 
 #[tokio::test]
