@@ -1,33 +1,33 @@
 # Getting started
 
-This walkthrough starts in an empty directory and ends with a check you can put in CI. Every command and every output below is real: the outputs were captured from version 0.3.0-alpha.4.
+This walkthrough uses the CLI built from this checkout (0.3.0-alpha.5). You will compile a schema in an empty directory and run a breaking-change check suitable for CI.
 
 ## 1. Install
 
-Install the CLI with Cargo and check that it can lower a schema.
+From the root of this repository, install the CLI with Cargo. For the published 0.3.0-alpha.4 CLI, use `cargo install wesley-cli --version 0.3.0-alpha.4` instead. Its version lines differ from those shown below.
 
 ```bash
-cargo install wesley-cli --version 0.3.0-alpha.4
+cargo install --locked --path crates/wesley-cli
 wesley doctor
 ```
 
-_Listing 1. Install the named prerelease and check its components._
+_Listing 1. Install the checkout and check its components._
 
 `doctor` checks that the CLI, the lowerer, and the emitters are present:
 
 ```text
-[pass] wesley-cli 0.3.0-alpha.4 (rust-native)
+[pass] wesley-cli 0.3.0-alpha.5 (rust-native)
 [pass] wesley-core lowerer accepts minimal SDL
 [pass] normalized SDL hash evidence is available
-[pass] wesley-emit-rust 0.3.0-alpha.4 available
-[pass] wesley-emit-typescript 0.3.0-alpha.4 available
+[pass] wesley-emit-rust 0.3.0-alpha.5 available
+[pass] wesley-emit-typescript 0.3.0-alpha.5 available
 ```
 
 _Listing 2. Doctor reports the compiler and bundled emitters available in this build._
 
 ## 2. Write a schema
 
-Save this as `shop.graphql`:
+In an empty directory, save this schema as `shop.graphql`:
 
 <!-- file: shop.graphql -->
 

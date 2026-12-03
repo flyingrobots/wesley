@@ -24,7 +24,7 @@ On a branch named `release/vX.Y.Z`:
 
    _Listing 1. Refresh the CLI reference for this release._
 
-   The last command reports each place `docs/getting-started.md` or the README disagrees with the binary; correct the page to match. Update the version in the install commands and in the crate READMEs too.
+   The last command reports each place `docs/getting-started.md` or the README disagrees with the binary; correct the page to match. Update the checkout version shown in the tutorial and the release version in the crate READMEs. Keep the tutorial’s registry install example pinned to a published version.
 
 3. In `CHANGELOG.md`, move the entries under `## [Unreleased]` into a new `## [X.Y.Z] - YYYY-MM-DD` section. Use the UTC date. The publish workflow copies this section into the GitHub Release, so it is the release notes.
 4. Run the checks:
