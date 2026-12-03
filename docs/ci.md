@@ -77,7 +77,7 @@ A test executes something and checks what happened. Tests do not search document
   pnpm run setup:bats-plugins && BATS_LIB_PATH=test/vendor bats test/*.bats
   ```
 
-  _Listing 2. Run the checked-in shell suites against the current workspace._
+  _Listing 3. Run the checked-in shell suites against the current workspace._
 
   `bats` itself is a prerequisite: `brew install bats-core`, or `apt install bats`. `setup:bats-plugins` only verifies the assertion plugins vendored under `test/vendor`; it does not install the runner.
 
