@@ -190,16 +190,12 @@ fn diff_type(
         &new_type.union_members,
         "Union member",
         &old_type.name,
-        false,
-        true,
     );
     let implements_changes = diff_string_members(
         &old_type.implements,
         &new_type.implements,
         "Implemented interface",
         &old_type.name,
-        false,
-        true,
     );
     let directive_changes = diff_directives(old_type, new_type);
 
@@ -442,8 +438,6 @@ fn diff_string_members(
     new_values: &[String],
     label: &str,
     type_name: &str,
-    added_breaking: bool,
-    removed_breaking: bool,
 ) -> Vec<SchemaElementChange> {
     let old_map = string_map(old_values);
     let new_map = string_map(new_values);
@@ -454,7 +448,7 @@ fn diff_string_members(
             changes.push(SchemaElementChange {
                 name: (*name).to_string(),
                 kind: ChangeKind::Added,
-                breaking: added_breaking,
+                breaking: false,
                 description: format!("{label} \"{name}\" added to {type_name}"),
             });
         }
@@ -465,7 +459,7 @@ fn diff_string_members(
             changes.push(SchemaElementChange {
                 name: (*name).to_string(),
                 kind: ChangeKind::Removed,
-                breaking: removed_breaking,
+                breaking: true,
                 description: format!("{label} \"{name}\" removed from {type_name}"),
             });
         }
