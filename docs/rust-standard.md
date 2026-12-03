@@ -450,12 +450,14 @@ cargo audit --file Cargo.lock
 cargo xtask lean-core-check
 ```
 
-Markdown link resolution is gated today. **Not yet gated, and therefore resting
-on review:** source-file line limits, forbidden file names, function limits, and
-committed generated-code cleanliness. Nothing in `cargo xtask` or any workflow
-inspects them, so a new 600-line file or a `utils.rs` passes every check. They
-become gates when a check exists that executes and can fail; the ledger below
-carries that debt. Before trusting any gate, know what it looks at: a gate that examined
+Product preflight enforces rules 6.1 and 6.4 with `cargo xtask rust-file-limits`.
+It counts nonblank physical lines containing Rust tokens, including multiline literal
+contents and delimiters. Comment-only lines, including documentation comments, do
+not count. Integration tests have a 750-line limit and other Rust files have a
+500-line limit. The two marked Rust emitter golden outputs are generated fixtures.
+Existing oversized files have individual ceilings in `xtask/rust-file-limits.toml`.
+When a file shrinks, lower its ceiling to match or remove it once the file fits.
+Function size, complexity and committed generated-code cleanliness still rely on review. Before trusting any gate, know what it looks at: a gate that examined
 one crate, or no suites, reports success too.
 
 ## 25. Forbidden patterns

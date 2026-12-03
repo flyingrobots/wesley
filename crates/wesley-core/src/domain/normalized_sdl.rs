@@ -42,28 +42,24 @@ fn render_type_definition(
     let mut lines = Vec::new();
     push_description(&mut lines, "", definition.description.as_deref());
 
+    let keyword = match definition.kind {
+        TypeKind::Scalar => "scalar",
+        TypeKind::Enum => "enum",
+        TypeKind::Union => "union",
+        TypeKind::Object => "type",
+        TypeKind::Interface => "interface",
+        TypeKind::InputObject => "input",
+    };
+    let name = &definition.name;
+    let directives = render_directives(
+        &definition.directives,
+        directive_argument_types,
+        enum_type_names,
+    );
     match definition.kind {
-        TypeKind::Scalar => {
-            lines.push(format!(
-                "scalar {}{}",
-                definition.name,
-                render_directives(
-                    &definition.directives,
-                    directive_argument_types,
-                    enum_type_names
-                )
-            ));
-        }
+        TypeKind::Scalar => lines.push(format!("{keyword} {name}{directives}")),
         TypeKind::Enum => {
-            lines.push(format!(
-                "enum {}{} {{",
-                definition.name,
-                render_directives(
-                    &definition.directives,
-                    directive_argument_types,
-                    enum_type_names
-                )
-            ));
+            lines.push(format!("{keyword} {name}{directives} {{"));
             let mut values = definition.enum_values.clone();
             values.sort();
             for value in values {
@@ -91,35 +87,11 @@ fn render_type_definition(
             } else {
                 format!(" = {}", members.join(" | "))
             };
-            lines.push(format!(
-                "union {}{}{}",
-                definition.name,
-                render_directives(
-                    &definition.directives,
-                    directive_argument_types,
-                    enum_type_names
-                ),
-                member_text
-            ));
+            lines.push(format!("{keyword} {name}{directives}{member_text}"));
         }
         TypeKind::Object | TypeKind::Interface | TypeKind::InputObject => {
-            let keyword = match definition.kind {
-                TypeKind::Object => "type",
-                TypeKind::Interface => "interface",
-                TypeKind::InputObject => "input",
-                TypeKind::Enum | TypeKind::Scalar | TypeKind::Union => unreachable!(),
-            };
             let implements = render_implements(&definition.implements);
-            lines.push(format!(
-                "{keyword} {}{}{} {{",
-                definition.name,
-                implements,
-                render_directives(
-                    &definition.directives,
-                    directive_argument_types,
-                    enum_type_names
-                )
-            ));
+            lines.push(format!("{keyword} {name}{implements}{directives} {{"));
             let mut fields = definition.fields.iter().collect::<Vec<_>>();
             fields.sort_by(|left, right| left.name.cmp(&right.name));
             for field in fields {
@@ -262,10 +234,9 @@ fn render_directives(
     }
 
     let mut rendered = Vec::new();
-    for name in sorted_directive_names(directives) {
-        let value = directives
-            .get(name)
-            .expect("sorted directive name should exist in directives");
+    let mut entries = directives.iter().collect::<Vec<_>>();
+    entries.sort_by_key(|(name, _)| *name);
+    for (name, value) in entries {
         match value {
             serde_json::Value::Array(values) => {
                 for value in values {
@@ -346,17 +317,17 @@ fn render_graphql_value(
         serde_json::Value::Null => "null".to_string(),
         serde_json::Value::Bool(value) => value.to_string(),
         serde_json::Value::Number(value) => value.to_string(),
-        serde_json::Value::String(value) => {
+        serde_json::Value::String(text) => {
             if expected_type
                 .filter(|type_reference| {
                     !type_reference.is_list && enum_type_names.contains(&type_reference.base)
                 })
                 .is_some()
             {
-                return value.clone();
+                return text.clone();
             }
 
-            serde_json::to_string(value).expect("string JSON serialization should not fail")
+            value.to_string()
         }
         serde_json::Value::Array(values) => {
             let item_type = expected_type.and_then(list_item_type_reference);
@@ -372,12 +343,11 @@ fn render_graphql_value(
                 return "{}".to_string();
             }
 
-            let mut keys = fields.keys().collect::<Vec<_>>();
-            keys.sort();
-            let rendered = keys
+            let mut entries = fields.iter().collect::<Vec<_>>();
+            entries.sort_by_key(|(key, _)| *key);
+            let rendered = entries
                 .into_iter()
-                .map(|key| {
-                    let value = fields.get(key).expect("sorted object field should exist");
+                .map(|(key, value)| {
                     format!(
                         "{key}: {}",
                         render_graphql_value(value, None, enum_type_names)
@@ -431,12 +401,6 @@ fn list_item_type_reference(type_reference: &TypeReference) -> Option<TypeRefere
         list_wrappers: remaining_wrappers,
         leaf_nullable: type_reference.leaf_nullable,
     })
-}
-
-fn sorted_directive_names(directives: &IndexMap<String, serde_json::Value>) -> Vec<&String> {
-    let mut names = directives.keys().collect::<Vec<_>>();
-    names.sort();
-    names
 }
 
 fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&str>) {
