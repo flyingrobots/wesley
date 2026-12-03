@@ -4,7 +4,9 @@ use crate::artifact::write_file;
 use crate::error::{CliError, at_input_path};
 use crate::help::print_emit_help;
 use crate::parley::Output;
-use crate::{EXIT_OK, RUST_NATIVE_EXECUTION_MODE, parse_options, read_file, wants_help};
+use crate::{
+    EXIT_OK, RUST_NATIVE_EXECUTION_MODE, command_and_args, parse_options, read_file, wants_help,
+};
 use std::path::Path;
 use wesley_core::{WesleyIR, compute_registry_hash, list_schema_operations_sdl, lower_schema_sdl};
 use wesley_emit_rust::{
@@ -20,21 +22,22 @@ use wesley_emit_typescript::{
 };
 
 pub(super) fn run_emit_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
+    let (command, args) = command_and_args(args);
+    match command {
         None | Some("--help") | Some("-h") => {
             output.text(print_emit_help());
             Ok(EXIT_OK)
         }
         Some("rust" | "typescript" | "le-binary-typescript" | "le-binary-rust")
-            if wants_help(&args[1..]) =>
+            if wants_help(args) =>
         {
             output.text(print_emit_help());
             Ok(EXIT_OK)
         }
-        Some("rust") => emit_rust_command(&args[1..], output),
-        Some("typescript") => emit_typescript_command(&args[1..], output),
-        Some("le-binary-typescript") => emit_le_binary_typescript_command(&args[1..], output),
-        Some("le-binary-rust") => emit_le_binary_rust_command(&args[1..], output),
+        Some("rust") => emit_rust_command(args, output),
+        Some("typescript") => emit_typescript_command(args, output),
+        Some("le-binary-typescript") => emit_le_binary_typescript_command(args, output),
+        Some("le-binary-rust") => emit_le_binary_rust_command(args, output),
         Some(command) => Err(CliError::usage(format!("unknown emit command '{command}'"))),
     }
 }

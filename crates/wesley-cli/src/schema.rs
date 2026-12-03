@@ -6,7 +6,8 @@ use crate::help::print_schema_help;
 use crate::parley::Output;
 use crate::schema_sdl_input::SchemaSdlInput;
 use crate::{
-    EXIT_FAILURE, EXIT_OK, OutputFormat, ParsedOptions, parse_options, read_file, wants_help,
+    EXIT_FAILURE, EXIT_OK, OutputFormat, ParsedOptions, command_and_args, parse_options, read_file,
+    wants_help,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -36,19 +37,20 @@ pub(super) fn run_normalize_sdl_command(
 }
 
 pub(super) fn run_schema_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
+    let (command, args) = command_and_args(args);
+    match command {
         None | Some("--help") | Some("-h") => {
             output.text(print_schema_help());
             Ok(EXIT_OK)
         }
-        Some("lower" | "hash" | "operations" | "diff") if wants_help(&args[1..]) => {
+        Some("lower" | "hash" | "operations" | "diff") if wants_help(args) => {
             output.text(print_schema_help());
             Ok(EXIT_OK)
         }
-        Some("lower") => lower(&args[1..], output),
-        Some("hash") => hash(&args[1..], output),
-        Some("operations") => operations(&args[1..], output),
-        Some("diff") => diff(&args[1..], output),
+        Some("lower") => lower(args, output),
+        Some("hash") => hash(args, output),
+        Some("operations") => operations(args, output),
+        Some("diff") => diff(args, output),
         Some(command) => Err(CliError::usage(format!(
             "unknown schema command '{command}'"
         ))),

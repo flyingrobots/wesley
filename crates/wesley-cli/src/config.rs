@@ -3,7 +3,7 @@
 use crate::error::CliError;
 use crate::help::print_config_help;
 use crate::parley::Output;
-use crate::{EXIT_OK, ParsedOptions, parse_options, read_file, wants_help};
+use crate::{EXIT_OK, ParsedOptions, command_and_args, parse_options, read_file, wants_help};
 use std::env;
 use std::path::{Path, PathBuf};
 use wesley_core::{
@@ -12,18 +12,19 @@ use wesley_core::{
 };
 
 pub(super) fn run_config_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
+    let (command, args) = command_and_args(args);
+    match command {
         None | Some("--help") | Some("-h") => {
             output.text(print_config_help());
             Ok(EXIT_OK)
         }
-        Some("validate" | "inspect" | "changed-schemas") if wants_help(&args[1..]) => {
+        Some("validate" | "inspect" | "changed-schemas") if wants_help(args) => {
             output.text(print_config_help());
             Ok(EXIT_OK)
         }
-        Some("validate") => validate(&args[1..], output),
-        Some("inspect") => inspect(&args[1..], output),
-        Some("changed-schemas") => changed_schemas(&args[1..], output),
+        Some("validate") => validate(args, output),
+        Some("inspect") => inspect(args, output),
+        Some("changed-schemas") => changed_schemas(args, output),
         Some(command) => Err(CliError::usage(format!(
             "unknown config command '{command}'"
         ))),

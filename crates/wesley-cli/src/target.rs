@@ -3,7 +3,7 @@
 use crate::error::CliError;
 use crate::help::print_target_help;
 use crate::parley::Output;
-use crate::{EXIT_FAILURE, EXIT_OK, read_file, wants_help};
+use crate::{EXIT_FAILURE, EXIT_OK, command_and_args, read_file, wants_help};
 use std::path::{Path, PathBuf};
 
 const TARGET_DESCRIPTOR_API_VERSION: &str = "wesley.target-descriptor/v1";
@@ -13,16 +13,17 @@ const REQUIRED_TARGET_OUTPUT_MANIFEST: &str = "wesley.target-artifact-manifest/v
 const TARGET_VERIFY_MAX_TIMEOUT_MS: u64 = 300_000;
 
 pub(super) fn run_target_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
+    let (command, args) = command_and_args(args);
+    match command {
         None | Some("--help") | Some("-h") => {
             output.text(print_target_help());
             Ok(EXIT_OK)
         }
-        Some("verify") if wants_help(&args[1..]) => {
+        Some("verify") if wants_help(args) => {
             output.text(print_target_help());
             Ok(EXIT_OK)
         }
-        Some("verify") => run_target_verify_command(&args[1..], output),
+        Some("verify") => run_target_verify_command(args, output),
         Some(command) => Err(CliError::usage(format!(
             "unknown target command '{command}'"
         ))),

@@ -28,26 +28,27 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
+    let (command, args) = command_and_args(args);
+    match command {
         None | Some("--help") | Some("-h") => {
             output.text(print_help());
             Ok(EXIT_OK)
         }
-        Some("normalize-sdl") if wants_help(&args[1..]) => {
+        Some("normalize-sdl") if wants_help(args) => {
             output.text(print_normalize_sdl_help());
             Ok(EXIT_OK)
         }
-        Some("normalize-sdl") => schema::run_normalize_sdl_command(&args[1..], output),
-        Some("doctor") if wants_help(&args[1..]) => {
+        Some("normalize-sdl") => schema::run_normalize_sdl_command(args, output),
+        Some("doctor") if wants_help(args) => {
             output.text(print_doctor_help());
             Ok(EXIT_OK)
         }
-        Some("doctor") => doctor::run_doctor_command(&args[1..], output),
-        Some("config") => config::run_config_command(&args[1..], output),
-        Some("target") => target::run_target_command(&args[1..], output),
-        Some("schema") => schema::run_schema_command(&args[1..], output),
-        Some("emit") => emit::run_emit_command(&args[1..], output),
-        Some("operation") => operation::run_operation_command(&args[1..], output),
+        Some("doctor") => doctor::run_doctor_command(args, output),
+        Some("config") => config::run_config_command(args, output),
+        Some("target") => target::run_target_command(args, output),
+        Some("schema") => schema::run_schema_command(args, output),
+        Some("emit") => emit::run_emit_command(args, output),
+        Some("operation") => operation::run_operation_command(args, output),
         Some("version") | Some("--version") | Some("-V") => {
             output.text(env!("CARGO_PKG_VERSION"));
             Ok(EXIT_OK)
@@ -132,8 +133,8 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
     let mut options = ParsedOptions::default();
     let mut index = 0;
 
-    while index < args.len() {
-        match canonical_option(&args[index]) {
+    while let Some(option) = args.get(index) {
+        match canonical_option(option) {
             "--schema" => {
                 index += 1;
                 options.schema = Some(PathBuf::from(required_value(args, index, "--schema")?));
@@ -180,9 +181,8 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
                 options.new_schema = Some(PathBuf::from(required_value(args, index, "--new")?));
             }
             "--against" | "--base" => {
-                let option = args[index].clone();
                 index += 1;
-                let revision = required_value(args, index, &option)?;
+                let revision = required_value(args, index, option)?;
                 if options.revision.replace(revision).is_some() {
                     return Err(CliError::usage(
                         "pass only one Git revision with --against or --base",
@@ -273,6 +273,11 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
     }
 
     Ok(options)
+}
+
+fn command_and_args(args: &[String]) -> (Option<&str>, &[String]) {
+    let mut words = args.iter();
+    (words.next().map(String::as_str), words.as_slice())
 }
 
 fn wants_help(args: &[String]) -> bool {

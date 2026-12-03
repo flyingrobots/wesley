@@ -40,8 +40,8 @@ fn parse_doctor_options(args: &[String]) -> Result<DoctorOutputFormat, CliError>
     let mut output_format = DoctorOutputFormat::Text;
     let mut index = 0;
 
-    while index < args.len() {
-        match args[index].as_str() {
+    while let Some(option) = args.get(index) {
+        match option.as_str() {
             "--json" => output_format = DoctorOutputFormat::Json,
             "--format" => {
                 index += 1;

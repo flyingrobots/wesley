@@ -3,24 +3,25 @@
 use crate::error::{CliError, at_input_path};
 use crate::help::print_operation_help;
 use crate::parley::Output;
-use crate::{EXIT_OK, parse_options, read_file, wants_help};
+use crate::{EXIT_OK, command_and_args, parse_options, read_file, wants_help};
 use wesley_core::{
     SelectionInput, extract_operation_directive_args, resolve_operation_selections,
     resolve_operation_selections_with_schema_input,
 };
 
 pub(super) fn run_operation_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    match args.first().map(String::as_str) {
+    let (command, args) = command_and_args(args);
+    match command {
         None | Some("--help") | Some("-h") => {
             output.text(print_operation_help());
             Ok(EXIT_OK)
         }
-        Some("selections" | "directive-args") if wants_help(&args[1..]) => {
+        Some("selections" | "directive-args") if wants_help(args) => {
             output.text(print_operation_help());
             Ok(EXIT_OK)
         }
-        Some("selections") => selections(&args[1..], output),
-        Some("directive-args") => directive_args(&args[1..], output),
+        Some("selections") => selections(args, output),
+        Some("directive-args") => directive_args(args, output),
         Some(command) => Err(CliError::usage(format!(
             "unknown operation command '{command}'"
         ))),
