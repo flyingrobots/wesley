@@ -46,6 +46,9 @@ importers:
       globals:
         specifier: ^17.14.0
         version: 17.14.0
+      js-yaml:
+        specifier: '>=4.1.1'
+        version: 5.5.0
       markdown-it:
         specifier: 14.2.0
         version: 14.2.0

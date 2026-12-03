@@ -67,3 +67,15 @@ test('reports the complete missing destinations, including links to headings sho
     assert.ok(result.stderr.includes(target), result.stderr);
   }
 });
+
+test('YAML metadata does not create headings, while a leading rule can precede a Setext heading', (t) => {
+  const metadata = check(
+    t,
+    '---\nstatus: Accepted\n---\n\n# Guide\n\n[bad](#status-accepted)\n[good](#guide)'
+  );
+  assert.equal(metadata.status, 1, metadata.stdout);
+  assert.match(metadata.stderr, /README\.md: #status-accepted/);
+  assert.doesNotMatch(metadata.stderr, /README\.md: #guide/);
+  const thematic = check(t, '---\n\nReal section\n---\n\n[good](#real-section)');
+  assert.equal(thematic.status, 0, thematic.stderr);
+});

@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import GithubSlugger from 'github-slugger';
+import { FAILSAFE_SCHEMA, load, YAMLException } from 'js-yaml';
 import MarkdownIt from 'markdown-it';
 import { parseFragment } from 'parse5';
 
@@ -12,6 +13,22 @@ const ignoreDirs = new Set(['.git', 'node_modules', '.wesley', 'out', 'target'])
 
 function textContent(node) {
   return node.nodeName === '#text' ? node.value : (node.childNodes ?? []).map(textContent).join('');
+}
+
+// GitHub renders a leading YAML mapping as metadata, outside the heading tree.
+// A thematic break followed by an ordinary Setext heading remains Markdown.
+function markdownBody(source) {
+  const block = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
+  if (!block) return source;
+  try {
+    const metadata = load(block[1], { schema: FAILSAFE_SCHEMA });
+    if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+      return source.slice(block[0].length);
+    }
+  } catch (error) {
+    if (!(error instanceof YAMLException)) throw error;
+  }
+  return source;
 }
 
 function readDocument(file) {
@@ -28,7 +45,7 @@ function readDocument(file) {
     for (const child of node.childNodes ?? []) visit(child);
   }
 
-  visit(parseFragment(markdown.render(readFileSync(file, 'utf8'))));
+  visit(parseFragment(markdown.render(markdownBody(readFileSync(file, 'utf8')))));
   return { links, anchors };
 }
 

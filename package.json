@@ -73,6 +73,7 @@
     "eslint-plugin-promise": "^7.3.0",
     "github-slugger": "2.0.0",
     "globals": "^17.14.0",
+    "js-yaml": "5.5.0",
     "markdown-it": "14.2.0",
     "markdownlint-cli2": "0.24.2",
     "parse5": "7.3.0",
