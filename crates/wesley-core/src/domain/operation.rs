@@ -59,3 +59,48 @@ pub struct SchemaOperation {
     /// Generic map of directives attached to the root field.
     pub directives: IndexMap<String, serde_json::Value>,
 }
+
+impl SchemaOperation {
+    /// Renders the root field's directives as compact JSON in declaration order.
+    #[must_use]
+    pub fn directives_json(&self) -> String {
+        DirectiveObject(&self.directives).to_string()
+    }
+}
+
+struct DirectiveObject<'a>(&'a IndexMap<String, serde_json::Value>);
+
+impl std::fmt::Display for DirectiveObject<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("{")?;
+        for (index, (name, value)) in self.0.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(",")?;
+            }
+            let key = serde_json::Value::String(name.clone());
+            write!(formatter, "{key}:{value}")?;
+        }
+        formatter.write_str("}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directive_object_preserves_compact_json_and_source_order() -> Result<(), serde_json::Error> {
+        let mut directives = IndexMap::new();
+        assert_eq!(DirectiveObject(&directives).to_string(), "{}");
+        directives.insert(
+            "z\n\"\\🦀".to_owned(),
+            serde_json::json!([{"nested": "\u{0000}\t雪"}, null, 12.5]),
+        );
+        directives.insert("a".to_owned(), serde_json::json!(false));
+        assert_eq!(
+            DirectiveObject(&directives).to_string(),
+            serde_json::to_string(&directives)?
+        );
+        Ok(())
+    }
+}
