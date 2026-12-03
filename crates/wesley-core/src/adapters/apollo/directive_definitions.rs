@@ -7,8 +7,8 @@ use super::{
 };
 use crate::domain::error::WesleyError;
 use crate::domain::ir::{DirectiveDefinition, DirectiveLocation, FieldArgument};
-use apollo_parser::cst::{self, CstNode};
 use apollo_parser::Parser;
+use apollo_parser::cst::{self, CstNode};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Directive definitions keyed by canonical name. Iteration is in name order,

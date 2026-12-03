@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use wesley_core::{
-    compute_registry_hash, normalize_schema_sdl, ApolloLoweringAdapter, LoweringPort,
-    TypeDefinition, TypeKind,
+    ApolloLoweringAdapter, LoweringPort, TypeDefinition, TypeKind, compute_registry_hash,
+    normalize_schema_sdl,
 };
 
 fn get_parser_diagnostic_fixture_path(name: &str) -> PathBuf {

@@ -10,7 +10,8 @@
     "ghcr.io/devcontainers/features/git:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/devcontainers/features/rust:1": {
-      "components": "rustfmt,clippy"
+      "version": "1.100.1",
+      "components": "rustfmt,clippy,rust-src"
     }
   },
   "containerEnv": {

@@ -5,8 +5,8 @@ use sha2::{Digest, Sha256};
 
 pub use wesley_ir::{
     DirectiveApplication, DirectiveDefinition, DirectiveLocation, EnumMemberDirectives, Field,
-    FieldArgument, Metadata, TypeDefinition, TypeKind, TypeListWrapper, TypeReference, UnitMeta,
-    WesleyIR, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0,
+    FieldArgument, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, Metadata, TypeDefinition, TypeKind,
+    TypeListWrapper, TypeReference, UnitMeta, WesleyIR,
 };
 
 /// Computes the canonical registry hash for the given IR.

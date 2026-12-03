@@ -77,9 +77,11 @@ schemaPaths:
     )
     .expect_err("multi-document YAML should fail validation");
 
-    assert!(error
-        .to_string()
-        .contains("YAML manifests must contain exactly one document"));
+    assert!(
+        error
+            .to_string()
+            .contains("YAML manifests must contain exactly one document")
+    );
 }
 
 #[test]
@@ -98,9 +100,11 @@ fn project_manifest_rejects_mutually_exclusive_targets() {
     )
     .expect_err("conflicting targets should fail validation");
 
-    assert!(error
-        .to_string()
-        .contains("exclusive group 'model-emitter' selects multiple targets"));
+    assert!(
+        error
+            .to_string()
+            .contains("exclusive group 'model-emitter' selects multiple targets")
+    );
 }
 
 #[test]
@@ -141,15 +145,19 @@ fn changed_schema_selection_uses_schema_and_global_globs() {
     assert_eq!(selected.len(), 2);
     assert_eq!(selected[0].bundle_dir, ".wesley-cache/platform/core");
     assert_eq!(selected[1].bundle_dir, ".wesley-cache/platform/audit");
-    assert!(selected
-        .iter()
-        .all(|schema| schema.reason == "matched global rebuild glob `wesley.config.json`"));
+    assert!(
+        selected
+            .iter()
+            .all(|schema| schema.reason == "matched global rebuild glob `wesley.config.json`")
+    );
 
     let selected = select_changed_schema_paths(&manifest, std::iter::empty::<&str>());
     assert_eq!(selected.len(), 2);
-    assert!(selected
-        .iter()
-        .all(|schema| schema.reason == "no changed files provided"));
+    assert!(
+        selected
+            .iter()
+            .all(|schema| schema.reason == "no changed files provided")
+    );
 }
 
 #[test]
@@ -206,9 +214,11 @@ fn project_manifest_rejects_schema_ids_that_are_not_path_safe() {
     )
     .expect_err("path-unsafe ids should fail validation");
 
-    assert!(error
-        .to_string()
-        .contains("schemaPath id '../bad' must contain only ASCII letters"));
+    assert!(
+        error
+            .to_string()
+            .contains("schemaPath id '../bad' must contain only ASCII letters")
+    );
 }
 
 #[test]
@@ -225,9 +235,11 @@ fn project_manifest_rejects_dot_only_schema_ids() {
     )
     .expect_err("dot-only schema ids should fail validation");
 
-    assert!(error
-        .to_string()
-        .contains("schemaPath id '..' must not be '.', '..', or only dots"));
+    assert!(
+        error
+            .to_string()
+            .contains("schemaPath id '..' must not be '.', '..', or only dots")
+    );
 }
 
 #[test]

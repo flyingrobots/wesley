@@ -1,4 +1,4 @@
-use wesley_core::{diff_schema_sdl, ChangeKind, TypeKind};
+use wesley_core::{ChangeKind, TypeKind, diff_schema_sdl};
 
 #[test]
 fn identical_schemas_produce_empty_delta() {
@@ -223,30 +223,38 @@ fn detects_enum_union_implements_and_directive_changes() {
         .find(|change| change.name == "Role")
         .expect("Role should be modified");
 
-    assert!(user
-        .directive_changes
-        .iter()
-        .any(|change| change.name == "tag" && change.breaking));
-    assert!(user
-        .implements_changes
-        .iter()
-        .any(|change| change.name == "Node" && change.kind == ChangeKind::Removed));
-    assert!(search_result
-        .union_member_changes
-        .iter()
-        .any(|change| change.name == "Organization" && !change.breaking));
-    assert!(search_result
-        .union_member_changes
-        .iter()
-        .any(|change| change.name == "Team" && change.breaking));
-    assert!(role
-        .enum_value_changes
-        .iter()
-        .any(|change| change.name == "VIEWER" && !change.breaking));
-    assert!(role
-        .enum_value_changes
-        .iter()
-        .any(|change| change.name == "MEMBER" && change.breaking));
+    assert!(
+        user.directive_changes
+            .iter()
+            .any(|change| change.name == "tag" && change.breaking)
+    );
+    assert!(
+        user.implements_changes
+            .iter()
+            .any(|change| change.name == "Node" && change.kind == ChangeKind::Removed)
+    );
+    assert!(
+        search_result
+            .union_member_changes
+            .iter()
+            .any(|change| change.name == "Organization" && !change.breaking)
+    );
+    assert!(
+        search_result
+            .union_member_changes
+            .iter()
+            .any(|change| change.name == "Team" && change.breaking)
+    );
+    assert!(
+        role.enum_value_changes
+            .iter()
+            .any(|change| change.name == "VIEWER" && !change.breaking)
+    );
+    assert!(
+        role.enum_value_changes
+            .iter()
+            .any(|change| change.name == "MEMBER" && change.breaking)
+    );
 }
 
 #[test]

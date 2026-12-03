@@ -31,7 +31,7 @@ fn target_verify_accepts_descriptor_without_execution() {
     let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(
         &descriptor,
-        valid_target_descriptor_json("./bin/hello-wesley-target"),
+        include_str!("fixtures/valid_target_descriptor.json"),
     )
     .expect("descriptor should write");
 
@@ -77,7 +77,7 @@ fn target_verify_does_not_execute_descriptor_program() {
     let descriptor = dir.path().join("target-descriptor.json");
     std::fs::write(
         &descriptor,
-        valid_target_descriptor_json("./bin/hello-wesley-target"),
+        include_str!("fixtures/valid_target_descriptor.json"),
     )
     .expect("descriptor should write");
 
@@ -313,10 +313,12 @@ fn config_validate_and_changed_schemas_emit_domain_free_manifest_reports() {
         report["selectedSchemaPaths"][0]["bundleDir"],
         ".wesley-cache/core"
     );
-    assert!(report["selectedSchemaPaths"][0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("schemas/core/**"));
+    assert!(
+        report["selectedSchemaPaths"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("schemas/core/**")
+    );
 }
 
 #[test]
@@ -391,10 +393,12 @@ targets:
         report["selectedSchemaPaths"][0]["path"],
         "schemas/audit/schema.graphql"
     );
-    assert!(report["selectedSchemaPaths"][0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("schemas/audit/**"));
+    assert!(
+        report["selectedSchemaPaths"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("schemas/audit/**")
+    );
 }
 
 #[test]
@@ -447,10 +451,12 @@ fn config_changed_schemas_resolves_manifest_relative_paths_before_selection() {
         report["selectedSchemaPaths"][0]["bundleDir"],
         "project/.cache"
     );
-    assert!(report["selectedSchemaPaths"][0]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("project/schema/**"));
+    assert!(
+        report["selectedSchemaPaths"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("project/schema/**")
+    );
 }
 
 #[test]
@@ -1240,16 +1246,20 @@ fn emit_commands_include_collection_operation_bindings() {
 
     assert!(generated_rust.contains("pub struct MutationCreateCollectionRequest {"));
     assert!(generated_rust.contains("pub input: CreateCollectionInput,"));
-    assert!(generated_rust
-        .contains("pub type MutationCreateCollectionResponse = CreateCollectionResult;"));
+    assert!(
+        generated_rust
+            .contains("pub type MutationCreateCollectionResponse = CreateCollectionResult;")
+    );
     assert!(generated_rust.contains("pub const OPERATION_TYPE: &'static str = \"MUTATION\";"));
     assert!(generated_rust.contains("pub const FIELD_NAME: &'static str = \"createCollection\";"));
     assert!(!generated_rust.contains("pub struct Mutation {"));
 
     assert!(generated_typescript.contains("export interface MutationCreateCollectionRequest {"));
     assert!(generated_typescript.contains("  input: CreateCollectionInput;"));
-    assert!(generated_typescript
-        .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;"));
+    assert!(
+        generated_typescript
+            .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;")
+    );
     assert!(generated_typescript.contains("export const mutationCreateCollectionOperation = {"));
     assert!(generated_typescript.contains("  operationType: \"MUTATION\","));
     assert!(generated_typescript.contains("  fieldName: \"createCollection\","));
@@ -1472,36 +1482,6 @@ fn temp_file(name: &str, content: &str) -> tempfile::TempPath {
     file.write_all(content.as_bytes())
         .expect("write test input");
     file.into_temp_path()
-}
-
-fn valid_target_descriptor_json(program: &str) -> String {
-    format!(
-        r#"{{
-  "apiVersion": "wesley.target-descriptor/v1",
-  "name": "hello-wesley-target",
-  "protocol": {{
-    "kind": "external-process",
-    "version": "wesley.target-process/v1"
-  }},
-  "command": {{
-    "program": "{program}",
-    "args": ["--request-stdin"]
-  }},
-  "execution": {{
-    "timeoutMs": 30000
-  }},
-  "capabilities": {{
-    "inputs": ["wesley.l1-ir/v1", "wesley.schema-operations/v1"],
-    "outputs": ["wesley.target-artifact-manifest/v1"],
-    "requiresNetwork": false,
-    "requiresAmbientFilesystem": false
-  }},
-  "outputs": {{
-    "defaultOutDir": "generated/hello"
-  }}
-}}
-"#
-    )
 }
 
 fn run_git<const N: usize>(repo: &std::path::Path, args: [&str; N]) {
