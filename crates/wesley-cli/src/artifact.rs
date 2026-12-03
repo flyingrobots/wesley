@@ -190,10 +190,37 @@ fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> i
     Ok(())
 }
 
+#[cfg(all(test, unix))]
+fn distinct_directory_entries(left: &Path, right: &Path) -> bool {
+    left != right
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[cfg(unix)]
+    #[test]
+    fn multiple_links_require_distinct_directory_entries() -> io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let artifact = directory.path().join("Model.rs");
+        let backup = directory.path().join("backup.rs");
+        let other_dir = directory.path().join("other");
+        fs::create_dir(&other_dir)?;
+        let other = other_dir.join("Model.rs");
+        fs::write(&artifact, "prior contents")?;
+        fs::hard_link(&artifact, &backup)?;
+        fs::hard_link(&artifact, &other)?;
+
+        assert!(distinct_directory_entries(&artifact, &backup));
+        assert!(distinct_directory_entries(&artifact, &other));
+        assert!(!distinct_directory_entries(
+            &artifact,
+            &directory.path().join("model.rs")
+        ));
+        Ok(())
+    }
 
     #[test]
     fn a_destination_created_during_generation_keeps_its_contents() -> io::Result<()> {
