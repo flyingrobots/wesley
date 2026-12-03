@@ -241,11 +241,14 @@ function initPlayground() {
 
     const previous = db;
     db = next;
+    dbOutEl.textContent = 'Schema applied. Run a query to view rows.';
     if (previous) await previous.close();
   }
 
   async function ensureDbAndApply() {
-    if (applyingSchema) return applyingSchema;
+    if (applyingSchema) {
+      throw new Error('A schema apply is already running. Try again when it finishes.');
+    }
     if (lastCompiled?.sdl !== editorEl.value) runCompile();
     if (!lastCompiled?.ok) {
       throw new Error(lastCompiled?.error || 'The schema compiler is still loading');
@@ -266,8 +269,9 @@ function initPlayground() {
   }
 
   async function showDatabaseQuery(sql) {
-    const result = await db.query(sql);
-    renderTableResult(dbOutEl, result);
+    const queriedDatabase = db;
+    const result = await queriedDatabase.query(sql);
+    if (db === queriedDatabase) renderTableResult(dbOutEl, result);
     return result;
   }
 
@@ -335,7 +339,8 @@ function initPlayground() {
     } else if (cmd.startsWith('wesley db query ')) {
       const sql = cmd.slice('wesley db query '.length).trim();
       try {
-        if (!db || applyingSchema) await ensureDbAndApply();
+        if (applyingSchema) await applyingSchema;
+        if (!db) await ensureDbAndApply();
         sqlInputEl.value = sql;
         const res = await showDatabaseQuery(sql);
         appendTerm(JSON.stringify(res.rows || [], null, 2), 'term-line--ok');
