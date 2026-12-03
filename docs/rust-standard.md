@@ -530,7 +530,7 @@ exempt: each line below is a debt with a direction.
 | Section | Requirement                         | State at adoption                                                    |
 | ------- | ----------------------------------- | -------------------------------------------------------------------- |
 | 2.1     | edition 2024, pinned toolchain      | all 7 manifests are edition 2021; no `rust-toolchain.toml`           |
-| 2.2     | `rust-version` declared, MSRV in CI | declared for all seven members; CI checks workspace 1.88 and IR 1.85 |
+| 2.2     | `rust-version` declared, MSRV in CI | declared in 0 of 7 manifests; no MSRV job                            |
 | 2.3     | `rustfmt.toml`                      | absent; `cargo fmt --check` runs with defaults                       |
 | 3.1     | `[workspace.lints]` inherited       | absent; clippy runs with defaults and `-D warnings`                  |
 | 3.3     | clippy on the lean build            | only the default feature set is linted                               |
@@ -541,6 +541,8 @@ exempt: each line below is a debt with a direction.
 | 19.4    | `cargo deny` over the workspace     | no `deny.toml`; `cargo audit` runs at release only                   |
 | 24      | release-profile and doc tests in CI | not run                                                              |
 | 6, 24   | file, function, and filename limits | no check exists; enforced by review only                             |
+
+Row 2.2 completed after adoption. Cargo declares the Rust 1.88 workspace floor and the Rust 1.85 standalone IR floor. CI checks both.
 
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and
 non-comment for file sizes. Some `println!` calls in `wesley-cli` are its
