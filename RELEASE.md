@@ -80,10 +80,13 @@ Run that in a terminal, where it prompts for the value. Without a terminal it re
 Ask the registry, not a checkout. Inside this repository `cargo info` reports the local crate unless told otherwise:
 
 ```bash
-for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
-  cargo info "${crate}@X.Y.Z" --registry crates-io
-done
-gh release view vX.Y.Z
+(
+  set -e
+  for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
+    cargo info "${crate}@X.Y.Z" --registry crates-io
+  done
+  gh release view vX.Y.Z
+)
 ```
 
 _Listing 5. Look up each published crate and the matching release._
@@ -93,13 +96,16 @@ _Listing 5. Look up each published crate and the matching release._
 Only when the workflow itself is unavailable, and never to get around a check that failed: on `main`, synced with `origin/main`, at the release commit,
 
 ```bash
-cargo install cargo-audit --locked
-cargo xtask release-prep-guard --version X.Y.Z
-cargo xtask release-check
-cargo xtask wait-release-ci
-git tag -s vX.Y.Z -m "release: vX.Y.Z"
-cargo xtask release-guard --tag vX.Y.Z
-git push origin vX.Y.Z
+(
+  set -e
+  cargo install cargo-audit --locked
+  cargo xtask release-prep-guard --version X.Y.Z
+  cargo xtask release-check
+  cargo xtask wait-release-ci
+  git tag -s vX.Y.Z -m "release: vX.Y.Z"
+  cargo xtask release-guard --tag vX.Y.Z
+  git push origin vX.Y.Z
+)
 ```
 
 _Listing 6. Run the release guards before pushing a signed tag._
