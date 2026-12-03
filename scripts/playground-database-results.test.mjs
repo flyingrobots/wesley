@@ -34,7 +34,7 @@ if (nodeModule.registerHooks) {
   nodeModule.register(`data:text/javascript,${encodeURIComponent(loader)}`, import.meta.url);
 }
 
-async function queryCell(sql) {
+async function queryResult(sql) {
   const document = createDocument();
   const element = (id) => document.getElementById(id);
   await initPlayground({
@@ -54,7 +54,23 @@ async function queryCell(sql) {
     '1 row returned.',
     element('pg-term-output').textContent
   );
-  return element('pg-db-result').textContent.slice('value'.length);
+  return element('pg-db-result');
+}
+
+async function queryCell(sql) {
+  const result = await queryResult(sql);
+  return result.textContent.slice('value'.length);
+}
+
+async function queryRow(sql) {
+  const result = await queryResult(sql);
+  const [table] = result.children;
+  const [, body] = table.children;
+  const [row] = body.children;
+  return row.children.map(({ textContent, className }) => ({
+    textContent,
+    isSqlNull: className === 'db-null'
+  }));
 }
 
 test('query results distinguish SQL NULL from literal text in text arrays', async () => {
@@ -82,4 +98,25 @@ test('query results distinguish non-finite floating-point values from SQL NULL',
     "SELECT ARRAY['NaN'::float8, 'Infinity'::float8, '-Infinity'::float8, NULL, 1] AS value"
   );
   assert.equal(cell, '["NaN","Infinity","-Infinity",null,1]');
+});
+
+test('a scalar SQL NULL is labeled separately from literal NULL in one row', async () => {
+  const cells = await queryRow(
+    "SELECT NULL::text AS missing_value, 'NULL'::text AS literal_value, 'SQL NULL'::text AS literal_label"
+  );
+  assert.deepEqual(cells, [
+    { textContent: 'SQL NULL', isSqlNull: true },
+    { textContent: 'NULL', isSqlNull: false },
+    { textContent: 'SQL NULL', isSqlNull: false }
+  ]);
+});
+
+test('empty text, zero, and false retain their scalar table display', async () => {
+  const cells = await queryRow(
+    "SELECT ''::text AS empty_value, 0 AS zero_value, false AS false_value"
+  );
+  assert.deepEqual(
+    cells.map(({ textContent }) => textContent),
+    ['', '0', 'false']
+  );
 });
