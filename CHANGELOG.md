@@ -14,7 +14,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
-- The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. Existing links to regular files retain their target. A dangling output link is rejected. Each file is committed separately.
+- The native CLI now replaces each generated file and metadata sidecar after its write succeeds. An interrupted write preserves the previous artifact. A symbolic link to a regular file stays in place and its target receives the new content. Other hard links to the previous file retain its previous content. A dangling output link is rejected. Each file is committed separately.
 
 - Replacement retains the owner, group and access permissions on supported files. Linux and macOS copy supported access ACLs. A mismatch in other checked access restrictions fails before publication. Windows uses native file replacement when the staging and output security descriptors agree; encrypted files are refused. Other platforms can create new artifacts but refuse to replace an existing one.
 
