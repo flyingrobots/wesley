@@ -163,6 +163,31 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn unrelated_file_data_survives_generation() -> io::Result<()> {
+        use xattr::FileExt;
+        #[cfg(target_os = "linux")]
+        let names = ["user.wesley.example"];
+        #[cfg(target_os = "macos")]
+        let names = ["user.wesley.example", "com.apple.ResourceFork"];
+        for name in names {
+            let dir = tempfile::tempdir()?;
+            let path = dir.path().join("out.rs");
+            fs::write(&path, b"previous")?;
+            File::open(&path)?.set_xattr(name, b"independent data")?;
+            let result = replace(&path, |file| file.write_all(b"new"));
+            assert_eq!(
+                File::open(&path)?.get_xattr(name)?,
+                Some(b"independent data".to_vec()),
+                "replacement discarded {name}"
+            );
+            let expected: &[u8] = if result.is_ok() { b"new" } else { b"previous" };
+            assert_eq!(fs::read(path)?, expected);
+        }
+        Ok(())
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn an_unrelated_inherited_acl_is_refused_before_writing() -> io::Result<()> {
