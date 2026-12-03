@@ -16,9 +16,10 @@ assert.deepEqual(Object.keys(initial).sort(), ['irJson', 'ok', 'registryHash']);
 assert.match(initial.registryHash, /^[a-f0-9]{64}$/);
 const query = JSON.parse(initial.irJson).types.find((type) => type.name === 'Query');
 assert.equal(query?.kind, 'OBJECT');
-assert.deepEqual(query.fields.map(({ name, type }) => [name, type]), [
-  ['greeting', { base: 'String', nullable: true, isList: false }],
-]);
+assert.deepEqual(
+  query.fields.map(({ name, type }) => [name, type]),
+  [['greeting', { base: 'String', nullable: true, isList: false }]]
+);
 
 const malformed = compile('type Query {');
 assert.equal(malformed.ok, false);
