@@ -4,9 +4,163 @@ mod access;
 use crate::error::CliError;
 use std::fs::{self, File};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+pub(crate) fn ensure_distinct_output_entries(left: &Path, right: &Path) -> Result<(), CliError> {
+    #[cfg(target_os = "linux")]
+    let open = opened_entry_path;
+    #[cfg(not(target_os = "linux"))]
+    let open = |_: &Path| None;
+    compare_output_entries(left, right, comparable_path, open)
+}
+
+fn compare_output_entries(
+    left: &Path,
+    right: &Path,
+    resolve: impl Fn(&Path) -> Option<PathBuf>,
+    _open: impl Fn(&Path) -> Option<PathBuf>,
+) -> Result<(), CliError> {
+    #[cfg(unix)]
+    if requires_directory(left) || requires_directory(right) {
+        return Ok(());
+    }
+
+    let resolved = resolve(left).zip(resolve(right));
+    if left == right || resolved.as_ref().is_some_and(|(left, right)| left == right) {
+        return Err(output_collision());
+    }
+
+    // Some Unix filesystems keep the spelling used for lookup.
+    #[cfg(unix)]
+    if let (Ok(left_file), Ok(right_file)) = (left.metadata(), right.metadata()) {
+        use std::os::unix::fs::MetadataExt;
+        let same_file = left_file.is_file()
+            && right_file.is_file()
+            && (left_file.dev(), left_file.ino()) == (right_file.dev(), right_file.ino());
+        if same_file {
+            if left_file.nlink() == 1 && right_file.nlink() == 1 {
+                return Err(output_collision());
+            }
+            // Procfs reports the directory entry opened by each lookup.
+            if let Some((left, right)) = _open(left).zip(_open(right)) {
+                return if left == right {
+                    Err(output_collision())
+                } else {
+                    Ok(())
+                };
+            }
+
+            let comparison = resolved
+                .as_ref()
+                .map_or(EntryComparison::Unverified, |(left, right)| {
+                    compare_directory_entries(left, right)
+                });
+            return match comparison {
+                EntryComparison::Same => Err(output_collision()),
+                EntryComparison::Distinct => Ok(()),
+                EntryComparison::Unverified => Err(CliError::usage(
+                    "--out and --metadata-out could not be verified as distinct output files. Use names stored in a directory that can be listed.",
+                )),
+            };
+        }
+    }
+
+    Ok(())
+}
+
+fn output_collision() -> CliError {
+    CliError::usage("--out and --metadata-out must name different output files")
+}
+
+#[cfg(unix)]
+fn requires_directory(path: &Path) -> bool {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    // Path equality discards a trailing separator or dot.
+    matches!(
+        bytes.rsplit(|byte| *byte == b'/').next(),
+        Some(b"" | b"." | b"..")
+    )
+}
+
+#[cfg(unix)]
+#[derive(Debug, Eq, PartialEq)]
+enum EntryComparison {
+    Same,
+    Distinct,
+    Unverified,
+}
+
+#[cfg(unix)]
+fn compare_directory_entries(left: &Path, right: &Path) -> EntryComparison {
+    use std::os::unix::fs::MetadataExt;
+
+    let (Some(left_parent), Some(right_parent)) = (left.parent(), right.parent()) else {
+        return EntryComparison::Unverified;
+    };
+    let (Ok(left_dir), Ok(right_dir)) = (left_parent.metadata(), right_parent.metadata()) else {
+        return EntryComparison::Unverified;
+    };
+    if (left_dir.dev(), left_dir.ino()) != (right_dir.dev(), right_dir.ino()) {
+        return EntryComparison::Distinct;
+    }
+
+    let (Some(left_name), Some(right_name)) = (left.file_name(), right.file_name()) else {
+        return EntryComparison::Unverified;
+    };
+    if left_name == right_name {
+        return EntryComparison::Same;
+    }
+
+    let Ok(entries) = fs::read_dir(left_parent) else {
+        return EntryComparison::Unverified;
+    };
+    let mut left_found = false;
+    let mut right_found = false;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        left_found |= name == left_name;
+        right_found |= name == right_name;
+        if left_found && right_found {
+            return EntryComparison::Distinct;
+        }
+    }
+    EntryComparison::Unverified
+}
+
+#[cfg(target_os = "linux")]
+fn opened_entry_path(path: &Path) -> Option<PathBuf> {
+    use std::os::fd::AsRawFd;
+    let file = File::open(path)
+        .or_else(|_| File::options().write(true).open(path))
+        .ok()?;
+    fs::read_link(Path::new("/proc/self/fd").join(file.as_raw_fd().to_string())).ok()
+}
+
+fn comparable_path(path: &Path) -> Option<PathBuf> {
+    let absolute = std::path::absolute(path).ok()?;
+    // Canonicalize the existing ancestor when the output or its parent has
+    // yet to be created. Retain unresolved components in filesystem order.
+    for ancestor in absolute.ancestors() {
+        match ancestor.canonicalize() {
+            Ok(resolved) if ancestor == absolute => return Some(resolved),
+            Ok(resolved) => return Some(resolved.join(absolute.strip_prefix(ancestor).ok()?)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
 
 pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), CliError> {
+    write_file_checked(path, content, label, || Ok(()))
+}
+
+pub(crate) fn write_file_checked(
+    path: &Path,
+    content: &str,
+    label: &str,
+    check: impl FnOnce() -> Result<(), CliError>,
+) -> Result<(), CliError> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -17,6 +171,7 @@ pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), 
         })?;
     }
 
+    check()?;
     replace(path, |file| {
         std::io::Write::write_all(file, content.as_bytes())
     })
@@ -114,6 +269,99 @@ fn install_existing(temporary: tempfile::NamedTempFile, destination: &Path) -> i
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[cfg(unix)]
+    #[test]
+    fn multiple_links_require_distinct_directory_entries() -> io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let artifact = directory.path().join("Model.rs");
+        let backup = directory.path().join("backup.rs");
+        let other_dir = directory.path().join("other");
+        fs::create_dir(&other_dir)?;
+        let other = other_dir.join("Model.rs");
+        fs::write(&artifact, "prior contents")?;
+        fs::hard_link(&artifact, &backup)?;
+        fs::hard_link(&artifact, &other)?;
+
+        assert_eq!(
+            compare_directory_entries(&artifact, &backup),
+            EntryComparison::Distinct
+        );
+        assert_eq!(
+            compare_directory_entries(&artifact, &other),
+            EntryComparison::Distinct
+        );
+        assert_eq!(
+            compare_directory_entries(&artifact, &directory.path().join("model.rs")),
+            EntryComparison::Unverified
+        );
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unavailable_entry_paths_refuse_an_unverifiable_output_before_writing() -> io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let artifact = directory.path().join("Model.rs");
+        let alias = directory.path().join("alias.rs");
+        let backup = directory.path().join("backup.rs");
+        fs::write(&artifact, "prior contents")?;
+        fs::hard_link(&artifact, &backup)?;
+        std::os::unix::fs::symlink(&artifact, &alias)?;
+
+        let resolve = |path: &Path| {
+            Some(if path == alias {
+                directory.path().join("model.rs")
+            } else {
+                path.to_owned()
+            })
+        };
+        let check = || compare_output_entries(&artifact, &alias, resolve, |_| None);
+        let error = write_file_checked(&artifact, "new contents", "output", check)
+            .expect_err("ambiguous aliases must be refused");
+
+        assert_eq!(fs::read(&artifact)?, b"prior contents");
+        assert_eq!(fs::read(&backup)?, b"prior contents");
+        assert!(
+            error
+                .to_string()
+                .contains("could not be verified as distinct")
+        );
+        write_file_checked(&artifact, "new contents", "output", || {
+            compare_output_entries(&artifact, &backup, resolve, |_| None)
+        })
+        .expect("stored names identify distinct links");
+        assert_eq!(fs::read(&artifact)?, b"new contents");
+        assert_eq!(fs::read(&backup)?, b"prior contents");
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn identical_entries_under_aliased_parents_report_a_collision() -> io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let artifact = directory.path().join("Model.rs");
+        let backup = directory.path().join("backup.rs");
+        let linked_parent = directory.path().join("linked");
+        fs::write(&artifact, "prior contents")?;
+        fs::hard_link(&artifact, &backup)?;
+        std::os::unix::fs::symlink(directory.path(), &linked_parent)?;
+        let alias = linked_parent.join("Model.rs");
+
+        let error = write_file_checked(&artifact, "new contents", "output", || {
+            compare_output_entries(&artifact, &alias, |path| Some(path.to_owned()), |_| None)
+        })
+        .expect_err("the same entry must be refused");
+
+        assert_eq!(fs::read(&artifact)?, b"prior contents");
+        assert_eq!(fs::read(&backup)?, b"prior contents");
+        assert!(
+            error
+                .to_string()
+                .contains("must name different output files")
+        );
+        Ok(())
+    }
 
     #[test]
     fn a_destination_created_during_generation_keeps_its_contents() -> io::Result<()> {

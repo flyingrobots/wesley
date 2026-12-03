@@ -119,5 +119,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Verify the native emitter on NTFS
         run: cargo test --locked -p wesley-cli --test artifact_windows
+      - name: Check emit destination collisions on Windows
+        run: cargo test --locked -p wesley-cli --test cli emit_destination
       - name: Check canonical IR and enum directive compatibility
         run: cargo test --locked -p wesley-core --test directive_definitions --test enum_directives
