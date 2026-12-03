@@ -13,7 +13,7 @@ keywords = ["graphql", "compiler", "codec", "codegen"]
 categories = ["compilers"]
 
 [dependencies]
-wesley-core = { path = "../wesley-core", version = "=0.3.0-alpha.5" }
+wesley-core = { path = "../wesley-core", version = "=0.3.0-alpha.5", default-features = false }
 
 [lints]
 workspace = true
