@@ -181,57 +181,63 @@ function browserCommands(chrome) {
 }
 
 async function observeJimBehavior() {
-  const host = document.createElement('section');
-  host.style.cssText = 'width:720px;height:340px';
-  document.body.append(host);
-  const glyphs = new Set();
-  const changes = [];
-  const previousFillText = CanvasRenderingContext2D.prototype.fillText;
-  CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-    if (host.contains(this.canvas)) glyphs.add(text);
-    return previousFillText.call(this, text, ...args);
-  };
-  let app;
-  try {
-    const { mountJimBrowser } = await import('./jim-web.js');
-    app = await mountJimBrowser(host, {
-      files: { '/workspace/sample.graphql': { content: '# 字β', readOnly: false } },
-      onChange: (_path, content) => changes.push(content)
-    });
-    const input = host.querySelector('textarea');
-    if (!input) throw new Error('Jim did not create an editor input');
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    const type = async (keys) => {
-      for (const key of keys) {
-        input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-        await frame();
-      }
-    };
-    const observe = async (condition) => {
-      const deadline = performance.now() + 1500;
-      while (!condition() && performance.now() < deadline) {
-        await frame();
-      }
-      return condition();
-    };
+  const { document, CanvasRenderingContext2D, KeyboardEvent, requestAnimationFrame } = globalThis;
+  const { mountJimBrowser } = await import('./jim-web.js');
 
-    await type([...':e /workspace/sample.graphql', 'Enter']);
-    const glyphsMatch = await observe(() => glyphs.has('字') && glyphs.has('β'));
-    await type([...':quit', 'Enter', 'i', 'x', 'Escape']);
-    const quit = await observe(() => changes.includes('x# 字β'));
-    await type([...':q!', 'Enter', 'i', 'z', 'Escape']);
-    const forcedQuit = await observe(
-      () =>
-        changes.some(
-          (content) => content.includes('z') && content.includes('x') && content.includes('# 字β')
-        ) && Boolean(host.querySelector('canvas'))
-    );
-    return { glyphs: glyphsMatch, quit, forcedQuit };
-  } finally {
-    await app?.stop();
-    CanvasRenderingContext2D.prototype.fillText = previousFillText;
-    host.remove();
+  async function checkEditor(command) {
+    const host = document.createElement('section');
+    host.style.cssText = 'width:720px;height:340px';
+    document.body.append(host);
+    const glyphs = new Set();
+    const changes = [];
+    const previousFillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (host.contains(this.canvas)) glyphs.add(text);
+      return previousFillText.call(this, text, ...args);
+    };
+    let app;
+    try {
+      app = await mountJimBrowser(host, {
+        files: { '/workspace/sample.graphql': { content: '# 字β', readOnly: false } },
+        onChange: (_path, content) => changes.push(content)
+      });
+      const input = host.querySelector('textarea');
+      if (!input) throw new Error('Jim did not create an editor input');
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const type = async (keys) => {
+        for (const key of keys) {
+          input.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+          );
+          await frame();
+        }
+      };
+      const observe = async (condition) => {
+        const deadline = performance.now() + 1500;
+        while (!condition() && performance.now() < deadline) await frame();
+        return condition();
+      };
+
+      await type([...':e /workspace/sample.graphql', 'Enter']);
+      if (command === undefined) {
+        return await observe(() => glyphs.has('字') && glyphs.has('β'));
+      }
+      await type([...command, 'Enter', 'i', 'x', 'Escape']);
+      return await observe(
+        () => changes.includes('x# 字β') && Boolean(host.querySelector('canvas'))
+      );
+    } finally {
+      await app?.stop();
+      CanvasRenderingContext2D.prototype.fillText = previousFillText;
+      host.remove();
+    }
   }
+
+  return {
+    glyphs: await checkEditor(),
+    quit: await checkEditor(':quit'),
+    forcedQuit: await checkEditor(':q!')
+  };
 }
 
 function browserChecks(mode) {
