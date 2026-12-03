@@ -455,11 +455,26 @@ function initPlayground() {
           storage: window.localStorage,
           files: {
             '/workspace/schema.graphql': { content: editorEl.value, readOnly: false },
-            '/workspace/build/wesley.ir.json': { content: '// Compile to generate IR', readOnly: true },
-            '/workspace/build/schema.sql': { content: '-- Compile to generate SQL', readOnly: true },
-            '/workspace/build/types.ts': { content: '// Compile to generate TypeScript', readOnly: true },
-            '/workspace/build/models.rs': { content: '// Compile to generate Rust', readOnly: true },
-            '/workspace/build/schemas.zod.ts': { content: '// Compile to generate Zod', readOnly: true },
+            '/workspace/build/wesley.ir.json': {
+              content: '// Compile to generate IR',
+              readOnly: true
+            },
+            '/workspace/build/schema.sql': {
+              content: '-- Compile to generate SQL',
+              readOnly: true
+            },
+            '/workspace/build/types.ts': {
+              content: '// Compile to generate TypeScript',
+              readOnly: true
+            },
+            '/workspace/build/models.rs': {
+              content: '// Compile to generate Rust',
+              readOnly: true
+            },
+            '/workspace/build/schemas.zod.ts': {
+              content: '// Compile to generate Zod',
+              readOnly: true
+            }
           },
           onChange: (filePath, content) => {
             if (filePath === '/workspace/schema.graphql') {
@@ -473,7 +488,7 @@ function initPlayground() {
               editorEl.value = content;
               runCompile();
             }
-          },
+          }
         });
         const persisted = jimHandle.getFile('/workspace/schema.graphql');
         if (typeof persisted === 'string' && persisted.length > 0) {

@@ -6498,21 +6498,23 @@ function posixJoin(...parts) {
   const joined = parts.filter((p) => p.length > 0).join("/");
   return normalizePosix(joined || ".");
 }
-function normalizePosix(filePath) {
-  const absolute = filePath.startsWith("/");
-  const segments = filePath.split("/");
-  const stack = [];
-  for (const seg of segments) {
-    if (!seg || seg === ".") continue;
-    if (seg === "..") {
-      if (stack.length > 0 && stack[stack.length - 1] !== "..") stack.pop();
-      else if (!absolute) stack.push("..");
-    } else {
-      stack.push(seg);
-    }
+function applySegment(stack, seg, mode) {
+  if (!seg || seg === ".") return;
+  if (seg !== "..") {
+    stack.push(seg);
+    return;
   }
-  const res = (absolute ? "/" : "") + stack.join("/");
-  return res || (absolute ? "/" : ".");
+  if (stack.length > 0 && stack[stack.length - 1] !== "..") stack.pop();
+  else if (mode === "relative") stack.push("..");
+}
+function normalizePosix(filePath) {
+  const mode = filePath.startsWith("/") ? "absolute" : "relative";
+  const stack = [];
+  for (const seg of filePath.split("/")) {
+    applySegment(stack, seg, mode);
+  }
+  const res = (mode === "absolute" ? "/" : "") + stack.join("/");
+  return res || (mode === "absolute" ? "/" : ".");
 }
 function posixIsAbsolute(filePath) {
   return filePath.startsWith("/");
@@ -11192,77 +11194,119 @@ function isObstructedEditorFile(result) {
 
 // src/ports/editor-file-fingerprint.ts
 var UTF8_ENCODER4 = new TextEncoder();
-function getNodeCrypto() {
-  const proc = globalThis.process;
-  return proc?.getBuiltinModule?.("node:crypto");
+var SHA256_K = new Uint32Array([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
+function rotr32(x, n) {
+  return x >>> n | x << 32 - n;
+}
+function padSha256Input(bytes) {
+  const bitLen = bytes.byteLength * 8;
+  const paddedLen = Math.ceil((bytes.byteLength + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(bytes);
+  padded[bytes.byteLength] = 128;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+  return view;
+}
+function expandMessageSchedule(view, offset, w) {
+  for (let i = 0; i < 16; i++) {
+    w[i] = view.getUint32(offset + i * 4, false);
+  }
+  for (let i = 16; i < 64; i++) {
+    const s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ w[i - 15] >>> 3;
+    const s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ w[i - 2] >>> 10;
+    w[i] = w[i - 16] + s0 + w[i - 7] + s1 >>> 0;
+  }
+}
+function compressSha256Block(H, w) {
+  const s = new Uint32Array(H);
+  for (let i = 0; i < 64; i++) {
+    const S1 = rotr32(s[4], 6) ^ rotr32(s[4], 11) ^ rotr32(s[4], 25);
+    const ch = s[4] & s[5] ^ ~s[4] & s[6];
+    const t1 = s[7] + S1 + ch + SHA256_K[i] + w[i] >>> 0;
+    const S0 = rotr32(s[0], 2) ^ rotr32(s[0], 13) ^ rotr32(s[0], 22);
+    const maj = s[0] & s[1] ^ s[0] & s[2] ^ s[1] & s[2];
+    const t2 = S0 + maj >>> 0;
+    s[7] = s[6];
+    s[6] = s[5];
+    s[5] = s[4];
+    s[4] = s[3] + t1 >>> 0;
+    s[3] = s[2];
+    s[2] = s[1];
+    s[1] = s[0];
+    s[0] = t1 + t2 >>> 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    H[i] = H[i] + s[i] >>> 0;
+  }
 }
 function sha256HexFallback(bytes) {
-  const K = new Uint32Array([
-    1116352408,
-    1899447441,
-    3049323471,
-    3921009573,
-    961987163,
-    1508970993,
-    2453635748,
-    2870763221,
-    3624381080,
-    310598401,
-    607225278,
-    1426881987,
-    1925078388,
-    2162078206,
-    2614888103,
-    3248222580,
-    3835390401,
-    4022224774,
-    264347078,
-    604807628,
-    770255983,
-    1249150122,
-    1555081692,
-    1996064986,
-    2554220882,
-    2821834349,
-    2952996808,
-    3210313671,
-    3336571891,
-    3584528711,
-    113926993,
-    338241895,
-    666307205,
-    773529912,
-    1294757372,
-    1396182291,
-    1695183700,
-    1986661051,
-    2177026350,
-    2456956037,
-    2730485921,
-    2820302411,
-    3259730800,
-    3345764771,
-    3516065817,
-    3600352804,
-    4094571909,
-    275423344,
-    430227734,
-    506948616,
-    659060556,
-    883997877,
-    958139571,
-    1322822218,
-    1537002063,
-    1747873779,
-    1955562222,
-    2024104815,
-    2227730452,
-    2361852424,
-    2428436474,
-    2756734187,
-    3204031479,
-    3329325298
-  ]);
   const H = new Uint32Array([
     1779033703,
     3144134277,
@@ -11273,65 +11317,18 @@ function sha256HexFallback(bytes) {
     528734635,
     1541459225
   ]);
-  const bitLen = bytes.byteLength * 8;
-  const paddedLen = Math.ceil((bytes.byteLength + 9) / 64) * 64;
-  const padded = new Uint8Array(paddedLen);
-  padded.set(bytes);
-  padded[bytes.byteLength] = 128;
-  const view = new DataView(padded.buffer);
-  view.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), false);
-  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+  const view = padSha256Input(bytes);
   const w = new Uint32Array(64);
-  const rotr = (x, n) => x >>> n | x << 32 - n;
-  for (let offset = 0; offset < paddedLen; offset += 64) {
-    for (let i = 0; i < 16; i++) {
-      w[i] = view.getUint32(offset + i * 4, false);
-    }
-    for (let i = 16; i < 64; i++) {
-      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ w[i - 15] >>> 3;
-      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ w[i - 2] >>> 10;
-      w[i] = w[i - 16] + s0 + w[i - 7] + s1 >>> 0;
-    }
-    let a = H[0];
-    let b = H[1];
-    let c = H[2];
-    let d = H[3];
-    let e = H[4];
-    let f = H[5];
-    let g = H[6];
-    let h = H[7];
-    for (let i = 0; i < 64; i++) {
-      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const ch = e & f ^ ~e & g;
-      const temp1 = h + S1 + ch + K[i] + w[i] >>> 0;
-      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const maj = a & b ^ a & c ^ b & c;
-      const temp2 = S0 + maj >>> 0;
-      h = g;
-      g = f;
-      f = e;
-      e = d + temp1 >>> 0;
-      d = c;
-      c = b;
-      b = a;
-      a = temp1 + temp2 >>> 0;
-    }
-    H[0] = H[0] + a >>> 0;
-    H[1] = H[1] + b >>> 0;
-    H[2] = H[2] + c >>> 0;
-    H[3] = H[3] + d >>> 0;
-    H[4] = H[4] + e >>> 0;
-    H[5] = H[5] + f >>> 0;
-    H[6] = H[6] + g >>> 0;
-    H[7] = H[7] + h >>> 0;
+  for (let offset = 0; offset < view.byteLength; offset += 64) {
+    expandMessageSchedule(view, offset, w);
+    compressSha256Block(H, w);
   }
   return Array.from(H, (word) => word.toString(16).padStart(8, "0")).join("");
 }
 function editorFileFingerprintFromBytes(bytes) {
-  const nodeCrypto = getNodeCrypto();
   let digest;
-  if (nodeCrypto !== void 0) {
-    const hash = nodeCrypto.createHash(EditorFileFingerprintAlgorithms.Sha256);
+  if (typeof process !== "undefined" && typeof process.getBuiltinModule === "function") {
+    const hash = process.getBuiltinModule("node:crypto").createHash(EditorFileFingerprintAlgorithms.Sha256);
     hash.update(bytes);
     digest = hash.digest("hex");
   } else {
@@ -21256,67 +21253,52 @@ function simpleDigest(text) {
   }
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
-function createWebFileSystem(initialFiles, optionsOrOnSave) {
-  const onSave = typeof optionsOrOnSave === "function" ? optionsOrOnSave : optionsOrOnSave?.onSave;
-  const storage = typeof optionsOrOnSave === "object" ? optionsOrOnSave.storage : void 0;
-  const storagePrefix = (typeof optionsOrOnSave === "object" ? optionsOrOnSave.storagePrefix : void 0) ?? "jim.web.";
+function resolveFsOptions(optionsOrOnSave) {
+  if (typeof optionsOrOnSave === "function") {
+    return { onSave: optionsOrOnSave, storagePrefix: "jim.web." };
+  }
+  return {
+    storage: optionsOrOnSave?.storage,
+    storagePrefix: optionsOrOnSave?.storagePrefix ?? "jim.web.",
+    onSave: optionsOrOnSave?.onSave
+  };
+}
+function seedVirtualFiles(initialFiles, opts) {
   const files = /* @__PURE__ */ new Map();
+  const prefix = opts.storagePrefix ?? "jim.web.";
   for (const [rawPath, spec] of Object.entries(initialFiles)) {
     const norm = normalizePosix(rawPath);
-    const persisted = !spec.readOnly && storage ? storage.getItem(`${storagePrefix}${norm}`) : null;
-    files.set(norm, {
-      content: persisted ?? spec.content,
-      readOnly: Boolean(spec.readOnly)
-    });
+    const persisted = !spec.readOnly && opts.storage ? opts.storage.getItem(`${prefix}${norm}`) : null;
+    files.set(norm, { content: persisted ?? spec.content, readOnly: Boolean(spec.readOnly) });
   }
-  const fileSystem = {
-    loadEntries(cwd) {
-      const dir = normalizePosix(cwd);
-      const prefix = dir === "/" ? "/" : `${dir}/`;
-      const dirs = /* @__PURE__ */ new Set();
-      const out = [];
-      if (dir !== "/") {
-        out.push({
-          kind: FileEntryKinds.Parent,
-          name: "..",
-          path: posixDirname(dir)
-        });
-      }
-      for (const fullPath of files.keys()) {
-        if (!fullPath.startsWith(prefix)) continue;
-        const rest = fullPath.slice(prefix.length);
-        const slash = rest.indexOf("/");
-        if (slash >= 0) {
-          const subName = rest.slice(0, slash);
-          if (!dirs.has(subName)) {
-            dirs.add(subName);
-            out.push({
-              kind: FileEntryKinds.Directory,
-              name: subName,
-              path: posixJoin(dir, subName)
-            });
-          }
-        } else if (rest.length > 0) {
-          out.push({
-            kind: FileEntryKinds.File,
-            name: rest,
-            path: fullPath
-          });
-        }
-      }
-      return out.sort((a, b) => a.name.localeCompare(b.name));
-    },
-    describeDirectoryIssue(_action, cwd, cause) {
-      return {
-        title: `Directory unavailable: ${posixBasename(cwd)}`,
-        message: typeof cause === "string" ? cause : cause.message
-      };
-    },
-    dirname: posixDirname,
-    join: posixJoin,
-    resolve: posixJoin
-  };
-  const editorFile = {
+  return files;
+}
+function pushDirectoryEntry(out, dirs, dir, fullPath, rest) {
+  const slash = rest.indexOf("/");
+  if (slash < 0) {
+    if (rest.length > 0) out.push({ kind: FileEntryKinds.File, name: rest, path: fullPath });
+    return;
+  }
+  const subName = rest.slice(0, slash);
+  if (dirs.has(subName)) return;
+  dirs.add(subName);
+  out.push({ kind: FileEntryKinds.Directory, name: subName, path: posixJoin(dir, subName) });
+}
+function collectDirectoryEntries(files, cwd) {
+  const dir = normalizePosix(cwd);
+  const prefix = dir === "/" ? "/" : `${dir}/`;
+  const dirs = /* @__PURE__ */ new Set();
+  const out = dir === "/" ? [] : [{ kind: FileEntryKinds.Parent, name: "..", path: posixDirname(dir) }];
+  for (const fullPath of files.keys()) {
+    if (fullPath.startsWith(prefix)) {
+      pushDirectoryEntry(out, dirs, dir, fullPath, fullPath.slice(prefix.length));
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+function createEditorFileAdapter(files, opts) {
+  const prefix = opts.storagePrefix ?? "jim.web.";
+  return {
     loadEditorFile(filePath) {
       const normalized = normalizePosix(filePath);
       const entry = files.get(normalized);
@@ -21334,18 +21316,19 @@ function createWebFileSystem(initialFiles, optionsOrOnSave) {
     },
     saveEditorFile(filePath, lines) {
       const normalized = normalizePosix(filePath);
-      const existing = files.get(normalized);
-      if (existing?.readOnly) return;
+      if (files.get(normalized)?.readOnly) return;
       const content = lines.join("\n");
       files.set(normalized, { content, readOnly: false });
       try {
-        storage?.setItem(`${storagePrefix}${normalized}`, content);
+        opts.storage?.setItem(`${prefix}${normalized}`, content);
       } catch {
       }
-      onSave?.(normalized, content);
+      opts.onSave?.(normalized, content);
     }
   };
-  const filePreviewSource = {
+}
+function createPreviewAdapter(files) {
+  return {
     loadFilePreview(filePath) {
       const entry = files.get(normalizePosix(filePath));
       if (!entry) return { kind: FilePreviewKinds.Unavailable };
@@ -21358,21 +21341,29 @@ function createWebFileSystem(initialFiles, optionsOrOnSave) {
       };
     }
   };
+}
+function createWebFileSystem(initialFiles, optionsOrOnSave) {
+  const opts = resolveFsOptions(optionsOrOnSave);
+  const files = seedVirtualFiles(initialFiles, opts);
+  const fileSystem = {
+    loadEntries: (cwd) => collectDirectoryEntries(files, cwd),
+    describeDirectoryIssue: (_action, cwd, cause) => ({
+      title: `Directory unavailable: ${posixBasename(cwd)}`,
+      message: typeof cause === "string" ? cause : cause.message
+    }),
+    dirname: posixDirname,
+    join: posixJoin,
+    resolve: posixJoin
+  };
   return {
     fileSystem,
-    editorFile,
-    filePreviewSource,
+    editorFile: createEditorFileAdapter(files, opts),
+    filePreviewSource: createPreviewAdapter(files),
     setFile(filePath, content, options) {
       const normalized = normalizePosix(filePath);
-      const prev = files.get(normalized);
-      files.set(normalized, {
-        content,
-        readOnly: options?.readOnly ?? prev?.readOnly ?? false
-      });
+      files.set(normalized, { content, readOnly: options?.readOnly ?? files.get(normalized)?.readOnly ?? false });
     },
-    getFile(filePath) {
-      return files.get(normalizePosix(filePath));
-    }
+    getFile: (filePath) => files.get(normalizePosix(filePath))
   };
 }
 
@@ -21956,148 +21947,140 @@ function computeLines(text) {
   }
   return out;
 }
-function createWebEchoHost(onBufferChanged) {
-  const byId = /* @__PURE__ */ new Map();
-  const idByKey = /* @__PURE__ */ new Map();
-  let seq = 0;
+function missingBufferOutcome(bufferId) {
   return {
-    async openBuffer(request) {
+    kind: EchoTextHostOutcomeKinds.Obstructed,
+    code: "missing-buffer",
+    message: `Unknown buffer ${bufferId}`
+  };
+}
+async function handleOpenBuffer(store, request) {
+  const seq = store.nextSeq();
+  const bufferId = store.idByKey.get(request.bufferKey) ?? `web-buf-${seq}`;
+  const state = {
+    bufferId,
+    bufferKey: request.bufferKey,
+    projectionPath: request.projectionPath,
+    text: request.initialText,
+    headId: `head-${seq}`,
+    version: 1,
+    tick: seq
+  };
+  store.byId.set(bufferId, state);
+  store.idByKey.set(request.bufferKey, bufferId);
+  return {
+    kind: EchoTextHostOutcomeKinds.Opened,
+    bufferId,
+    bufferKey: state.bufferKey,
+    projectionPath: state.projectionPath,
+    headId: state.headId,
+    rootNodeId: null,
+    byteLength: encoder2.encode(state.text).byteLength,
+    lineCount: state.text.split("\n").length,
+    bufferVersion: state.version,
+    importAnchor: { headId: state.headId, hostBasis: request.hostBasis }
+  };
+}
+async function handleReplaceRange(store, request) {
+  const state = store.byId.get(request.bufferId);
+  if (!state) return missingBufferOutcome(request.bufferId);
+  const seq = store.nextSeq();
+  const bytes = encoder2.encode(state.text);
+  const start = Math.max(0, Math.min(bytes.length, request.startByte));
+  const end = Math.max(start, Math.min(bytes.length, request.endByte));
+  state.text = `${decoder.decode(bytes.subarray(0, start))}${request.insertText}${decoder.decode(bytes.subarray(end))}`;
+  state.version += 1;
+  state.tick = seq;
+  state.headId = `head-${seq}`;
+  store.onBufferChanged?.(state.projectionPath, state.text);
+  return {
+    kind: EchoTextHostOutcomeKinds.Applied,
+    bufferId: state.bufferId,
+    bufferKey: state.bufferKey,
+    projectionPath: state.projectionPath,
+    headId: state.headId,
+    rootNodeId: null,
+    byteLength: encoder2.encode(state.text).byteLength,
+    lineCount: state.text.split("\n").length,
+    bufferVersion: state.version,
+    receiptId: `web-rcpt-${seq}`,
+    admittedTickId: `web-tick-${seq}`
+  };
+}
+async function handleDeclareCheckpoint(store, request) {
+  const state = store.byId.get(request.bufferId);
+  if (!state) return missingBufferOutcome(request.bufferId);
+  const seq = store.nextSeq();
+  const byteLength = encoder2.encode(state.text).byteLength;
+  return {
+    kind: EchoTextHostOutcomeKinds.CheckpointDeclared,
+    bufferId: state.bufferId,
+    bufferKey: state.bufferKey,
+    projectionPath: state.projectionPath,
+    headId: state.headId,
+    rootNodeId: null,
+    byteLength,
+    lineCount: state.text.split("\n").length,
+    bufferVersion: state.version,
+    checkpointId: `web-ckpt-${seq}`,
+    basisHeadId: request.basisHeadId,
+    basisByteLength: byteLength,
+    reason: request.reason,
+    receiptId: `web-rcpt-${seq}`,
+    admittedTickId: `web-tick-${seq}`
+  };
+}
+async function handleObserveWindow(store, request) {
+  const state = store.byId.get(request.bufferId);
+  if (!state) return missingBufferOutcome(request.bufferId);
+  const bytes = encoder2.encode(state.text);
+  const startByte = Math.max(0, Math.min(bytes.length, request.startByte));
+  const endByte = Math.max(startByte, Math.min(bytes.length, request.endByte, startByte + request.maxBytes));
+  const sliceText = decoder.decode(bytes.subarray(startByte, endByte));
+  return {
+    kind: EchoTextHostOutcomeKinds.Observed,
+    worldlineId: "web-worldline",
+    readingId: `web-read-${state.tick}`,
+    observerPlanId: "web-observer",
+    packageArtifactHash: "web-echo",
+    bufferId: state.bufferId,
+    basisHeadId: state.headId,
+    rootNodeId: null,
+    byteLength: bytes.byteLength,
+    lineCount: state.text.split("\n").length,
+    startByte,
+    endByte,
+    text: sliceText,
+    lines: computeLines(sliceText),
+    support: [],
+    resolvedWorldlineTick: state.tick,
+    commitHash: state.headId
+  };
+}
+function createWebEchoHost(onBufferChanged) {
+  let seq = 0;
+  const store = {
+    byId: /* @__PURE__ */ new Map(),
+    idByKey: /* @__PURE__ */ new Map(),
+    nextSeq: () => {
       seq += 1;
-      const existingId = idByKey.get(request.bufferKey);
-      const bufferId = existingId ?? `web-buf-${seq}`;
-      const state = {
-        bufferId,
-        bufferKey: request.bufferKey,
-        projectionPath: request.projectionPath,
-        text: request.initialText,
-        headId: `head-${seq}`,
-        version: 1,
-        tick: seq
-      };
-      byId.set(bufferId, state);
-      idByKey.set(request.bufferKey, bufferId);
-      return {
-        kind: EchoTextHostOutcomeKinds.Opened,
-        bufferId,
-        bufferKey: state.bufferKey,
-        projectionPath: state.projectionPath,
-        headId: state.headId,
-        rootNodeId: null,
-        byteLength: encoder2.encode(state.text).byteLength,
-        lineCount: state.text.split("\n").length,
-        bufferVersion: state.version,
-        importAnchor: {
-          headId: state.headId,
-          hostBasis: request.hostBasis
-        }
-      };
+      return seq;
     },
-    async replaceRange(request) {
-      const state = byId.get(request.bufferId);
-      if (!state) {
-        return {
-          kind: EchoTextHostOutcomeKinds.Obstructed,
-          code: "missing-buffer",
-          message: `Unknown buffer ${request.bufferId}`
-        };
-      }
-      seq += 1;
-      const bytes = encoder2.encode(state.text);
-      const start = Math.max(0, Math.min(bytes.length, request.startByte));
-      const end = Math.max(start, Math.min(bytes.length, request.endByte));
-      const before = decoder.decode(bytes.subarray(0, start));
-      const after = decoder.decode(bytes.subarray(end));
-      state.text = `${before}${request.insertText}${after}`;
-      state.version += 1;
-      state.tick = seq;
-      state.headId = `head-${seq}`;
-      onBufferChanged?.(state.projectionPath, state.text);
-      return {
-        kind: EchoTextHostOutcomeKinds.Applied,
-        bufferId: state.bufferId,
-        bufferKey: state.bufferKey,
-        projectionPath: state.projectionPath,
-        headId: state.headId,
-        rootNodeId: null,
-        byteLength: encoder2.encode(state.text).byteLength,
-        lineCount: state.text.split("\n").length,
-        bufferVersion: state.version,
-        receiptId: `web-rcpt-${seq}`,
-        admittedTickId: `web-tick-${seq}`
-      };
-    },
-    async declareCheckpoint(request) {
-      const state = byId.get(request.bufferId);
-      if (!state) {
-        return {
-          kind: EchoTextHostOutcomeKinds.Obstructed,
-          code: "missing-buffer",
-          message: `Unknown buffer ${request.bufferId}`
-        };
-      }
-      seq += 1;
-      const byteLength = encoder2.encode(state.text).byteLength;
-      return {
-        kind: EchoTextHostOutcomeKinds.CheckpointDeclared,
-        bufferId: state.bufferId,
-        bufferKey: state.bufferKey,
-        projectionPath: state.projectionPath,
-        headId: state.headId,
-        rootNodeId: null,
-        byteLength,
-        lineCount: state.text.split("\n").length,
-        bufferVersion: state.version,
-        checkpointId: `web-ckpt-${seq}`,
-        basisHeadId: request.basisHeadId,
-        basisByteLength: byteLength,
-        reason: request.reason,
-        receiptId: `web-rcpt-${seq}`,
-        admittedTickId: `web-tick-${seq}`
-      };
-    },
-    async observeWindow(request) {
-      const state = byId.get(request.bufferId);
-      if (!state) {
-        return {
-          kind: EchoTextHostOutcomeKinds.Obstructed,
-          code: "missing-buffer",
-          message: `Unknown buffer ${request.bufferId}`
-        };
-      }
-      const bytes = encoder2.encode(state.text);
-      const startByte = Math.max(0, Math.min(bytes.length, request.startByte));
-      const endByte = Math.max(startByte, Math.min(bytes.length, request.endByte, startByte + request.maxBytes));
-      const sliceText = decoder.decode(bytes.subarray(startByte, endByte));
-      return {
-        kind: EchoTextHostOutcomeKinds.Observed,
-        worldlineId: "web-worldline",
-        readingId: `web-read-${state.tick}`,
-        observerPlanId: "web-observer",
-        packageArtifactHash: "web-echo",
-        bufferId: state.bufferId,
-        basisHeadId: state.headId,
-        rootNodeId: null,
-        byteLength: bytes.byteLength,
-        lineCount: state.text.split("\n").length,
-        startByte,
-        endByte,
-        text: sliceText,
-        lines: computeLines(sliceText),
-        support: [],
-        resolvedWorldlineTick: state.tick,
-        commitHash: state.headId
-      };
-    }
+    onBufferChanged
+  };
+  return {
+    openBuffer: (request) => handleOpenBuffer(store, request),
+    replaceRange: (request) => handleReplaceRange(store, request),
+    declareCheckpoint: (request) => handleDeclareCheckpoint(store, request),
+    observeWindow: (request) => handleObserveWindow(store, request)
   };
 }
 
 // src/adapters/web/web-workspace-deps.ts
-function createWebWorkspaceDependencies(options) {
-  const nowMs = () => Date.now();
+function createWebFooterPreferences() {
   let layout = FOOTER_LAYOUT.Focused;
   let filepathStyle = FILEPATH_STYLE.GitRoot;
-  let leaderKey = LeaderKey.Default;
-  const footerPreferences = {
+  return {
     loadLayout: () => layout,
     saveLayout: (next) => {
       layout = next;
@@ -22109,59 +22092,100 @@ function createWebWorkspaceDependencies(options) {
       return { ok: true };
     }
   };
-  const jimSettings = {
+}
+function createWebGraftAdapters() {
+  return {
+    graftDiagnostics: {
+      loadDiagnostics: async () => ({
+        title: "Web Runtime",
+        summary: "Running in browser via @flyingrobots/bijou-web",
+        rows: [{ label: "Echo Host", value: "in-memory TS", status: GRAFT_DIAGNOSTIC_STATUS.Ok }]
+      }),
+      failedDiagnostics: (req) => ({ title: "Web Runtime", summary: req.message, rows: [] })
+    },
+    graftSession: {
+      loadGraftInfo: async (req) => ({
+        path: req.filePath,
+        relativePath: req.filePath,
+        dirty: req.dirty,
+        projectionSource: GraftProjectionSources.LiveBuffer,
+        projectionPosture: GraftProjectionPostures.Current,
+        outlineItems: [],
+        changeLines: [],
+        edictCoreProjection: { state: GraftProjectionSlotStates.NotRequested, summaryLines: [] },
+        echoTargetIrProjection: { state: GraftProjectionSlotStates.NotRequested, summaryLines: [] }
+      }),
+      failedGraftInfo: (req) => ({
+        path: req.filePath,
+        relativePath: req.filePath,
+        dirty: req.dirty,
+        projectionSource: GraftProjectionSources.Unavailable,
+        projectionPosture: GraftProjectionPostures.Unavailable,
+        outlineItems: [],
+        changeLines: [],
+        error: req.message
+      }),
+      closeConnection: async () => {
+      }
+    }
+  };
+}
+function createWebProfiler(nowMs) {
+  return {
+    nowMs,
+    memoryUsage: () => ({
+      rssBytes: 0,
+      heapUsedBytes: 0,
+      heapTotalBytes: 0,
+      externalBytes: 0,
+      arrayBuffersBytes: 0
+    }),
+    beginTrace: async () => ({
+      filePath: "web-memory",
+      append: async () => {
+      },
+      close: async () => {
+      }
+    }),
+    appendTraceFrame: async () => {
+    },
+    endTrace: async () => {
+    }
+  };
+}
+function buildInitialWebModel(options, footerPreferences, nowMs) {
+  return {
+    gitRoot: options.initialWorkingDirectory,
+    entries: options.fsBundle.fileSystem.loadEntries(options.initialWorkingDirectory),
+    searchRoot: options.initialWorkingDirectory,
+    jeditTheme: resolveInitialJeditTheme(void 0),
+    i18n: new BijouI18nAdapter(),
+    nowMs: nowMs(),
+    footerLayout: footerPreferences.loadLayout(),
+    filepathStyle: footerPreferences.loadFilepaths()
+  };
+}
+function createWebJimSettings() {
+  let leaderKey = LeaderKey.Default;
+  return {
     load: () => ({ leaderKey }),
     saveLeader: (next) => {
       leaderKey = next;
       return void 0;
     }
   };
-  const graftDiagnostics = {
-    loadDiagnostics: async () => ({
-      title: "Web Runtime",
-      summary: "Running in browser via @flyingrobots/bijou-web",
-      rows: [{ label: "Echo Host", value: "in-memory TS", status: GRAFT_DIAGNOSTIC_STATUS.Ok }]
-    }),
-    failedDiagnostics: (req) => ({
-      title: "Web Runtime",
-      summary: req.message,
-      rows: []
-    })
-  };
-  const graftSession = {
-    loadGraftInfo: async (req) => ({
-      path: req.filePath,
-      relativePath: req.filePath,
-      dirty: req.dirty,
-      projectionSource: GraftProjectionSources.LiveBuffer,
-      projectionPosture: GraftProjectionPostures.Current,
-      outlineItems: [],
-      changeLines: [],
-      edictCoreProjection: { state: GraftProjectionSlotStates.NotRequested, summaryLines: [] },
-      echoTargetIrProjection: { state: GraftProjectionSlotStates.NotRequested, summaryLines: [] }
-    }),
-    failedGraftInfo: (req) => ({
-      path: req.filePath,
-      relativePath: req.filePath,
-      dirty: req.dirty,
-      projectionSource: GraftProjectionSources.Unavailable,
-      projectionPosture: GraftProjectionPostures.Unavailable,
-      outlineItems: [],
-      changeLines: [],
-      error: req.message
-    }),
-    closeConnection: async () => {
-    }
-  };
+}
+function createWebWorkspaceDependencies(options) {
+  const nowMs = () => Date.now();
+  const footerPreferences = createWebFooterPreferences();
+  const { graftDiagnostics, graftSession } = createWebGraftAdapters();
   const highlighter = {
     highlight: async (input) => ({ path: input.path, partial: false, spans: [] }),
     highlightPreview: async (input) => ({ path: input.path, partial: false, spans: [] })
   };
-  const echoHost = createWebEchoHost(options.onBufferChanged);
-  const productionTextSession = createWorkspaceProductionTextSession(echoHost);
   return {
     footerPreferences,
-    jimSettings,
+    jimSettings: createWebJimSettings(),
     filePreviewSource: options.fsBundle.filePreviewSource,
     initialColumns: options.initialColumns,
     initialRows: options.initialRows,
@@ -22169,42 +22193,13 @@ function createWebWorkspaceDependencies(options) {
     fileSystem: options.fsBundle.fileSystem,
     editorFile: options.fsBundle.editorFile,
     graftDiagnostics,
-    productionTextSession,
+    productionTextSession: createWorkspaceProductionTextSession(createWebEchoHost(options.onBufferChanged)),
     graftSession,
     sourceHighlighter: highlighter,
     previewHighlighter: highlighter,
-    profiler: {
-      nowMs,
-      memoryUsage: () => ({
-        rssBytes: 0,
-        heapUsedBytes: 0,
-        heapTotalBytes: 0,
-        externalBytes: 0,
-        arrayBuffersBytes: 0
-      }),
-      beginTrace: async () => ({
-        filePath: "web-memory",
-        append: async () => {
-        },
-        close: async () => {
-        }
-      }),
-      appendTraceFrame: async () => {
-      },
-      endTrace: async () => {
-      }
-    },
+    profiler: createWebProfiler(nowMs),
     profileOnStartup: false,
-    initialModel: {
-      gitRoot: options.initialWorkingDirectory,
-      entries: options.fsBundle.fileSystem.loadEntries(options.initialWorkingDirectory),
-      searchRoot: options.initialWorkingDirectory,
-      jeditTheme: resolveInitialJeditTheme(void 0),
-      i18n: new BijouI18nAdapter(),
-      nowMs: nowMs(),
-      footerLayout: footerPreferences.loadLayout(),
-      filepathStyle: footerPreferences.loadFilepaths()
-    },
+    initialModel: buildInitialWebModel(options, footerPreferences, nowMs),
     nowMs,
     createTimeTickCmd: createWorkspaceTimeTickCmd,
     createNotificationTickCmd: createWorkspaceNotificationTickCmd,
@@ -22214,6 +22209,23 @@ function createWebWorkspaceDependencies(options) {
 }
 
 // src/web/mount-jim-browser.ts
+var CELL_W = 8.4;
+var CELL_H = 17;
+var KEY_MAP = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "enter",
+  Escape: "escape",
+  Backspace: "backspace",
+  Delete: "delete",
+  Tab: "tab",
+  Home: "home",
+  End: "end",
+  PageUp: "pageup",
+  PageDown: "pagedown"
+};
 function toCssColor(color2, fallback) {
   if (typeof color2 === "string") return color2;
   if (color2 && typeof color2 === "object" && "hex" in color2) {
@@ -22221,96 +22233,101 @@ function toCssColor(color2, fallback) {
   }
   return fallback;
 }
-function renderSurfaceToCanvas(surface, canvas, cellW, cellH) {
+function drawSurfaceCell(ctx, cell, col, row) {
+  const x = col * CELL_W;
+  const y = row * CELL_H;
+  const bg = toCssColor(cell.bg);
+  if (bg) {
+    ctx.fillStyle = bg;
+    ctx.fillRect(x, y, CELL_W + 0.5, CELL_H + 0.5);
+  }
+  if (!cell.empty && cell.char && cell.char !== " ") {
+    ctx.fillStyle = toCssColor(cell.fg, "#e2e8f0") ?? "#e2e8f0";
+    ctx.fillText(cell.char, x, y + 2);
+  }
+}
+function sizeCanvasToSurface(canvas, surface, dpr) {
+  const targetW = Math.max(1, Math.floor(surface.width * CELL_W * dpr));
+  const targetH = Math.max(1, Math.floor(surface.height * CELL_H * dpr));
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+}
+function renderSurfaceToCanvas(surface, canvas) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cssW = surface.width * cellW;
-  const cssH = surface.height * cellH;
-  if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
-    canvas.width = Math.max(1, Math.floor(cssW * dpr));
-    canvas.height = Math.max(1, Math.floor(cssH * dpr));
-  }
+  sizeCanvasToSurface(canvas, surface, dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#070a12";
-  ctx.fillRect(0, 0, cssW, cssH);
+  ctx.fillRect(0, 0, surface.width * CELL_W, surface.height * CELL_H);
   ctx.textBaseline = "top";
   ctx.font = '13px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
   for (let row = 0; row < surface.height; row += 1) {
     for (let col = 0; col < surface.width; col += 1) {
-      const cell = surface.get(col, row);
-      const x = col * cellW;
-      const y = row * cellH;
-      const bg = toCssColor(cell.bg);
-      if (bg) {
-        ctx.fillStyle = bg;
-        ctx.fillRect(x, y, cellW + 0.5, cellH + 0.5);
-      }
-      if (!cell.empty && cell.char && cell.char !== " ") {
-        ctx.fillStyle = toCssColor(cell.fg, "#e2e8f0") ?? "#e2e8f0";
-        ctx.fillText(cell.char, x, y + 2);
-      }
+      drawSurfaceCell(ctx, surface.get(col, row), col, row);
     }
   }
 }
 function mapDomKey(event) {
-  const map = {
-    ArrowUp: "up",
-    ArrowDown: "down",
-    ArrowLeft: "left",
-    ArrowRight: "right",
-    Enter: "enter",
-    Escape: "escape",
-    Backspace: "backspace",
-    Delete: "delete",
-    Tab: "tab",
-    Home: "home",
-    End: "end",
-    PageUp: "pageup",
-    PageDown: "pagedown"
+  const mapped = KEY_MAP[event.key];
+  const key = mapped ?? (event.key.length === 1 ? event.key : event.key.toLowerCase());
+  return { type: "key", key, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
+}
+function createPulseController(isStopped) {
+  const listeners = /* @__PURE__ */ new Set();
+  let rafId = 0;
+  let lastFrameMs = performance.now();
+  const step = (now) => {
+    if (isStopped()) return;
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1e3));
+    lastFrameMs = now;
+    for (const listener of listeners) listener(dt);
+    rafId = listeners.size > 0 ? window.requestAnimationFrame(step) : 0;
+  };
+  const capabilities = {
+    onPulse(cb) {
+      listeners.add(cb);
+      if (!rafId && !isStopped()) {
+        lastFrameMs = performance.now();
+        rafId = window.requestAnimationFrame(step);
+      }
+      return { dispose: () => listeners.delete(cb) };
+    },
+    sleep: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
   };
   return {
-    key: map[event.key] ?? (event.key.length === 1 ? event.key : event.key.toLowerCase()),
-    ctrl: event.ctrlKey,
-    alt: event.altKey,
-    shift: event.shiftKey
+    capabilities,
+    dispose() {
+      listeners.clear();
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
   };
 }
-function mountJimBrowser(container, options) {
-  const cwd = options.workingDirectory ?? "/workspace";
-  const fsBundle = createWebFileSystem(options.files, {
-    storage: options.storage,
-    onSave: options.onSave
-  });
-  const cellW = 8.4;
-  const cellH = 17;
-  const rect = container.getBoundingClientRect();
-  const cols = Math.max(40, Math.floor((rect.width || 640) / cellW));
-  const rows = Math.max(16, Math.floor((rect.height || 440) / cellH));
+function createCanvasElement(container) {
   const canvas = document.createElement("canvas");
   canvas.style.width = "100%";
   canvas.style.height = "100%";
   canvas.style.display = "block";
   canvas.tabIndex = 0;
   container.replaceChildren(canvas);
-  const deps = createWebWorkspaceDependencies({
-    fsBundle,
-    initialColumns: cols,
-    initialRows: rows,
-    initialWorkingDirectory: cwd,
-    onBufferChanged: (path, text) => {
-      if (path) options.onChange?.(path, text);
-    }
-  });
-  const runtime = createWorkspaceRuntime(deps);
+  return canvas;
+}
+function isSurfaceView(view) {
+  return typeof view === "object" && view !== null && "width" in view && "height" in view && "get" in view;
+}
+function createRuntimeDriver(runtime, canvas) {
   let [model, cmds] = runtime.init();
   let stopped = false;
+  const pulse = createPulseController(() => stopped);
   const paint = () => {
     if (stopped) return;
     const view = runtime.view(model);
-    if (view && typeof view === "object" && "width" in view && "height" in view && "get" in view) {
-      renderSurfaceToCanvas(view, canvas, cellW, cellH);
-    }
+    if (isSurfaceView(view)) renderSurfaceToCanvas(view, canvas);
   };
   const dispatch = (msg) => {
     if (stopped) return;
@@ -22319,84 +22336,53 @@ function mountJimBrowser(container, options) {
     paint();
     runCmds(nextCmds);
   };
-  const pulseListeners = /* @__PURE__ */ new Set();
-  let rafId = 0;
-  let lastFrameMs = performance.now();
-  const stepPulse = (now) => {
-    if (stopped) return;
-    const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1e3));
-    lastFrameMs = now;
-    if (pulseListeners.size > 0) {
-      for (const listener of pulseListeners) {
-        listener(dt);
-      }
-      rafId = window.requestAnimationFrame(stepPulse);
-    } else {
-      rafId = 0;
-    }
-  };
-  const capabilities = {
-    onPulse: (cb) => {
-      pulseListeners.add(cb);
-      if (!rafId && !stopped) {
-        lastFrameMs = performance.now();
-        rafId = window.requestAnimationFrame(stepPulse);
-      }
-      return {
-        dispose: () => {
-          pulseListeners.delete(cb);
-        }
-      };
-    },
-    sleep: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
-    now: () => performance.now()
-  };
   const runCmds = (cmdList) => {
     for (const cmd of cmdList) {
-      if (typeof cmd === "function") {
-        const emit = (msg) => {
-          if (msg && typeof msg === "object" && "type" in msg) {
-            dispatch(msg);
-          }
-        };
-        void Promise.resolve(
-          cmd(
-            emit,
-            capabilities
-          )
-        ).then((out) => {
-          if (out && typeof out === "object" && "type" in out) {
-            dispatch(out);
-          }
-        });
-      }
+      void Promise.resolve(cmd(dispatch, pulse.capabilities)).then((out) => {
+        if (typeof out === "object" && out !== null && "type" in out) dispatch(out);
+      });
     }
   };
-  const onKeyDown = (event) => {
-    if (event.metaKey) return;
-    event.preventDefault();
-    const mapped = mapDomKey(event);
-    dispatch({ type: "key", ...mapped });
-  };
-  canvas.addEventListener("keydown", onKeyDown);
   paint();
   runCmds(cmds);
   return {
-    setFile(filePath, content, fileOpts) {
-      fsBundle.setFile(filePath, content, fileOpts);
-      paint();
-    },
-    getFile(filePath) {
-      return fsBundle.getFile(filePath)?.content;
-    },
     paint,
+    dispatch,
     stop() {
       stopped = true;
-      pulseListeners.clear();
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      pulse.dispose();
+    }
+  };
+}
+function mountJimBrowser(container, options) {
+  const fsBundle = createWebFileSystem(options.files, { storage: options.storage, onSave: options.onSave });
+  const rect = container.getBoundingClientRect();
+  const canvas = createCanvasElement(container);
+  const deps = createWebWorkspaceDependencies({
+    fsBundle,
+    initialColumns: Math.max(40, Math.floor((rect.width || 640) / CELL_W)),
+    initialRows: Math.max(16, Math.floor((rect.height || 440) / CELL_H)),
+    initialWorkingDirectory: options.workingDirectory ?? "/workspace",
+    onBufferChanged: (path, text) => {
+      if (path) options.onChange?.(path, text);
+    }
+  });
+  const driver = createRuntimeDriver(createWorkspaceRuntime(deps), canvas);
+  const onKeyDown = (event) => {
+    if (event.metaKey) return;
+    event.preventDefault();
+    driver.dispatch(mapDomKey(event));
+  };
+  canvas.addEventListener("keydown", onKeyDown);
+  return {
+    setFile(filePath, content, fileOpts) {
+      fsBundle.setFile(filePath, content, fileOpts);
+      driver.paint();
+    },
+    getFile: (filePath) => fsBundle.getFile(filePath)?.content,
+    paint: driver.paint,
+    stop() {
+      driver.stop();
       canvas.removeEventListener("keydown", onKeyDown);
     }
   };
