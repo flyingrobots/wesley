@@ -17,7 +17,8 @@ pub(super) fn identity() -> io::Result<String> {
     const ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     let mut id = [0u8; 26];
     for digit in id.iter_mut().rev() {
-        *digit = ALPHABET[(n & 31) as usize];
+        let index = usize::try_from(n & 31).map_err(io::Error::other)?;
+        *digit = ALPHABET[index];
         n >>= 5;
     }
     String::from_utf8(id.to_vec()).map_err(io::Error::other)
