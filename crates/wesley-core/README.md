@@ -2,13 +2,15 @@
 
 Use the Wesley compiler kernel to parse GraphQL schema definition language (SDL) into a versioned intermediate representation (IR). The schema functions below operate synchronously on strings in memory. They can hash a schema, list its root operations, or classify changes between two revisions.
 
-To run the example against this source revision, use Rust 1.88 or newer and a [Wesley checkout](https://github.com/flyingrobots/wesley) named `wesley`. From its parent directory, run `cargo new wesley-example` and `cd wesley-example`. Add the lean compiler dependency.
+Use Rust 1.88 or newer. Create an example project and add the released compiler without its optional asynchronous resilience support.
 
 ```bash
-cargo add --path ../wesley/crates/wesley-core --no-default-features
+cargo new wesley-example
+cd wesley-example
+cargo add wesley-core@=0.4.0-alpha.2 --no-default-features
 ```
 
-_Listing 1. Use the checked-out compiler without its optional asynchronous resilience support._
+_Listing 1. Create the example project and pin its compiler dependency._
 
 Replace `src/main.rs` with this example and run `cargo run`.
 
