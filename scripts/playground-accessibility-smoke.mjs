@@ -38,9 +38,8 @@ try {
   assert.equal(result.status, 0, result.stderr);
   const verdict = result.stdout.match(/data-a11y-smoke="([^"]+)"/)?.[1];
   assert.equal(verdict, 'passed', verdict ?? 'Browser checks did not run');
-  console.log(
-    'Playground keyboard navigation, labeled panels, live regions and focus outline passed.'
-  );
+  const focusContrast = result.stdout.match(/data-focus-contrast="([^"]+)"/)?.[1];
+  console.log(`Playground accessibility checks passed. Editor focus contrast: ${focusContrast}:1.`);
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
@@ -51,6 +50,34 @@ function browserChecks() {
 function check(condition, label) {
   if (!condition) throw new Error(label);
 }
+
+function focusContrast(element, outlineColor) {
+  // The outline is inset. Composite the editor and its ancestor background
+  // colors to approximate the adjacent fill at this edge of the workbench.
+  const layers = [];
+  for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+    layers.unshift(getComputedStyle(ancestor).backgroundColor);
+  }
+  const probe = new OffscreenCanvas(1, 1).getContext('2d');
+  for (const color of layers) {
+    probe.fillStyle = color;
+    probe.fillRect(0, 0, 1, 1);
+  }
+  const background = probe.getImageData(0, 0, 1, 1).data;
+  probe.fillStyle = outlineColor;
+  probe.fillRect(0, 0, 1, 1);
+  const outline = probe.getImageData(0, 0, 1, 1).data;
+  function luminance([red, green, blue]) {
+    const linear = channel => {
+      const srgb = channel / 255;
+      return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+  }
+  const levels = [luminance(background), luminance(outline)];
+  return (Math.max(...levels) + 0.05) / (Math.min(...levels) + 0.05);
+}
+
 try {
   const tabs = [...document.querySelectorAll('[data-wb-file]')];
   check(tabs.length > 1, 'missing workspace tabs');
@@ -75,12 +102,12 @@ try {
   const editor = document.getElementById('pg-sdl-editor');
   editor.focus();
   const outline = getComputedStyle(editor);
-  const colorProbe = new OffscreenCanvas(1, 1).getContext('2d');
-  colorProbe.fillStyle = outline.outlineColor;
-  colorProbe.fillRect(0, 0, 1, 1);
-  const alpha = colorProbe.getImageData(0, 0, 1, 1).data[3];
   check(editor.matches(':focus-visible') && outline.outlineStyle === 'solid' &&
-    Number.parseFloat(outline.outlineWidth) > 0 && alpha > 0, 'editor needs a visible keyboard focus outline');
+    Number.parseFloat(outline.outlineWidth) > 0, 'editor needs a visible keyboard focus outline');
+  // WCAG 1.4.11 sets a 3:1 minimum for the focus indicator against its adjacent fill.
+  const contrast = focusContrast(editor, outline.outlineColor);
+  check(contrast >= 3, 'editor focus outline contrast is ' + contrast.toFixed(2) + ':1; expected at least 3:1');
+  document.body.dataset.focusContrast = contrast.toFixed(2);
   check(document.getElementById('pg-status')?.getAttribute('role') === 'status', 'compiler status needs a live region');
   check(document.getElementById('pg-db-status')?.getAttribute('role') === 'status', 'database summary needs a live region');
   document.body.dataset.a11ySmoke = 'passed';
