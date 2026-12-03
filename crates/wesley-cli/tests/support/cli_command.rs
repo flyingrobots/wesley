@@ -1,5 +1,8 @@
 //! Child process isolation for the CLI integration suite.
 
+#[path = "receipt_paths.rs"]
+mod receipt_paths;
+
 use std::ops::{Deref, DerefMut};
 use std::process::Command;
 
@@ -11,11 +14,8 @@ pub(super) struct WesleyCommand {
 pub(super) fn wesley() -> WesleyCommand {
     let scratch = crate::temp_dir("wesley-cli");
     let mut command = Command::new(env!("CARGO_BIN_EXE_wesley"));
-    command
-        .arg("--human")
-        .current_dir(scratch.path())
-        .env("XDG_STATE_HOME", scratch.path().join("state"))
-        .env("HOME", scratch.path());
+    command.arg("--human");
+    receipt_paths::use_fixture(&mut command, scratch.path());
     crate::clear_git_repository_environment(&mut command);
     WesleyCommand {
         command,
