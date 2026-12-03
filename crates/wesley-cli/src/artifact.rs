@@ -6,7 +6,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub(crate) fn same_output_entry(left: &Path, right: &Path) -> bool {
+pub(crate) fn ensure_distinct_output_entries(left: &Path, right: &Path) -> Result<(), CliError> {
     #[cfg(target_os = "linux")]
     let open = opened_entry_path;
     #[cfg(not(target_os = "linux"))]
@@ -19,15 +19,15 @@ fn compare_output_entries(
     right: &Path,
     resolve: impl Fn(&Path) -> Option<PathBuf>,
     _open: impl Fn(&Path) -> Option<PathBuf>,
-) -> bool {
+) -> Result<(), CliError> {
     #[cfg(unix)]
     if requires_directory(left) || requires_directory(right) {
-        return false;
+        return Ok(());
     }
 
     let resolved = resolve(left).zip(resolve(right));
     if left == right || resolved.as_ref().is_some_and(|(left, right)| left == right) {
-        return true;
+        return Err(output_collision());
     }
 
     // Some Unix filesystems keep the spelling used for lookup.
@@ -39,23 +39,35 @@ fn compare_output_entries(
             && (left_file.dev(), left_file.ino()) == (right_file.dev(), right_file.ino());
         if same_file {
             if left_file.nlink() == 1 && right_file.nlink() == 1 {
-                return true;
+                return Err(output_collision());
             }
             // Procfs reports the directory entry opened by each lookup.
             if let Some((left, right)) = _open(left).zip(_open(right)) {
-                return left == right;
+                return if left == right {
+                    Err(output_collision())
+                } else {
+                    Ok(())
+                };
             }
 
             let (left, right) = resolved.as_ref().map_or((left, right), |(left, right)| {
                 (left.as_path(), right.as_path())
             });
-            // Preserve an existing artifact if the names cannot be resolved
-            // to two distinct directory entries.
-            return !distinct_directory_entries(left, right);
+            return if distinct_directory_entries(left, right) {
+                Ok(())
+            } else {
+                Err(CliError::usage(
+                    "--out and --metadata-out could not be verified as distinct output files. Use names stored in a directory that can be listed.",
+                ))
+            };
         }
     }
 
-    false
+    Ok(())
+}
+
+fn output_collision() -> CliError {
+    CliError::usage("--out and --metadata-out must name different output files")
 }
 
 #[cfg(unix)]
@@ -288,14 +300,7 @@ mod tests {
                 path.to_owned()
             })
         };
-        let check = || {
-            if compare_output_entries(&artifact, &alias, resolve, |_| None) {
-                return Err(CliError::usage(
-                    "--out and --metadata-out must name different output files",
-                ));
-            }
-            Ok(())
-        };
+        let check = || compare_output_entries(&artifact, &alias, resolve, |_| None);
         let error = write_file_checked(&artifact, "new contents", "output", check)
             .expect_err("ambiguous aliases must be refused");
 
@@ -306,6 +311,12 @@ mod tests {
                 .to_string()
                 .contains("could not be verified as distinct")
         );
+        write_file_checked(&artifact, "new contents", "output", || {
+            compare_output_entries(&artifact, &backup, resolve, |_| None)
+        })
+        .expect("stored names identify distinct links");
+        assert_eq!(fs::read(&artifact)?, b"new contents");
+        assert_eq!(fs::read(&backup)?, b"prior contents");
         Ok(())
     }
 

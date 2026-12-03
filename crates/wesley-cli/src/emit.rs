@@ -1,6 +1,6 @@
 //! Generate a target artifact and report its destination after the writes succeed.
 
-use crate::artifact::{same_output_entry, write_file, write_file_checked};
+use crate::artifact::{ensure_distinct_output_entries, write_file, write_file_checked};
 use crate::error::{CliError, at_input_path};
 use crate::help::print_emit_help;
 use crate::parley::Output;
@@ -176,18 +176,9 @@ fn write_emit_artifact(
         return write_file(path, content, label);
     };
 
-    let check = || ensure_distinct_destinations(path, metadata_path);
+    let check = || ensure_distinct_output_entries(path, metadata_path);
     check()?;
     write_file_checked(path, content, label, check)
-}
-
-fn ensure_distinct_destinations(artifact: &Path, metadata: &Path) -> Result<(), CliError> {
-    if same_output_entry(artifact, metadata) {
-        return Err(CliError::usage(
-            "--out and --metadata-out must name different output files",
-        ));
-    }
-    Ok(())
 }
 
 fn write_emit_metadata_if_requested(
@@ -216,7 +207,7 @@ fn write_emit_metadata_if_requested(
 
     // Creating either output's parent can make an alias resolve.
     write_file_checked(path, &json, "emit metadata", || {
-        ensure_distinct_destinations(artifact, path)
+        ensure_distinct_output_entries(artifact, path)
     })
 }
 

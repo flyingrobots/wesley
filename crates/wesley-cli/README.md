@@ -20,7 +20,7 @@ wesley emit typescript --schema shop.graphql --out shop.ts
 
 _Listing 2. The hash identifies the schema IR, and the two built-in emitters write Rust and TypeScript files._
 
-Use a separate file for `--metadata-out`. Symbolic links and other path aliases can refer to the same destination as `--out`. Wesley preserves an existing artifact when it detects a collision before installing the generated output. If the alias resolves after the artifact is installed, Wesley keeps the generated output and skips the metadata write. If Wesley cannot distinguish two spellings of a multiply linked file, it refuses the write. Use the names stored in the output directory.
+Use a separate file for `--metadata-out`. Symbolic links and other path aliases can refer to the same destination as `--out`. Wesley preserves an existing artifact when it detects a collision before installing the generated output. If the alias resolves after the artifact is installed, Wesley keeps the generated output and skips the metadata write. Wesley refuses the write if it cannot verify that two names for a multiply linked file refer to distinct entries. If the operating system cannot supply the entry names, use the exact names in directories Wesley can list.
 
 To compare schema revisions, save the revised SDL as `shop-v2.graphql` and run `wesley schema diff --old shop.graphql --new shop-v2.graphql --exit-code`. External targets have separate executables and descriptors.
 
