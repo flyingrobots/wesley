@@ -57,8 +57,7 @@ A test executes something and checks what happened. Tests do not search document
 - bats: the suites under `test/` run the CLI, the fixture generators, and the static file server, and check their output. To run them all:
 
   ```bash
-  pnpm run setup:bats-plugins
-  for f in test/*.bats; do BATS_LIB_PATH=test/vendor bats "$f"; done
+  pnpm run setup:bats-plugins && BATS_LIB_PATH=test/vendor bats test/*.bats
   ```
 
   _Listing 2. Run the checked-in shell suites against the current workspace._
