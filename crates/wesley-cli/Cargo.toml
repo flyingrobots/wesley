@@ -2,6 +2,7 @@
 name = "wesley-cli"
 version = "0.3.0-alpha.4"
 edition = "2021"
+rust-version.workspace = true
 description = "Wesley native CLI"
 license = "Apache-2.0"
 readme = "README.md"

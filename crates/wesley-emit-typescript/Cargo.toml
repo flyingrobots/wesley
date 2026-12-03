@@ -2,6 +2,7 @@
 name = "wesley-emit-typescript"
 version = "0.3.0-alpha.4"
 edition = "2021"
+rust-version.workspace = true
 description = "TypeScript syntax-model emitter for Wesley IR"
 license = "Apache-2.0"
 readme = "README.md"

@@ -530,7 +530,7 @@ exempt: each line below is a debt with a direction.
 | Section | Requirement                         | State at adoption                                                    |
 | ------- | ----------------------------------- | -------------------------------------------------------------------- |
 | 2.1     | edition 2024, pinned toolchain      | all 7 manifests are edition 2021; no `rust-toolchain.toml`           |
-| 2.2     | `rust-version` declared, MSRV in CI | declared in 0 of 7 manifests; no MSRV job                            |
+| 2.2     | `rust-version` declared, MSRV in CI | declared for all seven members; CI checks workspace 1.88 and IR 1.85 |
 | 2.3     | `rustfmt.toml`                      | absent; `cargo fmt --check` runs with defaults                       |
 | 3.1     | `[workspace.lints]` inherited       | absent; clippy runs with defaults and `-D warnings`                  |
 | 3.3     | clippy on the lean build            | only the default feature set is linted                               |
