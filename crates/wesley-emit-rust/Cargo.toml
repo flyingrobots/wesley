@@ -1,6 +1,6 @@
 [package]
 name = "wesley-emit-rust"
-version = "0.3.0-alpha.5"
+version = "0.4.0-alpha.2"
 edition.workspace = true
 rust-version.workspace = true
 description = "Rust syntax-model emitter for Wesley IR"
@@ -13,9 +13,8 @@ keywords = ["graphql", "compiler", "rust", "codegen"]
 categories = ["compilers"]
 
 [dependencies]
-serde_json = "1.0"
-wesley-core = { path = "../wesley-core", version = "=0.3.0-alpha.5" }
-wesley-emit-codec = { path = "../wesley-emit-codec", version = "=0.3.0-alpha.5" }
+wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2", default-features = false }
+wesley-emit-codec = { path = "../wesley-emit-codec", version = "=0.4.0-alpha.2" }
 
 [dev-dependencies]
 pretty_assertions = "1.4"

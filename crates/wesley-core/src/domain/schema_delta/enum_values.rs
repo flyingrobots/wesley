@@ -11,14 +11,8 @@ pub(super) fn diff(
     old_members: Option<&EnumMemberDirectives>,
     new_members: Option<&EnumMemberDirectives>,
 ) -> Vec<SchemaElementChange> {
-    let mut changes = diff_string_members(
-        &old.enum_values,
-        &new.enum_values,
-        "Enum value",
-        &old.name,
-        false,
-        true,
-    );
+    let mut changes =
+        diff_string_members(&old.enum_values, &new.enum_values, "Enum value", &old.name);
 
     let mut annotated = old_members
         .into_iter()

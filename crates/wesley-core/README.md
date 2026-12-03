@@ -1,12 +1,18 @@
 # wesley-core
 
-The compiler kernel of [Wesley](https://github.com/flyingrobots/wesley#readme). It parses GraphQL SDL, lowers it
-to Wesley's L1 IR, hashes it, lists its operations, and classifies the
-differences between two schemas. It is synchronous and performs no I/O.
+Use the Wesley compiler kernel to parse GraphQL schema definition language (SDL) into a versioned intermediate representation (IR). The schema functions below operate synchronously on strings in memory. They can hash a schema, list its root operations, or classify changes between two revisions.
 
-```toml
-wesley-core = { version = "=0.3.0-alpha.5", default-features = false }
+Use Rust 1.88 or newer. Create an example project and add the released compiler without its optional asynchronous resilience support.
+
+```bash
+cargo new wesley-example
+cd wesley-example
+cargo add wesley-core@=0.4.0-alpha.2 --no-default-features
 ```
+
+_Listing 1. Create the example project and pin its compiler dependency._
+
+Replace `src/main.rs` with this example and run `cargo run`.
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -24,7 +30,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+_Listing 2. Lower a schema, identify it, count its root operations, and detect a removed field._
+
+The example prints two types, one operation, a schema hash, and one modified type.
+
 ## Entry points
+
+Start with the SDL-based functions when your input is GraphQL text. Pass the resulting intermediate representation (IR) to a generator or compute its identity for comparison.
 
 | Function                                                           | Gives you                                |
 | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -35,17 +47,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `diff_schema_sdl`                                                  | added, removed, and modified types       |
 | `resolve_operation_selections`, `extract_operation_directive_args` | facts about a GraphQL operation          |
 
-Directives are lowered as data: a name, exactly as written, and its arguments. The core folds no aliases and gives no directive meaning. A usage must match a definition in the schema or a GraphQL built-in, or be in the reserved `wes_` namespace that directive packs such as wesley-postgres's define elsewhere; anything else is rejected as unknown.
+_Table 1. Public entry points for working with schema and operation text._
+
+Use `compile_operation_artifact` to compile one selected operation against a schema. It returns an artifact containing the compiled operation, requirements, and registration evidence.
+
+Directives are lowered as data with their source names and arguments. The compiler validates declared directives and GraphQL built-ins. It also accepts undeclared names beginning with `wes_` or `wesley_` for externally defined directives. Other undeclared names produce a lowering error.
 
 ## The `resilience` feature
 
-On by default. It adds an async `LoweringPort` and `ResilientLoweringPort`,
-which applies a cooperative timeout through the `ninelives` crate. The timeout
-observes async cancellation points; it cannot interrupt synchronous parsing
-already under way.
+Enabled by default, this feature adds an async `LoweringPort` and `ResilientLoweringPort`, which applies a cooperative timeout through the `ninelives` crate. The timeout observes async cancellation points; it cannot interrupt synchronous parsing already under way.
 
-With `default-features = false` the crate compiles without `tokio`, `tower`,
-`ninelives`, or `async-trait`.
+With `default-features = false` the crate compiles without `tokio`, `tower`, `ninelives`, or `async-trait`.
 
-Wesley is pre-1.0. APIs may change between releases; pin an exact version.
-Apache-2.0.
+Wesley is pre-1.0. APIs may change between releases; pin an exact version. Apache-2.0.

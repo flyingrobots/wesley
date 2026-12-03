@@ -12,7 +12,7 @@ cargo xtask preflight
 
 _Listing 1. Run the native checks used by the product job._
 
-It runs, in order: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
+Preflight checks the Git identity, runs `cargo fmt --check`, checks Rust file sizes, then runs `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
 
 ## On a pull request
 
@@ -27,10 +27,7 @@ The two required validation workflows cover the product and repository tooling. 
 
 _Table 1. Checks that run when a change is proposed._
 
-The native product job also runs on pushes to `main`. It verifies the SHA-256
-digests of the pinned cargo-deny and cargo-audit release archives before
-extracting their executables. To reproduce the dependency checks locally with
-cargo-deny 0.22.2 and cargo-audit 0.23.0 installed, run:
+The native product job also runs on pushes to `main`. It verifies the SHA-256 digests of the pinned cargo-deny and cargo-audit release archives before extracting their executables. To reproduce the dependency checks locally with cargo-deny 0.22.2 and cargo-audit 0.23.0 installed, run:
 
 ```bash
 cargo deny --workspace --locked check -D index-failure -D index-cache-load-failure
@@ -39,12 +36,11 @@ cargo audit --file Cargo.lock
 
 _Listing 2. Check the workspace dependency graph and audit the committed lockfile._
 
-The policy includes development dependencies and all features. Yanked packages,
-unapproved licenses and unknown sources fail the check. Multiple versions of a
-crate generate warnings. The release guard continues to run its own lockfile
-audit.
+The policy includes development dependencies and all features. Yanked packages, unapproved licenses and unknown sources fail the check. Multiple versions of a crate generate warnings. The release guard continues to run its own lockfile audit.
 
 `verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
+
+The Windows job also runs the [directive-definition suite](../crates/wesley-core/tests/directive_definitions.rs) and [enum-directive suite](../crates/wesley-core/tests/enum_directives.rs). These compare lowered JSON and registry hashes against the committed fixtures and check how ordered enum directives affect the wire format. The Linux workspace test run includes the same suites.
 
 Both required validation workflows run for every PR and every push to main. The product job discovers Bats suites by glob, so a new suite runs without editing the workflow. A glob that matches nothing fails the step.
 
@@ -85,6 +81,7 @@ A test executes something and checks what happened. Tests do not search document
 The documentation is checked only by executing things:
 
 - Links are followed and must resolve: `cargo xtask docs-check`.
+- Repository hygiene also checks Markdown links to headings and explicit anchors. A leading slash resolves from the repository root. Start YAML frontmatter on the line after the opening `---` so the checker can distinguish metadata from a thematic break followed by a Setext heading.
 - The sessions in `README.md` and `docs/getting-started.md` are replayed in a scratch directory against the built CLI: `cargo xtask docs-replay`, which preflight runs, and `test/docs-examples.bats` in CI. What the CLI prints, and the files it writes, are compared with what the page shows. Every `wesley` command a page names, and every option written directly after `wesley`, must be one that `wesley --help` lists: in a block that is run, in one that is not, and in an inline code span in the prose. Each page must contribute: a page with nothing run or nothing compared fails, and the replay prints how many commands it ran, outputs it compared, and names it checked.
 - `docs/cli.md` must equal what the binary's help prints today, for every command family the root help lists; the same suite checks it.
 

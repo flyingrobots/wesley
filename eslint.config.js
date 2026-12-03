@@ -19,7 +19,8 @@ export default [
       'test/browser/**',
       'test/contracts/**',
       'test/hosts/**',
-      'tests/generated/**'
+      'tests/generated/**',
+      'site/jim-web.js'
     ]
   },
 
@@ -73,6 +74,18 @@ export default [
       'prefer-arrow-callback': 'error',
       'no-var': 'error',
       'object-shorthand': 'error'
+    }
+  },
+
+  // Browser scripts for the GitHub Pages hero site
+  {
+    files: ['site/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.es2022,
+        gsap: 'readonly'
+      }
     }
   },
 

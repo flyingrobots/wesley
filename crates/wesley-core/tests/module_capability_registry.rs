@@ -1,3 +1,5 @@
+//! Check target selection and capability requirements in the module registry.
+
 use wesley_core::{
     CapabilityContractVersion, CapabilityExecutionMode, CapabilityPortabilityFloor,
     CapabilityRuntimeModel, CapabilityVersionRequirement, HermeticCapabilityFixture,

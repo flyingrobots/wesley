@@ -55,29 +55,46 @@ function helpPages(help) {
   }
   return pages;
 }
+const pages = helpPages(rootHelp);
 const parts = [
   '# CLI reference',
   '',
-  "This page is the output of `wesley --help` and of each command group's",
-  `\`--help\`, captured from version ${version}. It is generated, not written:`,
-  'if it disagrees with the binary, the binary is right. Regenerate it with',
-  '`node scripts/generate-cli-reference.mjs --wesley "$(cargo xtask built-cli)"`.',
+  `Wesley ${version} writes a sequence of JSON Lines records by default. Use \`--human\` to read command output in a terminal. The listings below show the human help for this version. See the [CLI output guide](../crates/wesley-cli/README.md) for machine-readable results and diagnostics.`,
   '',
   '## wesley',
   '',
+  'Use the root help to find a command and the options shared by all commands.',
+  '',
   '```text',
   rootHelp,
-  '```'
+  '```',
+  '',
+  '_Listing 1. Available commands and global options._'
 ];
-for (const [title, argv] of helpPages(rootHelp)) {
-  parts.push('', `## ${title}`, '', '```text', run([...argv, '--help']), '```');
+let listing = 1;
+for (const [title, argv] of pages) {
+  const command = `wesley --human ${argv.join(' ')} --help`;
+  listing += 1;
+  parts.push(
+    '',
+    `## ${title}`,
+    '',
+    `Run \`${command}\` to display this help in your terminal.`,
+    '',
+    '```text',
+    run([...argv, '--help']),
+    '```',
+    '',
+    `_Listing ${listing}. Usage and options for \`${title}\`._`
+  );
 }
 parts.push(
   '',
   '## Exit status',
   '',
-  'Commands exit 0 on success and non-zero on failure. `wesley schema diff',
-  '--exit-code` exits 1 when the change is breaking.',
+  'Commands exit 0 on success. A nonzero status signals failure or a command-specific outcome. For example, `wesley schema diff --exit-code` exits 1 when it detects a breaking change.',
+  '',
+  'To refresh this page from a local build, run `node scripts/generate-cli-reference.mjs --wesley "$(cargo xtask built-cli)"` at the repository root.',
   ''
 );
 const generated = parts.join('\n');

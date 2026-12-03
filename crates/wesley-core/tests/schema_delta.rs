@@ -1,3 +1,5 @@
+//! Check how schema additions, removals and modifications are classified.
+
 use wesley_core::{ChangeKind, TypeKind, diff_schema_sdl};
 
 #[test]
