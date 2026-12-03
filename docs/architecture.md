@@ -102,6 +102,8 @@ scripts/      Node and shell helpers used by the hooks and by CI
 
 _Listing 1. Source, contracts, fixtures and automation have distinct homes in the checkout._
 
+For example, to trace an unexpected IR field, compare the declaration in `schemas/ir.schema.json` with the output checked by the [compiler contract suites](topics/compiler/test-plan.md).
+
 ## Automation
 
 `cargo xtask` is the entry point for everything a contributor or a workflow runs: `preflight`, `docs-check`, `docs-replay`, `built-cli`, `lean-core-check`, `release-prep-guard`, `release-check`, `release-guard`, `release-autotag-plan`, `package-crates`, and `publish-crates`. Run `cargo xtask help` for the list. [CI](ci.md) says which of them run where, and [RELEASE.md](../RELEASE.md) covers the release commands.

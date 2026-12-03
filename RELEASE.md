@@ -22,7 +22,7 @@ On a branch named `release/vX.Y.Z`:
    cargo xtask docs-replay
    ```
 
-   _Listing 1. Refresh the CLI reference for this release._
+   _Listing 1.1. Refresh the CLI reference for this release._
 
    The last command reports each place `docs/getting-started.md` or the README disagrees with the binary; correct the page to match. Update the checkout version shown in the tutorial and the release version in the crate READMEs. Keep the tutorial’s registry install example pinned to a published version.
 
@@ -34,7 +34,7 @@ On a branch named `release/vX.Y.Z`:
    cargo xtask release-check
    ```
 
-   _Listing 2. Check the proposed release version against the workspace._
+   _Listing 1.2. Check the proposed release version against the workspace._
 
    `release-prep-guard` checks the versions, the sibling pins, the changelog section, that no open GitHub issue mentions the version, and, for each of the six published crates, that the package would include `Cargo.toml`, `README.md`, and `src/lib.rs` or `src/main.rs`. That is a minimum: it does not reject a file that should not be there, so read `cargo package --list` yourself if a crate's contents changed. `release-check` runs the full preflight, builds the optimized CLI and runs it, and packages and builds `wesley-ir` and `wesley-core` together. Cargo verifies the core package against the packaged IR from a temporary registry before either crate is available on crates.io. The publish job packages the emitters and CLI against their released dependencies.
 
@@ -61,7 +61,7 @@ A tag pushed by a workflow does not start other workflows, so start the publish 
 gh workflow run release-crates.yml --ref vX.Y.Z
 ```
 
-_Listing 3. Dispatch publication for an existing release tag._
+_Listing 3.1. Dispatch publication for an existing release tag._
 
 It runs `release-guard` again, creates a draft GitHub Release from the changelog section, publishes the six crates, and then finalizes the Release. It refuses to run from anything but a tag.
 
@@ -71,7 +71,7 @@ The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. The fir
 gh secret set CARGO_REGISTRY_TOKEN --repo flyingrobots/wesley
 ```
 
-_Listing 4. Set the registry token for the publishing workflow._
+_Listing 3.2. Set the registry token for the publishing workflow._
 
 Run that in a terminal, where it prompts for the value. Without a terminal it reads standard input, and an empty standard input stores an empty secret.
 
@@ -89,9 +89,11 @@ Ask the registry, not a checkout. Inside this repository `cargo info` reports th
 )
 ```
 
-_Listing 5. Look up each published crate and the matching release._
+_Listing 4.1. Look up each published crate and the matching release._
 
-## If autotag cannot run
+Confirm that all six registry lookups returned the release version and that the GitHub Release is published.
+
+## Appendix A. If autotag cannot run
 
 Only when the workflow itself is unavailable, and never to get around a check that failed: on `main`, synced with `origin/main`, at the release commit,
 
@@ -108,7 +110,7 @@ Only when the workflow itself is unavailable, and never to get around a check th
 )
 ```
 
-_Listing 6. Run the release guards before pushing a signed tag._
+_Listing A.1. Run the release guards before pushing a signed tag._
 
 `release-guard` runs `cargo audit`, which is not part of a Rust installation; the workflow installs it, and by hand you must. Install it first, so that the guard cannot fail for that reason after the tag already exists. If the guard does fail, delete the local tag (`git tag -d vX.Y.Z`) before anything else: it has not been pushed.
 
