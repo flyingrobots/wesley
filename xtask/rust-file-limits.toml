@@ -4,7 +4,6 @@
 "crates/wesley-core/src/adapters/apollo.rs" = 3068
 "crates/wesley-core/src/domain/capability.rs" = 537
 "crates/wesley-core/src/domain/extension_generation.rs" = 736
-"crates/wesley-core/src/domain/project_manifest.rs" = 502
 "crates/wesley-core/tests/operation_artifact.rs" = 1249
 "crates/wesley-emit-rust/src/lib.rs" = 804
 "crates/wesley-emit-typescript/src/le_binary.rs" = 1153
