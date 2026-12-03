@@ -50,13 +50,27 @@ fn prepare_access(destination: &Path, old: &File, new: &NamedTempFile) -> io::Re
     if old.metadata()?.st_flags() != new.as_file().metadata()?.st_flags() {
         return Err(mismatch());
     }
-    for label in [
-        "com.apple.macl",
-        "com.apple.quarantine",
-        "com.apple.rootless",
-    ] {
-        if old.get_xattr(label)? != new.as_file().get_xattr(label)? {
-            return Err(mismatch());
+    for file in [old, new.as_file()] {
+        for name in file.list_xattr()? {
+            // A resource fork can contain an entire separate file. Never read
+            // arbitrary attributes into memory merely to decide if we can update.
+            match name.to_str() {
+                Some(
+                    "com.apple.provenance"
+                    | "com.apple.macl"
+                    | "com.apple.quarantine"
+                    | "com.apple.rootless",
+                ) => {
+                    if old.get_xattr(&name)? != new.as_file().get_xattr(&name)? {
+                        return Err(mismatch());
+                    }
+                }
+                _ => {
+                    return Err(io::Error::other(
+                        "output has unsupported extended file data",
+                    ));
+                }
+            }
         }
     }
     Ok(())
@@ -71,12 +85,14 @@ fn prepare_access(_: &Path, old: &File, new: &NamedTempFile) -> io::Result<()> {
     // either inode. A parent may have supplied the temporary file's default ACL.
     let mut names = BTreeSet::new();
     for file in [old, new.as_file()] {
-        names.extend(
-            file.list_xattr()?
-                .filter(|name| !name.as_encoded_bytes().starts_with(b"user.")),
-        );
+        names.extend(file.list_xattr()?);
     }
     for name in names {
+        if name.as_encoded_bytes().starts_with(b"user.") {
+            return Err(io::Error::other(
+                "output has unsupported extended file data",
+            ));
+        }
         let previous = old.get_xattr(&name)?;
         if previous == new.as_file().get_xattr(&name)? {
             continue;
