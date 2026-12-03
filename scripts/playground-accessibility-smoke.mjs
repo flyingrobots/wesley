@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -21,15 +21,13 @@ try {
 
 async function checkEditor(mode) {
   const fixture = join(directory, mode);
+  const omittedAssets = new Set(['hero.js', 'inspector.js']);
+  if (mode === 'textarea') omittedAssets.add('jim-web.js');
   await cp(assets, fixture, {
     recursive: true,
-    filter: (source) => mode === 'jim' || basename(source) !== 'jim-web.js'
+    filter: (source) => !omittedAssets.has(basename(source))
   });
-  const page = join(fixture, 'index.html');
-  const html = (await readFile(page, 'utf8'))
-    .replaceAll(/<script\b[^>]*src="(?!\.\/playground\.js)[^"]+"[^>]*><\/script>/g, '')
-    .replaceAll(/<link\b[^>]*href="https:[^"]*"[^>]*>/g, '');
-  await writeFile(page, html.replace('</body>', `${browserChecks(mode)}\n</body>`));
+  const pageUrl = pathToFileURL(join(fixture, 'index.html')).href;
 
   const profile = join(directory, `${mode}-profile`);
   const chrome = spawn(
@@ -49,24 +47,33 @@ async function checkEditor(mode) {
   try {
     await once(chrome, 'spawn');
     const command = browserCommands(chrome);
-    const { targetId } = await command('Target.createTarget', { url: pathToFileURL(page).href });
+    const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
+    await command('Network.enable', {}, sessionId);
+    await command('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] }, sessionId);
+    await command('Page.navigate', { url: pageUrl }, sessionId);
+
     async function evaluate(expression) {
       const response = await command(
         'Runtime.evaluate',
-        { expression, returnByValue: true },
+        { expression, awaitPromise: true, returnByValue: true },
         sessionId
       );
       assert.equal(response.exceptionDetails, undefined, response.exceptionDetails?.text);
       return response.result.value;
     }
 
-    let verdict;
+    let ready = false;
     const deadline = Date.now() + 5000;
-    while (!verdict && Date.now() < deadline) {
-      verdict = await evaluate('document.body?.dataset.a11ySmoke');
-      if (!verdict) await delay(20);
+    while (!ready && Date.now() < deadline) {
+      ready = await evaluate(
+        `location.href === ${JSON.stringify(pageUrl)} && document.readyState === 'complete'`
+      );
+      if (!ready) await delay(20);
     }
+    assert.ok(ready, 'Playground fixture did not load');
+    await evaluate(browserChecks(mode));
+    const verdict = await evaluate('document.body.dataset.a11ySmoke');
     assert.equal(verdict, 'passed', verdict ?? 'Browser checks did not run');
 
     const editor = mode === 'jim' ? '#pg-jim-host canvas' : '#pg-sdl-editor';
@@ -158,7 +165,7 @@ function browserCommands(chrome) {
 
 function browserChecks(mode) {
   return `
-<script type="module">
+(async () => {
 function check(condition, label) {
   if (!condition) throw new Error(label);
 }
@@ -236,6 +243,6 @@ try {
 } catch (error) {
   document.body.dataset.a11ySmoke = error.message;
 }
-</script>
+})()
 `;
 }
