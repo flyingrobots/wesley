@@ -542,6 +542,8 @@ exempt: each line below is a debt with a direction.
 | 24      | release-profile and doc tests in CI | not run                                                              |
 | 6, 24   | file, function, and filename limits | no check exists; enforced by review only                             |
 
+Row 2.1 completed after adoption. All seven members now use edition 2024, and the root toolchain pins Rust 1.100.1.
+
 Row 2.2 completed after adoption. Cargo declares the Rust 1.88 workspace floor and the Rust 1.85 standalone IR floor. CI checks both.
 
 Counts are of lines matching the pattern under `crates/*/src`, nonblank and

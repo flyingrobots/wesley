@@ -10,9 +10,11 @@ use wesley_core::{
     TypeReference, WesleyIR,
 };
 
+mod string_literal;
+use string_literal::print_string_literal;
 mod le_binary;
 
-pub use le_binary::{emit_le_binary_typescript, DEFAULT_CODEC_IMPORT};
+pub use le_binary::{DEFAULT_CODEC_IMPORT, emit_le_binary_typescript};
 
 /// Stable generator identifier recorded in native emit metadata.
 pub const GENERATOR_NAME: &str = "wesley-emit-typescript";
@@ -442,21 +444,6 @@ fn print_object_type_expr(out: &mut String, members: &[TsObjectMember]) {
     out.push('}');
 }
 
-fn print_string_literal(out: &mut String, value: &str) {
-    out.push('"');
-    for ch in value.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            _ => out.push(ch),
-        }
-    }
-    out.push('"');
-}
-
 fn property_name(name: &str) -> String {
     if is_identifier_name(name) {
         name.to_string()
@@ -753,8 +740,10 @@ export interface UserFilter {
         assert!(!actual.contains("export interface Mutation {"));
         assert!(actual.contains("export interface MutationCreateCollectionRequest {"));
         assert!(actual.contains("  input: CreateCollectionInput;"));
-        assert!(actual
-            .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;"));
+        assert!(
+            actual
+                .contains("export type MutationCreateCollectionResponse = CreateCollectionResult;")
+        );
         assert!(actual.contains("export const mutationCreateCollectionOperation = {"));
         assert!(actual.contains("  operationType: \"MUTATION\","));
         assert!(actual.contains("  fieldName: \"createCollection\","));
