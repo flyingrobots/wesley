@@ -21,6 +21,5 @@ tempfile = "3"
 tokio = { version = "1", features = ["rt", "time"] }
 toml = "1.2"
 
-
 [lints]
 workspace = true

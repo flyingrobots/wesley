@@ -1,3 +1,13 @@
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::indexing_slicing,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
 //! Enforce the release preparation and tag policy in their existing order.
 use crate::{
     Error, assert_clean_worktree, check_breaking_change_version_bump, check_cargo_audit_clean,

@@ -1,3 +1,13 @@
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::indexing_slicing,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
 //! Run the advisory IR benchmark and report its fixture measurements.
 mod fixtures;
 #[cfg(test)]
@@ -7,6 +17,7 @@ use crate::{
     Error, built_cli, cli_result::run_wesley_schema_lower, display_path, git_output, print_help,
 };
 use fixtures::bench_ir_fixtures;
+use serde_json::Value;
 use std::{
     env,
     ffi::OsString,
@@ -88,6 +99,12 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
         "fixtures": fixture_reports
     });
 
+    let encode_report = || {
+        serde_json::to_string_pretty(&report).map_err(|source| {
+            Error::Usage(format!("failed to serialize benchmark report: {source}"))
+        })
+    };
+
     if let Some(output_path) = &options.output {
         if let Some(parent) = output_path
             .parent()
@@ -100,7 +117,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
                 ))
             })?;
         }
-        fs::write(output_path, serde_json::to_vec_pretty(&report).unwrap()).map_err(|source| {
+        fs::write(output_path, encode_report()?).map_err(|source| {
             Error::Usage(format!(
                 "failed to write benchmark report `{}`: {source}",
                 output_path.display()
@@ -109,7 +126,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
     }
 
     if options.json {
-        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+        println!("{}", encode_report()?);
     } else {
         print_bench_ir_summary(&report);
         if let Some(output_path) = &options.output {
@@ -145,7 +162,10 @@ fn print_bench_ir_summary(report: &serde_json::Value) {
     println!("Wesley IR benchmark advisory report");
     println!(
         "apiVersion: {}",
-        report["apiVersion"].as_str().unwrap_or("")
+        report
+            .get("apiVersion")
+            .and_then(Value::as_str)
+            .unwrap_or("")
     );
     println!("memory.peakRss: not-captured");
     println!();
@@ -153,16 +173,25 @@ fn print_bench_ir_summary(report: &serde_json::Value) {
         "{:<28} {:>7} {:>7} {:>7} {:>7} {:>9} {:>9}",
         "fixture", "types", "fields", "dirs", "ops", "median", "output"
     );
-    for fixture in report["fixtures"].as_array().into_iter().flatten() {
+    for fixture in report
+        .get("fixtures")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let count = |key: &str| fixture.get(key).and_then(Value::as_u64).unwrap_or(0);
         println!(
             "{:<28} {:>7} {:>7} {:>7} {:>7} {:>8.3}ms {:>9}",
-            fixture["name"].as_str().unwrap_or(""),
-            fixture["typeCount"].as_u64().unwrap_or(0),
-            fixture["fieldCount"].as_u64().unwrap_or(0),
-            fixture["directiveCount"].as_u64().unwrap_or(0),
-            fixture["operationCount"].as_u64().unwrap_or(0),
-            fixture["medianMs"].as_f64().unwrap_or(0.0),
-            fixture["outputBytes"].as_u64().unwrap_or(0)
+            fixture.get("name").and_then(Value::as_str).unwrap_or(""),
+            count("typeCount"),
+            count("fieldCount"),
+            count("directiveCount"),
+            count("operationCount"),
+            fixture
+                .get("medianMs")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0),
+            count("outputBytes")
         );
     }
 }
