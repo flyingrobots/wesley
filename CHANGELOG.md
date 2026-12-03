@@ -14,6 +14,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - Repository hygiene now checks local Markdown heading and explicit-anchor links, including repository-root paths. YAML metadata does not contribute headings.
 
+### Fixed
+
+- The browser playground applies foreign keys after creating their tables, resets PGLite from the current schema, and preserves list shape in SQL and Zod previews. Resetting replaces the browser database and discards its rows. Compiler errors can be retried, and keyboard focus can move through the workspace tabs and both schema editors (#968).
+
 ## [0.4.0-alpha.2] - 2026-12-03
 
 This is the first prerelease in the 0.4 line. It follows the published 0.3.0-alpha.4. The attempted 0.3.0-alpha.5 release stopped before tagging or publication because the changes below break compatibility.
