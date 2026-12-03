@@ -59,11 +59,21 @@ impl LoweringPort for ApolloLoweringAdapter {
 }
 
 /// Lowers GraphQL SDL into the Wesley L1 IR using the Apollo parser adapter.
+///
+/// # Errors
+///
+/// Returns a parse error for malformed SDL or a lowering error when a declaration cannot
+/// be represented in the IR, for example when a non-repeatable directive is applied twice.
 pub fn lower_schema_sdl(sdl: &str) -> Result<WesleyIR, WesleyError> {
     ApolloLoweringAdapter::new(0).parse_and_lower(sdl)
 }
 
 /// Renders GraphQL SDL as a deterministic Rust-core semantic view.
+///
+/// # Errors
+///
+/// Propagates the parse and lowering errors from [`lower_schema_sdl`]. Rendering begins
+/// only after the schema has lowered successfully.
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
     let ir = lower_schema_sdl(sdl)?;
     let directive_argument_types = ir
@@ -83,6 +93,11 @@ pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
 }
 
 /// Computes the structural L1 delta between two GraphQL SDL documents.
+///
+/// # Errors
+///
+/// Returns the parse or lowering error from the first invalid input. The old schema is
+/// lowered before the new schema.
 pub fn diff_schema_sdl(old_sdl: &str, new_sdl: &str) -> Result<SchemaDelta, WesleyError> {
     let adapter = ApolloLoweringAdapter::new(0);
     let old_ir = adapter.parse_and_lower(old_sdl)?;
@@ -92,6 +107,11 @@ pub fn diff_schema_sdl(old_sdl: &str, new_sdl: &str) -> Result<SchemaDelta, Wesl
 }
 
 /// Lists schema root operations from GraphQL SDL.
+///
+/// # Errors
+///
+/// Returns a parse error for malformed SDL or a lowering error when extracting root
+/// declarations, root field signatures or their directive values.
 pub fn list_schema_operations_sdl(schema_sdl: &str) -> Result<Vec<SchemaOperation>, WesleyError> {
     let parser = Parser::new(schema_sdl);
     let cst = parser.parse();
@@ -1124,6 +1144,19 @@ fn insert_directive_value(
 }
 
 /// Resolves response-path field selections from a single GraphQL operation.
+///
+/// # Errors
+///
+/// Returns an error if the document cannot be parsed, does not contain exactly one
+/// operation, defines a fragment name twice, or selects an unknown or cyclic fragment.
+///
+/// ```
+/// use wesley_core::{WesleyError, resolve_operation_selections};
+///
+/// let result = resolve_operation_selections("{ viewer { ...Missing } }");
+/// assert!(matches!(result, Err(WesleyError::LoweringError { message, .. })
+///     if message.contains("Unknown fragment spread 'Missing'")));
+/// ```
 pub fn resolve_operation_selections(operation_sdl: &str) -> Result<Vec<String>, WesleyError> {
     let parsed = parse_operation_document(operation_sdl)?;
     let op = parsed.only_operation()?;
@@ -1146,6 +1179,13 @@ pub fn resolve_operation_selections(operation_sdl: &str) -> Result<Vec<String>, 
 ///
 /// This is a compiler-only entry point. It validates and inspects the declared
 /// operation shape, but it does not execute the operation or grant authority.
+///
+/// # Errors
+///
+/// Returns an error if the schema cannot be lowered, the requested operation cannot be
+/// selected, or its root field, selections, arguments or variable bindings cannot be
+/// compiled against the schema. Unsupported schema or operation features and failures
+/// encoding the artifact identities also return errors.
 pub fn compile_operation_artifact(
     sdl: &str,
     operation_source: &str,
@@ -1267,6 +1307,11 @@ pub fn compile_operation_artifact(
 ///
 /// This returns a descriptor an external target can compare against the full
 /// artifact before storing or importing compiler-produced evidence.
+///
+/// # Errors
+///
+/// Propagates the schema, operation selection, validation and encoding errors from
+/// [`compile_operation_artifact`].
 pub fn compile_operation_artifact_registration(
     sdl: &str,
     operation_source: &str,
@@ -1276,6 +1321,13 @@ pub fn compile_operation_artifact_registration(
 }
 
 /// Extracts arguments from operation directives with the requested directive name.
+///
+/// # Errors
+///
+/// Returns an error if the operation document cannot be parsed, does not contain exactly
+/// one operation, defines a fragment name twice, or contains a matching directive
+/// argument that cannot be converted to JSON.
+/// A missing directive yields an empty list.
 pub fn extract_operation_directive_args(
     operation_sdl: &str,
     directive_name: &str,
