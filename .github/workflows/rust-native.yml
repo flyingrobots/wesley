@@ -121,5 +121,10 @@ jobs:
         run: cargo test --locked -p wesley-cli --test artifact_windows
       - name: Check emit destination collisions on Windows
         run: cargo test --locked -p wesley-cli --test cli emit_destination
-      - name: Check canonical IR and enum directive compatibility
-        run: cargo test --locked -p wesley-core --test directive_definitions --test enum_directives
+      - name: Check compiler parity and fixture contracts on Windows
+        run: >
+          cargo test --locked -p wesley-core
+          --test directive_definitions
+          --test enum_directives
+          --test ir_json_contract
+          --test parser_corpus

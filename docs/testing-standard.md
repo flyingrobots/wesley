@@ -346,6 +346,8 @@ Issue [#916](https://github.com/flyingrobots/wesley/issues/916) tracks the remai
 
 _Table 4. Test-standard coverage by rule. An open entry requires further evidence or a maintainer decision._
 
+Windows CI also runs the standalone SDL IR contract and parser corpus suites. These checks extend the Windows coverage to IR schema validation and to recorded schema, operation, and manifest parser behavior.
+
 The `directive_definitions` integration tests require successful hashes before comparing directive order or changed defaults. The parity sweep also requires both canonical JSON encodings to succeed. During calibration the old comparisons passed when both hashes failed, one changed-default hash failed, or both JSON encodings failed while registry hashing still succeeded. Each corresponding revised test reported the injected error.
 
 ### Replay a parser or generated case

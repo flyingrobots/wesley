@@ -44,7 +44,7 @@ The policy includes development dependencies and all features. Yanked packages, 
 
 The Windows job runs NTFS artifact replacement and the [CLI output destination tests](../crates/wesley-cli/tests/cli/emit.rs). The destination tests exercise alias refusal and confirm that distinct hard-link names can receive separate outputs.
 
-The Windows job also runs the [directive-definition suite](../crates/wesley-core/tests/directive_definitions.rs) and [enum-directive suite](../crates/wesley-core/tests/enum_directives.rs). These compare lowered JSON and registry hashes against the committed fixtures and check how ordered enum directives affect the wire format. The Linux workspace test run includes the same suites.
+The Windows job also runs the [directive-definition suite](../crates/wesley-core/tests/directive_definitions.rs) and [enum-directive suite](../crates/wesley-core/tests/enum_directives.rs). These compare lowered JSON and registry hashes against the committed fixtures and check how ordered enum directives affect the wire format. The job also validates standalone SDL fixtures against the IR contract and replays the schema, operation, and project-manifest parser corpus. The Linux workspace test run includes all four suites.
 
 Both required validation workflows run for every PR and every push to main. The product job discovers Bats suites by glob, so a new suite runs without editing the workflow. A glob that matches nothing fails the step.
 
