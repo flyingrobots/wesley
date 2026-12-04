@@ -117,7 +117,7 @@ pub(super) fn run_wesley_schema_lower(
 
 #[cfg(test)]
 mod tests {
-    use super::lower;
+    use super::{Error, lower};
     const RAW: &str = concat!(
         "{\"event\":\"run\",\"seq\":0,\"t\":1,\"run\":\"a\",\"tool\":\"wesley\",\"v\":\"1\",\"paths\":{\"receipt\":\"/r\"},\"_schema\":{\"id\":\"parley-vous.run.bootstrap\",\"version\":\"1.0.0\"}}\n",
         "{\"event\":\"result\",\"seq\":3,\"t\":1,\"run\":\"a\",\"value\":{\"version\":\"1.0.0\",\"types\":[],\"sample\":1.5},\"_schema\":{\"id\":\"wesley.schema_lower.result\",\"version\":\"1.0.0\"}}\n",
@@ -142,7 +142,18 @@ mod tests {
 
         let duplicate = unique.replace(r#""café":"☃""#, r#""café":"☃","caf\u00e9":"duplicate""#);
         assert_ne!(duplicate, unique, "fixture must contain the duplicate");
-        assert!(lower(duplicate.as_bytes()).is_err());
+        assert!(
+            duplicate
+                .lines()
+                .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()),
+            "duplicate fixture must contain valid JSON records"
+        );
+        let error = lower(duplicate.as_bytes()).expect_err("escaped duplicate must be refused");
+        assert!(
+            matches!(&error, Error::Usage(message)
+                if message == "schema lower did not return one complete, successful Parley-vous run"),
+            "unexpected rejection: {error:?}"
+        );
     }
     #[test]
     fn conflicting_terminal_status_is_refused() {
