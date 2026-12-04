@@ -48,6 +48,8 @@ The Windows job also runs the [directive-definition suite](../crates/wesley-core
 
 Both required validation workflows run for every PR and every push to main. The product job discovers Bats suites by glob, so a new suite runs without editing the workflow. A glob that matches nothing fails the step.
 
+The static-server HTTP tests start a loopback listener for each case. They pass `--port=0`, read the bound port from that process’s startup message, and stop the listener during teardown. Bats owns the site files and server logs in each test’s scratch directory.
+
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
 
 - the Git identity guard, and the unit tests under `scripts/*.test.mjs`;
