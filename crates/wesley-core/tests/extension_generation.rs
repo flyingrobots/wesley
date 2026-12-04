@@ -214,6 +214,29 @@ fn generation_input_classifies_invalid_projection_roles_as_tokens() {
 }
 
 #[test]
+fn settings_digest_requires_a_lowercase_sha256_hex_suffix() {
+    for digest in [
+        format!("sha256:{}", "a".repeat(63)),
+        format!("sha512:{}", "a".repeat(64)),
+        format!("sha256:{}", "A".repeat(64)),
+        format!("sha256:{}é", "a".repeat(62)),
+    ] {
+        let (shape_ir, operations) = shape_fixture();
+        let error = ExtensionGenerationInputV1::new(
+            shape_ir,
+            operations,
+            Vec::new(),
+            digest,
+            vec!["target-artifact".to_owned()],
+        )
+        .expect_err("malformed settings digest must fail");
+
+        assert_eq!(error.kind, GenerationContractErrorKind::InvalidDigest);
+        assert_eq!(error.subject, "settingsDigest");
+    }
+}
+
+#[test]
 fn conflicting_digests_for_one_coordinate_are_rejected_structurally() {
     let (shape_ir, operations) = shape_fixture();
     let error = ExtensionGenerationInputV1::new(

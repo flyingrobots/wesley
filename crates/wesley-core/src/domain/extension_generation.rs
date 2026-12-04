@@ -461,11 +461,12 @@ fn validate_token_as(
 }
 
 fn validate_digest(digest: &str, subject: &str) -> Result<(), GenerationContractError> {
-    let valid = digest.len() == 71
-        && digest.starts_with("sha256:")
-        && digest[7..]
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+    let valid = digest.strip_prefix("sha256:").is_some_and(|suffix| {
+        suffix.len() == 64
+            && suffix
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    });
     if !valid {
         return Err(GenerationContractError::new(
             GenerationContractErrorKind::InvalidDigest,

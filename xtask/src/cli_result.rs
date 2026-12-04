@@ -24,8 +24,14 @@ fn unique_members(text: &str) -> bool {
                     }
                     i += 1;
                 }
-                if text[i + 1..].trim_start().starts_with(':') {
-                    let Ok(key) = serde_json::from_str(&text[start..=i]) else {
+                let Some(after_string) = text.get(i + 1..) else {
+                    return false;
+                };
+                if after_string.trim_start().starts_with(':') {
+                    let Some(key) = text
+                        .get(start..=i)
+                        .and_then(|encoded| serde_json::from_str(encoded).ok())
+                    else {
                         return false;
                     };
                     if !objects.last_mut().is_some_and(|keys| keys.insert(key)) {
@@ -126,6 +132,17 @@ mod tests {
             )
             .is_err()
         );
+    }
+    #[test]
+    fn unicode_member_names_are_compared_after_unescaping() {
+        let unique = RAW.replace(r#""sample":1.5"#, r#""sample":{"café":"☃"}"#);
+        let output = lower(unique.as_bytes()).expect("unique Unicode member must be accepted");
+        let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(value["sample"]["café"], "☃");
+
+        let duplicate = unique.replace(r#""café":"☃""#, r#""café":"☃","caf\u00e9":"duplicate""#);
+        assert_ne!(duplicate, unique, "fixture must contain the duplicate");
+        assert!(lower(duplicate.as_bytes()).is_err());
     }
     #[test]
     fn conflicting_terminal_status_is_refused() {

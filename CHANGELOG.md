@@ -16,6 +16,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Workspace Clippy and the Wasm browser bridge deny `clippy::string_slice` (#837).
+
 - Workspace Clippy and the Wasm browser bridge deny `clippy::needless_collect` (#837).
 
 - Workspace Clippy and the Wasm browser bridge deny `clippy::exit` (#837).

@@ -18,6 +18,9 @@ pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(String, File, Option
         .unwrap_or(cwd);
     let canonical = root.canonicalize().unwrap_or_else(|_| root.to_owned());
     let key = hex::encode(Sha256::digest(canonical.as_os_str().as_encoded_bytes()));
+    let key_prefix = key
+        .get(..16)
+        .ok_or_else(|| io::Error::other("invalid receipt directory key"))?;
     let state = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -29,7 +32,7 @@ pub(super) fn reserve(run: &str, cwd: &Path) -> io::Result<(String, File, Option
         })
         .ok_or_else(|| io::Error::other("no usable state directory"))?;
     let (path, file) = create(
-        &state.join("parley-vous").join(&key[..16]).join("receipts"),
+        &state.join("parley-vous").join(key_prefix).join("receipts"),
         run,
     )?;
     Ok((path, file, Some(local_error)))

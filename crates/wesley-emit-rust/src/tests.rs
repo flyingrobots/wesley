@@ -292,10 +292,10 @@ fn rust_operation_impl_block<'a>(actual: &'a str, request_name: &str) -> &'a str
     let start = actual
         .find(&marker)
         .expect("operation impl block should exist");
-    let tail = &actual[start..];
+    let tail = actual.get(start..).expect("valid impl block start");
     let end = tail
         .find("\n}\n")
         .expect("operation impl block should close")
         + "\n}\n".len();
-    &tail[..end]
+    tail.get(..end).expect("valid impl block end")
 }
