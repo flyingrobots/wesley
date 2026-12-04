@@ -9164,8 +9164,8 @@ function canvasGeometry(box, dpr, cellPx) {
     canvasPx,
     cellPx,
     grid: {
-      columns: Math.max(1, Math.floor(canvasPx.width / cellPx.width)),
-      rows: Math.max(1, Math.floor(canvasPx.height / cellPx.height))
+      columns: Math.max(1, Math.floor(box.cssWidth / cellPx.width)),
+      rows: Math.max(1, Math.floor(box.cssHeight / cellPx.height))
     }
   };
 }
@@ -9195,8 +9195,8 @@ function createRetargetableSurface(geometry) {
       return {
         left: rect.left,
         top: rect.top,
-        width: rect.width * used(shape.grid.columns, shape.cellPx.width, shape.canvasPx.width),
-        height: rect.height * used(shape.grid.rows, shape.cellPx.height, shape.canvasPx.height)
+        width: rect.width * used(shape.grid.columns, shape.cellPx.width, shape.size.cssWidth),
+        height: rect.height * used(shape.grid.rows, shape.cellPx.height, shape.size.cssHeight)
       };
     },
     retarget(next) {

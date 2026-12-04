@@ -313,6 +313,24 @@ try {
     check(editor.getClientRects().length === 0, 'Jim should hide the fallback textarea');
     editor = host.querySelector('canvas');
     check(editor && !host.hidden, 'Jim should mount the canvas');
+
+    // Verify Jim fills its panel frame even when the workbench stretches taller than 460px.
+    const workbenchEditor = document.querySelector('.workbench-editor');
+    const prevMinHeight = workbenchEditor.style.minHeight;
+    workbenchEditor.style.minHeight = '700px';
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const panelRect = panels[0].getBoundingClientRect();
+    const hostRect = host.getBoundingClientRect();
+    const canvasRect = editor.getBoundingClientRect();
+    workbenchEditor.style.minHeight = prevMinHeight;
+    check(
+      Math.abs(hostRect.width - panelRect.width) <= 1 && Math.abs(hostRect.height - panelRect.height) <= 1,
+      'Jim host should fill its panel frame (host ' + hostRect.width + 'x' + hostRect.height + ' vs panel ' + panelRect.width + 'x' + panelRect.height + ')'
+    );
+    check(
+      Math.abs(canvasRect.width - hostRect.width) <= 1 && Math.abs(canvasRect.height - hostRect.height) <= 1,
+      'Jim canvas should fill its host frame (canvas ' + canvasRect.width + 'x' + canvasRect.height + ' vs host ' + hostRect.width + 'x' + hostRect.height + ')'
+    );
   }
   editor.focus();
   const outline = getComputedStyle(editor);
