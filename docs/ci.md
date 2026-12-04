@@ -50,6 +50,8 @@ Both required validation workflows run for every PR and every push to main. The 
 
 The static-server HTTP tests start a loopback listener for each case. They pass `--port=0`, read the bound port from that process’s startup message, and stop the listener during teardown. Bats owns the site files and server logs in each test’s scratch directory.
 
+Run `node scripts/serve-static.mjs --dir=PATH` to serve a directory locally. Tests can import its path and content-type helpers without opening a listener.
+
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
 
 - the Git identity guard, and the unit tests under `scripts/*.test.mjs`;

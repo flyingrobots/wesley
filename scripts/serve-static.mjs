@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Minimal static file server for repository unit tests.
 import http from 'node:http';
-import { existsSync, statSync } from 'node:fs';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve, join, extname, relative, isAbsolute, posix } from 'node:path';
 
 const args = new Map(
@@ -105,8 +104,29 @@ const server = http.createServer((req, res) => {
   }
 });
 
-// Only start the server when executed directly as a script, not when imported
-if (import.meta.main || (process.argv[1] && /serve-static\.mjs$/.test(process.argv[1]))) {
+function isLegacyEntryPoint() {
+  const entryPath = process.argv[1];
+  // Eval and print can put a positional argument in argv[1] without running that file.
+  const evalOrPrint = /^(?:-[ep]|--(?:eval|print)(?:=|$))/;
+  if (
+    !entryPath ||
+    entryPath === '-' ||
+    process.execArgv.some((argument) => evalOrPrint.test(argument))
+  ) {
+    return false;
+  }
+
+  if (resolve(entryPath) === import.meta.filename) {
+    return true;
+  }
+  try {
+    return realpathSync(entryPath) === import.meta.filename;
+  } catch {
+    return false;
+  }
+}
+
+if (import.meta.main ?? isLegacyEntryPoint()) {
   server.listen(port, '127.0.0.1', () => {
     console.log(
       `[serve-static] listening on http://127.0.0.1:${server.address().port} (root=${root})`

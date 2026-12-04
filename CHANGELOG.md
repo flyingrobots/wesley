@@ -42,6 +42,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- Importing the static test server no longer starts a listener, including imports from a similarly named script, evaluated code, or standard input (#1008).
+
 - The static test server reports its bound port when the operating system chooses one. Its Bats suites use per-test directories and wait for their own server (#916).
 
 - The macOS CLI replacement test compares numeric ACL identities and includes both file listings and the replacement result if an ACL changes (#980).
