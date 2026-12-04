@@ -215,7 +215,7 @@ fn sample_summary(samples: &[f64]) -> Result<SampleSummary, Error> {
     let count = num_traits::ToPrimitive::to_f64(&sorted.len())
         .ok_or_else(|| Error::Usage("benchmark sample count cannot fit in f64".to_owned()))?;
     let sum: f64 = sorted.iter().sum();
-    let (lower, upper) = sorted.split_at(sorted.len() / 2);
+    let (lower, upper) = sorted.split_at(sorted.len().div_euclid(2));
     let median = match (lower.last(), upper.first()) {
         (Some(left), Some(right)) if lower.len() == upper.len() => (left + right) / 2.0,
         (_, Some(middle)) => *middle,
