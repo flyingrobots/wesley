@@ -163,10 +163,9 @@ fn assert_schema_valid(schema_path: &str, artifact_name: &str, artifact: &serde_
 fn assert_schema_invalid(schema_path: &str, artifact_name: &str, artifact: &serde_json::Value) {
     let schema = schema_json(schema_path);
     let validator = jsonschema::validator_for(&schema).expect("schema should compile");
-    let errors = validator.iter_errors(artifact).collect::<Vec<_>>();
 
     assert!(
-        !errors.is_empty(),
+        validator.iter_errors(artifact).next().is_some(),
         "{artifact_name} unexpectedly satisfied {schema_path}"
     );
 }
