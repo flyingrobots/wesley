@@ -44,6 +44,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The IR fixture-generator tests use the built Wesley CLI to verify the checked-in L1 JSON and hash and exercise mixed valid and invalid schemas (#916).
+
 - Importing the static test server no longer starts a listener, including imports from a similarly named script, evaluated code, or standard input (#1008).
 
 - The static test server reports its bound port when the operating system chooses one. Its Bats suites use per-test directories and wait for their own server (#916).
