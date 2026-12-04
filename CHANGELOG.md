@@ -40,6 +40,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The static test server reports its bound port when the operating system chooses one. Its Bats suites use per-test directories and wait for their own server (#916).
+
 - The macOS CLI replacement test compares numeric ACL identities and includes both file listings and the replacement result if an ACL changes (#980).
 
 - The Pages browser smoke allows up to 30 seconds for Chrome’s first DevTools command and reports early browser exit or pipe failures as they occur (#1001).

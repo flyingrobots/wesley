@@ -4,48 +4,69 @@ load 'vendor/bats-plugins/bats-support/load'
 load 'vendor/bats-plugins/bats-assert/load'
 
 setup() {
-  TMPDIR_E2E=$(mktemp -d)
-  echo 'console.log("ok")' > "$TMPDIR_E2E/app.js"
-  PORT=$(( 8800 + (RANDOM % 1000) ))
-  node scripts/serve-static.mjs --dir="$TMPDIR_E2E" --port=$PORT > "$TMPDIR_E2E/server.log" 2>&1 &
+  local attempt line
+  local listening='^\[serve-static\] listening on http://127\.0\.0\.1:([1-9][0-9]{0,4}) \(root='
+  SERVER_LOG="$BATS_TEST_TMPDIR/server.log"
+  mkdir "$BATS_TEST_TMPDIR/site"
+  printf '%s\n' 'console.log("ok")' > "$BATS_TEST_TMPDIR/site/app.js"
+  node "$BATS_TEST_DIRNAME/../scripts/serve-static.mjs" \
+    --dir="$BATS_TEST_TMPDIR/site" --port=0 > "$SERVER_LOG" 2>&1 &
   SRV_PID=$!
-  # wait for server
-  for i in {1..50}; do
-    node -e "require('http').get('http://127.0.0.1:$PORT/',res=>{res.resume();process.exit(0)}).on('error',()=>process.exit(1))" && break
+
+  for ((attempt = 0; attempt < 50; attempt++)); do
+    kill -0 "$SRV_PID" 2>/dev/null || break
+    if IFS= read -r line < "$SERVER_LOG" && [[ $line =~ $listening ]]; then
+      PORT=${BASH_REMATCH[1]}
+      return 0
+    fi
     sleep 0.1
   done
+
+  printf '%s\n' 'Static server did not report its bound port' >&2
+  cat "$SERVER_LOG" >&2
+  return 1
 }
 
 teardown() {
-  if [ -n "$SRV_PID" ]; then
-    kill "$SRV_PID" 2>/dev/null || true
+  if [[ -n ${SRV_PID:-} ]]; then
+    if kill "$SRV_PID" 2>/dev/null; then
+      wait "$SRV_PID" || [[ $? -eq 143 ]]
+    else
+      wait "$SRV_PID"
+    fi
   fi
-  rm -rf "$TMPDIR_E2E" 2>/dev/null || true
 }
 
 @test "serve-static returns application/javascript for .js" {
-  run bash -lc "node -e \"require('http').get('http://127.0.0.1:$PORT/app.js',res=>{console.log(String(res.statusCode));console.log(res.headers['content-type']);res.resume();}).on('error',e=>{console.error(e);process.exit(1)})\""
+  run node --input-type=module -e '
+    import { get } from "node:http";
+
+    get(process.argv[1], { agent: false, signal: AbortSignal.timeout(5000) }, (response) => {
+      console.log(response.statusCode);
+      console.log(response.headers["content-type"]);
+      response.pipe(process.stdout);
+    });
+  ' "http://127.0.0.1:$PORT/app.js"
   assert_success
-  # First line: status code
-  echo "$output" | sed -n '1p' | grep -q '^200$'
-  # Second line: content-type header
-  echo "$output" | sed -n '2p' | grep -q '^application/javascript; charset=utf-8$'
+  assert_line --index 0 '200'
+  assert_line --index 1 'application/javascript; charset=utf-8'
+  assert_line --index 2 'console.log("ok")'
 }
 
 @test "serve-static prevents traversal via encoded path" {
-  run bash -lc "PORT=$PORT PATHQ='/%2e%2e/README.md' node test/bin/raw-http-status.mjs"
+  run env PORT="$PORT" PATHQ='/%2e%2e/README.md' node "$BATS_TEST_DIRNAME/bin/raw-http-status.mjs"
   assert_success
-  echo "$output" | grep -q '^403$'
+  assert_output '403'
 }
 
 @test "serve-static prevents traversal via ../ sequences" {
-  run bash -lc "PORT=$PORT PATHQ='/../../README.md' node test/bin/raw-http-status.mjs"
+  run env PORT="$PORT" PATHQ='/../../README.md' node "$BATS_TEST_DIRNAME/bin/raw-http-status.mjs"
   assert_success
-  echo "$output" | grep -q '^403$'
+  assert_output '403'
 }
 
 @test "serve-static prevents mixed encoded/plain traversal" {
-  run bash -lc "PORT=$PORT PATHQ='/%2e%2e/../README.md' node test/bin/raw-http-status.mjs"
+  run env PORT="$PORT" PATHQ='/%2e%2e/../README.md' node "$BATS_TEST_DIRNAME/bin/raw-http-status.mjs"
   assert_success
-  echo "$output" | grep -q '^403$'
+  assert_output '403'
 }
