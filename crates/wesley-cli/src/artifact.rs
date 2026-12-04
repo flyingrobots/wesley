@@ -508,7 +508,12 @@ mod tests {
             "replacement changed the restrictive ACL ({result:?})\noriginal listing\n{before}\ncurrent listing\n{after}"
         );
         let expected: &[u8] = if result.is_ok() { b"new" } else { b"previous" };
-        assert_eq!(fs::read(&path)?, expected, "file bytes after {result:?}");
+        let actual = fs::read(&path);
+        assert_eq!(
+            actual.as_deref().ok(),
+            Some(expected),
+            "file read after {result:?} returned {actual:?}\noriginal listing\n{before}\ncurrent listing\n{after}"
+        );
         Ok(())
     }
 
