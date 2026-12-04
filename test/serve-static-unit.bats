@@ -9,6 +9,7 @@ run_node_child() {
 
     const child = spawnSync(process.execPath, process.argv.slice(1), {
       encoding: "utf8",
+      stdio: ["inherit", "pipe", "pipe"],
       timeout: 2000
     });
     process.stdout.write(child.stdout ?? "");
@@ -42,6 +43,22 @@ EOF
     await import(pathToFileURL(process.argv[1]));
     console.log("import complete");
   ' -- "$server" --port=0
+  assert_success
+  assert_output 'import complete'
+}
+
+@test "importing from stdin exits when a file named dash points to the server" {
+  local server
+  server="$(cd "$BATS_TEST_DIRNAME/../scripts" && pwd -P)/serve-static.mjs"
+  ln -s "$server" "$BATS_TEST_TMPDIR/-"
+  cd "$BATS_TEST_TMPDIR"
+
+  run run_node_child --input-type=module - "$server" --port=0 <<'EOF'
+import { pathToFileURL } from 'node:url';
+
+await import(pathToFileURL(process.argv[2]));
+console.log('import complete');
+EOF
   assert_success
   assert_output 'import complete'
 }

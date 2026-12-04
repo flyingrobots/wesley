@@ -108,7 +108,11 @@ function isLegacyEntryPoint() {
   const entryPath = process.argv[1];
   // Eval and print can put a positional argument in argv[1] without running that file.
   const evalOrPrint = /^(?:-[ep]|--(?:eval|print)(?:=|$))/;
-  if (!entryPath || process.execArgv.some((argument) => evalOrPrint.test(argument))) {
+  if (
+    !entryPath ||
+    entryPath === '-' ||
+    process.execArgv.some((argument) => evalOrPrint.test(argument))
+  ) {
     return false;
   }
 
