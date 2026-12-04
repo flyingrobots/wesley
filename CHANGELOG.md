@@ -34,6 +34,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The macOS CLI replacement test compares numeric ACL identities and includes both file listings and the replacement result if an ACL changes (#980).
+
 - The Pages browser smoke allows up to 30 seconds for Chrome’s first DevTools command and reports early browser exit or pipe failures as they occur (#1001).
 
 - The playground labels missing scalar values as SQL NULL and distinguishes them from literal text in the query table (#993).

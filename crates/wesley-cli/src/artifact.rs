@@ -475,23 +475,64 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("out.rs");
         fs::write(&path, b"previous")?;
+        let setup = Command::new("/bin/chmod")
+            .args(["+a", "user:nobody deny read"])
+            .arg(&path)
+            .output()?;
         assert!(
-            Command::new("/bin/chmod")
-                .args(["+a", "user:nobody deny read"])
-                .arg(&path)
-                .status()?
-                .success()
+            setup.status.success(),
+            "could not install the deny-read ACL on {} ({})\n{}",
+            path.display(),
+            setup.status,
+            String::from_utf8_lossy(&setup.stderr)
         );
-        let result = replace(&path, |file| file.write_all(b"new"));
-        let acl = Command::new("/bin/ls").arg("-led").arg(&path).output()?;
-        assert!(acl.status.success());
+
+        let before = numeric_acl_listing(&path)?;
+        let original_acl: Vec<_> = before.lines().skip(1).collect();
         assert!(
-            String::from_utf8_lossy(&acl.stdout).contains("user:nobody deny read"),
-            "replacement discarded the restrictive ACL"
+            original_acl
+                .iter()
+                .any(|entry| entry.ends_with(" deny read")),
+            "the fixture did not receive a deny-read ACL\n{before}"
+        );
+
+        let result = replace(&path, |file| file.write_all(b"new"));
+        let after = numeric_acl_listing(&path).map_err(|error| {
+            io::Error::other(format!(
+                "could not inspect the destination after {result:?}\n{error}\noriginal listing\n{before}"
+            ))
+        })?;
+        let current_acl: Vec<_> = after.lines().skip(1).collect();
+        assert_eq!(
+            current_acl, original_acl,
+            "replacement changed the restrictive ACL ({result:?})\noriginal listing\n{before}\ncurrent listing\n{after}"
         );
         let expected: &[u8] = if result.is_ok() { b"new" } else { b"previous" };
-        assert_eq!(fs::read(&path)?, expected);
+        let actual = fs::read(&path);
+        assert_eq!(
+            actual.as_deref().ok(),
+            Some(expected),
+            "file read after {result:?} returned {actual:?}\noriginal listing\n{before}\ncurrent listing\n{after}"
+        );
         Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn numeric_acl_listing(path: &Path) -> io::Result<String> {
+        use std::process::Command;
+
+        // Numeric mode prints the ACE's UUID rather than resolving an account name.
+        // Quote nonprinting path characters so the file header stays on one line.
+        let output = Command::new("/bin/ls").arg("-lednq").arg(path).output()?;
+        if !output.status.success() {
+            return Err(io::Error::other(format!(
+                "could not list the ACL on {} ({})\n{}",
+                path.display(),
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     }
 
     #[test]
