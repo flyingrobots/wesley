@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- The CLI integration suite compiles a representative emitted Rust model with the workspace’s locked dependencies (#878).
+
 - Windows CI runs the existing standalone SDL IR contract and parser corpus suites (#916).
 
 - Semantic profiles can inspect directives on schema definitions and extensions, with their arguments and source order preserved. Ordinary shape IR and registry hashes retain their current encoding (#997).

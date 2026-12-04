@@ -348,6 +348,8 @@ _Table 4. Test-standard coverage by rule. An open entry requires further evidenc
 
 Windows CI also runs the standalone SDL IR contract and parser corpus suites. These checks extend the Windows coverage to IR schema validation and to recorded schema, operation, and manifest parser behavior.
 
+The CLI integration suite compiles the reviewed Rust model with the workspace’s locked dependencies and deserializes a response using its emitted types. The Rust emitter’s golden test requires that same file to match current emitted output byte for byte. The focused tests run with Cargo offline after dependencies are cached.
+
 The `directive_definitions` integration tests require successful hashes before comparing directive order or changed defaults. The parity sweep also requires both canonical JSON encodings to succeed. During calibration the old comparisons passed when both hashes failed, one changed-default hash failed, or both JSON encodings failed while registry hashing still succeeded. Each corresponding revised test reported the injected error.
 
 ### Replay a parser or generated case

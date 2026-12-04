@@ -54,6 +54,8 @@ Run `node scripts/serve-static.mjs --dir=PATH` to serve a directory locally. Tes
 
 The IR fixture-generator suite runs the built Wesley CLI from a test-owned directory. It compares both generated L1 files with the reviewed small-schema fixture and checks that a mixed batch still writes the valid fixture when an invalid schema fails.
 
+The native CLI integration suite compiles the reviewed Rust model fixture with the workspace’s locked dependencies. The emitter test compares current output with that same file. After dependencies are cached, run `cargo test --offline --locked -p wesley-cli --test compiled_rust_fixture` to check the consumer locally.
+
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
 
 - the Git identity guard, and the unit tests under `scripts/*.test.mjs`;
