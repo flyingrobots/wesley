@@ -48,6 +48,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- The embedded Jim browser editor sizes its grid in CSS pixels on HiDPI displays, fills its stretched workbench panel frame, and opens the initial `schema.graphql` buffer on startup (#971).
+
 - The IR fixture-generator tests use the built Wesley CLI to verify the checked-in L1 JSON and hash and exercise mixed valid and invalid schemas (#916).
 
 - Importing the static test server no longer starts a listener, including imports from a similarly named script, evaluated code, or standard input (#1008).

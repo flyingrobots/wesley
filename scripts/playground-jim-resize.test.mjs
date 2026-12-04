@@ -7,6 +7,10 @@ function createFakeDom({ cssWidth, cssHeight, dpr }) {
   let canvasEl = null;
   let textareaEl = null;
   let drawBounds = { maxTextX: 0, maxTextY: 0, maxRectX: 0, maxRectY: 0, texts: [] };
+  const drawWaiters = new Set();
+  const notifyDrawWaiters = () => {
+    for (const check of [...drawWaiters]) check();
+  };
 
   const makeEl = (tag) => {
     const listeners = new Map();
@@ -66,6 +70,7 @@ function createFakeDom({ cssWidth, cssHeight, dpr }) {
             drawBounds.texts.push(text);
             if (x > drawBounds.maxTextX) drawBounds.maxTextX = x;
             if (y > drawBounds.maxTextY) drawBounds.maxTextY = y;
+            notifyDrawWaiters();
           },
           beginPath() {},
           moveTo() {},
@@ -120,6 +125,22 @@ function createFakeDom({ cssWidth, cssHeight, dpr }) {
     resetDrawBounds: () => {
       drawBounds = { maxTextX: 0, maxTextY: 0, maxRectX: 0, maxRectY: 0, texts: [] };
     },
+    waitForDraw(predicate, timeoutMs = 2000) {
+      if (predicate(drawBounds)) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          drawWaiters.delete(check);
+          reject(new Error(`Timed out after ${timeoutMs}ms waiting for Jim canvas draw`));
+        }, timeoutMs);
+        const check = () => {
+          if (!predicate(drawBounds)) return;
+          clearTimeout(timer);
+          drawWaiters.delete(check);
+          resolve();
+        };
+        drawWaiters.add(check);
+      });
+    },
     triggerResize(nextWidth, nextHeight) {
       box = { cssWidth: nextWidth, cssHeight: nextHeight };
       resizeCallback?.([
@@ -162,7 +183,7 @@ test('mountJimBrowser sizes its grid and canvas in CSS pixels at dpr=2 and updat
       }
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await dom.waitForDraw((bounds) => bounds.texts.join('').includes('Query'));
 
     const canvas = dom.getCanvas();
     assert.equal(canvas.width, 1210);
@@ -181,7 +202,7 @@ test('mountJimBrowser sizes its grid and canvas in CSS pixels at dpr=2 and updat
 
     dom.resetDrawBounds();
     dom.triggerResize(750, 560);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await dom.waitForDraw((bounds) => bounds.maxTextX > 605 && bounds.maxTextY > 460);
 
     assert.equal(canvas.width, 1500);
     assert.equal(canvas.height, 1120);
