@@ -67,7 +67,7 @@ CARGO_NET_OFFLINE=true python3 fuzz/smoke.py
 
 _Listing 3. Prepare fuzz dependencies and run the bounded parser smoke from the repository root._
 
-The separate [fuzz workspace](../fuzz/Cargo.toml) keeps libFuzzer and its NCSA-licensed LLVM runtime out of the normal product build and release. A crash writes its input under `fuzz/artifacts/`. Reduce new regression cases and add their expected behavior to the checked-in replay corpus.
+The separate [fuzz workspace](../fuzz/Cargo.toml) keeps libFuzzer and its NCSA-licensed LLVM runtime out of the normal product build and release. A crash writes its input under `fuzz/artifacts/`. On smoke failure, download any saved inputs from the run’s `parser-fuzz-artifacts` artifact. If a target exceeds the 300-second limit, the smoke runner terminates its process group before removing the temporary corpus. Reduce new regression cases and add their expected behavior to the checked-in replay corpus.
 
 The native CLI integration suite compiles the reviewed Rust model fixture with the workspace’s locked dependencies. The emitter test compares current output with that same file. After dependencies are cached, run `cargo test --offline --locked -p wesley-cli --test compiled_rust_fixture` to check the consumer locally.
 

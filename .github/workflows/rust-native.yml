@@ -115,10 +115,20 @@ jobs:
         run: |
           cargo fmt --manifest-path fuzz/Cargo.toml --check
           cargo clippy --manifest-path fuzz/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Test smoke timeout cleanup
+        run: python3 -m unittest discover -s fuzz
       - name: Exercise the parser targets
+        id: parser-smoke
         env:
           CARGO_NET_OFFLINE: 'true'
         run: python3 fuzz/smoke.py
+      - name: Retain parser failure inputs
+        if: ${{ failure() && steps.parser-smoke.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parser-fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
       - name: Verify the fuzz lockfile stayed clean
         run: git diff --exit-code -- fuzz/Cargo.lock
 
