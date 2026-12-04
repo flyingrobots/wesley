@@ -16,6 +16,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Workspace Clippy and the Wasm browser bridge deny `clippy::exit` (#837).
+
 - Workspace Clippy and the Wasm browser bridge deny `clippy::wildcard_imports` (#837).
 
 - The workspace and the Wasm browser bridge deny the Rust 2024 compatibility lint group (#837).
