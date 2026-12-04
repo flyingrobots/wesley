@@ -18,6 +18,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- The playground and its database tests use PGlite 0.6.1.
+
 - Workspace Clippy and the Wasm browser bridge deny `clippy::integer_division` (#837).
 
 - Workspace Clippy and the Wasm browser bridge deny `clippy::string_slice` (#837).
