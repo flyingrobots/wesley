@@ -133,13 +133,6 @@ fn sample_summary_uses_true_even_sample_median() {
 }
 
 #[test]
-fn sample_summary_uses_middle_value_for_odd_sample_median() {
-    let summary = sample_summary(&[12.0, 3.0, 8.0]).expect("summarize three measurements");
-
-    assert_eq!(summary.median, 8.0);
-}
-
-#[test]
 fn overlapping_benchmarks_only_remove_their_own_files() {
     let parent = tempfile::tempdir().unwrap();
     let foreign = parent.path().join("wesley-bench-ir-existing");

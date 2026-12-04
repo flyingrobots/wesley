@@ -22,7 +22,7 @@ fn benchmark_preserves_sibling_and_writes_the_requested_report() {
         .env("CARGO_NET_OFFLINE", "true")
         .args([
             "bench-ir",
-            "--iterations=1",
+            "--iterations=3",
             "--warmups=0",
             "--json",
             "--output",
@@ -38,7 +38,21 @@ fn benchmark_preserves_sibling_and_writes_the_requested_report() {
     assert_eq!(fs::read(marker).unwrap(), b"foreign");
     let mut saved = fs::read(report).expect("the benchmark must write the requested report");
     let parsed: serde_json::Value = serde_json::from_slice(&saved).unwrap();
-    assert_eq!(parsed["fixtures"].as_array().unwrap().len(), 5);
+    let fixtures = parsed["fixtures"].as_array().unwrap();
+    assert_eq!(fixtures.len(), 5);
+    // Relational oracle: the reported median must be the middle recorded sample.
+    for fixture in fixtures {
+        let mut samples: Vec<f64> = serde_json::from_value(fixture["samplesMs"].clone())
+            .expect("fixture must report numeric samples");
+        samples.sort_by(f64::total_cmp);
+        let median = fixture["medianMs"]
+            .as_f64()
+            .expect("fixture must report medianMs");
+        let [_, middle, _] = samples.as_slice() else {
+            panic!("{} must report three samples", fixture["name"]);
+        };
+        assert_eq!(median.to_bits(), middle.to_bits(), "{}", fixture["name"]);
+    }
     saved.push(b'\n');
     assert_eq!(result.stdout, saved);
 }
