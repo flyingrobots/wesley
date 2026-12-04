@@ -1,7 +1,10 @@
 //! Apollo Parser implementation of the LoweringPort.
 
 use crate::domain::error::WesleyError;
-use crate::domain::ir::*;
+use crate::domain::ir::{
+    TypeReference, WesleyIR, compute_content_hash, compute_content_hash_bytes,
+    compute_registry_hash, to_canonical_json,
+};
 use crate::domain::normalized_sdl::{DirectiveArgumentTypes, render_normalized_sdl};
 use crate::domain::operation_artifact::{
     CompiledOperation, IdentityRequirement, OPERATION_REQUIREMENTS_ARTIFACT_CODEC,
