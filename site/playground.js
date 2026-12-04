@@ -127,7 +127,7 @@ function renderTableResult(container, result) {
 
 async function openPGlite() {
   const { PGlite } =
-    await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.4.6/dist/index.js');
+    await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.1/dist/index.js');
   return new PGlite();
 }
 
