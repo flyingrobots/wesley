@@ -1,0 +1,83 @@
+[package]
+name = "wesley-parser-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Nightly coverage-guided tests for Wesley’s public parsers."
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+wesley-core = { path = "../crates/wesley-core", default-features = false }
+
+[workspace]
+
+[[bin]]
+name = "schemas"
+path = "fuzz_targets/schemas.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "operations"
+path = "fuzz_targets/operations.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "manifests"
+path = "fuzz_targets/manifests.rs"
+test = false
+doc = false
+bench = false
+
+[lints]
+workspace = true
+
+# Product preflight checks this mirror of the stable workspace lint tables.
+[workspace.lints.rust]
+missing_docs = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+rust_2024_compatibility = { level = "deny", priority = -1 }
+unreachable_pub = "deny"
+unsafe_code = "forbid"
+unexpected_cfgs = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+allow_attributes_without_reason = "deny"
+as_conversions = "deny"
+cast_abs_to_unsigned = "deny"
+cast_enum_constructor = "deny"
+cast_enum_truncation = "deny"
+cast_lossless = "deny"
+cast_nan_to_int = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_precision_loss = "deny"
+cast_ptr_alignment = "deny"
+cast_sign_loss = "deny"
+cast_slice_different_sizes = "deny"
+cast_slice_from_raw_parts = "deny"
+clone_on_ref_ptr = "deny"
+dbg_macro = "deny"
+enum_glob_use = "deny"
+exit = "deny"
+implicit_clone = "deny"
+integer_division = "deny"
+mem_forget = "deny"
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+needless_collect = "deny"
+string_slice = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+wildcard_imports = "deny"

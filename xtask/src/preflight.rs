@@ -9,7 +9,7 @@ pub(super) fn run() -> Result<(), Error> {
     check_git_identity_guard()?;
     run_command("cargo", &["fmt", "--check"])?;
     rust_file_limits::run()?;
-    check_wasm_lints()?;
+    check_manifest_lints()?;
     let clippy = [
         "clippy",
         "--workspace",
@@ -30,7 +30,7 @@ pub(super) fn run() -> Result<(), Error> {
     docs_replay::run()
 }
 
-fn check_wasm_lints() -> Result<(), Error> {
+fn check_manifest_lints() -> Result<(), Error> {
     let workspace = read_toml_manifest(Path::new("Cargo.toml")).map_err(Error::Usage)?;
     let bridge =
         read_toml_manifest(Path::new("crates/wesley-wasm/Cargo.toml")).map_err(Error::Usage)?;
@@ -39,6 +39,20 @@ fn check_wasm_lints() -> Result<(), Error> {
         .and_then(|workspace| workspace.get("lints"))
         .cloned()
         .ok_or_else(|| Error::Usage("Cargo.toml must declare workspace lints".into()))?;
+    let fuzz = read_toml_manifest(Path::new("fuzz/Cargo.toml")).map_err(Error::Usage)?;
+    let fuzz_workspace_lints = fuzz
+        .get("workspace")
+        .and_then(|workspace| workspace.get("lints"));
+    let fuzz_inherits_lints = fuzz
+        .get("lints")
+        .and_then(|lints| lints.get("workspace"))
+        .and_then(toml::Value::as_bool);
+    if fuzz_workspace_lints != Some(&expected) || fuzz_inherits_lints != Some(true) {
+        return Err(Error::Usage(
+            "fuzz/Cargo.toml must inherit a copy of the product workspace lint tables".into(),
+        ));
+    }
+
     let rust = expected
         .get_mut("rust")
         .and_then(toml::Value::as_table_mut)

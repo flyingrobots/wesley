@@ -94,6 +94,44 @@ jobs:
       - name: Test the release profile including documentation examples
         run: cargo test --release --workspace --all-features --locked
 
+  parser-fuzz:
+    name: Parser fuzz smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Prepare locked fuzz dependencies
+        run: |
+          rustup toolchain install nightly-2026-12-03 --profile minimal
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          cargo +nightly-2026-12-03 metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml >/dev/null
+      - name: Check fuzz target sources
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: |
+          cargo fmt --manifest-path fuzz/Cargo.toml --check
+          cargo clippy --manifest-path fuzz/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Test smoke timeout cleanup
+        run: python3 -m unittest discover -s fuzz
+      - name: Exercise the parser targets
+        id: parser-smoke
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: python3 fuzz/smoke.py
+      - name: Retain parser failure inputs
+        if: ${{ failure() && steps.parser-smoke.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parser-fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+      - name: Verify the fuzz lockfile stayed clean
+        run: git diff --exit-code -- fuzz/Cargo.lock
+
   minimum-rust:
     name: Minimum supported Rust
     runs-on: ubuntu-latest
