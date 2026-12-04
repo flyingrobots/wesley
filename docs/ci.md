@@ -52,6 +52,8 @@ The static-server HTTP tests start a loopback listener for each case. They pass 
 
 Run `node scripts/serve-static.mjs --dir=PATH` to serve a directory locally. Tests can import its path and content-type helpers without opening a listener.
 
+The IR fixture-generator suite runs the built Wesley CLI from a test-owned directory. It compares both generated L1 files with the reviewed small-schema fixture and checks that a mixed batch still writes the valid fixture when an invalid schema fails.
+
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
 
 - the Git identity guard, and the unit tests under `scripts/*.test.mjs`;

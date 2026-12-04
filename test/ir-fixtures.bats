@@ -3,102 +3,52 @@
 load 'vendor/bats-plugins/bats-support/load'
 load 'vendor/bats-plugins/bats-assert/load'
 
+# Size: medium. The reviewed small schema is the golden for L1 JSON and hash.
+setup_file() {
+  REPO_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd -P)"
+  WESLEY_BIN="$(cd "$REPO_DIR" && cargo xtask built-cli)"
+  [[ -x $WESLEY_BIN ]]
+  export REPO_DIR WESLEY_BIN
+}
+
 setup() {
-  TEST_TEMP_DIR="$(mktemp -d -t wesley-ir-fixtures-XXXXXX)"
+  GOLDEN_DIR="$REPO_DIR/test/fixtures/ir-parity"
+  FIXTURE_DIR="$BATS_TEST_TMPDIR/fixtures with spaces"
+  mkdir "$FIXTURE_DIR"
+  cp "$GOLDEN_DIR/small-schema.graphql" "$FIXTURE_DIR/"
+  cd "$BATS_TEST_TMPDIR" || return
 }
 
-teardown() {
-  rm -rf "$TEST_TEMP_DIR"
-}
-
-make_fake_wesley() {
-  FAKE_WESLEY="$TEST_TEMP_DIR/fake-wesley.mjs"
-  FAKE_WESLEY_CALL_LOG="$TEST_TEMP_DIR/fake-wesley-calls.log"
-  cat > "$FAKE_WESLEY" <<'NODE'
-#!/usr/bin/env node
-import { appendFileSync, readFileSync } from 'node:fs';
-
-const args = process.argv.slice(2);
-if (process.env.WESLEY_FAKE_CALL_LOG) {
-  appendFileSync(process.env.WESLEY_FAKE_CALL_LOG, `${args.join(' ')}\n`);
-}
-
-const schemaIndex = args.indexOf('--schema');
-const schemaPath = schemaIndex === -1 ? null : args[schemaIndex + 1];
-const sdl = schemaPath ? readFileSync(schemaPath, 'utf8') : '';
-
-if (sdl.includes('Broken')) {
-  console.error('fake lowerer rejected broken schema');
-  process.exit(1);
-}
-
-const run='fixture';
-const receipt='/fixture/receipt.jsonl';
-const emit=(event,seq,id,fields)=>console.log(JSON.stringify({event,seq,t:0,run,_schema:{id,version:'1.0.0'},...fields}));
-emit('run',0,'parley-vous.run.bootstrap',{tool:'wesley',v:'0',paths:{receipt}});
-if (args[0] === 'schema' && args[1] === 'lower') {
-  emit('result',2,'wesley.schema_lower.result',{value:{version:'1.0.0',types:[]}});
-} else if (args[0] === 'schema' && args[1] === 'hash') {
-  emit('result',2,'wesley.schema_hash.result',{value:{schemaHash:'abc1230000000000000000000000000000000000000000000000000000000000'}});
-} else {
-  console.error(`unexpected fake wesley args: ${args.join(' ')}`);
-  process.exit(2);
-}
-emit('end',3,'parley-vous.end',{status:0,receipt,redacted:false});
-NODE
-  chmod +x "$FAKE_WESLEY"
-}
-
-@test "IR fixture generator writes tracked L1 files through lower and hash commands" {
-  printf 'type User @wes_table { id: ID! @wes_pk }\n' > "$TEST_TEMP_DIR/small.graphql"
-  make_fake_wesley
-
+run_generator() {
   run env \
-    WESLEY_IR_FIXTURE_DIR="$TEST_TEMP_DIR" \
-    WESLEY_CLI_BIN="$FAKE_WESLEY" \
-    WESLEY_FAKE_CALL_LOG="$FAKE_WESLEY_CALL_LOG" \
-    node scripts/generate-ir-fixtures.mjs
-  assert_success
-
-  [ -f "$TEST_TEMP_DIR/small.l1.json" ]
-  [ -f "$TEST_TEMP_DIR/small.l1.hash" ]
-  [ ! -f "$TEST_TEMP_DIR/small.ir.json" ]
-  [ ! -f "$TEST_TEMP_DIR/small.canonical.json" ]
-
-  run grep -F '"version": "1.0.0"' "$TEST_TEMP_DIR/small.l1.json"
-  assert_success
-
-  run cat "$TEST_TEMP_DIR/small.l1.hash"
-  assert_output "abc1230000000000000000000000000000000000000000000000000000000000"
-
-  run grep -F "schema lower --schema $TEST_TEMP_DIR/small.graphql --json" "$FAKE_WESLEY_CALL_LOG"
-  assert_success
-
-  run grep -F "schema hash --schema $TEST_TEMP_DIR/small.graphql" "$FAKE_WESLEY_CALL_LOG"
-  assert_success
-
-  run grep -c '^schema ' "$FAKE_WESLEY_CALL_LOG"
-  assert_output "2"
+    WESLEY_IR_FIXTURE_DIR="$FIXTURE_DIR" \
+    WESLEY_CLI_BIN="$WESLEY_BIN" \
+    XDG_STATE_HOME="$BATS_TEST_TMPDIR/state" \
+    node "$REPO_DIR/scripts/generate-ir-fixtures.mjs"
 }
 
-@test "IR fixture generator exits nonzero for invalid fixtures" {
-  printf 'type Broken @wes_table { id: ID! @wes_pk\n' > "$TEST_TEMP_DIR/broken.graphql"
-  make_fake_wesley
-
-  run env \
-    WESLEY_IR_FIXTURE_DIR="$TEST_TEMP_DIR" \
-    WESLEY_CLI_BIN="$FAKE_WESLEY" \
-    WESLEY_FAKE_CALL_LOG="$FAKE_WESLEY_CALL_LOG" \
-    node scripts/generate-ir-fixtures.mjs
-  assert_failure
-  assert_output --partial "Error processing broken.graphql"
-
-  [ ! -f "$TEST_TEMP_DIR/broken.l1.json" ]
-  [ ! -f "$TEST_TEMP_DIR/broken.l1.hash" ]
-
-  run grep -F "schema lower --schema $TEST_TEMP_DIR/broken.graphql --json" "$FAKE_WESLEY_CALL_LOG"
+assert_small_fixture() {
+  run cmp "$GOLDEN_DIR/small-schema.l1.json" "$FIXTURE_DIR/small-schema.l1.json"
   assert_success
+  run cmp "$GOLDEN_DIR/small-schema.l1.hash" "$FIXTURE_DIR/small-schema.l1.hash"
+  assert_success
+  [[ ! -e "$FIXTURE_DIR/small-schema.ir.json" ]]
+  [[ ! -e "$FIXTURE_DIR/small-schema.canonical.json" ]]
+}
 
-  run grep -F "schema hash --schema $TEST_TEMP_DIR/broken.graphql" "$FAKE_WESLEY_CALL_LOG"
+@test "the real compiler generates the reviewed L1 JSON and hash" {
+  run_generator
+  assert_success
+  assert_small_fixture
+}
+
+@test "a mixed batch reports invalid SDL and still generates the valid fixture" {
+  printf '%s\n' 'type Broken { id: ID!' > "$FIXTURE_DIR/broken.graphql"
+
+  run_generator
   assert_failure
+  assert_output --partial 'Error processing broken.graphql'
+  [[ ! -e "$FIXTURE_DIR/broken.l1.json" ]]
+  [[ ! -e "$FIXTURE_DIR/broken.l1.hash" ]]
+  assert_small_fixture
 }
