@@ -18,12 +18,12 @@ Preflight checks the Git identity, runs `cargo fmt --check`, checks Rust file si
 
 The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.
 
-| Workflow                | What it runs                                                          |
-| ----------------------- | --------------------------------------------------------------------- |
-| `rust-native.yml`       | Dependency policy, native preflight, Bats, release tests and doctests |
-| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests  |
-| `dependency-review.yml` | Review of new dependencies                                            |
-| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                               |
+| Workflow                | What it runs                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `rust-native.yml`       | Dependency policy, native preflight, Bats, release tests, doctests and parser fuzz smoke |
+| `preflight.yml`         | Repository hygiene, retired import protection and Node tooling tests                     |
+| `dependency-review.yml` | Review of new dependencies                                                               |
+| `codeql.yml`            | Rust and JavaScript/TypeScript analysis                                                  |
 
 _Table 1. Checks that run when a change is proposed._
 
@@ -53,6 +53,21 @@ The static-server HTTP tests start a loopback listener for each case. They pass 
 Run `node scripts/serve-static.mjs --dir=PATH` to serve a directory locally. Tests can import its path and content-type helpers without opening a listener.
 
 The IR fixture-generator suite runs the built Wesley CLI from a test-owned directory. It compares both generated L1 files with the reviewed small-schema fixture and checks that a mixed batch still writes the valid fixture when an invalid schema fails.
+
+The Linux parser fuzz job runs three coverage-guided targets through the public GraphQL SDL, operation-selection and project-manifest APIs. The smoke run starts from temporary copies of the [parser replay corpus](../crates/wesley-core/tests/corpus/parser-cases.json). It uses AddressSanitizer, a fixed seed and 512 executions per target. The stable workspace runs the same checked-in corpus with expected parser results on Linux and Windows.
+
+To run the smoke locally with a C++ compiler available, prepare the pinned toolchain and tool, then run the suite offline.
+
+```bash
+rustup toolchain install nightly-2026-12-03 --profile minimal
+cargo install cargo-fuzz --version 0.13.2 --locked
+cargo +nightly-2026-12-03 metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml >/dev/null
+CARGO_NET_OFFLINE=true python3 fuzz/smoke.py
+```
+
+_Listing 3. Prepare fuzz dependencies and run the bounded parser smoke from the repository root._
+
+The separate [fuzz workspace](../fuzz/Cargo.toml) keeps libFuzzer and its NCSA-licensed LLVM runtime out of the normal product build and release. A crash writes its input under `fuzz/artifacts/`. Reduce new regression cases and add their expected behavior to the checked-in replay corpus.
 
 The native CLI integration suite compiles the reviewed Rust model fixture with the workspace’s locked dependencies. The emitter test compares current output with that same file. After dependencies are cached, run `cargo test --offline --locked -p wesley-cli --test compiled_rust_fixture` to check the consumer locally.
 
@@ -86,7 +101,7 @@ A test executes something and checks what happened. Tests do not search document
   pnpm run setup:bats-plugins && BATS_LIB_PATH=test/vendor bats test/*.bats
   ```
 
-  _Listing 3. Run the checked-in shell suites against the current workspace._
+  _Listing 4. Run the checked-in shell suites against the current workspace._
 
   `bats` itself is a prerequisite: `brew install bats-core`, or `apt install bats`. `setup:bats-plugins` only verifies the assertion plugins vendored under `test/vendor`; it does not install the runner.
 
