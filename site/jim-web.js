@@ -9164,8 +9164,8 @@ function canvasGeometry(box, dpr, cellPx) {
     canvasPx,
     cellPx,
     grid: {
-      columns: Math.max(1, Math.floor(canvasPx.width / cellPx.width)),
-      rows: Math.max(1, Math.floor(canvasPx.height / cellPx.height))
+      columns: Math.max(1, Math.floor(box.cssWidth / cellPx.width)),
+      rows: Math.max(1, Math.floor(box.cssHeight / cellPx.height))
     }
   };
 }
@@ -9195,8 +9195,8 @@ function createRetargetableSurface(geometry) {
       return {
         left: rect.left,
         top: rect.top,
-        width: rect.width * used(shape.grid.columns, shape.cellPx.width, shape.canvasPx.width),
-        height: rect.height * used(shape.grid.rows, shape.cellPx.height, shape.canvasPx.height)
+        width: rect.width * used(shape.grid.columns, shape.cellPx.width, shape.size.cssWidth),
+        height: rect.height * used(shape.grid.rows, shape.cellPx.height, shape.size.cssHeight)
       };
     },
     retarget(next) {
@@ -28036,15 +28036,21 @@ function buildWorkspaceApp(container, options, fsBundle) {
     }
   });
   const runtime = createWorkspaceRuntime(deps);
+  const wrapCmds = (cmds) => cmds.map(
+    (cmd) => (emit, caps) => Promise.resolve(cmd(emit, caps)).then((out) => out === QUIT ? void 0 : out)
+  );
   return {
-    init: () => runtime.init(),
+    init: () => {
+      const [model, initCmds] = runtime.init();
+      if (!options.initialFile) return [model, wrapCmds(initCmds)];
+      const [openedModel, openCmds] = openEditorEntry(model, options.initialFile, deps.nowMs, deps);
+      return [openedModel, wrapCmds([...initCmds, ...openCmds])];
+    },
     update: (msg, model) => {
       const [nextModel, nextCmds] = runtime.update(msg, model);
       return [
         nextModel.quitConfirmOpen ? { ...nextModel, quitConfirmOpen: false } : nextModel,
-        nextCmds.map(
-          (cmd) => (emit, caps) => Promise.resolve(cmd(emit, caps)).then((out) => out === QUIT ? void 0 : out)
-        )
+        wrapCmds(nextCmds)
       ];
     },
     view: (model) => runtime.view(model)
