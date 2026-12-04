@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- Windows CI runs the existing standalone SDL IR contract and parser corpus suites (#916).
+
 - Semantic profiles can inspect directives on schema definitions and extensions, with their arguments and source order preserved. Ordinary shape IR and registry hashes retain their current encoding (#997).
 
 - The Rust compiler exposes opt-in semantic profile lowering. A consumer validates its annotations once and shares a versioned `SemanticIrV1` model with targets. Plain GraphQL lowering and its IR and registry hash keep their existing format (#987).
