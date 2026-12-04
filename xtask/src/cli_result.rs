@@ -24,8 +24,14 @@ fn unique_members(text: &str) -> bool {
                     }
                     i += 1;
                 }
-                if text[i + 1..].trim_start().starts_with(':') {
-                    let Ok(key) = serde_json::from_str(&text[start..=i]) else {
+                let Some(after_string) = text.get(i + 1..) else {
+                    return false;
+                };
+                if after_string.trim_start().starts_with(':') {
+                    let Some(key) = text
+                        .get(start..=i)
+                        .and_then(|encoded| serde_json::from_str(encoded).ok())
+                    else {
                         return false;
                     };
                     if !objects.last_mut().is_some_and(|keys| keys.insert(key)) {
@@ -111,7 +117,7 @@ pub(super) fn run_wesley_schema_lower(
 
 #[cfg(test)]
 mod tests {
-    use super::lower;
+    use super::{Error, lower};
     const RAW: &str = concat!(
         "{\"event\":\"run\",\"seq\":0,\"t\":1,\"run\":\"a\",\"tool\":\"wesley\",\"v\":\"1\",\"paths\":{\"receipt\":\"/r\"},\"_schema\":{\"id\":\"parley-vous.run.bootstrap\",\"version\":\"1.0.0\"}}\n",
         "{\"event\":\"result\",\"seq\":3,\"t\":1,\"run\":\"a\",\"value\":{\"version\":\"1.0.0\",\"types\":[],\"sample\":1.5},\"_schema\":{\"id\":\"wesley.schema_lower.result\",\"version\":\"1.0.0\"}}\n",
@@ -125,6 +131,28 @@ mod tests {
                     .as_bytes()
             )
             .is_err()
+        );
+    }
+    #[test]
+    fn unicode_member_names_are_compared_after_unescaping() {
+        let unique = RAW.replace(r#""sample":1.5"#, r#""sample":{"café":"☃"}"#);
+        let output = lower(unique.as_bytes()).expect("unique Unicode member must be accepted");
+        let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(value["sample"]["café"], "☃");
+
+        let duplicate = unique.replace(r#""café":"☃""#, r#""café":"☃","caf\u00e9":"duplicate""#);
+        assert_ne!(duplicate, unique, "fixture must contain the duplicate");
+        assert!(
+            duplicate
+                .lines()
+                .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()),
+            "duplicate fixture must contain valid JSON records"
+        );
+        let error = lower(duplicate.as_bytes()).expect_err("escaped duplicate must be refused");
+        assert!(
+            matches!(&error, Error::Usage(message)
+                if message == "schema lower did not return one complete, successful Parley-vous run"),
+            "unexpected rejection: {error:?}"
         );
     }
     #[test]

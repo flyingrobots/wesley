@@ -239,10 +239,10 @@ fn ts_operation_metadata_block<'a>(actual: &'a str, const_name: &str) -> &'a str
     let start = actual
         .find(&marker)
         .expect("operation metadata block should exist");
-    let tail = &actual[start..];
+    let tail = actual.get(start..).expect("valid metadata block start");
     let end = tail
         .find("} as const;")
         .expect("operation metadata block should close")
         + "} as const;".len();
-    &tail[..end]
+    tail.get(..end).expect("valid metadata block end")
 }
