@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Workspace Clippy and the Wasm browser bridge deny `clippy::wildcard_imports` (#837).
+
 - The workspace and the Wasm browser bridge deny the Rust 2024 compatibility lint group (#837).
 
 - The browser compiler returns L1 IR JSON and its registry hash. The separate browser emitters generate Rust and TypeScript models from that IR (#882).
