@@ -28036,15 +28036,21 @@ function buildWorkspaceApp(container, options, fsBundle) {
     }
   });
   const runtime = createWorkspaceRuntime(deps);
+  const wrapCmds = (cmds) => cmds.map(
+    (cmd) => (emit, caps) => Promise.resolve(cmd(emit, caps)).then((out) => out === QUIT ? void 0 : out)
+  );
   return {
-    init: () => runtime.init(),
+    init: () => {
+      const [model, initCmds] = runtime.init();
+      if (!options.initialFile) return [model, wrapCmds(initCmds)];
+      const [openedModel, openCmds] = openEditorEntry(model, options.initialFile, deps.nowMs, deps);
+      return [openedModel, wrapCmds([...initCmds, ...openCmds])];
+    },
     update: (msg, model) => {
       const [nextModel, nextCmds] = runtime.update(msg, model);
       return [
         nextModel.quitConfirmOpen ? { ...nextModel, quitConfirmOpen: false } : nextModel,
-        nextCmds.map(
-          (cmd) => (emit, caps) => Promise.resolve(cmd(emit, caps)).then((out) => out === QUIT ? void 0 : out)
-        )
+        wrapCmds(nextCmds)
       ];
     },
     view: (model) => runtime.view(model)

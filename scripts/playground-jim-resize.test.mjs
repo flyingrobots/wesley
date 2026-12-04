@@ -6,7 +6,7 @@ function createFakeDom({ cssWidth, cssHeight, dpr }) {
   let resizeCallback = null;
   let canvasEl = null;
   let textareaEl = null;
-  let drawBounds = { maxTextX: 0, maxTextY: 0, maxRectX: 0, maxRectY: 0 };
+  let drawBounds = { maxTextX: 0, maxTextY: 0, maxRectX: 0, maxRectY: 0, texts: [] };
 
   const makeEl = (tag) => {
     const listeners = new Map();
@@ -62,7 +62,8 @@ function createFakeDom({ cssWidth, cssHeight, dpr }) {
             if (x + w > drawBounds.maxRectX) drawBounds.maxRectX = x + w;
             if (y + h > drawBounds.maxRectY) drawBounds.maxRectY = y + h;
           },
-          fillText(_text, x, y) {
+          fillText(text, x, y) {
+            drawBounds.texts.push(text);
             if (x > drawBounds.maxTextX) drawBounds.maxTextX = x;
             if (y > drawBounds.maxTextY) drawBounds.maxTextY = y;
           },
@@ -117,7 +118,7 @@ function createFakeDom({ cssWidth, cssHeight, dpr }) {
     getCanvas: () => canvasEl,
     getDrawBounds: () => drawBounds,
     resetDrawBounds: () => {
-      drawBounds = { maxTextX: 0, maxTextY: 0, maxRectX: 0, maxRectY: 0 };
+      drawBounds = { maxTextX: 0, maxTextY: 0, maxRectX: 0, maxRectY: 0, texts: [] };
     },
     triggerResize(nextWidth, nextHeight) {
       box = { cssWidth: nextWidth, cssHeight: nextHeight };
@@ -171,6 +172,11 @@ test('mountJimBrowser sizes its grid and canvas in CSS pixels at dpr=2 and updat
     assert.ok(
       initialBounds.maxTextX <= 605 && initialBounds.maxTextY <= 460,
       `initial text draw (${initialBounds.maxTextX}, ${initialBounds.maxTextY}) overflowed 605x460 CSS frame`
+    );
+    const renderedText = initialBounds.texts.join('');
+    assert.ok(
+      renderedText.includes('type') && renderedText.includes('Query'),
+      `expected initialFile schema.graphql content to be rendered, got: ${renderedText.slice(0, 120)}`
     );
 
     dom.resetDrawBounds();
