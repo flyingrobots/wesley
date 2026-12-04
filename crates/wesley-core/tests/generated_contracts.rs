@@ -29,13 +29,13 @@ fn check_seeds(case_count: usize, property: impl Fn(usize) -> TestCaseResult) {
 // upper bits vary the number of fields. Every combination runs on every build.
 fn schema(seed: usize) -> String {
     let scalar = ["String", "Int", "ID", "Boolean"][seed % 4];
-    let reference = match (seed / 4) % 4 {
+    let reference = match (seed >> 2) & 0b11 {
         0 => scalar.to_owned(),
         1 => format!("{scalar}!"),
         2 => format!("[{scalar}!]"),
         _ => format!("[[{scalar}]!]!"),
     };
-    let fields = (0..=seed / 16)
+    let fields = (0..=(seed >> 4))
         .map(|index| format!("field{index}: {reference}"))
         .collect::<Vec<_>>()
         .join("\n");
@@ -52,7 +52,7 @@ fn ignored_comments_preserve_lowered_fields() {
             .unwrap_or_else(|error| panic!("seed {seed}: {source}: {error}"));
         proptest::prop_assert_eq!(
             ir.types[0].fields.len(),
-            1 + seed / 16,
+            1 + (seed >> 4),
             "seed {}: {}",
             seed,
             source
