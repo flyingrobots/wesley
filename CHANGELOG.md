@@ -20,6 +20,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Maintained documentation was checked for the renamed repositories and the Ambyte language; every remaining old name is in a released changelog section or the generated `site/jim-web.js` bundle, so none changed (#1021).
+
 - The playground and its database tests use PGlite 0.6.1.
 
 - Workspace Clippy and the Wasm browser bridge deny `clippy::integer_division` (#837).
