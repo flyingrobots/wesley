@@ -196,6 +196,44 @@ fn command_prefix_collision_and_reserved_flags_are_rejected() {
     );
 }
 
+#[test]
+fn unknown_fields_in_type_ref_variants_are_rejected() {
+    let cases = [
+        (
+            "SCALAR",
+            json!({ "kind": "SCALAR", "name": "String", "nullable": false, "extra": 1 }),
+        ),
+        (
+            "ENUM",
+            json!({ "kind": "ENUM", "name": "Status", "nullable": false, "extra": 1 }),
+        ),
+        (
+            "OBJECT",
+            json!({ "kind": "OBJECT", "name": "InstallResult", "nullable": true, "extra": 1 }),
+        ),
+        (
+            "LIST",
+            json!({
+                "kind": "LIST",
+                "element": { "kind": "SCALAR", "name": "String", "nullable": false },
+                "nullable": false,
+                "extra": 1
+            }),
+        ),
+    ];
+
+    for (label, bad_type_ref) in cases {
+        let mut doc = qw_value();
+        doc["types"][0]["fields"][0]["type"] = bad_type_ref;
+        let err = decode_strict_json(&serde_json::to_string(&doc).expect("ser"))
+            .expect_err(&format!("{label} TypeRef with unknown field must fail"));
+        assert!(
+            matches!(err, CanonError::UnknownField { .. }),
+            "{label}: unexpected error: {err:?}"
+        );
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 

@@ -252,7 +252,7 @@ pub struct ObjectFieldDef {
 
 /// Recursive type reference for result object fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
+#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE", deny_unknown_fields)]
 pub enum TypeRef {
     /// Built-in scalar (`String`, `Int`, `Boolean`).
     Scalar {
