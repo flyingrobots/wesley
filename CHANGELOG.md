@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-cli-canon`: added the `wesley.cli.canon/v1` JSON Schema (`schemas/wesley-cli-canon-v1.schema.json`), strict JSON decoder/validator, RFC 8785 JCS canonicalizer, domain-separated SHA-256 fingerprint, and `qw` golden digest vector (#1060).
+
 - Linux CI runs coverage-guided smoke tests for the public GraphQL SDL, operation-selection and manifest parsers, seeded from the checked-in replay corpus. CI retains crash inputs when the smoke fails (#916).
 
 - The CLI integration suite compiles a representative emitted Rust model with the workspace’s locked dependencies (#878).

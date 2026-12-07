@@ -1476,6 +1476,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "wesley-cli-canon"
+version = "0.4.0-alpha.2"
+dependencies = [
+ "hex",
+ "jsonschema",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "wesley-core"
 version = "0.4.0-alpha.2"
 dependencies = [
