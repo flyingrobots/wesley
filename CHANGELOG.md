@@ -54,6 +54,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- GraphQL SDL lowering in `wesley-core` rejects duplicate plain type definitions with a lowering error naming the type while keeping `extend type` working (#845).
+
 - The embedded Jim browser editor sizes its grid in CSS pixels on HiDPI displays, fills its stretched workbench panel frame, and opens the initial `schema.graphql` buffer on startup (#971).
 
 - The IR fixture-generator tests use the built Wesley CLI to verify the checked-in L1 JSON and hash and exercise mixed valid and invalid schemas (#916).
