@@ -5,6 +5,8 @@
   "gitignore": true,
   "ignores": [
     // Vendored bats plugins: not ours to reformat.
-    "test/vendor/**"
+    "test/vendor/**",
+    // Canonical Taskalisk issue templates: not ours to reformat.
+    ".github/ISSUE_TEMPLATE/**"
   ]
 }
