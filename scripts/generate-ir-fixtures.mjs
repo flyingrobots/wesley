@@ -6,7 +6,7 @@ import { readResult } from './wesley-result.mjs';
 
 const FIXTURE_DIR = process.env.WESLEY_IR_FIXTURE_DIR || 'test/fixtures/ir-parity';
 const CARGO = process.env.CARGO || 'cargo';
-const WESLEY_CLI_ARGS = ['run', '--quiet', '-p', 'wesley-cli', '--'];
+const WESLEY_CLI_ARGS = ['run', '--quiet', '-p', 'wesley-bin', '--'];
 const WESLEY_CLI_BIN = process.env.WESLEY_CLI_BIN || null;
 
 function runWesley(args) {

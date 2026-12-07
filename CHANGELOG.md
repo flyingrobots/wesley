@@ -23,6 +23,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Renamed the `wesley-cli` workspace crate to `wesley-bin` (`crates/wesley-bin/`) while keeping the `wesley` executable name (#1089).
+
 - Maintained documentation was checked for the renamed repositories and the Ambyte language; every remaining old name is in a released changelog section or the generated `site/jim-web.js` bundle, so none changed; #1023 tracks the bundle (#1021).
 
 - The playground and its database tests use PGlite 0.6.1.
@@ -134,7 +136,7 @@ After publication, install this prerelease with `cargo install --locked wesley-c
 
 - Cargo packages that inherit workspace lints forbid unsafe Rust in their package targets, including examples and integration tests.
 
-- **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-cli/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
+- **Breaking CLI output:** all native commands, including help, now emit Parley-vous v0.3 JSON Lines by default. Request prose with `--human`. External targets should [extract the IR from a complete successful run](crates/wesley-bin/README.md#raw-ir-for-external-targets) before passing it to their generators (#914).
 
 - Rust formatting now explicitly selects the 2024 edition and style, a 100-column width and Unix line endings.
 

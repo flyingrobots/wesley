@@ -11,7 +11,7 @@ import {
 
 test('pre-push sanity builds argv commands for selected checks', () => {
   const commands = buildCommands([
-    'crates/wesley-cli/src/main.rs',
+    'crates/wesley-bin/src/main.rs',
     'scripts/pre-push-sanity.mjs',
     ['packages', 'wesley-holmes', 'src', 'cli.mjs'].join('/')
   ]);

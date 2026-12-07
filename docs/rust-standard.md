@@ -73,7 +73,7 @@ Determinism is second only to correctness because it is Wesley's product: the sa
 
 **3.1 Workspace lints.** Every crate inherits `[workspace.lints]`. The Rust lints forbid `unsafe_code` and deny `missing_docs`, `unused_must_use`, `unreachable_pub`, `unexpected_cfgs`, `rust_2018_idioms`, and `rust_2024_compatibility`. The clippy lints deny `all`, `pedantic`, and `nursery`, and specifically: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `exit`, `indexing_slicing`, `integer_division`, `arithmetic_side_effects`, `as_conversions` and the `cast_*` family, `mem_forget`, `needless_pass_by_value`, `needless_collect`, `implicit_clone`, `clone_on_ref_ptr`, `string_slice`, `wildcard_imports`, `enum_glob_use`, `missing_errors_doc`, and `missing_panics_doc`. `module_name_repetitions` and `must_use_candidate` are allowed.
 
-`print_stdout` and `print_stderr` are denied in library crates. `wesley-cli` and `xtask` are programs whose contract is what they print, so they allow those two lints at the crate root, with that reason.
+`print_stdout` and `print_stderr` are denied in library crates. `wesley-bin` and `xtask` are programs whose contract is what they print, so they allow those two lints at the crate root, with that reason.
 
 Clippy's pedantic group is aggressive and produces false positives. That is accepted. Exceptions are local and justified; the workspace is not weakened.
 
@@ -109,7 +109,7 @@ wesley-emit-codec      codec plan
       ↓
 wesley-emit-rust, wesley-emit-typescript
       ↓
-wesley-cli
+wesley-bin
 ```
 
 _Listing 5.1. Dependencies run from the CLI towards the compiler core. Lower layers remain independent of their callers._
@@ -374,7 +374,7 @@ Measured on 2026-09-20. This standard binds all new and materially changed code 
 | 6.1     | source files at most 500 lines      | 19 of 70 exceed it; the largest is `xtask/src/main.rs` at 4,115      |
 | 9.1     | no `expect`/`panic` in library code | 131 `.expect(`, 2 `panic!`, 1 `unreachable!`, 1 `.unwrap()` in `src` |
 | 10.2    | no `as` conversions                 | 4 in `src`                                                           |
-| 13      | generated output written atomically | `wesley-cli` writes every output with a truncating `fs::write`       |
+| 13      | generated output written atomically | `wesley-bin` writes every output with a truncating `fs::write`       |
 | 19.4    | `cargo deny` over the workspace     | no `deny.toml`; `cargo audit` runs at release only                   |
 | 24      | release-profile and doc tests in CI | not run                                                              |
 | 6, 24   | file, function, and filename limits | no check exists; enforced by review only                             |
@@ -395,7 +395,7 @@ The Rust file-size gate has no historical ceilings left. [#955](https://github.c
 
 The Rust product preflight also runs the workspace tests and documentation examples in the release profile with all features enabled (rule 24).
 
-Counts are of lines matching the pattern under `crates/*/src`, nonblank and non-comment for file sizes. Some `println!` calls in `wesley-cli` are its contract and are not debts.
+Counts are of lines matching the pattern under `crates/*/src`, nonblank and non-comment for file sizes. Some `println!` calls in `wesley-bin` are its contract and are not debts.
 
 Since adoption, rule 3.3 gained a second Clippy check. The native preflight still lints the default workspace and now lints all targets of `wesley-core` alone with `--no-default-features --locked`. Selecting the core package in its own invocation keeps workspace consumers from enabling its default features.
 

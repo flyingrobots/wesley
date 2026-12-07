@@ -1,6 +1,6 @@
-# wesley-cli
+# wesley-bin
 
-The `wesley-cli` package installs `wesley`, the command-line compiler for GraphQL schema definition language (SDL). Use Rust 1.88 or newer to install the released prerelease.
+The `wesley-bin` package (published as `wesley-cli` at `0.4.0-alpha.2`) installs `wesley`, the command-line compiler for GraphQL schema definition language (SDL). Use Rust 1.88 or newer to install from source or the released prerelease.
 
 ```bash
 cargo install --locked wesley-cli --version 0.4.0-alpha.2

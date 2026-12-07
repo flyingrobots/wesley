@@ -12,7 +12,7 @@ pub(super) struct WesleyCommand {
 }
 
 pub(super) fn wesley() -> WesleyCommand {
-    let scratch = crate::temp_dir("wesley-cli");
+    let scratch = crate::temp_dir("wesley-bin");
     let mut command = Command::new(env!("CARGO_BIN_EXE_wesley"));
     command.arg("--human");
     receipt_paths::use_fixture(&mut command, scratch.path());

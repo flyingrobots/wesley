@@ -86,7 +86,7 @@ fn build_doctor_report() -> DoctorReport {
         DoctorCheck::pass(
             "native-cli",
             format!(
-                "wesley-cli {} ({RUST_NATIVE_EXECUTION_MODE})",
+                "wesley-bin {} ({RUST_NATIVE_EXECUTION_MODE})",
                 env!("CARGO_PKG_VERSION")
             ),
         ),

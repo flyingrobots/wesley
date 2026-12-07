@@ -2,14 +2,14 @@
 
 This walkthrough uses the CLI built from this checkout (0.4.0-alpha.2). You will compile a schema in an empty directory and run a breaking-change check suitable for CI.
 
-This walkthrough selects human output to show the command results directly. For automation, [extract the result from a successful run](../crates/wesley-cli/README.md#raw-ir-for-external-targets).
+This walkthrough selects human output to show the command results directly. For automation, [extract the result from a successful run](../crates/wesley-bin/README.md#raw-ir-for-external-targets).
 
 ## 1. Install
 
 Install the CLI from this checkout to run the examples below. They use `--human` to show the command output without the surrounding JSON Lines records.
 
 ```bash
-cargo install --locked --path crates/wesley-cli
+cargo install --locked --path crates/wesley-bin
 wesley doctor --human
 ```
 
@@ -18,7 +18,7 @@ _Listing 1.1. Install the checkout and check its components._
 `doctor` checks that the CLI, the lowerer, and the emitters are present:
 
 ```text
-[pass] wesley-cli 0.4.0-alpha.2 (rust-native)
+[pass] wesley-bin 0.4.0-alpha.2 (rust-native)
 [pass] wesley-core lowerer accepts minimal SDL
 [pass] normalized SDL hash evidence is available
 [pass] wesley-emit-rust 0.4.0-alpha.2 available

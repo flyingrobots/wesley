@@ -16,7 +16,7 @@ The Rust library crates do no I/O. They take SDL, operations, and manifests as s
 
 The `wesley` CLI is the part that touches the system. It reads the paths you give it and writes generated source to the path you give it. With `schema diff --against <rev>` it also runs `git rev-parse` and `git show` in the schema's repository to read the old schema. It does not use the network.
 
-The CLI writes a JSON Lines receipt in both default and human mode. It first tries `.parley-vous/receipts/` under the initial working directory. A receipt can contain arguments, local paths, diagnostics and schema data from command results. Inspect it before sharing excerpts. The [CLI guide](crates/wesley-cli/README.md#command-output-and-receipts) describes fallback storage and retention.
+The CLI writes a JSON Lines receipt in both default and human mode. It first tries `.parley-vous/receipts/` under the initial working directory. A receipt can contain arguments, local paths, diagnostics and schema data from command results. Inspect it before sharing excerpts. The [CLI guide](crates/wesley-bin/README.md#command-output-and-receipts) describes fallback storage and retention.
 
 Both treat all input as data: nothing executes the schema or runs the code that is generated. Treat generated code as you would any code you did not write: review it before you ship it.
 

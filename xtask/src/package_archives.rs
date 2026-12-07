@@ -62,7 +62,7 @@ pub(super) fn cargo_package_file_list(crate_name: &str) -> Result<Vec<String>, E
 
 fn required_package_files(publish_crate: &PublishCrate) -> Vec<&'static str> {
     let mut files = vec!["Cargo.toml", "README.md"];
-    if publish_crate.name == "wesley-cli" {
+    if publish_crate.name == "wesley-bin" {
         files.push("src/main.rs");
     } else {
         files.push("src/lib.rs");

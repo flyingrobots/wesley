@@ -15,7 +15,7 @@ const directories = [
 ];
 
 // `.wesley/` mixes generated state with an authored project manifest:
-// `wesley` discovers `.wesley/config.json` (crates/wesley-cli/src/main.rs,
+// `wesley` discovers `.wesley/config.json` (crates/wesley-bin/src/main.rs,
 // `discover_manifest_path`). Clean empties these directories but keeps the
 // manifest.
 const stateDirectories = ['.wesley', 'test/fixtures/examples/.wesley'];

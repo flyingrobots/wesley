@@ -1,5 +1,5 @@
 [package]
-name = "wesley-cli"
+name = "wesley-bin"
 version = "0.4.0-alpha.2"
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license = "Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/flyingrobots/wesley"
 homepage = "https://github.com/flyingrobots/wesley#readme"
-documentation = "https://docs.rs/wesley-cli"
+documentation = "https://docs.rs/wesley-bin"
 keywords = ["graphql", "compiler", "cli", "schema"]
 categories = ["command-line-utilities", "compilers"]
 

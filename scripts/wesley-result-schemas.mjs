@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 
 function load(name) {
-  const url = new URL('../crates/wesley-cli/schemas/' + name, import.meta.url);
+  const url = new URL('../crates/wesley-bin/schemas/' + name, import.meta.url);
   return JSON.parse(readFileSync(url, 'utf8'));
 }
 

@@ -52,13 +52,13 @@ fn root_package_json_version_mismatch_blocks_release_manifest_check() {
     }
 }
 
-/// Failures `check_dependency_hygiene` reports for a `wesley-cli` manifest
+/// Failures `check_dependency_hygiene` reports for a `wesley-bin` manifest
 /// with this body, when the release version is `1.2.3-alpha.2`.
 fn dependency_hygiene_failures(manifest: &str) -> Vec<String> {
     let cli = PUBLISH_CRATES
         .iter()
-        .find(|publish_crate| publish_crate.name == "wesley-cli")
-        .expect("wesley-cli should be a published crate");
+        .find(|publish_crate| publish_crate.name == "wesley-bin")
+        .expect("wesley-bin should be a published crate");
     let manifest: toml::Value = toml::from_str(manifest).expect("fixture manifest should parse");
     let mut failures = Vec::new();
     check_dependency_hygiene(
@@ -124,8 +124,8 @@ fn shorthand_sibling_requirement_is_refused_too() {
     // requirement; a check that reads only dependency tables never sees it.
     let cli = PUBLISH_CRATES
         .iter()
-        .find(|publish_crate| publish_crate.name == "wesley-cli")
-        .expect("wesley-cli should be a published crate");
+        .find(|publish_crate| publish_crate.name == "wesley-bin")
+        .expect("wesley-bin should be a published crate");
     let manifest: toml::Value = toml::from_str("[dependencies]\nwesley-core = \"1.2.3-alpha.2\"\n")
         .expect("fixture manifest should parse");
     let mut failures = Vec::new();

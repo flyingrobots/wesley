@@ -223,7 +223,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
+          for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-bin; do
             for attempt in $(seq 1 30); do
               # --registry matters: inside this checkout every crate exists at
               # this version, and without the flag the lookup reports that
