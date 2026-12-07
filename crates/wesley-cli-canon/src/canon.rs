@@ -1,6 +1,19 @@
 //! Wire data model for `wesley.cli.canon/v1` (RFC 0001 §5).
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+fn deserialize_non_null_option<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    match Option::<T>::deserialize(deserializer)? {
+        Some(value) => Ok(Some(value)),
+        None => Err(serde::de::Error::custom(
+            "explicit null is not allowed for optional fields; omit the field instead",
+        )),
+    }
+}
 
 /// Canonical format identifier for v1 CLI Canon artifacts.
 pub const FORMAT_V1: &str = "wesley.cli.canon/v1";
@@ -37,7 +50,11 @@ pub struct ToolSpec {
     /// Non-empty tool intent summary.
     pub intent: String,
     /// Optional schema description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
 }
 
@@ -54,7 +71,11 @@ pub struct CommandSpec {
     /// Non-empty command intent summary.
     pub intent: String,
     /// Optional GraphQL description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
     /// Author-asserted idempotence flag.
     pub idempotent: bool,
@@ -119,7 +140,11 @@ pub struct PositionalSpec {
     #[serde(rename = "type")]
     pub arg_type: ArgType,
     /// Optional GraphQL field description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
 }
 
@@ -142,7 +167,11 @@ pub struct FlagSpec {
     /// Long flag spelling (`--kebab-case`).
     pub long: String,
     /// Optional single-letter short alias (`-x`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub short: Option<String>,
     /// Authored GraphQL field name.
     pub name: String,
@@ -150,10 +179,18 @@ pub struct FlagSpec {
     #[serde(rename = "type")]
     pub arg_type: ArgType,
     /// Optional default value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub default: Option<FlagDefault>,
     /// Optional GraphQL field description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
 }
 
@@ -206,7 +243,11 @@ pub struct EnumDef {
     /// Enum type name.
     pub name: String,
     /// Optional description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
     /// Enum members sorted by `name`.
     pub values: Vec<EnumValueDef>,
@@ -219,7 +260,11 @@ pub struct EnumValueDef {
     /// Enum member name.
     pub name: String,
     /// Optional description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
 }
 
@@ -230,7 +275,11 @@ pub struct ObjectDef {
     /// Output object type name.
     pub name: String,
     /// Optional description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
     /// Output fields sorted by `name`.
     pub fields: Vec<ObjectFieldDef>,
@@ -246,7 +295,11 @@ pub struct ObjectFieldDef {
     #[serde(rename = "type")]
     pub field_type: TypeRef,
     /// Optional description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_non_null_option"
+    )]
     pub description: Option<String>,
 }
 

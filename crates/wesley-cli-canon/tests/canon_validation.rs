@@ -234,6 +234,30 @@ fn unknown_fields_in_type_ref_variants_are_rejected() {
     }
 }
 
+#[test]
+fn explicit_null_on_optional_fields_is_rejected() {
+    let mut tool_desc = qw_value();
+    tool_desc["tool"]["description"] = serde_json::Value::Null;
+    assert!(
+        decode_strict_json(&serde_json::to_string(&tool_desc).expect("ser")).is_err(),
+        "null tool.description must be rejected"
+    );
+
+    let mut flag_short = qw_value();
+    flag_short["commands"][0]["flags"][0]["short"] = serde_json::Value::Null;
+    assert!(
+        decode_strict_json(&serde_json::to_string(&flag_short).expect("ser")).is_err(),
+        "null flag.short must be rejected"
+    );
+
+    let mut flag_default = qw_value();
+    flag_default["commands"][0]["flags"][0]["default"] = serde_json::Value::Null;
+    assert!(
+        decode_strict_json(&serde_json::to_string(&flag_default).expect("ser")).is_err(),
+        "null flag.default must be rejected"
+    );
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
