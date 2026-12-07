@@ -4,7 +4,7 @@ Wesley compiles GraphQL schema definition language (SDL) into a versioned interm
 
 ## Compile your first schema
 
-From a checkout of this repository with Cargo installed, install the CLI with `cargo install --locked --path crates/wesley-cli`. The executable is named `wesley`. Save this small schema as `shop.graphql`.
+From a checkout of this repository with Cargo installed, install the CLI with `cargo install --locked --path crates/wesley-bin`. The executable is named `wesley`. Save this small schema as `shop.graphql`.
 
 <!-- file: shop.graphql -->
 
@@ -51,16 +51,16 @@ The [getting-started tutorial](docs/getting-started.md) takes a larger schema th
 
 ## Released crates
 
-The [0.4.0-alpha.2 prerelease](https://github.com/flyingrobots/wesley/releases/tag/v0.4.0-alpha.2) publishes all six crates below on crates.io. To install the released CLI, run `cargo install --locked wesley-cli --version 0.4.0-alpha.2`.
+The [0.4.0-alpha.2 prerelease](https://github.com/flyingrobots/wesley/releases/tag/v0.4.0-alpha.2) publishes all six crates below on crates.io (the CLI crate was published as `wesley-cli` at `0.4.0-alpha.2` and renamed to `wesley-bin` on `main`). To install the released CLI, run `cargo install --locked wesley-cli --version 0.4.0-alpha.2`.
 
-| Crate                                                                                     | What it provides                                                         |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`wesley-ir`](https://crates.io/crates/wesley-ir/0.4.0-alpha.2)                           | Versioned IR types and a check for supported wire versions.              |
-| [`wesley-core`](https://crates.io/crates/wesley-core/0.4.0-alpha.2)                       | GraphQL lowering, schema comparison and extension-generation APIs.       |
-| [`wesley-emit-codec`](https://crates.io/crates/wesley-emit-codec/0.4.0-alpha.2)           | Shared planning for little-endian binary codecs.                         |
-| [`wesley-emit-rust`](https://crates.io/crates/wesley-emit-rust/0.4.0-alpha.2)             | Rust models, operation bindings and binary codec generation.             |
-| [`wesley-emit-typescript`](https://crates.io/crates/wesley-emit-typescript/0.4.0-alpha.2) | TypeScript declarations, operation bindings and binary codec generation. |
-| [`wesley-cli`](https://crates.io/crates/wesley-cli/0.4.0-alpha.2)                         | The `wesley` executable for compiling schemas and generating code.       |
+| Crate                                                                                     | What it provides                                                                                    |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [`wesley-ir`](https://crates.io/crates/wesley-ir/0.4.0-alpha.2)                           | Versioned IR types and a check for supported wire versions.                                         |
+| [`wesley-core`](https://crates.io/crates/wesley-core/0.4.0-alpha.2)                       | GraphQL lowering, schema comparison and extension-generation APIs.                                  |
+| [`wesley-emit-codec`](https://crates.io/crates/wesley-emit-codec/0.4.0-alpha.2)           | Shared planning for little-endian binary codecs.                                                    |
+| [`wesley-emit-rust`](https://crates.io/crates/wesley-emit-rust/0.4.0-alpha.2)             | Rust models, operation bindings and binary codec generation.                                        |
+| [`wesley-emit-typescript`](https://crates.io/crates/wesley-emit-typescript/0.4.0-alpha.2) | TypeScript declarations, operation bindings and binary codec generation.                            |
+| [`wesley-cli`](https://crates.io/crates/wesley-cli/0.4.0-alpha.2)                         | The `wesley` executable for compiling schemas and generating code (renamed `wesley-bin` on `main`). |
 
 _Table 1. Choose the CLI for shell workflows, the IR crate for reading the compiler's output, or a library for a specific compiler or emitter capability._
 
@@ -68,7 +68,7 @@ The [CLI reference](docs/cli.md) shows how to run the built-in Rust and TypeScri
 
 ## Extend Wesley
 
-An external generator reads Wesley IR and decides what to produce. A Rust generator can deserialize the document with `wesley-ir` and check its wire version before using its types. If you invoke the CLI programmatically, [extract the IR from a successful JSON Lines run](crates/wesley-cli/README.md#raw-ir-for-external-targets). The [compiler contract](docs/topics/compiler/README.md) describes the IR a generator receives.
+An external generator reads Wesley IR and decides what to produce. A Rust generator can deserialize the document with `wesley-ir` and check its wire version before using its types. If you invoke the CLI programmatically, [extract the IR from a successful JSON Lines run](crates/wesley-bin/README.md#raw-ir-for-external-targets). The [compiler contract](docs/topics/compiler/README.md) describes the IR a generator receives.
 
 The [wesley-brainfuck example](https://github.com/flyingrobots/wesley-brainfuck) uses the public `wesley-core` API to lower a bundled GraphQL schema, generate a Brainfuck program from the IR and run it. It also checks a provenance manifest that records the generation input and output. The example locks its own Wesley Git dependency.
 

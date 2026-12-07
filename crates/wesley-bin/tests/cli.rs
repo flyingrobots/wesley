@@ -209,7 +209,7 @@ fn doctor_reports_rust_native_health_checks_as_text() {
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
 
-    assert!(stdout.contains("[pass] wesley-cli "));
+    assert!(stdout.contains("[pass] wesley-bin "));
     assert!(stdout.contains("[pass] wesley-core lowerer accepts minimal SDL"));
     assert!(stdout.contains("[pass] normalized SDL hash evidence is available"));
     assert!(stdout.contains("[pass] wesley-emit-rust "));

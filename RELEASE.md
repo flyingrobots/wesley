@@ -6,7 +6,7 @@ Tags are immutable. A release that turns out to be wrong is fixed by releasing t
 
 ## What gets released
 
-Six crates are published to crates.io in dependency order. `wesley-ir` comes before `wesley-core`, followed by `wesley-emit-codec`, `wesley-emit-rust`, `wesley-emit-typescript`, `wesley-cli`. They share one version and pin each other exactly (`=X.Y.Z`). The root `package.json` carries the same version but is not published.
+Six crates are published to crates.io in dependency order. `wesley-ir` comes before `wesley-core`, followed by `wesley-emit-codec`, `wesley-emit-rust`, `wesley-emit-typescript`, `wesley-bin`. They share one version and pin each other exactly (`=X.Y.Z`). The root `package.json` carries the same version but is not published.
 
 A version with a hyphen (`0.3.0-alpha.2`) is a pre-release. It is published to crates.io, where it must be asked for by exact version, and its GitHub Release is marked as a pre-release and not as `latest`.
 
@@ -82,7 +82,7 @@ Ask the registry, not a checkout. Inside this repository `cargo info` reports th
 ```bash
 (
   set -e
-  for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-cli; do
+  for crate in wesley-ir wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-bin; do
     cargo info "${crate}@X.Y.Z" --registry crates-io
   done
   gh release view vX.Y.Z

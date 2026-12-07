@@ -224,7 +224,7 @@ fn emits_domain_empty_fixture_without_product_nouns() {
     // Class 5 (change detection): reviewed output for this fixture from the emitter at de21fd89.
     assert_eq!(
         actual,
-        include_str!("../../wesley-cli/tests/fixtures/domain-empty.generated.rs"),
+        include_str!("../../wesley-bin/tests/fixtures/domain-empty.generated.rs"),
         "unexpected text in generic Rust output"
     );
 }

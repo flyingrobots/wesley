@@ -5,7 +5,7 @@ members = [
     "crates/wesley-emit-codec",
     "crates/wesley-emit-typescript",
     "crates/wesley-emit-rust",
-    "crates/wesley-cli",
+    "crates/wesley-bin",
     "crates/wesley-cli-canon",
     "crates/wesley-wasm",
     "xtask",

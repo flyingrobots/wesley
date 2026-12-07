@@ -59,7 +59,7 @@ const pages = helpPages(rootHelp);
 const parts = [
   '# CLI reference',
   '',
-  `Wesley ${version} writes a sequence of JSON Lines records by default. Use \`--human\` to read command output in a terminal. The listings below show the human help for this version. See the [CLI output guide](../crates/wesley-cli/README.md) for machine-readable results and diagnostics.`,
+  `Wesley ${version} writes a sequence of JSON Lines records by default. Use \`--human\` to read command output in a terminal. The listings below show the human help for this version. See the [CLI output guide](../crates/wesley-bin/README.md) for machine-readable results and diagnostics.`,
   '',
   '## wesley',
   '',

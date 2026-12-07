@@ -379,7 +379,7 @@ PYTHON
 
 _Listing 1. Recompute the digest from the reviewed text while excluding the final CLI line feed._
 
-Run `cargo test --locked -p wesley-cli --test cli normalize_sdl` for both text cases and the digest line. During calibration, reversing enum member order failed the extension golden. Changing the reviewed string default from `"light"` to `"dark"` failed both the text comparison and the independent digest check. An extra LF from the hash command failed its stdout comparison. For an intentional change, review the text against the source SDL first, then verify the hash over the reviewed bytes.
+Run `cargo test --locked -p wesley-bin --test cli normalize_sdl` for both text cases and the digest line. During calibration, reversing enum member order failed the extension golden. Changing the reviewed string default from `"light"` to `"dark"` failed both the text comparison and the independent digest check. An extra LF from the hash command failed its stdout comparison. For an intentional change, review the text against the source SDL first, then verify the hash over the reviewed bytes.
 
 ## Reviewer checklist, ordered by kill rate
 

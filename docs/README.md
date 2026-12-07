@@ -14,4 +14,4 @@ Start with the [first schema](../README.md#compile-your-first-schema) to turn SD
 
 _Table 1. Guides organized by the outcome you need._
 
-Library users can go directly to the [IR types](../crates/wesley-ir/README.md), [compiler kernel](../crates/wesley-core/README.md), [CLI](../crates/wesley-cli/README.md), [codec planner](../crates/wesley-emit-codec/README.md), [Rust emitter](../crates/wesley-emit-rust/README.md) or [TypeScript emitter](../crates/wesley-emit-typescript/README.md). Contributors adding a schema or test consumer should consult the [fixture guide](../test/fixtures/README.md).
+Library users can go directly to the [IR types](../crates/wesley-ir/README.md), [compiler kernel](../crates/wesley-core/README.md), [CLI](../crates/wesley-bin/README.md), [codec planner](../crates/wesley-emit-codec/README.md), [Rust emitter](../crates/wesley-emit-rust/README.md) or [TypeScript emitter](../crates/wesley-emit-typescript/README.md). Contributors adding a schema or test consumer should consult the [fixture guide](../test/fixtures/README.md).

@@ -38,11 +38,11 @@ Choose the smallest library that owns the data you consume.
 | `wesley-emit-codec`      | yes        | The language-neutral plan for the LE-binary codecs |
 | `wesley-emit-rust`       | yes        | Rust output                                        |
 | `wesley-emit-typescript` | yes        | TypeScript output                                  |
-| `wesley-cli`             | yes        | The `wesley` binary                                |
+| `wesley-bin`             | yes        | The `wesley` binary                                |
 
 _Table 1. Responsibilities of the crates and tools in the workspace._
 
-The published crates are versioned in lockstep and pin each other exactly (`=X.Y.Z`), so a given `wesley-cli` always builds against the `wesley-core` it was released with.
+The published crates are versioned in lockstep and pin each other exactly (`=X.Y.Z`), so a given `wesley-bin` always builds against the `wesley-core` it was released with.
 
 ### wesley-ir
 
@@ -90,7 +90,7 @@ Lowers the IR to a plan for the little-endian binary codecs: which values are sc
 
 The model emitters build a syntax model of the output and print it. `emit_rust` and `emit_typescript` take an IR. The `..._with_operations` forms also take the root operations and add a request type, a response type, and metadata for each.
 
-### wesley-cli
+### wesley-bin
 
 Parses the command line, reads files, calls the libraries for the compiler work, and prints the result. `wesley doctor` reports whether the pieces it needs are present.
 

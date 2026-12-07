@@ -43,8 +43,8 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
         dependencies: &["wesley-core", "wesley-emit-codec"],
     },
     PublishCrate {
-        name: "wesley-cli",
-        path: "crates/wesley-cli",
+        name: "wesley-bin",
+        path: "crates/wesley-bin",
         dependencies: &["wesley-core", "wesley-emit-rust", "wesley-emit-typescript"],
     },
 ];

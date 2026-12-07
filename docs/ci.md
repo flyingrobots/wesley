@@ -42,7 +42,7 @@ The policy includes development dependencies and all features. Yanked packages, 
 
 `verify-contributor-container.yml` runs when a pull request changes `.devcontainer/` or the verification workflow itself. It starts the contributor container, installs the locked dependencies through its setup command and runs `cargo xtask preflight` inside it.
 
-The Windows job runs NTFS artifact replacement and the [CLI output destination tests](../crates/wesley-cli/tests/cli/emit.rs). The destination tests exercise alias refusal and confirm that distinct hard-link names can receive separate outputs.
+The Windows job runs NTFS artifact replacement and the [CLI output destination tests](../crates/wesley-bin/tests/cli/emit.rs). The destination tests exercise alias refusal and confirm that distinct hard-link names can receive separate outputs.
 
 The Windows job also runs the [directive-definition suite](../crates/wesley-core/tests/directive_definitions.rs) and [enum-directive suite](../crates/wesley-core/tests/enum_directives.rs). These compare lowered JSON and registry hashes against the committed fixtures and check how ordered enum directives affect the wire format. The job also validates standalone SDL fixtures against the IR contract and replays the schema, operation, and project-manifest parser corpus. The Linux workspace test run includes all four suites.
 
@@ -69,7 +69,7 @@ _Listing 3. Prepare fuzz dependencies and run the bounded parser smoke from the 
 
 The separate [fuzz workspace](../fuzz/Cargo.toml) keeps libFuzzer and its NCSA-licensed LLVM runtime out of the normal product build and release. A crash writes its input under `fuzz/artifacts/`. On smoke failure, download any saved inputs from the run’s `parser-fuzz-artifacts` artifact. If a target exceeds the 300-second limit, the smoke runner terminates its process group before removing the temporary corpus. Reduce new regression cases and add their expected behavior to the checked-in replay corpus.
 
-The native CLI integration suite compiles the reviewed Rust model fixture with the workspace’s locked dependencies. The emitter test compares current output with that same file. After dependencies are cached, run `cargo test --offline --locked -p wesley-cli --test compiled_rust_fixture` to check the consumer locally.
+The native CLI integration suite compiles the reviewed Rust model fixture with the workspace’s locked dependencies. The emitter test compares current output with that same file. After dependencies are cached, run `cargo test --offline --locked -p wesley-bin --test compiled_rust_fixture` to check the consumer locally.
 
 `legacy-preflight` is `scripts/preflight.mjs`. It runs, and fails on any of:
 

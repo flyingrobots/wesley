@@ -10,9 +10,9 @@ fn compile(source: &str) -> Result<jsonschema::Validator, String> {
 type Schemas = [jsonschema::Validator; 3];
 
 fn validators() -> Result<Schemas, String> {
-    const ROOT: &str = include_str!("../../crates/wesley-cli/schemas/wesley.result.schema.json");
+    const ROOT: &str = include_str!("../../crates/wesley-bin/schemas/wesley.result.schema.json");
     const PAYLOADS: &str =
-        include_str!("../../crates/wesley-cli/schemas/wesley.result-values.json");
+        include_str!("../../crates/wesley-bin/schemas/wesley.result-values.json");
     const ID: &str = "wesley.schema_lower.result";
     let mut result: Value = serde_json::from_str(ROOT).map_err(|e| e.to_string())?;
     let payloads: Value = serde_json::from_str(PAYLOADS).map_err(|e| e.to_string())?;
@@ -23,11 +23,11 @@ fn validators() -> Result<Schemas, String> {
     result["properties"]["_schema"]["properties"]["id"] = json!({"const":ID});
     Ok([
         compile(include_str!(
-            "../../crates/wesley-cli/schemas/parley-vous.run.bootstrap.schema.json"
+            "../../crates/wesley-bin/schemas/parley-vous.run.bootstrap.schema.json"
         ))?,
         jsonschema::validator_for(&result).map_err(|e| e.to_string())?,
         compile(include_str!(
-            "../../crates/wesley-cli/schemas/parley-vous.end.schema.json"
+            "../../crates/wesley-bin/schemas/parley-vous.end.schema.json"
         ))?,
     ])
 }
