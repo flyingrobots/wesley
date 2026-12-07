@@ -9,7 +9,7 @@ Every pull request names a GitHub issue. If there is no issue for the change, op
 - Use `Closes #123` for an issue the pull request fully resolves, so that merging closes it.
 - Use `Refs #123` for one it only advances, and say what remains.
 
-Issues carry either a `triage:*` label, for work that is not scheduled, or a `vX.Y.Z` label, for work scheduled into a release.
+Maintained issues carry `issue-dag/2` frontmatter for [Taskalisk](https://github.com/flyingrobots/taskalisk) planning (see its [glossary](https://github.com/flyingrobots/taskalisk/blob/main/GLOSSARY.md) and [frontmatter model](https://github.com/flyingrobots/taskalisk/blob/main/docs/frontmatter-model.md)). When opening an issue with one of the repository forms, add that frontmatter block to the issue body if the form does not supply it. Issues also carry either a `triage:*` label, for work that is not scheduled, or a `vX.Y.Z` label, for work scheduled into a release.
 
 ## Set up
 

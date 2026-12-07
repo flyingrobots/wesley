@@ -31,15 +31,20 @@ shrink; new code complies from its first commit.
 - **What runs in CI and how to run it locally:** [docs/ci.md](docs/ci.md).
 - **How a release is made:** [RELEASE.md](RELEASE.md).
 - **What changed and when:** [CHANGELOG.md](CHANGELOG.md) and `git log`.
-- **Pending work:** GitHub issues. `triage:*` labels mark unscheduled work;
-  `vX.Y.Z` labels mark work scheduled into a release.
+- **Pending work:** GitHub issues, planned with
+  [Taskalisk](https://github.com/flyingrobots/taskalisk) (`issue-dag/2`
+  frontmatter; see its
+  [glossary](https://github.com/flyingrobots/taskalisk/blob/main/GLOSSARY.md)).
+  `triage:*` labels mark unscheduled work; `vX.Y.Z` labels mark work
+  scheduled into a release.
 
 There is no design archive in the tree. Git is the archive.
 
 ## Recovering context
 
 1. `git status` and `git log -n 10`.
-2. The open issues and pull requests.
+2. The open issues and pull requests (run `taskalisk plan --human` to see the
+   open frontier).
 3. The pages above, as far as the task needs.
 
 ## Working
