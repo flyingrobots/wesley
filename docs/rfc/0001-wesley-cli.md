@@ -1,17 +1,3 @@
----
-title: Wesley CLI Canon
-subtitle: One CLI contract, faithful native realizations
-summary: Establishes a language-neutral CLI semantic compiler over Wesley L1 IR, a canonical CLI IR, and the TypeScript backend as its first implementation.
-type: decision
-status: accepted
-visibility: public
-audience: Wesley maintainers, external target authors, CLI maintainers
-authors: [James Ross, Gemini 4 Hydrogen]
-created: 2026-12-06T16:00:40-08:00
-updated: 2026-12-06T16:57:29-08:00
-related: [../README.md, ../topics/compiler/README.md, ../adr/ADR-0001-adopt-wesley-cli-canon.md]
----
-
 # RFC 0001 — Wesley CLI Canon
 
 **Editor's Edition™ · Accepted by [ADR 0001](../adr/ADR-0001-adopt-wesley-cli-canon.md)**
@@ -79,14 +65,14 @@ The tool's own generator implementation language is not part of the Canon. Rust 
 
 Six architectural options were evaluated before settling on an external language-neutral semantic compiler with a first TypeScript realization. Table 1.1 summarizes each option and its ruling.
 
-| Option | Ruling | Reason |
-| --- | --- | --- |
-| External language-neutral semantic compiler and first TypeScript emitter | Accept | One interpretation, independent from Wesley core and the emitter language. |
-| TypeScript-specific semantic lowering | Reject | Future targets would have to reverse engineer or duplicate semantics. |
-| Put CLI directives in Wesley core | Reject | Mixes application semantics with structural lowering. |
-| Hand-maintained parsers and schemas for every tool | Reject as stack default | Allows semantic drift; remains available for tools outside the supported profile. |
-| Node/Bun/Deno parser ports | Reject | The portable input is already an array of tokens. |
-| General-purpose constraint language | Reject for v1 | Introduces an unbounded semantic surface and portability burden. |
+| Option                                                                   | Ruling                  | Reason                                                                            |
+| ------------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------- |
+| External language-neutral semantic compiler and first TypeScript emitter | Accept                  | One interpretation, independent from Wesley core and the emitter language.        |
+| TypeScript-specific semantic lowering                                    | Reject                  | Future targets would have to reverse engineer or duplicate semantics.             |
+| Put CLI directives in Wesley core                                        | Reject                  | Mixes application semantics with structural lowering.                             |
+| Hand-maintained parsers and schemas for every tool                       | Reject as stack default | Allows semantic drift; remains available for tools outside the supported profile. |
+| Node/Bun/Deno parser ports                                               | Reject                  | The portable input is already an array of tokens.                                 |
+| General-purpose constraint language                                      | Reject for v1           | Introduces an unbounded semantic surface and portability burden.                  |
 
 _Table 1.1. Architectural alternatives considered for CLI compilation._
 
@@ -228,12 +214,12 @@ A command may declare explicit `idempotent` and `network` booleans only through 
 
 The normalized argument domain is a JSON-compatible object with named fields. Optional fields are absent when unsupplied; they never contain explicit null or undefined. All field names are the authored GraphQL names. A non-null field without a supported default is required except as constrained below. Defaults are materialized only after successful scanning and presence checks. A required flag with a default is not required in argv but is required in normalized output. No environment-derived, host-derived, implicit, or computed default exists.
 
-| SDL form | Binding | Normalized behavior |
-| --- | --- | --- |
-| `String`, `Int`, enum | flag or positional | Optional scalar; absent unless supplied. |
-| `String!`, `Int!`, enum `!` | flag or positional | Required scalar unless supported flag default exists. |
-| `Boolean` | flag only | Optional presence switch; supplied means literal `true`; absent means missing. |
-| `Boolean! = false` | flag only | Presence switch; always present as `false` or `true`. |
+| SDL form                              | Binding                                | Normalized behavior                                                                        |
+| ------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `String`, `Int`, enum                 | flag or positional                     | Optional scalar; absent unless supplied.                                                   |
+| `String!`, `Int!`, enum `!`           | flag or positional                     | Required scalar unless supported flag default exists.                                      |
+| `Boolean`                             | flag only                              | Optional presence switch; supplied means literal `true`; absent means missing.             |
+| `Boolean! = false`                    | flag only                              | Presence switch; always present as `false` or `true`.                                      |
 | `[T!]`, `[T!]!` for String, Int, enum | repeated flag or final rest positional | Nonempty list in occurrence order when supplied; non-null list requires at least one item. |
 
 _Table 3.1. Admitted SDL argument forms and their normalized behavior._
@@ -317,20 +303,20 @@ For an exclusive conflict, report the group, supplied field names ordered by fir
 
 Errors are a discriminated stable taxonomy. Human wording may evolve with an emitter revision; machine consumers use code and structured coordinates, not message scraping.
 
-| Code | Required structured details beyond code |
-| --- | --- |
-| `cli.invalid_token` | tokenIndex |
-| `cli.missing_command` | commandPrefix (possibly empty) |
-| `cli.unknown_command` | commandPrefix, tokenIndex |
-| `cli.unexpected_control` | command, tokenIndex |
-| `cli.unknown_option` | command, tokenIndex |
-| `cli.duplicate_option` | command, field, tokenIndex, firstTokenIndex |
-| `cli.missing_value` | command, field, tokenIndex of flag |
-| `cli.unexpected_value` | command, field, tokenIndex of flag |
-| `cli.invalid_type` | command, field, tokenIndex of value (flag index for equals form), expectedType |
-| `cli.unexpected_positional` | command, tokenIndex |
-| `cli.mutually_exclusive` | command, group, fields, tokenIndex |
-| `cli.missing_required` | command, field |
+| Code                        | Required structured details beyond code                                        |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `cli.invalid_token`         | tokenIndex                                                                     |
+| `cli.missing_command`       | commandPrefix (possibly empty)                                                 |
+| `cli.unknown_command`       | commandPrefix, tokenIndex                                                      |
+| `cli.unexpected_control`    | command, tokenIndex                                                            |
+| `cli.unknown_option`        | command, tokenIndex                                                            |
+| `cli.duplicate_option`      | command, field, tokenIndex, firstTokenIndex                                    |
+| `cli.missing_value`         | command, field, tokenIndex of flag                                             |
+| `cli.unexpected_value`      | command, field, tokenIndex of flag                                             |
+| `cli.invalid_type`          | command, field, tokenIndex of value (flag index for equals form), expectedType |
+| `cli.unexpected_positional` | command, tokenIndex                                                            |
+| `cli.mutually_exclusive`    | command, group, fields, tokenIndex                                             |
+| `cli.missing_required`      | command, field                                                                 |
 
 _Table 4.1. Normative runtime diagnostic codes and required structured fields._
 
@@ -342,25 +328,25 @@ The parser MUST be total on validly typed finite input sequences under available
 
 For the sample `qw` contract (all tokens below exclude the executable):
 
-| argv | Expected outcome |
-| --- | --- |
-| `install` | Success; `allowDirty`, `skipSync`, `quiet` are false; other fields absent. |
-| `install --root --quiet` | `cli.missing_value` at index 1. |
-| `install --root=-example` | Success; root is `-example`. |
-| `install --root=` | Success; root is the empty string. |
-| `install --quiet --quiet` | `cli.duplicate_option` at index 2. |
-| `install -q --quiet` | `cli.duplicate_option` at index 2. |
-| `install --quiet=false` | `cli.unexpected_value` at index 1. |
-| `install -- --quiet` | Success; manifestPos is `--quiet`, quiet is false. |
-| `install manifest --manifest=x` | `cli.mutually_exclusive` for manifestSource, index 2. |
-| `install --help` | Help for `install`; no invocation. |
-| `install --help --quiet` | `cli.unexpected_control` at index 1. |
-| `warpspace` | `cli.missing_command` with prefix `warpspace`. |
-| `warpspace --help` | Help for branch `warpspace`. |
-| `warpspace.verify` | `cli.unknown_command` at index 0. |
-| `warpspace verify --mode FULL a b` | Success; mode FULL, roots `["a", "b"]`. |
-| `warpspace verify` | `cli.missing_required` for roots. |
-| `--version` | Root version action, version `1.0.0`. |
+| argv                               | Expected outcome                                                           |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| `install`                          | Success; `allowDirty`, `skipSync`, `quiet` are false; other fields absent. |
+| `install --root --quiet`           | `cli.missing_value` at index 1.                                            |
+| `install --root=-example`          | Success; root is `-example`.                                               |
+| `install --root=`                  | Success; root is the empty string.                                         |
+| `install --quiet --quiet`          | `cli.duplicate_option` at index 2.                                         |
+| `install -q --quiet`               | `cli.duplicate_option` at index 2.                                         |
+| `install --quiet=false`            | `cli.unexpected_value` at index 1.                                         |
+| `install -- --quiet`               | Success; manifestPos is `--quiet`, quiet is false.                         |
+| `install manifest --manifest=x`    | `cli.mutually_exclusive` for manifestSource, index 2.                      |
+| `install --help`                   | Help for `install`; no invocation.                                         |
+| `install --help --quiet`           | `cli.unexpected_control` at index 1.                                       |
+| `warpspace`                        | `cli.missing_command` with prefix `warpspace`.                             |
+| `warpspace --help`                 | Help for branch `warpspace`.                                               |
+| `warpspace.verify`                 | `cli.unknown_command` at index 0.                                          |
+| `warpspace verify --mode FULL a b` | Success; mode FULL, roots `["a", "b"]`.                                    |
+| `warpspace verify`                 | `cli.missing_required` for roots.                                          |
+| `--version`                        | Root version action, version `1.0.0`.                                      |
 
 _Table 4.2. Normative input-to-outcome test vectors for the illustrative `qw` contract._
 
@@ -398,11 +384,11 @@ Separate identities MUST be recorded for input/L1 content, Canon content, emitte
 
 Default outputs:
 
-| Artifact | Contract |
-| --- | --- |
-| `cli.types.ts` | Named command argument/result types, `CliArgs`, `CliAction`, and discriminated diagnostics. |
-| `cli.parser.ts` | `parseCli`, `renderUsage`, pure runtime behavior, and deterministic control actions. |
-| `cli.schemas.ts` | Static JSON Schema objects for each normalized argument domain, the invocation union, and each declared result payload. |
+| Artifact                               | Contract                                                                                                                      |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `cli.types.ts`                         | Named command argument/result types, `CliArgs`, `CliAction`, and discriminated diagnostics.                                   |
+| `cli.parser.ts`                        | `parseCli`, `renderUsage`, pure runtime behavior, and deterministic control actions.                                          |
+| `cli.schemas.ts`                       | Static JSON Schema objects for each normalized argument domain, the invocation union, and each declared result payload.       |
 | Canon artifact and provenance manifest | Versioned semantic source, identity, source/target provenance, and exact output inventory under the Wesley compiler contract. |
 
 _Table 6.1. Default files emitted by `wesley-cli-typescript`._
@@ -522,15 +508,15 @@ flowchart LR
 
 _Figure 8.1. Delivery gate dependency graph for base-only and full-integration releases._
 
-| Gate | Required witness |
-| --- | --- |
-| G0 — IR capability | Pinned actual L1 fixture carries the accepted structural profile; dependency gaps tracked. |
-| G1 — Canon | Format schema, canonical bytes, semantic invariants, fingerprint vectors, rejection vectors, shared corpus. |
-| G2 — TS base | Generated artifacts typecheck and run, grammar/schema parity, Node/Bun coverage, dependency-free runtime. |
-| G3 — Zod (optional) | Pinned public API, exact normalized-domain parity and base-mode invariance. |
-| G4 — Parley-vous (optional) | Pinned protocol, correct startup/control/result behavior and exit statuses, allowed emissions. |
-| G5 — Reproducibility | Clean-directory/host matrix and mode invariance; provenance and stale-check witnesses. |
-| G6 — Adoption | Real pilot path, approved compatibility deltas, bootstrap DAG and consumer release checks. |
+| Gate                        | Required witness                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| G0 — IR capability          | Pinned actual L1 fixture carries the accepted structural profile; dependency gaps tracked.                  |
+| G1 — Canon                  | Format schema, canonical bytes, semantic invariants, fingerprint vectors, rejection vectors, shared corpus. |
+| G2 — TS base                | Generated artifacts typecheck and run, grammar/schema parity, Node/Bun coverage, dependency-free runtime.   |
+| G3 — Zod (optional)         | Pinned public API, exact normalized-domain parity and base-mode invariance.                                 |
+| G4 — Parley-vous (optional) | Pinned protocol, correct startup/control/result behavior and exit statuses, allowed emissions.              |
+| G5 — Reproducibility        | Clean-directory/host matrix and mode invariance; provenance and stale-check witnesses.                      |
+| G6 — Adoption               | Real pilot path, approved compatibility deltas, bootstrap DAG and consumer release checks.                  |
 
 _Table 8.1. Delivery gates and required witness evidence for `wesley-cli` and `wesley-cli-typescript`._
 
@@ -567,13 +553,13 @@ The emitter is not the authority. The semantic contract is. A parser that accept
 
 - Superseded draft: `0001-wesley-typescript-cli.md` (James Ross and Gemini 4 Hydrogen, 2026-12-06; replaced by this Editor's Edition).
 - Wesley compiler contract: [docs/topics/compiler/README.md](../topics/compiler/README.md) in Wesley; pin the applicable revision at G0.
-- GraphQL specification: https://spec.graphql.org/ — directive locations and input field default semantics.
-- RFC 8785: https://www.rfc-editor.org/rfc/rfc8785 — canonical JSON representation.
-- JSON Schema 2020-12: https://json-schema.org/draft/2020-12 — default validation dialect.
-- SemVer 2.0.0: https://semver.org/spec/v2.0.0.html.
-- Wesley native executable manifest: https://github.com/flyingrobots/wesley/blob/main/crates/wesley-cli/Cargo.toml (inspected blob noted above; publication and migration readiness not established).
-- `wesley-zod`: https://github.com/flyingrobots/wesley-zod — pinned integration capability to be verified.
-- Parley-vous: https://github.com/flyingrobots/parley-vous — pinned protocol integration capability to be verified.
+- GraphQL specification: <https://spec.graphql.org/> — directive locations and input field default semantics.
+- RFC 8785: <https://www.rfc-editor.org/rfc/rfc8785> — canonical JSON representation.
+- JSON Schema 2020-12: <https://json-schema.org/draft/2020-12> — default validation dialect.
+- SemVer 2.0.0: <https://semver.org/spec/v2.0.0.html>.
+- Wesley native executable manifest: <https://github.com/flyingrobots/wesley/blob/main/crates/wesley-cli/Cargo.toml> (inspected blob noted above; publication and migration readiness not established).
+- `wesley-zod`: <https://github.com/flyingrobots/wesley-zod> — pinned integration capability to be verified.
+- Parley-vous: <https://github.com/flyingrobots/parley-vous> — pinned protocol integration capability to be verified.
 
 ### Review notes
 

@@ -1,23 +1,10 @@
----
-title: Adopt the Wesley CLI Canon and TypeScript realization
-subtitle: Accept RFC 0001, Editor's Edition
-summary: Establishes the external CLI semantic compiler, canonical intermediate representation, TypeScript backend, naming hierarchy, and evidence gates.
-type: decision
-status: accepted
-visibility: public
-authors: [James Ross, Gemini 4 Hydrogen]
-created: 2026-12-06T16:55:00-08:00
-updated: 2026-12-06T16:57:29-08:00
-related: [../rfc/0001-wesley-cli.md]
----
-
 # ADR 0001 — Adopt the Wesley CLI Canon
 
 **Status:** Accepted design; implementation and release evidence outstanding. This is the acceptance record proposed for adoption by the maintainers, not a claim that a repository change or release has occurred.
 
 **Accepts:** [RFC 0001 — Wesley CLI Canon, Editor's Edition](../rfc/0001-wesley-cli.md).
 
-**Accepted RFC document SHA-256:** `9d8c46a48081a8a53080ea5e0376a1a1aa475b106007023565283721987fa11f`
+**Accepted RFC document SHA-256:** `d752d36c7eb232a32a2ff7a2e130c8f8636536957e964c2a02d9e3bb24f09d07`
 
 This is the digest of the exact RFC Markdown artifact, not a CLI Canon fingerprint. The Editor's Edition supersedes the original TypeScript-specific draft wherever the two differ. Subsequent semantic changes require a new recorded decision; implementation details explicitly delegated by the RFC may be settled within its stated constraints.
 
@@ -86,14 +73,14 @@ The accepted RFC defines all normative grammar and validation behavior. In parti
 
 Six architectural alternatives were evaluated against Wesley's structural-compiler boundary and cross-language goals; Table 1 records the ruling for each.
 
-| Alternative | Ruling | Rationale |
-| --- | --- | --- |
-| Original standalone TypeScript-specific semantic target | Replaced | Correct external boundary, wrong semantic ownership. |
-| CLI directives interpreted in Wesley core | Rejected | Violates the structural compiler's responsibility. |
-| Independent language parsers from SDL/L1 | Rejected | Introduces N interpretations and makes conformance harder to establish. |
-| CLI family and TypeScript backend in separate repositories immediately | Deferred | The logical separation is required; the operational separation has not earned its cost. |
-| Adopt third-party host argument parsing as the semantic authority | Rejected | Different native libraries have different grammars; they may only be implementation details if fidelity is witnessed. |
-| Full universal CLI profile and many backends in first release | Rejected | Enlarges the proof surface before the first consumer works. |
+| Alternative                                                            | Ruling   | Rationale                                                                                                             |
+| ---------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| Original standalone TypeScript-specific semantic target                | Replaced | Correct external boundary, wrong semantic ownership.                                                                  |
+| CLI directives interpreted in Wesley core                              | Rejected | Violates the structural compiler's responsibility.                                                                    |
+| Independent language parsers from SDL/L1                               | Rejected | Introduces N interpretations and makes conformance harder to establish.                                               |
+| CLI family and TypeScript backend in separate repositories immediately | Deferred | The logical separation is required; the operational separation has not earned its cost.                               |
+| Adopt third-party host argument parsing as the semantic authority      | Rejected | Different native libraries have different grammars; they may only be implementation details if fidelity is witnessed. |
+| Full universal CLI profile and many backends in first release          | Rejected | Enlarges the proof surface before the first consumer works.                                                           |
 
 _Table 1. Architectural alternatives considered and their rulings._
 
@@ -111,16 +98,16 @@ Each rejected or deferred option either violated Wesley's structural boundary or
 
 The following are outcome boundaries, not a complete issue DAG. Create bounded, independently verifiable work items with explicit prerequisites. No gate is complete without evidence at the relevant revision.
 
-| Gate | Predecessors | Required settlement evidence |
-| --- | --- | --- |
-| G0 — L1 capability | None | Actual pinned SDL-to-L1 fixture with all required metadata; upstream capability gaps resolved for the admitted profile. |
-| G1 — Canon | G0 | Validated semantic model, wire format, exact digest vectors, rejection vectors, and independent conformance corpus. |
-| G2 — TS base | G1 | Generated TypeScript typechecks and runs under pinned Node/Bun; grammar/schema parity and dependency-free runtime witnesses. |
-| G3 — Zod, optional | G2 | Actual pinned API and strict schema/validator agreement; base files unchanged. |
-| G4 — Parley-vous, optional | G2 | Actual pinned writer/spec behavior; command/result associations, startup failure, controls, exit statuses, and base invariance. |
-| G5 — Reproducibility | G2; G3/G4 for the claimed modes | Clean-directory/host replay, deterministic manifests, supported-mode comparison, and stale-generation witnesses. |
-| G6 — Consumer adoption | G2 and G5 for claimed modes; G3/G4 where consumed | Integrated `qw` path, approved behavioral deltas, one-way bootstrap DAG, and consumer verification evidence. |
-| Named release | G0–G2, G5, G6; G3/G4 for full integration claim | Published, pinned release artifact with manifest and linked evidence from the exact revision. |
+| Gate                       | Predecessors                                      | Required settlement evidence                                                                                                    |
+| -------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| G0 — L1 capability         | None                                              | Actual pinned SDL-to-L1 fixture with all required metadata; upstream capability gaps resolved for the admitted profile.         |
+| G1 — Canon                 | G0                                                | Validated semantic model, wire format, exact digest vectors, rejection vectors, and independent conformance corpus.             |
+| G2 — TS base               | G1                                                | Generated TypeScript typechecks and runs under pinned Node/Bun; grammar/schema parity and dependency-free runtime witnesses.    |
+| G3 — Zod, optional         | G2                                                | Actual pinned API and strict schema/validator agreement; base files unchanged.                                                  |
+| G4 — Parley-vous, optional | G2                                                | Actual pinned writer/spec behavior; command/result associations, startup failure, controls, exit statuses, and base invariance. |
+| G5 — Reproducibility       | G2; G3/G4 for the claimed modes                   | Clean-directory/host replay, deterministic manifests, supported-mode comparison, and stale-generation witnesses.                |
+| G6 — Consumer adoption     | G2 and G5 for claimed modes; G3/G4 where consumed | Integrated `qw` path, approved behavioral deltas, one-way bootstrap DAG, and consumer verification evidence.                    |
+| Named release              | G0–G2, G5, G6; G3/G4 for full integration claim   | Published, pinned release artifact with manifest and linked evidence from the exact revision.                                   |
 
 _Table 2. Sequential acceptance gates and required settlement evidence._
 
