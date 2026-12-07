@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 struct TypeAggregate {
     name: String,
     kind: TypeKind,
-    definitions: Vec<TypeDefinitionNode>,
+    definition: Option<TypeDefinitionNode>,
     extensions: Vec<TypeExtensionNode>,
 }
 
@@ -201,7 +201,13 @@ impl ApolloLoweringAdapter {
     ) -> Result<(), WesleyError> {
         let name = type_node_name(node.name(), "Type definition missing name")?;
         let agg = aggregate_for(aggregates, name, kind)?;
-        agg.definitions.push(node);
+        if agg.definition.is_some() {
+            return Err(lowering_error_value(
+                "type",
+                format!("duplicate type definition '{}'", agg.name),
+            ));
+        }
+        agg.definition = Some(node);
         Ok(())
     }
 
@@ -225,10 +231,8 @@ impl ApolloLoweringAdapter {
         let mut acc = TypeBuildAccumulator::default();
         let mut description = None;
 
-        for def in &agg.definitions {
-            if description.is_none() {
-                description = description_from(def.description());
-            }
+        if let Some(def) = &agg.definition {
+            description = description_from(def.description());
             self.merge_definition(def, &mut acc, repeatable_directives)?;
         }
 
@@ -413,7 +417,7 @@ fn aggregate_for(
         Entry::Vacant(entry) => Ok(entry.insert(TypeAggregate {
             name,
             kind,
-            definitions: Vec::new(),
+            definition: None,
             extensions: Vec::new(),
         })),
         Entry::Occupied(entry) => {

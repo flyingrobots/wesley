@@ -503,6 +503,52 @@ async fn rejects_mixed_type_kind_consolidation() {
     );
 }
 
+#[tokio::test]
+async fn rejects_duplicate_plain_type_definitions() {
+    let sdl = r#"
+        directive @a on OBJECT
+        directive @b on OBJECT
+
+        type Jobs @a
+        type Jobs @b
+    "#;
+
+    let adapter = create_adapter();
+    let err = adapter
+        .lower_sdl(sdl)
+        .await
+        .expect_err("duplicate plain type definitions should fail lowering");
+    let diagnostic = err.diagnostic();
+
+    assert_eq!(diagnostic.code, "WESLEY_LOWERING_ERROR");
+    assert!(
+        diagnostic.message.contains("Jobs"),
+        "expected error naming 'Jobs', got: {}",
+        diagnostic.message
+    );
+}
+
+#[tokio::test]
+async fn allows_extending_an_existing_type_definition() {
+    let sdl = r#"
+        directive @a on OBJECT
+        directive @b on OBJECT
+
+        type Jobs @a
+        extend type Jobs @b
+    "#;
+
+    let adapter = create_adapter();
+    let ir = adapter
+        .lower_sdl(sdl)
+        .await
+        .expect("extend type should merge onto the existing type definition");
+    let jobs = find_type(&ir.types, "Jobs");
+
+    assert_eq!(jobs.directives.get("a"), Some(&serde_json::json!(true)));
+    assert_eq!(jobs.directives.get("b"), Some(&serde_json::json!(true)));
+}
+
 fn find_type<'a>(types: &'a [TypeDefinition], name: &str) -> &'a TypeDefinition {
     types
         .iter()
