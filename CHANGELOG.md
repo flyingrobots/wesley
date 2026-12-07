@@ -54,6 +54,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `wesley-cli` rejects repeated `--schema` / `-s` flags with a usage error and exit status 2 instead of silently dropping earlier schema paths (#846).
+
 - The embedded Jim browser editor sizes its grid in CSS pixels on HiDPI displays, fills its stretched workbench panel frame, and opens the initial `schema.graphql` buffer on startup (#971).
 
 - The IR fixture-generator tests use the built Wesley CLI to verify the checked-in L1 JSON and hash and exercise mixed valid and invalid schemas (#916).
