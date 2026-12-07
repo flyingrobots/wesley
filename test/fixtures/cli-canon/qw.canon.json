@@ -202,10 +202,7 @@
     {
       "kind": "ENUM",
       "name": "VerifyMode",
-      "values": [
-        { "name": "FAST" },
-        { "name": "FULL" }
-      ]
+      "values": [{ "name": "FAST" }, { "name": "FULL" }]
     }
   ]
 }

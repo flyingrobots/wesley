@@ -214,10 +214,7 @@
       }
     },
     "TypeDef": {
-      "oneOf": [
-        { "$ref": "#/$defs/EnumDef" },
-        { "$ref": "#/$defs/ObjectDef" }
-      ]
+      "oneOf": [{ "$ref": "#/$defs/EnumDef" }, { "$ref": "#/$defs/ObjectDef" }]
     },
     "EnumDef": {
       "type": "object",
