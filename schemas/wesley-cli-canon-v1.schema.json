@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/wesley-cli-canon-v1.schema.json",
+  "title": "Wesley CLI Canon v1",
+  "description": "Canonical, language-neutral CLI contract IR for profile cli/v1 (RFC 0001 section 5).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "profile", "tool", "commands", "results", "types"],
+  "properties": {
+    "format": {
+      "const": "wesley.cli.canon/v1"
+    },
+    "profile": {
+      "const": "cli/v1"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolSpec"
+    },
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/CommandSpec"
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ResultSpec"
+      }
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TypeDef"
+      }
+    }
+  },
+  "$defs": {
+    "Segment": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "DottedCommandId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$"
+    },
+    "GraphqlName": {
+      "type": "string",
+      "pattern": "^[_A-Za-z][_0-9A-Za-z]*$"
+    },
+    "SemVer": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "ResultId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)*$"
+    },
+    "NonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ToolSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "intent"],
+      "properties": {
+        "name": { "$ref": "#/$defs/Segment" },
+        "version": { "$ref": "#/$defs/SemVer" },
+        "intent": { "$ref": "#/$defs/NonEmptyString" },
+        "description": { "type": "string" }
+      }
+    },
+    "CommandSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "argsType",
+        "intent",
+        "idempotent",
+        "network",
+        "positionals",
+        "flags",
+        "exclusiveGroups",
+        "emits"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/DottedCommandId" },
+        "path": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Segment" }
+        },
+        "argsType": { "$ref": "#/$defs/GraphqlName" },
+        "intent": { "$ref": "#/$defs/NonEmptyString" },
+        "description": { "type": "string" },
+        "idempotent": { "type": "boolean" },
+        "network": { "type": "boolean" },
+        "positionals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PositionalSpec" }
+        },
+        "flags": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FlagSpec" }
+        },
+        "exclusiveGroups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ExclusiveGroupSpec" }
+        },
+        "emits": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ResultRef" }
+        }
+      }
+    },
+    "ArgType": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name", "list", "required"],
+          "properties": {
+            "kind": { "const": "SCALAR" },
+            "name": { "enum": ["String", "Int", "Boolean"] },
+            "list": { "type": "boolean" },
+            "required": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name", "list", "required"],
+          "properties": {
+            "kind": { "const": "ENUM" },
+            "name": { "$ref": "#/$defs/GraphqlName" },
+            "list": { "type": "boolean" },
+            "required": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "PositionalSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "rest", "name", "type"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "rest": { "type": "boolean" },
+        "name": { "$ref": "#/$defs/GraphqlName" },
+        "type": { "$ref": "#/$defs/ArgType" },
+        "description": { "type": "string" }
+      }
+    },
+    "FlagSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["long", "name", "type"],
+      "properties": {
+        "long": {
+          "type": "string",
+          "pattern": "^--[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "short": {
+          "type": "string",
+          "pattern": "^-[A-Za-z]$"
+        },
+        "name": { "$ref": "#/$defs/GraphqlName" },
+        "type": { "$ref": "#/$defs/ArgType" },
+        "default": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+            { "const": false }
+          ]
+        },
+        "description": { "type": "string" }
+      }
+    },
+    "ExclusiveGroupSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "members"],
+      "properties": {
+        "group": { "$ref": "#/$defs/GraphqlName" },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/GraphqlName" }
+        }
+      }
+    },
+    "ResultRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ResultId" },
+        "version": { "$ref": "#/$defs/SemVer" }
+      }
+    },
+    "ResultSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "rootType"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ResultId" },
+        "version": { "$ref": "#/$defs/SemVer" },
+        "rootType": { "$ref": "#/$defs/GraphqlName" }
+      }
+    },
+    "TypeDef": {
+      "oneOf": [{ "$ref": "#/$defs/EnumDef" }, { "$ref": "#/$defs/ObjectDef" }]
+    },
+    "EnumDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "values"],
+      "properties": {
+        "kind": { "const": "ENUM" },
+        "name": { "$ref": "#/$defs/GraphqlName" },
+        "description": { "type": "string" },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/EnumValueDef" }
+        }
+      }
+    },
+    "EnumValueDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/GraphqlName" },
+        "description": { "type": "string" }
+      }
+    },
+    "ObjectDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "fields"],
+      "properties": {
+        "kind": { "const": "OBJECT" },
+        "name": { "$ref": "#/$defs/GraphqlName" },
+        "description": { "type": "string" },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ObjectFieldDef" }
+        }
+      }
+    },
+    "ObjectFieldDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "$ref": "#/$defs/GraphqlName" },
+        "type": { "$ref": "#/$defs/TypeRef" },
+        "description": { "type": "string" }
+      }
+    },
+    "TypeRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name", "nullable"],
+          "properties": {
+            "kind": { "const": "SCALAR" },
+            "name": { "enum": ["String", "Int", "Boolean"] },
+            "nullable": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name", "nullable"],
+          "properties": {
+            "kind": { "const": "ENUM" },
+            "name": { "$ref": "#/$defs/GraphqlName" },
+            "nullable": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name", "nullable"],
+          "properties": {
+            "kind": { "const": "OBJECT" },
+            "name": { "$ref": "#/$defs/GraphqlName" },
+            "nullable": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "element", "nullable"],
+          "properties": {
+            "kind": { "const": "LIST" },
+            "element": { "$ref": "#/$defs/TypeRef" },
+            "nullable": { "type": "boolean" }
+          }
+        }
+      ]
+    }
+  }
+}

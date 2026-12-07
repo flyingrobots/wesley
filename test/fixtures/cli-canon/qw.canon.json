@@ -1,0 +1,208 @@
+{
+  "format": "wesley.cli.canon/v1",
+  "profile": "cli/v1",
+  "tool": {
+    "name": "qw",
+    "version": "1.0.0",
+    "intent": "Manage WARPSpace",
+    "description": "CLI contract, not a GraphQL execution service."
+  },
+  "commands": [
+    {
+      "id": "install",
+      "path": ["install"],
+      "argsType": "InstallArgs",
+      "intent": "Lock, sync, project runtime, and verify a WARPSpace",
+      "description": "Install a WARPSpace.",
+      "idempotent": false,
+      "network": true,
+      "positionals": [
+        {
+          "index": 0,
+          "rest": false,
+          "name": "manifestPos",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "list": false,
+            "required": false
+          }
+        }
+      ],
+      "flags": [
+        {
+          "long": "--allow-dirty",
+          "name": "allowDirty",
+          "type": {
+            "kind": "SCALAR",
+            "name": "Boolean",
+            "list": false,
+            "required": true
+          },
+          "default": false
+        },
+        {
+          "long": "--lock",
+          "name": "lock",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "list": false,
+            "required": false
+          }
+        },
+        {
+          "long": "--manifest",
+          "name": "manifestFlag",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "list": false,
+            "required": false
+          }
+        },
+        {
+          "long": "--quiet",
+          "short": "-q",
+          "name": "quiet",
+          "type": {
+            "kind": "SCALAR",
+            "name": "Boolean",
+            "list": false,
+            "required": true
+          },
+          "default": false
+        },
+        {
+          "long": "--root",
+          "name": "root",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "list": false,
+            "required": false
+          }
+        },
+        {
+          "long": "--skip-sync",
+          "name": "skipSync",
+          "type": {
+            "kind": "SCALAR",
+            "name": "Boolean",
+            "list": false,
+            "required": true
+          },
+          "default": false
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "group": "manifestSource",
+          "members": ["manifestFlag", "manifestPos"]
+        }
+      ],
+      "emits": [
+        {
+          "id": "qw.install.result",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "warpspace.verify",
+      "path": ["warpspace", "verify"],
+      "argsType": "VerifyArgs",
+      "intent": "Verify a local WARPSpace",
+      "idempotent": true,
+      "network": false,
+      "positionals": [
+        {
+          "index": 0,
+          "rest": true,
+          "name": "roots",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "list": true,
+            "required": true
+          }
+        }
+      ],
+      "flags": [
+        {
+          "long": "--mode",
+          "name": "mode",
+          "type": {
+            "kind": "ENUM",
+            "name": "VerifyMode",
+            "list": false,
+            "required": true
+          },
+          "default": "FAST"
+        }
+      ],
+      "exclusiveGroups": [],
+      "emits": []
+    }
+  ],
+  "results": [
+    {
+      "id": "qw.install.result",
+      "version": "1.0.0",
+      "rootType": "InstallResult"
+    }
+  ],
+  "types": [
+    {
+      "kind": "OBJECT",
+      "name": "InstallResult",
+      "fields": [
+        {
+          "name": "kind",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "nullable": false
+          }
+        },
+        {
+          "name": "lockPath",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "nullable": false
+          }
+        },
+        {
+          "name": "manifestPath",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "nullable": false
+          }
+        },
+        {
+          "name": "ok",
+          "type": {
+            "kind": "SCALAR",
+            "name": "Boolean",
+            "nullable": false
+          }
+        },
+        {
+          "name": "root",
+          "type": {
+            "kind": "SCALAR",
+            "name": "String",
+            "nullable": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "ENUM",
+      "name": "VerifyMode",
+      "values": [{ "name": "FAST" }, { "name": "FULL" }]
+    }
+  ]
+}
