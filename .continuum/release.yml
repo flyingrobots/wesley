@@ -39,8 +39,8 @@ version_sources:
     field: package.version
     required: true
     published: true
-  - path: crates/wesley-cli/Cargo.toml
-    name: wesley-cli
+  - path: crates/wesley-bin/Cargo.toml
+    name: wesley-bin
     type: cargo-manifest
     field: package.version
     required: true
@@ -97,7 +97,7 @@ publish:
         - wesley-emit-codec
         - wesley-emit-rust
         - wesley-emit-typescript
-        - wesley-cli
+        - wesley-bin
       verify: cargo info {package}@{version}
 
 issue_model:
