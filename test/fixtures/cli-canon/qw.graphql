@@ -1,0 +1,54 @@
+"""CLI contract, not a GraphQL execution service."""
+schema @cliTool(name: "qw", version: "1.0.0", intent: "Manage WARPSpace") {
+  query: Query
+}
+type Query { _cli: Boolean }
+
+directive @cliTool(name: String!, version: String!, intent: String!) on SCHEMA
+directive @cliCommand(
+  name: String!
+  intent: String!
+  idempotent: Boolean!
+  network: Boolean!
+  emits: [String!]! = []
+) on INPUT_OBJECT
+directive @pos(index: Int!, rest: Boolean = false) on INPUT_FIELD_DEFINITION
+directive @flag(name: String!, short: String) on INPUT_FIELD_DEFINITION
+directive @exclusive(group: String!) on INPUT_FIELD_DEFINITION
+directive @cliResult(id: String!, version: String!) on OBJECT
+
+"""Install a WARPSpace."""
+input InstallArgs @cliCommand(
+  name: "install"
+  intent: "Lock, sync, project runtime, and verify a WARPSpace"
+  idempotent: false
+  network: true
+  emits: ["InstallResult"]
+) {
+  manifestPos: String @pos(index: 0) @exclusive(group: "manifestSource")
+  manifestFlag: String @flag(name: "--manifest") @exclusive(group: "manifestSource")
+  root: String @flag(name: "--root")
+  lock: String @flag(name: "--lock")
+  allowDirty: Boolean! = false @flag(name: "--allow-dirty")
+  skipSync: Boolean! = false @flag(name: "--skip-sync")
+  quiet: Boolean! = false @flag(name: "--quiet", short: "-q")
+}
+
+enum VerifyMode { FAST FULL }
+input VerifyArgs @cliCommand(
+  name: "warpspace.verify"
+  intent: "Verify a local WARPSpace"
+  idempotent: true
+  network: false
+) {
+  mode: VerifyMode! = FAST @flag(name: "--mode")
+  roots: [String!]! @pos(index: 0, rest: true)
+}
+
+type InstallResult @cliResult(id: "qw.install.result", version: "1.0.0") {
+  kind: String!
+  ok: Boolean!
+  manifestPath: String!
+  lockPath: String!
+  root: String!
+}
