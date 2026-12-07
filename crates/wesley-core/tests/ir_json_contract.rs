@@ -172,3 +172,54 @@ fn rust_targets_admit_schema_valid_metadata_from_older_documents() {
         })
     );
 }
+
+#[test]
+fn schema_directives_edge_cases_omit_empty_and_preserve_multiple_applications() {
+    let without_directives =
+        lower_schema_sdl("type Query { ok: Boolean }").expect("plain schema lowers");
+    let without_json = serde_json::to_value(&without_directives).expect("plain IR serializes");
+    assert!(
+        without_json.get("schemaDirectives").is_none(),
+        "schema with no schema-level directives must omit schemaDirectives: {without_json}"
+    );
+    assert!(
+        producer_validator().is_valid(&without_json),
+        "plain schema IR must satisfy producer contract"
+    );
+
+    let with_multiple = lower_schema_sdl(
+        r#"
+        directive @cliTool(name: String!) on SCHEMA
+        directive @schemaTag(label: String!) repeatable on SCHEMA
+        directive @internal on SCHEMA
+
+        schema @cliTool(name: "qw") @internal {
+          query: Query
+        }
+        extend schema @schemaTag(label: "alpha") @schemaTag(label: "beta")
+        type Query { ok: Boolean }
+        "#,
+    )
+    .expect("schema with multiple directives lowers");
+    let with_json = serde_json::to_value(&with_multiple).expect("annotated IR serializes");
+    assert_eq!(
+        with_json["schemaDirectives"],
+        serde_json::json!({
+            "cliTool": { "name": "qw" },
+            "internal": true,
+            "schemaTag": [
+                { "label": "alpha" },
+                { "label": "beta" }
+            ]
+        }),
+        "multiple schema directives (including extensions and repeatable directives) must be preserved"
+    );
+    let errors = producer_validator()
+        .iter_errors(&with_json)
+        .map(|error| format!("{}: {error}", error.instance_path()))
+        .collect::<Vec<_>>();
+    assert!(
+        errors.is_empty(),
+        "annotated schema IR must satisfy producer contract: {errors:?}"
+    );
+}

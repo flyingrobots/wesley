@@ -27,6 +27,10 @@
       "type": "array",
       "description": "Directive definitions declared in the schema document, sorted by canonical name. Absent when the schema declares none.",
       "items": { "$ref": "#/definitions/DirectiveDefinition" }
+    },
+    "schemaDirectives": {
+      "$ref": "#/definitions/DirectiveMap",
+      "description": "Directive applications on the schema definition or extensions, omitted when empty."
     }
   },
   "if": { "properties": { "version": { "const": "1.0.0" } } },

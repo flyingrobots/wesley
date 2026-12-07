@@ -46,6 +46,16 @@ pub struct WesleyIR {
         skip_serializing_if = "IndexMap::is_empty"
     )]
     pub enum_value_directives: IndexMap<String, EnumMemberDirectives>,
+    /// Directive applications on the `schema` definition or extensions.
+    ///
+    /// Absent from the serialized IR when the schema has no schema-level
+    /// directives, so the IR and registry hash of such a schema are unchanged.
+    #[serde(
+        rename = "schemaDirectives",
+        default,
+        skip_serializing_if = "IndexMap::is_empty"
+    )]
+    pub schema_directives: IndexMap<String, serde_json::Value>,
 }
 
 /// A directive definition: the declaration that says which arguments a

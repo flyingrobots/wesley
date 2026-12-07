@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `WesleyIR`, `schemas/ir.schema.json`, and `wesley schema lower --json` preserve `schema`-level directive applications in the optional `schemaDirectives` map (omitted when empty) (#1079).
+
 - Linux CI runs coverage-guided smoke tests for the public GraphQL SDL, operation-selection and manifest parsers, seeded from the checked-in replay corpus. CI retains crash inputs when the smoke fails (#916).
 
 - The CLI integration suite compiles a representative emitted Rust model with the workspace’s locked dependencies (#878).
@@ -55,6 +57,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Fixed
 
 - `wesley-cli` rejects repeated `--schema` / `-s` flags with a usage error and exit status 2 instead of silently dropping earlier schema paths (#846).
+
+- GraphQL SDL lowering in `wesley-core` rejects duplicate plain type definitions with a lowering error naming the type while keeping `extend type` working (#845).
 
 - The embedded Jim browser editor sizes its grid in CSS pixels on HiDPI displays, fills its stretched workbench panel frame, and opens the initial `schema.graphql` buffer on startup (#971).
 

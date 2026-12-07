@@ -1,5 +1,7 @@
 //! CLI help, diagnostics, and command-family integration tests.
 
+#[path = "cli/cli_canon.rs"]
+mod cli_canon;
 #[path = "support/cli_command.rs"]
 mod cli_command;
 #[path = "cli/config.rs"]
