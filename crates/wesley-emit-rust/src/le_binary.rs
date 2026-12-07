@@ -355,6 +355,7 @@ mod tests {
             types,
             directive_definitions: Vec::new(),
             enum_value_directives: Default::default(),
+            schema_directives: Default::default(),
         };
         emit_le_binary_rust(&ir, &[], DEFAULT_CODEC_IMPORT)
     }
@@ -513,6 +514,7 @@ mod tests {
             types: vec![mutation],
             directive_definitions: Vec::new(),
             enum_value_directives: Default::default(),
+            schema_directives: Default::default(),
         };
         let operations = [make_operation("Mutation")];
         let rust = emit_le_binary_rust(&ir, &operations, DEFAULT_CODEC_IMPORT);

@@ -179,6 +179,20 @@ impl ApolloLoweringAdapter {
             directive_definitions_from_document(doc, &repeatable_directives)?;
         check_directive_usages(doc, &directive_definitions, &types)?;
 
+        let mut schema_directives = IndexMap::new();
+        for def in doc.definitions() {
+            let dirs = match def {
+                cst::Definition::SchemaDefinition(node) => node.directives(),
+                cst::Definition::SchemaExtension(node) => node.directives(),
+                _ => None,
+            };
+            Self::extract_optional_directives(
+                dirs,
+                &mut schema_directives,
+                &repeatable_directives,
+            )?;
+        }
+
         Ok(WesleyIR {
             version: if enum_value_directives.is_empty() {
                 IR_SCHEMA_VERSION_1_0
@@ -187,6 +201,7 @@ impl ApolloLoweringAdapter {
             }
             .to_owned(),
             enum_value_directives,
+            schema_directives,
             metadata: None,
             types,
             directive_definitions: directive_definitions.into_values().collect(),
