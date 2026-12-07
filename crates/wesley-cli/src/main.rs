@@ -137,7 +137,10 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
         match canonical_option(option) {
             "--schema" => {
                 index += 1;
-                options.schema = Some(PathBuf::from(required_value(args, index, "--schema")?));
+                let schema = PathBuf::from(required_value(args, index, "--schema")?);
+                if options.schema.replace(schema).is_some() {
+                    return Err(CliError::usage("pass only one schema file with --schema"));
+                }
             }
             "--config" if command.starts_with("config ") || command.starts_with("schema ") => {
                 index += 1;
