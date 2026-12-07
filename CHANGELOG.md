@@ -57,6 +57,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `wesley-cli` rejects repeated `--schema` / `-s` flags with a usage error and exit status 2 instead of silently dropping earlier schema paths (#846).
+
 - GraphQL SDL lowering in `wesley-core` rejects duplicate plain type definitions with a lowering error naming the type while keeping `extend type` working (#845).
 
 - The embedded Jim browser editor sizes its grid in CSS pixels on HiDPI displays, fills its stretched workbench panel frame, and opens the initial `schema.graphql` buffer on startup (#971).
