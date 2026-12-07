@@ -381,6 +381,47 @@ fn schema_diff_base_alias_accepts_absolute_schema_paths() {
     assert_eq!(json["addedTypes"][0]["name"], "Team");
 }
 
+#[test]
+fn repeated_schema_flag_is_a_usage_error() {
+    let dir = temp_dir("repeated-schema-flag");
+    let first = dir.path().join("first.graphql");
+    let second = dir.path().join("second.graphql");
+    std::fs::write(&first, "type OnlyInFirst { id: ID! }\n").expect("first schema should write");
+    std::fs::write(&second, "type OnlyInSecond { id: ID! }\n").expect("second schema should write");
+
+    for args in [
+        [
+            "schema",
+            "lower",
+            "--schema",
+            first.to_str().expect("utf8 path"),
+            "--schema",
+            second.to_str().expect("utf8 path"),
+            "--json",
+        ],
+        [
+            "schema",
+            "lower",
+            "-s",
+            first.to_str().expect("utf8 path"),
+            "--schema",
+            second.to_str().expect("utf8 path"),
+            "--json",
+        ],
+    ] {
+        let output = wesley().args(args).output().expect("wesley should run");
+
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+        let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+        assert!(stdout.is_empty(), "{args:?}: {stdout}");
+        assert!(
+            stderr.contains("pass only one schema file with --schema"),
+            "{args:?}: {stderr}"
+        );
+    }
+}
+
 fn assert_normalized_sdl_fixture(name: &str) {
     let output = wesley()
         .args(["normalize-sdl", "--schema"])
