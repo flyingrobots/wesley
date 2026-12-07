@@ -1,10 +1,23 @@
+---
+title: Adopt the Wesley CLI Canon and TypeScript realization
+subtitle: Accept RFC 0001, Editor's Edition
+summary: Establishes the external CLI semantic compiler, canonical intermediate representation, TypeScript backend, naming hierarchy, and evidence gates.
+type: decision
+status: accepted
+visibility: public
+authors: [James Ross, Gemini 4 Hydrogen]
+created: 2026-12-06T16:55:00-08:00
+updated: 2026-12-06T18:08:12-08:00
+related: [../rfc/0001-wesley-cli.md]
+---
+
 # ADR 0001 — Adopt the Wesley CLI Canon
 
 **Status:** Accepted design; implementation and release evidence outstanding. This is the acceptance record proposed for adoption by the maintainers, not a claim that a repository change or release has occurred.
 
 **Accepts:** [RFC 0001 — Wesley CLI Canon, Editor's Edition](../rfc/0001-wesley-cli.md).
 
-**Accepted RFC document SHA-256:** `d752d36c7eb232a32a2ff7a2e130c8f8636536957e964c2a02d9e3bb24f09d07`
+**Accepted RFC document SHA-256:** `4f7e2ef46ea6d4444d9c18c6e26658c4316da6009637a92c917c3c23c11a88b2`
 
 This is the digest of the exact RFC Markdown artifact, not a CLI Canon fingerprint. The Editor's Edition supersedes the original TypeScript-specific draft wherever the two differ. Subsequent semantic changes require a new recorded decision; implementation details explicitly delegated by the RFC may be settled within its stated constraints.
 

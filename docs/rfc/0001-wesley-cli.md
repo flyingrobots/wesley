@@ -1,3 +1,17 @@
+---
+title: Wesley CLI Canon
+subtitle: One CLI contract, faithful native realizations
+summary: Establishes a language-neutral CLI semantic compiler over Wesley L1 IR, a canonical CLI IR, and the TypeScript backend as its first implementation.
+type: decision
+status: accepted
+visibility: public
+audience: Wesley maintainers, external target authors, CLI maintainers
+authors: [James Ross, Gemini 4 Hydrogen]
+created: 2026-12-06T16:00:40-08:00
+updated: 2026-12-06T18:08:12-08:00
+related: [../README.md, ../topics/compiler/README.md, ../adr/ADR-0001-adopt-wesley-cli-canon.md]
+---
+
 # RFC 0001 — Wesley CLI Canon
 
 **Editor's Edition™ · Accepted by [ADR 0001](../adr/ADR-0001-adopt-wesley-cli-canon.md)**
