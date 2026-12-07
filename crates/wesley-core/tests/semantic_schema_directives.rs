@@ -205,7 +205,7 @@ fn a_profile_receives_no_applications_for_an_unannotated_schema() {
 }
 
 #[test]
-fn schema_annotations_do_not_change_the_existing_shape_or_registry_hash() {
+fn schema_annotations_preserve_existing_types_and_match_profile_shape() {
     let plain_source = format!("{DECLARATIONS} schema {{ query: Query }}");
     let source = format!(
         r#"{DECLARATIONS} schema @flag {{ query: Query }}
@@ -216,17 +216,23 @@ fn schema_annotations_do_not_change_the_existing_shape_or_registry_hash() {
     let profile = Profile::new(Policy::Record);
     let envelope = lower_schema_sdl_with_profile(&source, &profile)
         .expect("annotated schema lowers with profile");
-    let oracle: Value = serde_json::to_value(&plain).expect("existing shape serializes");
-    assert_eq!(
-        serde_json::to_value(&decorated).expect("decorated shape serializes"),
-        oracle
-    );
+    let decorated_json: Value =
+        serde_json::to_value(&decorated).expect("decorated shape serializes");
     assert_eq!(
         serde_json::to_value(envelope.shape_ir()).expect("envelope shape serializes"),
-        oracle
+        decorated_json
     );
     assert_eq!(
         compute_registry_hash(envelope.shape_ir()).expect("profile shape hashes"),
-        compute_registry_hash(&plain).expect("existing shape hashes"),
+        compute_registry_hash(&decorated).expect("decorated shape hashes"),
+    );
+    assert!(plain.schema_directives.is_empty());
+    assert_eq!(decorated.version, plain.version);
+    assert_eq!(decorated.types, plain.types);
+    assert_eq!(decorated.directive_definitions, plain.directive_definitions);
+    assert_eq!(decorated.enum_value_directives, plain.enum_value_directives);
+    assert_eq!(
+        decorated_json["schemaDirectives"],
+        json!({ "flag": true, "mark": { "rank": 1, "label": "one" } })
     );
 }

@@ -242,26 +242,16 @@ fn wesley_schema_lower_distinguishes_absent_from_explicit_null_default() {
     );
 }
 
-/// Expected-failure pin (Testing Standard rule 17):
-/// - Owner: @flyingrobots
-/// - Issue: flyingrobots/wesley#1059 (and RFC 0001 §2.3)
-/// - Expiry: remove once `WesleyIR` / `wesley schema lower` emits `schema`-level
-///   directive applications (such as `schema @cliTool(...)`).
 #[test]
-#[should_panic(expected = "G0 counterexample: wesley schema lower dropped schema @cliTool")]
 fn wesley_schema_lower_preserves_schema_cli_tool_directive() {
     let ir = lower_schema_path(&fixture("test/fixtures/cli-canon/qw.graphql"));
-    let has_schema_cli_tool = ir
-        .get("schemaDirectives")
-        .and_then(|dirs| dirs.get("cliTool"))
-        .is_some()
-        || ir
-            .get("schema")
-            .and_then(|schema| schema.get("directives"))
-            .and_then(|dirs| dirs.get("cliTool"))
-            .is_some();
-    assert!(
-        has_schema_cli_tool,
-        "G0 counterexample: wesley schema lower dropped schema @cliTool from L1 IR"
+    assert_eq!(
+        ir["schemaDirectives"]["cliTool"],
+        json!({
+            "name": "qw",
+            "version": "1.0.0",
+            "intent": "Manage WARPSpace"
+        }),
+        "wesley schema lower must preserve schema @cliTool arguments in L1 IR"
     );
 }
