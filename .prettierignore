@@ -51,3 +51,6 @@ test/fixtures/extension-generation/*.json
 
 # Vendored bats plugins: not ours to reformat.
 test/vendor/
+
+# Canonical Taskalisk issue templates: not ours to reformat.
+.github/ISSUE_TEMPLATE/
