@@ -119,14 +119,14 @@ pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::V
                 .int_token()
                 .map(|token| token.text().to_string())
                 .unwrap_or_default();
-            raw.parse::<i64>()
-                .map(|parsed| serde_json::Value::Number(parsed.into()))
-                .map_err(|err| {
-                    lowering_error_value(
-                        "directive",
-                        format!("Invalid integer directive argument '{raw}': {err}"),
-                    )
-                })
+            if let Ok(parsed) = raw.parse::<i64>() {
+                Ok(serde_json::Value::Number(parsed.into()))
+            } else if let Ok(parsed) = raw.parse::<u64>() {
+                Ok(serde_json::Value::Number(parsed.into()))
+            } else {
+                // Custom scalars may accept integer literals wider than 64 bits.
+                Ok(serde_json::Value::String(raw))
+            }
         }
         cst::Value::BooleanValue(value) => Ok(serde_json::Value::Bool(
             value.true_token().is_some() && value.false_token().is_none(),

@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 struct TypeAggregate {
     name: String,
     kind: TypeKind,
-    definitions: Vec<TypeDefinitionNode>,
+    definition: Option<TypeDefinitionNode>,
     extensions: Vec<TypeExtensionNode>,
 }
 
@@ -179,6 +179,20 @@ impl ApolloLoweringAdapter {
             directive_definitions_from_document(doc, &repeatable_directives)?;
         check_directive_usages(doc, &directive_definitions, &types)?;
 
+        let mut schema_directives = IndexMap::new();
+        for def in doc.definitions() {
+            let dirs = match def {
+                cst::Definition::SchemaDefinition(node) => node.directives(),
+                cst::Definition::SchemaExtension(node) => node.directives(),
+                _ => None,
+            };
+            Self::extract_optional_directives(
+                dirs,
+                &mut schema_directives,
+                &repeatable_directives,
+            )?;
+        }
+
         Ok(WesleyIR {
             version: if enum_value_directives.is_empty() {
                 IR_SCHEMA_VERSION_1_0
@@ -187,6 +201,7 @@ impl ApolloLoweringAdapter {
             }
             .to_owned(),
             enum_value_directives,
+            schema_directives,
             metadata: None,
             types,
             directive_definitions: directive_definitions.into_values().collect(),
@@ -201,7 +216,13 @@ impl ApolloLoweringAdapter {
     ) -> Result<(), WesleyError> {
         let name = type_node_name(node.name(), "Type definition missing name")?;
         let agg = aggregate_for(aggregates, name, kind)?;
-        agg.definitions.push(node);
+        if agg.definition.is_some() {
+            return Err(lowering_error_value(
+                "type",
+                format!("duplicate type definition '{}'", agg.name),
+            ));
+        }
+        agg.definition = Some(node);
         Ok(())
     }
 
@@ -225,10 +246,8 @@ impl ApolloLoweringAdapter {
         let mut acc = TypeBuildAccumulator::default();
         let mut description = None;
 
-        for def in &agg.definitions {
-            if description.is_none() {
-                description = description_from(def.description());
-            }
+        if let Some(def) = &agg.definition {
+            description = description_from(def.description());
             self.merge_definition(def, &mut acc, repeatable_directives)?;
         }
 
@@ -413,7 +432,7 @@ fn aggregate_for(
         Entry::Vacant(entry) => Ok(entry.insert(TypeAggregate {
             name,
             kind,
-            definitions: Vec::new(),
+            definition: None,
             extensions: Vec::new(),
         })),
         Entry::Occupied(entry) => {
