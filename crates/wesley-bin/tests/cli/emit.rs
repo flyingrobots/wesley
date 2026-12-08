@@ -1,3 +1,4 @@
+use super::cli_command::run_with_stdin;
 use super::{assert_success, fixture, temp_dir, wesley};
 
 #[test]
@@ -550,4 +551,51 @@ fn emit_destination_preserves_an_existing_artifact_after_its_parent_is_created()
         std::fs::read_to_string(existing).expect("artifact should read"),
         "prior generated output"
     );
+}
+
+#[test]
+fn emit_commands_accept_stdin_via_dash() {
+    let dir = temp_dir("emit-stdin");
+    let sdl = std::fs::read(fixture("test/fixtures/ir-parity/small-schema.graphql"))
+        .expect("fixture should read");
+    let schema_path = fixture("test/fixtures/ir-parity/small-schema.graphql");
+    let schema_path_str = schema_path.to_str().expect("fixture path should be utf8");
+
+    for (subcommand, ext) in [
+        ("rust", "rs"),
+        ("typescript", "ts"),
+        ("le-binary-rust", "le.rs"),
+        ("le-binary-typescript", "le.ts"),
+    ] {
+        let file_out = dir.path().join(format!("file.{ext}"));
+        let stdin_out = dir.path().join(format!("stdin.{ext}"));
+        let file_out_str = file_out.to_str().expect("out path should be utf8");
+        let stdin_out_str = stdin_out.to_str().expect("out path should be utf8");
+
+        let expected = wesley()
+            .args([
+                "emit",
+                subcommand,
+                "--schema",
+                schema_path_str,
+                "--out",
+                file_out_str,
+            ])
+            .output()
+            .expect("wesley file run should succeed");
+        assert_success(&expected);
+
+        let actual = run_with_stdin(
+            &["emit", subcommand, "--schema", "-", "--out", stdin_out_str],
+            &sdl,
+        );
+        assert_success(&actual);
+        assert!(actual.stdout.is_empty());
+        assert!(actual.stderr.is_empty());
+        assert_eq!(
+            std::fs::read(&stdin_out).expect("stdin emitted file should read"),
+            std::fs::read(&file_out).expect("file emitted file should read"),
+            "mismatch for `emit {subcommand}`"
+        );
+    }
 }
