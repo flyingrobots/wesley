@@ -59,7 +59,7 @@ pub fn compute_type_hashes(ir: &WesleyIR) -> Result<BTreeMap<String, String>, se
     Ok(hashes)
 }
 
-fn build_type_closure_ir(
+pub(crate) fn build_type_closure_ir(
     ir: &WesleyIR,
     type_index: &BTreeMap<&str, &TypeDefinition>,
     directive_index: &BTreeMap<&str, &DirectiveDefinition>,

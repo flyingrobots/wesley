@@ -11,7 +11,7 @@ use crate::domain::operation_artifact::{
     OperationArtifact, OperationRegistrationDescriptor, OperationRequirements,
     OperationRequirementsArtifact,
 };
-use crate::domain::schema_delta::{SchemaDelta, diff_schema_ir};
+use crate::domain::schema_delta::{DiffProfile, SchemaDelta, diff_schema_ir_with_profile};
 use crate::domain::schema_directive::SchemaDirectiveApplication;
 #[cfg(feature = "resilience")]
 use crate::ports::lowering::LoweringPort;
@@ -136,11 +136,25 @@ pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
 /// Returns the parse or lowering error from the first invalid input. The old schema is
 /// lowered before the new schema.
 pub fn diff_schema_sdl(old_sdl: &str, new_sdl: &str) -> Result<SchemaDelta, WesleyError> {
+    diff_schema_sdl_with_profile(old_sdl, new_sdl, DiffProfile::Graphql)
+}
+
+/// Computes the structural L1 delta between two GraphQL SDL documents under a compatibility profile.
+///
+/// # Errors
+///
+/// Returns the parse or lowering error from the first invalid input. The old schema is
+/// lowered before the new schema.
+pub fn diff_schema_sdl_with_profile(
+    old_sdl: &str,
+    new_sdl: &str,
+    profile: DiffProfile,
+) -> Result<SchemaDelta, WesleyError> {
     let adapter = ApolloLoweringAdapter::new(0);
     let old_ir = adapter.parse_and_lower(old_sdl)?;
     let new_ir = adapter.parse_and_lower(new_sdl)?;
 
-    Ok(diff_schema_ir(&old_ir, &new_ir))
+    Ok(diff_schema_ir_with_profile(&old_ir, &new_ir, profile))
 }
 
 fn description_from(description: Option<cst::Description>) -> Option<String> {

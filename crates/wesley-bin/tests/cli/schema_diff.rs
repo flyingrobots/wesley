@@ -1,0 +1,259 @@
+use super::{assert_success, temp_file, wesley};
+
+#[test]
+fn schema_diff_text_groups_changes_per_root_type() {
+    let old_schema = temp_file(
+        "diff-group-old.graphql",
+        r#"
+        enum Role {
+          ADMIN
+          USER
+        }
+
+        type User {
+          id: ID!
+          role: Role!
+        }
+
+        type Ping {
+          seq: Int!
+        }
+        "#,
+    );
+    let new_schema = temp_file(
+        "diff-group-new.graphql",
+        r#"
+        enum Role {
+          ADMIN
+          USER
+          GUEST
+        }
+
+        type User {
+          id: ID!
+          role: Role!
+        }
+
+        type Ping {
+          seq: Int!
+        }
+        "#,
+    );
+
+    let output = wesley()
+        .args(["schema", "diff", "--old"])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert!(
+        stdout.contains("User:"),
+        "expected User root type header in output:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("Ping"),
+        "unchanged Ping root type should not appear in output:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("Enum value \"GUEST\" added to Role"),
+        "expected Role change under User:\n{stdout}"
+    );
+}
+
+#[test]
+fn schema_diff_description_only_change_reports_patch_in_json_wire_profile() {
+    let old_schema = temp_file(
+        "diff-desc-old.graphql",
+        r#"
+        "User record."
+        type User {
+          id: ID!
+          name: String
+        }
+        "#,
+    );
+    let new_schema = temp_file(
+        "diff-desc-new.graphql",
+        r#"
+        "Registered user record."
+        type User {
+          id: ID!
+          "Display name."
+          name: String
+        }
+        "#,
+    );
+
+    let output = wesley()
+        .args(["schema", "diff", "--profile", "json-wire", "--old"])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert!(
+        stdout.contains("User (patch):"),
+        "expected User (patch) header:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("patch"),
+        "expected patch tag in output:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("description changed"),
+        "expected description change message:\n{stdout}"
+    );
+}
+
+#[test]
+fn schema_diff_json_wire_classifies_optional_and_required_fields_and_exit_code() {
+    let old_schema = temp_file(
+        "diff-wire-old.graphql",
+        r#"
+        type Message {
+          id: ID!
+          body: String
+        }
+        "#,
+    );
+    let minor_schema = temp_file(
+        "diff-wire-minor.graphql",
+        r#"
+        type Message {
+          id: ID!
+          body: String
+          note: String
+        }
+        "#,
+    );
+    let major_schema = temp_file(
+        "diff-wire-major.graphql",
+        r#"
+        type Message {
+          id: ID!
+          body: String!
+          requiredCode: Int!
+        }
+        "#,
+    );
+
+    let minor_output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "json-wire",
+            "--exit-code",
+            "--json",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(minor_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&minor_output);
+    let minor_stdout = String::from_utf8(minor_output.stdout).expect("stdout should be utf8");
+    let minor_json: serde_json::Value =
+        serde_json::from_str(&minor_stdout).expect("stdout should be json");
+    assert_eq!(minor_json["semverBump"], "minor");
+    assert_eq!(minor_json["rootTypes"][0]["name"], "Message");
+    assert_eq!(minor_json["rootTypes"][0]["semverBump"], "minor");
+
+    let major_output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "json-wire",
+            "--exit-code",
+            "--json",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(major_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(major_output.status.code(), Some(1));
+    let major_stdout = String::from_utf8(major_output.stdout).expect("stdout should be utf8");
+    let major_json: serde_json::Value =
+        serde_json::from_str(&major_stdout).expect("stdout should be json");
+    assert_eq!(major_json["semverBump"], "major");
+    assert_eq!(major_json["rootTypes"][0]["semverBump"], "major");
+}
+
+#[test]
+fn schema_diff_rejects_unknown_profile() {
+    let old_schema = temp_file("diff-bad-prof-old.graphql", "type User { id: ID! }\n");
+    let new_schema = temp_file("diff-bad-prof-new.graphql", "type User { id: ID! }\n");
+
+    let output = wesley()
+        .args(["schema", "diff", "--profile", "bogus", "--old"])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert!(
+        stderr.contains("unknown diff profile 'bogus'"),
+        "unexpected stderr: {stderr}"
+    );
+}
+
+#[test]
+fn schema_diff_summary_reports_semver_counts_in_json_wire_profile() {
+    let old_schema = temp_file(
+        "diff-wire-sum-old.graphql",
+        r#"
+        "Old doc"
+        type Message {
+          id: ID!
+          body: String
+        }
+        "#,
+    );
+    let new_schema = temp_file(
+        "diff-wire-sum-new.graphql",
+        r#"
+        "New doc"
+        type Message {
+          id: ID!
+          body: String!
+          note: String
+        }
+        "#,
+    );
+
+    let output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "json-wire",
+            "--format",
+            "summary",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert_eq!(stdout.trim(), "1 major, 1 minor, 1 patch");
+}
