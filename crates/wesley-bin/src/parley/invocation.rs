@@ -77,7 +77,12 @@ pub(super) fn declared_inputs(cmd: &str, args: &[String], cwd: &Path) -> Vec<Val
             "--changed-file" => "changed-file list",
             _ => continue,
         };
-        inputs.push(json!({"role":role,"path":cwd.join(&pair[1])}));
+        let path = if role == "schema" && pair[1] == "-" {
+            json!("<stdin>")
+        } else {
+            json!(cwd.join(&pair[1]))
+        };
+        inputs.push(json!({"role": role, "path": path}));
     }
     if cmd == "target verify"
         && let Some(path) = args.iter().skip(2).find(|s| !s.starts_with('-'))

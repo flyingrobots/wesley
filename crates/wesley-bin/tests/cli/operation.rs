@@ -1,3 +1,4 @@
+use super::cli_command::run_with_stdin;
 use super::{assert_success, temp_file, wesley};
 
 #[test]
@@ -132,4 +133,49 @@ fn operation_directive_args_emit_generic_directive_data() {
         serde_json::json!(["viewer", "viewer.id"])
     );
     assert_eq!(directives[0]["arguments"]["writes"], serde_json::json!([]));
+}
+
+#[test]
+fn operation_selections_accepts_schema_stdin_via_dash() {
+    let schema = r#"
+        type Query {
+          viewer: Viewer
+        }
+
+        type Viewer {
+          id: ID!
+        }
+    "#;
+    let operation = temp_file(
+        "stdin-schema-operation.graphql",
+        r#"
+        query Viewer {
+          viewer {
+            id
+          }
+        }
+        "#,
+    );
+
+    let output = run_with_stdin(
+        &[
+            "operation",
+            "selections",
+            "--operation",
+            operation.to_str().expect("temp path should be utf8"),
+            "--schema",
+            "-",
+            "--json",
+        ],
+        schema.as_bytes(),
+    );
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let selections: Vec<String> = serde_json::from_str(&stdout).expect("stdout should be json");
+
+    assert_eq!(
+        selections,
+        vec!["Query.viewer".to_string(), "Viewer.id".to_string()]
+    );
 }
