@@ -72,6 +72,7 @@ struct ParsedOptions {
     changed: Vec<String>,
     changed_file: Option<PathBuf>,
     format: Option<String>,
+    profile: Option<String>,
     breaking_only: bool,
     exit_code: bool,
     json: bool,
@@ -114,6 +115,16 @@ impl ParsedOptions {
             "summary" => Ok(OutputFormat::Summary),
             format => Err(CliError::usage(format!(
                 "unknown output format '{format}'; expected text, markdown, json, or summary"
+            ))),
+        }
+    }
+
+    fn diff_profile(&self) -> Result<wesley_core::DiffProfile, CliError> {
+        match self.profile.as_deref().unwrap_or("graphql") {
+            "graphql" => Ok(wesley_core::DiffProfile::Graphql),
+            "json-wire" => Ok(wesley_core::DiffProfile::JsonWire),
+            profile => Err(CliError::usage(format!(
+                "unknown diff profile '{profile}'; expected graphql or json-wire"
             ))),
         }
     }
@@ -237,6 +248,15 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
             "--format" => {
                 index += 1;
                 options.format = Some(required_value(args, index, "--format")?);
+            }
+            "--profile" if command == "schema diff" => {
+                index += 1;
+                options.profile = Some(required_value(args, index, "--profile")?);
+            }
+            "--profile" => {
+                return Err(CliError::usage(format!(
+                    "unknown option '--profile' for `{command}`"
+                )));
             }
             "--breaking-only" => {
                 options.breaking_only = true;

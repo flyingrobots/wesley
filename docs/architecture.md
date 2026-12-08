@@ -58,9 +58,9 @@ An optional field added with compatible meaning is a minor version change. Remov
 
 The compiler kernel depends on `wesley-ir` for the serialized types.
 
-- `adapters::apollo` parses SDL with `apollo-parser` and lowers it. The entry points are re-exported at the crate root: `lower_schema_sdl`, `normalize_schema_sdl`, `diff_schema_sdl`, `list_schema_operations_sdl`, `resolve_operation_selections`, and `extract_operation_directive_args`.
+- `adapters::apollo` parses SDL with `apollo-parser` and lowers it. The entry points are re-exported at the crate root: `lower_schema_sdl`, `normalize_schema_sdl`, `diff_schema_sdl`, `diff_schema_sdl_with_profile`, `list_schema_operations_sdl`, `resolve_operation_selections`, and `extract_operation_directive_args`.
 - `domain::ir` re-exports the L1 IR types and defines the hashes. Use `compute_registry_hash` for an IR, `compute_type_hashes` for per-object-type transitive closures, and `compute_content_hash` for text.
-- `domain::schema_delta` classifies each difference between two schemas as safe or breaking.
+- `domain::schema_delta` groups changes per root (`OBJECT`) type over its transitive closure, records `description` changes, and classifies compatibility under `DiffProfile::Graphql` (default) or `DiffProfile::JsonWire` (`SemverBump`: `patch`, `minor`, `major`).
 - `domain::operation` and `domain::operation_artifact` describe root operations and the artifacts compiled from them.
 - `domain::project_manifest` reads `wesley.config.json` and its YAML forms.
 

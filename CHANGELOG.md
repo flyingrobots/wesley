@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-core` (`diff_schema_ir_with_profile`, `diff_schema_sdl_with_profile`, `DiffProfile`, `SemverBump`, `RootTypeDelta`, `ChangeKind::Description`) and `wesley schema diff` now group changes per root (`OBJECT`) type over their transitive closure, report `description` changes, and support `--profile graphql|json-wire` with SemVer classifications (`patch` for description-only, `minor` for optional field additions, `major` for required field additions, removals, retypes, and narrowed constraints) (#1080).
+
 - `wesley-core` exposes `compute_type_hashes` and `wesley schema hash --json` emits `typeHashes` (deterministic per-object-type transitive-closure SHA-256 hashes) alongside the unchanged `schemaHash` (#859).
 
 - `wesley`: schema-consuming CLI commands (`normalize-sdl`, `schema lower`, `schema hash`, `schema operations`, `emit *`, and `operation selections`) accept `--schema -` (and `-s -`) to read GraphQL SDL from stdin, rejecting empty stdin with a deterministic error (#174).
@@ -64,8 +66,9 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - GraphQL SDL lowering in `wesley-core` lowers `Float` (and `[Float]`) default values on directive arguments, field arguments, and input-object fields using the declared `Float` type so finite integer-form literals outside `i64` lower identically to their decimal-form equivalents while `Int` retains its 32-bit range check (#1031).
 
-- `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
+- GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
+- `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
 - `wesley-emit-codec` plans non-null operation arguments with GraphQL defaults as `CodecOp::Option` so Rust and TypeScript LE-binary request codecs encode omitted and explicitly supplied values identically while keeping required arguments without defaults unchanged (#985).
 
 - `normalize_schema_sdl` in `wesley-core` and `wesley normalize-sdl` preserve custom directive declarations (including descriptions, sorted arguments and defaults, `repeatable`, and sorted locations) in normalized SDL output (#1030).
