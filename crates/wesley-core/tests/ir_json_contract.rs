@@ -42,7 +42,6 @@ const NON_STANDALONE_FIXTURES: &[&str] = &[
     "examples/schema-with-rls.graphql",
     "freaky-rpc-schema.graphql",
     "ir-parity-invalid/parser-syntax-error.graphql",
-    "normalized-sdl/directives-and-defaults.normalized.graphql",
     "operation-artifacts/rename_symbol.graphql",
     "parser-diagnostics/mixed-type-kind.graphql",
     "parser-diagnostics/parser-syntax-error.graphql",

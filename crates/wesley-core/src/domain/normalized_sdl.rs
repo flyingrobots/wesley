@@ -1,5 +1,6 @@
 use crate::domain::ir::{
-    EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind, TypeReference, WesleyIR,
+    DirectiveDefinition, EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind,
+    TypeReference, WesleyIR,
 };
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,6 +11,9 @@ pub(crate) fn render_normalized_sdl(
     ir: &WesleyIR,
     directive_argument_types: &DirectiveArgumentTypes,
 ) -> String {
+    let mut directive_definitions = ir.directive_definitions.iter().collect::<Vec<_>>();
+    directive_definitions.sort_by(|left, right| left.name.cmp(&right.name));
+
     let mut types = ir.types.iter().collect::<Vec<_>>();
     types.sort_by(|left, right| left.name.cmp(&right.name));
     let enum_type_names = ir
@@ -19,18 +23,55 @@ pub(crate) fn render_normalized_sdl(
         .map(|definition| definition.name.clone())
         .collect::<BTreeSet<_>>();
 
-    types
+    directive_definitions
         .into_iter()
         .map(|definition| {
+            render_directive_definition(definition, directive_argument_types, &enum_type_names)
+        })
+        .chain(types.into_iter().map(|definition| {
             render_type_definition(
                 definition,
                 ir.enum_value_directives.get(&definition.name),
                 directive_argument_types,
                 &enum_type_names,
             )
-        })
+        }))
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+fn render_directive_definition(
+    definition: &DirectiveDefinition,
+    directive_argument_types: &DirectiveArgumentTypes,
+    enum_type_names: &BTreeSet<String>,
+) -> String {
+    let mut lines = Vec::new();
+    push_description(&mut lines, "", definition.description.as_deref());
+
+    let arguments = render_arguments(
+        &definition.arguments,
+        directive_argument_types,
+        enum_type_names,
+    );
+    let repeatable = if definition.repeatable {
+        " repeatable"
+    } else {
+        ""
+    };
+    let mut locations = definition.locations.clone();
+    locations.sort();
+    locations.dedup();
+    let locations_text = locations
+        .into_iter()
+        .map(|location| location.as_str())
+        .collect::<Vec<_>>()
+        .join(" | ");
+
+    lines.push(format!(
+        "directive @{}{}{} on {}",
+        definition.name, arguments, repeatable, locations_text
+    ));
+    lines.join("\n")
 }
 
 fn render_type_definition(
