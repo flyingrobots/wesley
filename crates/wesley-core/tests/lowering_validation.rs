@@ -3,8 +3,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use wesley_core::{
-    ApolloLoweringAdapter, LoweringPort, TypeDefinition, TypeKind, compute_registry_hash,
-    normalize_schema_sdl,
+    ApolloLoweringAdapter, LoweringPort, TypeDefinition, TypeKind, WesleyError,
+    compute_registry_hash, lower_schema_sdl, normalize_schema_sdl,
 };
 
 fn get_parser_diagnostic_fixture_path(name: &str) -> PathBuf {
@@ -547,6 +547,149 @@ async fn allows_extending_an_existing_type_definition() {
 
     assert_eq!(jobs.directives.get("a"), Some(&serde_json::json!(true)));
     assert_eq!(jobs.directives.get("b"), Some(&serde_json::json!(true)));
+}
+
+fn assert_duplicate_field_error(sdl: &str, expected_type: &str, expected_field: &str) {
+    let result = lower_schema_sdl(sdl);
+    match result {
+        Err(WesleyError::LoweringError { area, message }) => {
+            assert_eq!(area, "field", "unexpected lowering error area: {message}");
+            assert!(
+                message.contains(expected_type),
+                "expected error naming type '{expected_type}', got: {message}"
+            );
+            assert!(
+                message.contains(expected_field),
+                "expected error naming field '{expected_field}', got: {message}"
+            );
+        }
+        other => panic!(
+            "expected duplicate field LoweringError for {expected_type}.{expected_field}, got: {other:?}"
+        ),
+    }
+}
+
+#[test]
+fn rejects_duplicate_field_across_object_definition_and_extension() {
+    let sdl = r#"
+        type User {
+          id: ID!
+        }
+
+        extend type User {
+          id: String!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "User", "id");
+}
+
+#[test]
+fn rejects_duplicate_field_within_object_definition() {
+    let sdl = r#"
+        type User {
+          id: ID!
+          id: String!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "User", "id");
+}
+
+#[test]
+fn rejects_duplicate_field_across_two_object_extensions() {
+    let sdl = r#"
+        extend type User {
+          id: ID!
+        }
+
+        extend type User {
+          id: String!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "User", "id");
+}
+
+#[test]
+fn rejects_duplicate_field_across_interface_definition_and_extension() {
+    let sdl = r#"
+        interface Node {
+          id: ID!
+        }
+
+        extend interface Node {
+          id: String!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "Node", "id");
+}
+
+#[test]
+fn rejects_duplicate_field_across_two_interface_extensions() {
+    let sdl = r#"
+        extend interface Node {
+          id: ID!
+        }
+
+        extend interface Node {
+          id: String!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "Node", "id");
+}
+
+#[test]
+fn rejects_duplicate_field_across_input_definition_and_extension() {
+    let sdl = r#"
+        input UserInput {
+          email: String!
+        }
+
+        extend input UserInput {
+          email: Int!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "UserInput", "email");
+}
+
+#[test]
+fn rejects_duplicate_field_across_two_input_extensions() {
+    let sdl = r#"
+        extend input UserInput {
+          email: String!
+        }
+
+        extend input UserInput {
+          email: Int!
+        }
+    "#;
+    assert_duplicate_field_error(sdl, "UserInput", "email");
+}
+
+#[test]
+fn valid_extension_with_distinct_fields_preserves_ir_and_hash() {
+    let base_sdl = r#"
+        type User {
+          id: ID!
+          name: String!
+        }
+    "#;
+    let extended_sdl = r#"
+        type User {
+          id: ID!
+        }
+
+        extend type User {
+          name: String!
+        }
+    "#;
+
+    let base_ir = lower_schema_sdl(base_sdl).expect("base schema should lower");
+    let extended_ir = lower_schema_sdl(extended_sdl).expect("extended schema should lower");
+
+    assert_eq!(extended_ir, base_ir);
+    assert_eq!(
+        compute_registry_hash(&extended_ir).expect("extended hash"),
+        compute_registry_hash(&base_ir).expect("base hash")
+    );
 }
 
 fn find_type<'a>(types: &'a [TypeDefinition], name: &str) -> &'a TypeDefinition {

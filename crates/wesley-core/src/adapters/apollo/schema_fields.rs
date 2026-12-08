@@ -1,7 +1,7 @@
 //! Lowers schema fields, input arguments, and nested type references.
 
 use super::schema_directives::directive_value_to_json;
-use super::schema_types::named_type_name_for_lowering;
+use super::schema_types::{TypeBuildAccumulator, named_type_name_for_lowering};
 use super::{ApolloLoweringAdapter, description_from, lowering_error_value};
 use crate::domain::error::WesleyError;
 use crate::domain::ir::{Field, FieldArgument, TypeListWrapper, TypeReference};
@@ -12,12 +12,14 @@ use std::collections::BTreeSet;
 impl ApolloLoweringAdapter {
     pub(super) fn collect_fields(
         &self,
+        owner_name: &str,
         fields_def: cst::FieldsDefinition,
-        fields: &mut Vec<Field>,
+        acc: &mut TypeBuildAccumulator,
         repeatable_directives: &BTreeSet<String>,
     ) -> Result<(), WesleyError> {
         for field_def in fields_def.field_definitions() {
-            fields.push(self.build_field(field_def, repeatable_directives)?);
+            let field = self.build_field(field_def, repeatable_directives)?;
+            acc.push_field(owner_name, field)?;
         }
 
         Ok(())
@@ -25,12 +27,14 @@ impl ApolloLoweringAdapter {
 
     pub(super) fn collect_input_fields(
         &self,
+        owner_name: &str,
         fields_def: cst::InputFieldsDefinition,
-        fields: &mut Vec<Field>,
+        acc: &mut TypeBuildAccumulator,
         repeatable_directives: &BTreeSet<String>,
     ) -> Result<(), WesleyError> {
         for field_def in fields_def.input_value_definitions() {
-            fields.push(self.build_input_field(field_def, repeatable_directives)?);
+            let field = self.build_input_field(field_def, repeatable_directives)?;
+            acc.push_field(owner_name, field)?;
         }
 
         Ok(())

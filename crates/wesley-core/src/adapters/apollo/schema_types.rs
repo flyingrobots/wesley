@@ -29,9 +29,23 @@ pub(super) struct TypeBuildAccumulator {
     directives: IndexMap<String, serde_json::Value>,
     implements: Vec<String>,
     fields: Vec<Field>,
+    field_names: BTreeSet<String>,
     pub(super) enum_values: Vec<String>,
     pub(super) enum_value_directives: EnumMemberDirectives,
     union_members: Vec<String>,
+}
+
+impl TypeBuildAccumulator {
+    pub(super) fn push_field(&mut self, owner_name: &str, field: Field) -> Result<(), WesleyError> {
+        if !self.field_names.insert(field.name.clone()) {
+            return Err(lowering_error_value(
+                "field",
+                format!("duplicate field '{}' on type '{}'", field.name, owner_name),
+            ));
+        }
+        self.fields.push(field);
+        Ok(())
+    }
 }
 
 enum TypeDefinitionNode {
@@ -248,11 +262,11 @@ impl ApolloLoweringAdapter {
 
         if let Some(def) = &agg.definition {
             description = description_from(def.description());
-            self.merge_definition(def, &mut acc, repeatable_directives)?;
+            self.merge_definition(&agg.name, def, &mut acc, repeatable_directives)?;
         }
 
         for ext in &agg.extensions {
-            self.merge_extension(ext, &mut acc, repeatable_directives)?;
+            self.merge_extension(&agg.name, ext, &mut acc, repeatable_directives)?;
         }
 
         Ok((
@@ -272,6 +286,7 @@ impl ApolloLoweringAdapter {
 
     fn merge_definition(
         &self,
+        owner_name: &str,
         def: &TypeDefinitionNode,
         acc: &mut TypeBuildAccumulator,
         repeatable_directives: &BTreeSet<String>,
@@ -294,7 +309,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(fields_def) = node.fields_definition() {
-                    self.collect_fields(fields_def, &mut acc.fields, repeatable_directives)?;
+                    self.collect_fields(owner_name, fields_def, acc, repeatable_directives)?;
                 }
             }
             TypeDefinitionNode::Interface(node) => {
@@ -307,7 +322,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(fields_def) = node.fields_definition() {
-                    self.collect_fields(fields_def, &mut acc.fields, repeatable_directives)?;
+                    self.collect_fields(owner_name, fields_def, acc, repeatable_directives)?;
                 }
             }
             TypeDefinitionNode::Union(node) => {
@@ -337,7 +352,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(fields_def) = node.input_fields_definition() {
-                    self.collect_input_fields(fields_def, &mut acc.fields, repeatable_directives)?;
+                    self.collect_input_fields(owner_name, fields_def, acc, repeatable_directives)?;
                 }
             }
         }
@@ -347,6 +362,7 @@ impl ApolloLoweringAdapter {
 
     fn merge_extension(
         &self,
+        owner_name: &str,
         ext: &TypeExtensionNode,
         acc: &mut TypeBuildAccumulator,
         repeatable_directives: &BTreeSet<String>,
@@ -369,7 +385,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(fields_def) = node.fields_definition() {
-                    self.collect_fields(fields_def, &mut acc.fields, repeatable_directives)?;
+                    self.collect_fields(owner_name, fields_def, acc, repeatable_directives)?;
                 }
             }
             TypeExtensionNode::Interface(node) => {
@@ -382,7 +398,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(fields_def) = node.fields_definition() {
-                    self.collect_fields(fields_def, &mut acc.fields, repeatable_directives)?;
+                    self.collect_fields(owner_name, fields_def, acc, repeatable_directives)?;
                 }
             }
             TypeExtensionNode::Union(node) => {
@@ -412,7 +428,7 @@ impl ApolloLoweringAdapter {
                     repeatable_directives,
                 )?;
                 if let Some(fields_def) = node.input_fields_definition() {
-                    self.collect_input_fields(fields_def, &mut acc.fields, repeatable_directives)?;
+                    self.collect_input_fields(owner_name, fields_def, acc, repeatable_directives)?;
                 }
             }
         }
