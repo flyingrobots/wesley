@@ -539,3 +539,112 @@ fn normalization_preserves_custom_and_repeatable_directive_declarations_and_is_i
     assert_eq!(re_normalized, normalized);
     assert_eq!(lower(&re_normalized), re_lowered);
 }
+
+#[test]
+fn float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decimal_forms() {
+    // Oracle: GraphQL specification section 3.13 / 2.9.2 (Float input coercion accepts
+    // integer-form literals as Float values).
+    let integer_form = r#"
+        directive @bounds(
+          aboveI64: Float = 9223372036854775808
+          pow64: Float = 18446744073709551616
+          negPow64: Float = -18446744073709551616
+          listPow64: [Float!] = [18446744073709551616, -18446744073709551616]
+        ) on FIELD_DEFINITION
+
+        type Query {
+          ok: Boolean
+        }
+    "#;
+    let decimal_form = r#"
+        directive @bounds(
+          aboveI64: Float = 9223372036854775808.0
+          pow64: Float = 18446744073709551616.0
+          negPow64: Float = -18446744073709551616.0
+          listPow64: [Float!] = [18446744073709551616.0, -18446744073709551616.0]
+        ) on FIELD_DEFINITION
+
+        type Query {
+          ok: Boolean
+        }
+    "#;
+
+    let integer_ir = lower(integer_form);
+    let decimal_ir = lower(decimal_form);
+
+    assert_eq!(
+        integer_ir.directive_definitions,
+        decimal_ir.directive_definitions
+    );
+    assert_eq!(
+        to_canonical_json(&integer_ir).ok(),
+        to_canonical_json(&decimal_ir).ok()
+    );
+    assert_eq!(
+        compute_registry_hash(&integer_ir).ok(),
+        compute_registry_hash(&decimal_ir).ok()
+    );
+    assert_eq!(
+        integer_ir.directive_definitions[0].arguments[1].default_value,
+        Some(json!(18446744073709551616.0_f64))
+    );
+}
+
+#[test]
+fn float_field_argument_and_input_field_defaults_outside_i64_lower_consistently() {
+    // Oracle: GraphQL specification section 2.9.2 (Float input coercion applies to
+    // field arguments and input object fields as well as directive arguments).
+    let integer_form = r#"
+        input RangeInput {
+          max: Float = 18446744073709551616
+        }
+
+        type Query {
+          within(limit: Float = 18446744073709551616, input: RangeInput): Boolean
+        }
+    "#;
+    let decimal_form = r#"
+        input RangeInput {
+          max: Float = 18446744073709551616.0
+        }
+
+        type Query {
+          within(limit: Float = 18446744073709551616.0, input: RangeInput): Boolean
+        }
+    "#;
+
+    let integer_ir = lower(integer_form);
+    let decimal_ir = lower(decimal_form);
+
+    assert_eq!(integer_ir, decimal_ir);
+}
+
+#[test]
+fn int_directive_default_retains_32_bit_range_check() {
+    // Oracle: GraphQL specification section 3.5.1 (Int is a signed 32-bit integer).
+    let outside_i32 =
+        "directive @limit(n: Int = 2147483648) on FIELD_DEFINITION type Query { ok: Boolean }";
+    let outside_i64 = "directive @limit(n: Int = 9223372036854775808) on FIELD_DEFINITION type Query { ok: Boolean }";
+
+    for sdl in [outside_i32, outside_i64] {
+        let message = lowering_refusal(sdl);
+        assert!(
+            message.contains("32-bit"),
+            "expected 32-bit Int range error, got: {message}"
+        );
+    }
+}
+
+#[test]
+fn float_directive_default_rejects_non_finite_integer_literal() {
+    // Oracle: GraphQL Float is IEEE 754 double-precision; non-finite values are invalid.
+    let overflow = format!(
+        "directive @limit(n: Float = 1{}) on FIELD_DEFINITION type Query {{ ok: Boolean }}",
+        "0".repeat(400)
+    );
+    let result = lower_schema_sdl(&overflow);
+    assert!(
+        matches!(result, Err(WesleyError::LoweringError { .. })),
+        "expected LoweringError for non-finite Float default, got: {result:?}"
+    );
+}

@@ -2,7 +2,7 @@
 
 use super::{ApolloLoweringAdapter, directive_application, lowering_error_value};
 use crate::domain::error::WesleyError;
-use crate::domain::ir::DirectiveApplication;
+use crate::domain::ir::{DirectiveApplication, TypeReference};
 use crate::{SchemaDirectiveApplication, SchemaDirectiveArgument};
 use apollo_parser::cst::{self, CstNode};
 use indexmap::IndexMap;
@@ -91,6 +91,53 @@ fn schema_directive_argument(
     Ok(SchemaDirectiveArgument { name, literal_sdl })
 }
 
+fn float_literal_to_json(raw: &str) -> Result<serde_json::Value, WesleyError> {
+    let parsed = raw.parse::<f64>().map_err(|err| {
+        lowering_error_value(
+            "directive",
+            format!("Invalid float directive argument '{raw}': {err}"),
+        )
+    })?;
+    serde_json::Number::from_f64(parsed)
+        .map(serde_json::Value::Number)
+        .ok_or_else(|| {
+            lowering_error_value(
+                "directive",
+                format!("Invalid finite float directive argument '{raw}'"),
+            )
+        })
+}
+
+fn float_or_list_value_to_json(value: cst::Value) -> Result<serde_json::Value, WesleyError> {
+    match value {
+        cst::Value::IntValue(int_value) => {
+            let raw = int_value
+                .int_token()
+                .map(|token| token.text().to_string())
+                .unwrap_or_default();
+            float_literal_to_json(&raw)
+        }
+        cst::Value::ListValue(list) => {
+            let mut values = Vec::new();
+            for item in list.values() {
+                values.push(float_or_list_value_to_json(item)?);
+            }
+            Ok(serde_json::Value::Array(values))
+        }
+        other => directive_value_to_json(other),
+    }
+}
+
+pub(super) fn directive_value_to_json_for_type(
+    value: cst::Value,
+    declared_type: &TypeReference,
+) -> Result<serde_json::Value, WesleyError> {
+    if declared_type.base == "Float" {
+        return float_or_list_value_to_json(value);
+    }
+    directive_value_to_json(value)
+}
+
 pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::Value, WesleyError> {
     match value {
         cst::Value::StringValue(value) => Ok(serde_json::Value::String(String::from(value))),
@@ -99,20 +146,7 @@ pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::V
                 .float_token()
                 .map(|token| token.text().to_string())
                 .unwrap_or_default();
-            let parsed = raw.parse::<f64>().map_err(|err| {
-                lowering_error_value(
-                    "directive",
-                    format!("Invalid float directive argument '{raw}': {err}"),
-                )
-            })?;
-            serde_json::Number::from_f64(parsed)
-                .map(serde_json::Value::Number)
-                .ok_or_else(|| {
-                    lowering_error_value(
-                        "directive",
-                        format!("Invalid finite float directive argument '{raw}'"),
-                    )
-                })
+            float_literal_to_json(&raw)
         }
         cst::Value::IntValue(value) => {
             let raw = value
