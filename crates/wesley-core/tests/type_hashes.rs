@@ -127,10 +127,14 @@ fn field_argument_input_type_changes_propagate_to_owning_object() {
 #[test]
 fn directive_definition_and_enum_value_directive_changes_affect_only_using_types() {
     let base_sdl = r#"
-        directive @tag(name: String!) on ENUM_VALUE
+        input TagMeta {
+            label: String!
+        }
+
+        directive @tag(meta: TagMeta!) on ENUM_VALUE
 
         enum Role {
-            ADMIN @tag(name: "priv")
+            ADMIN @tag(meta: { label: "priv" })
             USER
         }
 
@@ -145,11 +149,15 @@ fn directive_definition_and_enum_value_directive_changes_affect_only_using_types
     let base_ir = lower_schema_sdl(base_sdl).expect("base schema should lower");
     let base_hashes = compute_type_hashes(&base_ir).expect("base type hashes should compute");
 
-    let edited_sdl = r#"
-        directive @tag(name: String!) on ENUM_VALUE
+    let edited_usage_sdl = r#"
+        input TagMeta {
+            label: String!
+        }
+
+        directive @tag(meta: TagMeta!) on ENUM_VALUE
 
         enum Role {
-            ADMIN @tag(name: "elevated")
+            ADMIN @tag(meta: { label: "elevated" })
             USER
         }
 
@@ -161,9 +169,42 @@ fn directive_definition_and_enum_value_directive_changes_affect_only_using_types
             seq: Int!
         }
     "#;
-    let edited_ir = lower_schema_sdl(edited_sdl).expect("edited schema should lower");
-    let edited_hashes = compute_type_hashes(&edited_ir).expect("edited type hashes should compute");
+    let edited_usage_ir = lower_schema_sdl(edited_usage_sdl).expect("edited usage should lower");
+    let edited_usage_hashes =
+        compute_type_hashes(&edited_usage_ir).expect("edited usage hashes should compute");
 
-    assert_ne!(base_hashes.get("Account"), edited_hashes.get("Account"));
-    assert_eq!(base_hashes.get("Ping"), edited_hashes.get("Ping"));
+    assert_ne!(
+        base_hashes.get("Account"),
+        edited_usage_hashes.get("Account")
+    );
+    assert_eq!(base_hashes.get("Ping"), edited_usage_hashes.get("Ping"));
+
+    // Mutate the directive definition and its argument's input type without changing Role's usage.
+    let edited_def_sdl = r#"
+        input TagMeta {
+            label: String!
+            scope: String
+        }
+
+        directive @tag(meta: TagMeta!, priority: Int) on ENUM_VALUE
+
+        enum Role {
+            ADMIN @tag(meta: { label: "priv" })
+            USER
+        }
+
+        type Account {
+            role: Role!
+        }
+
+        type Ping {
+            seq: Int!
+        }
+    "#;
+    let edited_def_ir = lower_schema_sdl(edited_def_sdl).expect("edited definition should lower");
+    let edited_def_hashes =
+        compute_type_hashes(&edited_def_ir).expect("edited definition hashes should compute");
+
+    assert_ne!(base_hashes.get("Account"), edited_def_hashes.get("Account"));
+    assert_eq!(base_hashes.get("Ping"), edited_def_hashes.get("Ping"));
 }
