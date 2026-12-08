@@ -64,6 +64,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `schemas/wesley-target-descriptor-v1.schema.json` aligns `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` with `wesley target verify` by making both optional with `"default": false` while preserving `"const": false` and explicit refusal when set to `true` (#1052).
+
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
 - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
