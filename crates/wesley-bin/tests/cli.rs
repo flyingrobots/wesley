@@ -249,6 +249,56 @@ fn doctor_reports_rust_native_health_checks_as_json() {
     assert!(stderr.is_empty());
 }
 
+#[test]
+fn doctor_json_flag_wins_over_text_format_regardless_of_order() {
+    let json_first = wesley()
+        .args(["doctor", "--json", "--format", "text"])
+        .output()
+        .expect("wesley should run");
+    assert_success(&json_first);
+    let json_first_stderr = String::from_utf8(json_first.stderr).expect("stderr should be utf8");
+    assert!(json_first_stderr.is_empty());
+    let json_first_stdout = String::from_utf8(json_first.stdout).expect("stdout should be utf8");
+    let first_report: serde_json::Value =
+        serde_json::from_str(&json_first_stdout).expect("json-first stdout should be json");
+
+    let format_first = wesley()
+        .args(["doctor", "--format", "text", "--json"])
+        .output()
+        .expect("wesley should run");
+    assert_success(&format_first);
+    let format_first_stderr =
+        String::from_utf8(format_first.stderr).expect("stderr should be utf8");
+    assert!(format_first_stderr.is_empty());
+    let format_first_stdout =
+        String::from_utf8(format_first.stdout).expect("stdout should be utf8");
+    let second_report: serde_json::Value =
+        serde_json::from_str(&format_first_stdout).expect("format-first stdout should be json");
+
+    assert_eq!(first_report["ok"], true);
+    assert_eq!(first_report["executionMode"], "rust-native");
+    assert_eq!(
+        first_report["checks"]
+            .as_array()
+            .expect("checks should be array")
+            .len(),
+        5
+    );
+    assert_eq!(first_report, second_report);
+}
+
+#[test]
+fn doctor_rejects_unknown_format_even_when_json_is_set() {
+    let output = wesley()
+        .args(["doctor", "--json", "--format", "bogus"])
+        .output()
+        .expect("wesley should run");
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert!(stderr.contains("unknown output format 'bogus'"));
+}
+
 fn assert_success(output: &std::process::Output) {
     if !output.status.success() {
         panic!(
