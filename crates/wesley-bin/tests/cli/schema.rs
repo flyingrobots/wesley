@@ -1,3 +1,4 @@
+use super::cli_command::run_with_stdin;
 use super::{
     assert_success, clear_git_repository_environment, fixture, temp_dir, temp_file, wesley,
 };
@@ -457,4 +458,112 @@ fn run_git<const N: usize>(repo: &std::path::Path, args: [&str; N]) {
             String::from_utf8_lossy(&output.stderr)
         );
     }
+}
+
+#[test]
+fn schema_lower_accepts_stdin_via_dash() {
+    let sdl = std::fs::read(fixture("test/fixtures/ir-parity/small-schema.graphql"))
+        .expect("fixture should read");
+    let expected = wesley()
+        .args(["schema", "lower", "--schema"])
+        .arg(fixture("test/fixtures/ir-parity/small-schema.graphql"))
+        .arg("--json")
+        .output()
+        .expect("wesley file run should succeed");
+    assert_success(&expected);
+
+    let actual = run_with_stdin(&["schema", "lower", "--schema", "-", "--json"], &sdl);
+    assert_success(&actual);
+    assert_eq!(actual.stdout, expected.stdout);
+    assert!(actual.stderr.is_empty());
+}
+
+#[test]
+fn schema_hash_accepts_short_flag_stdin_via_dash() {
+    let sdl = std::fs::read(fixture("test/fixtures/ir-parity/small-schema.graphql"))
+        .expect("fixture should read");
+    let expected = std::fs::read_to_string(fixture("test/fixtures/ir-parity/small-schema.l1.hash"))
+        .expect("hash fixture should read");
+
+    let actual = run_with_stdin(&["schema", "hash", "-s", "-"], &sdl);
+    assert_success(&actual);
+    let stdout = String::from_utf8(actual.stdout).expect("stdout should be utf8");
+    assert_eq!(stdout.trim(), expected.trim());
+    assert!(actual.stderr.is_empty());
+}
+
+#[test]
+fn schema_operations_accepts_stdin_via_dash() {
+    let sdl = std::fs::read(fixture("test/fixtures/consumer-models/collections.graphql"))
+        .expect("fixture should read");
+    let expected = wesley()
+        .args(["schema", "operations", "--schema"])
+        .arg(fixture("test/fixtures/consumer-models/collections.graphql"))
+        .arg("--json")
+        .output()
+        .expect("wesley file run should succeed");
+    assert_success(&expected);
+
+    let actual = run_with_stdin(&["schema", "operations", "--schema", "-", "--json"], &sdl);
+    assert_success(&actual);
+    assert_eq!(actual.stdout, expected.stdout);
+    assert!(actual.stderr.is_empty());
+}
+
+#[test]
+fn normalize_sdl_accepts_stdin_via_dash() {
+    let sdl = std::fs::read(fixture(
+        "test/fixtures/normalized-sdl/directives-and-defaults.graphql",
+    ))
+    .expect("fixture should read");
+    let expected = std::fs::read(fixture(
+        "test/fixtures/normalized-sdl/directives-and-defaults.normalized.graphql",
+    ))
+    .expect("normalized fixture should read");
+
+    let actual = run_with_stdin(&["normalize-sdl", "--schema", "-"], &sdl);
+    assert_success(&actual);
+    assert_eq!(actual.stdout, expected);
+    assert!(actual.stderr.is_empty());
+}
+
+#[test]
+fn schema_lower_rejects_empty_stdin_with_deterministic_error() {
+    for empty_input in [b"".as_slice(), b"   \n\t\n".as_slice()] {
+        let output = run_with_stdin(&["schema", "lower", "--schema", "-", "--json"], empty_input);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+        assert!(
+            stderr.contains("<stdin>") && stderr.contains("empty"),
+            "unexpected stderr: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn schema_lower_reports_stdin_parse_error_location() {
+    let invalid_sdl = b"type A {\n  a: String!\n}\n\ntype B {\n  b: String!\n  c String!\n}\n";
+    let output = run_with_stdin(&["schema", "lower", "--schema", "-"], invalid_sdl);
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert!(
+        stderr.contains("<stdin>:7:5: expected a type"),
+        "unexpected stderr: {stderr}"
+    );
+}
+
+#[test]
+fn schema_diff_rejects_stdin_schema_path() {
+    let output = run_with_stdin(
+        &["schema", "diff", "--schema", "-", "--against", "HEAD"],
+        b"type Query { ok: Boolean }\n",
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert!(
+        stderr.contains("requires a file path for --schema"),
+        "unexpected stderr: {stderr}"
+    );
 }

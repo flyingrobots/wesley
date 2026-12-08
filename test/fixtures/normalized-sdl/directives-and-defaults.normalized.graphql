@@ -1,3 +1,5 @@
+directive @tag(name: String!) repeatable on FIELD_DEFINITION | OBJECT
+
 """A reusable user"""
 type User @tag(name: "object") @wes_table {
   """The stable id"""

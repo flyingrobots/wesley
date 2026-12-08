@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley`: schema-consuming CLI commands (`normalize-sdl`, `schema lower`, `schema hash`, `schema operations`, `emit *`, and `operation selections`) accept `--schema -` (and `-s -`) to read GraphQL SDL from stdin, rejecting empty stdin with a deterministic error (#174).
+
 - `wesley-cli-canon`: added the `wesley.cli.canon/v1` JSON Schema (`schemas/wesley-cli-canon-v1.schema.json`), strict JSON decoder/validator, RFC 8785 JCS canonicalizer, domain-separated SHA-256 fingerprint, and `qw` golden digest vector (#1060).
 
 - `WesleyIR`, `schemas/ir.schema.json`, and `wesley schema lower --json` preserve `schema`-level directive applications in the optional `schemaDirectives` map (omitted when empty) (#1079).
@@ -60,6 +62,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Fixed
 
 - `wesley-emit-codec` plans non-null operation arguments with GraphQL defaults as `CodecOp::Option` so Rust and TypeScript LE-binary request codecs encode omitted and explicitly supplied values identically while keeping required arguments without defaults unchanged (#985).
+
+- `normalize_schema_sdl` in `wesley-core` and `wesley normalize-sdl` preserve custom directive declarations (including descriptions, sorted arguments and defaults, `repeatable`, and sorted locations) in normalized SDL output (#1030).
 
 - `wesley-cli` rejects repeated `--schema` / `-s` flags with a usage error and exit status 2 instead of silently dropping earlier schema paths (#846).
 
