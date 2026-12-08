@@ -22,18 +22,7 @@ use std::collections::BTreeSet;
 pub fn list_schema_operations_sdl(schema_sdl: &str) -> Result<Vec<SchemaOperation>, WesleyError> {
     let doc = parse_document(schema_sdl)?;
     let repeatable_directives = repeatable_directive_names_from_document(&doc)?;
-    let mut root_types = RootTypes::default();
-    for def in doc.definitions() {
-        match def {
-            cst::Definition::SchemaDefinition(schema) => {
-                update_root_types(schema.root_operation_type_definitions(), &mut root_types)?;
-            }
-            cst::Definition::SchemaExtension(schema) => {
-                update_root_types(schema.root_operation_type_definitions(), &mut root_types)?;
-            }
-            _ => {}
-        }
-    }
+    let root_types = extract_root_types_from_doc(&doc)?;
 
     let mut operations = Vec::new();
     for def in doc.definitions() {
@@ -64,25 +53,32 @@ pub fn list_schema_operations_sdl(schema_sdl: &str) -> Result<Vec<SchemaOperatio
 }
 
 pub(super) struct RootTypes {
-    query: String,
-    mutation: String,
-    subscription: String,
+    query: Option<String>,
+    mutation: Option<String>,
+    subscription: Option<String>,
     /// Root type names named in a `schema { ... }` definition or extension.
     declared: BTreeSet<String>,
 }
 
-impl Default for RootTypes {
-    fn default() -> Self {
+impl RootTypes {
+    fn implicit() -> Self {
         Self {
-            query: "Query".to_string(),
-            mutation: "Mutation".to_string(),
-            subscription: "Subscription".to_string(),
+            query: Some("Query".to_string()),
+            mutation: Some("Mutation".to_string()),
+            subscription: Some("Subscription".to_string()),
             declared: BTreeSet::new(),
         }
     }
-}
 
-impl RootTypes {
+    fn explicit() -> Self {
+        Self {
+            query: None,
+            mutation: None,
+            subscription: None,
+            declared: BTreeSet::new(),
+        }
+    }
+
     pub(super) fn is_declared(&self, type_name: &str) -> bool {
         self.declared.contains(type_name)
     }
@@ -90,13 +86,13 @@ impl RootTypes {
     fn operation_types_for_type(&self, type_name: &str) -> Vec<OperationType> {
         let mut operation_types = Vec::new();
 
-        if self.query == type_name {
+        if self.query.as_deref() == Some(type_name) {
             operation_types.push(OperationType::Query);
         }
-        if self.mutation == type_name {
+        if self.mutation.as_deref() == Some(type_name) {
             operation_types.push(OperationType::Mutation);
         }
-        if self.subscription == type_name {
+        if self.subscription.as_deref() == Some(type_name) {
             operation_types.push(OperationType::Subscription);
         }
 
@@ -108,15 +104,27 @@ impl RootTypes {
         op: &cst::OperationDefinition,
     ) -> Result<&str, WesleyError> {
         let Some(operation_type) = op.operation_type() else {
-            return Ok(self.query.as_str());
+            return self.query.as_deref().ok_or_else(|| {
+                operation_error_value("Schema does not define a query root operation type".into())
+            });
         };
 
         if operation_type.query_token().is_some() {
-            Ok(self.query.as_str())
+            self.query.as_deref().ok_or_else(|| {
+                operation_error_value("Schema does not define a query root operation type".into())
+            })
         } else if operation_type.mutation_token().is_some() {
-            Ok(self.mutation.as_str())
+            self.mutation.as_deref().ok_or_else(|| {
+                operation_error_value(
+                    "Schema does not define a mutation root operation type".into(),
+                )
+            })
         } else if operation_type.subscription_token().is_some() {
-            Ok(self.subscription.as_str())
+            self.subscription.as_deref().ok_or_else(|| {
+                operation_error_value(
+                    "Schema does not define a subscription root operation type".into(),
+                )
+            })
         } else {
             operation_error("Unknown GraphQL operation type".to_string())
         }
@@ -125,8 +133,18 @@ impl RootTypes {
 
 pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyError> {
     let doc = parse_document(schema_sdl)?;
+    extract_root_types_from_doc(&doc)
+}
 
-    let mut root_types = RootTypes::default();
+fn extract_root_types_from_doc(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
+    let has_schema_definition = doc
+        .definitions()
+        .any(|def| matches!(def, cst::Definition::SchemaDefinition(_)));
+    let mut root_types = if has_schema_definition {
+        RootTypes::explicit()
+    } else {
+        RootTypes::implicit()
+    };
 
     for def in doc.definitions() {
         match def {
@@ -264,11 +282,11 @@ fn update_root_types(
         root_types.declared.insert(named_type.clone());
 
         if operation_type.query_token().is_some() {
-            root_types.query = named_type;
+            root_types.query = Some(named_type);
         } else if operation_type.mutation_token().is_some() {
-            root_types.mutation = named_type;
+            root_types.mutation = Some(named_type);
         } else if operation_type.subscription_token().is_some() {
-            root_types.subscription = named_type;
+            root_types.subscription = Some(named_type);
         }
     }
 
