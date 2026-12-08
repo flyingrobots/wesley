@@ -4,11 +4,14 @@ use crate::artifact::{ensure_distinct_output_entries, write_file, write_file_che
 use crate::error::{CliError, at_input_path};
 use crate::help::print_emit_help;
 use crate::parley::Output;
+use crate::schema_sdl_input::read_schema_input;
 use crate::{
-    EXIT_OK, RUST_NATIVE_EXECUTION_MODE, command_and_args, parse_options, read_file, wants_help,
+    EXIT_OK, ParsedOptions, RUST_NATIVE_EXECUTION_MODE, command_and_args, parse_options, wants_help,
 };
-use std::path::Path;
-use wesley_core::{WesleyIR, compute_registry_hash, list_schema_operations_sdl, lower_schema_sdl};
+use std::path::{Path, PathBuf};
+use wesley_core::{
+    SchemaOperation, WesleyIR, compute_registry_hash, list_schema_operations_sdl, lower_schema_sdl,
+};
 use wesley_emit_rust::{
     GENERATOR_NAME as RUST_GENERATOR_NAME, GENERATOR_VERSION as RUST_GENERATOR_VERSION,
     LE_BINARY_RUST_DEFAULT_CODEC_IMPORT, LE_BINARY_RUST_GENERATOR_NAME, emit_le_binary_rust,
@@ -42,126 +45,139 @@ pub(super) fn run_emit_command(args: &[String], output: &mut Output) -> Result<u
     }
 }
 
+struct PreparedEmit {
+    options: ParsedOptions,
+    out_path: PathBuf,
+    ir: WesleyIR,
+    operations: Vec<SchemaOperation>,
+}
+
+fn prepare_emit(
+    args: &[String],
+    output: &mut Output,
+    command: &str,
+) -> Result<PreparedEmit, CliError> {
+    let options = parse_options(args, command)?;
+    let schema_path = options.required_schema(command)?;
+    let out_path = options.required_out(command)?;
+    let input = read_schema_input(output, &schema_path)?;
+    let ir = lower_schema_sdl(&input.sdl).map_err(|error| at_input_path(&input.path, error))?;
+    let operations = list_schema_operations_sdl(&input.sdl)
+        .map_err(|error| at_input_path(&input.path, error))?;
+    Ok(PreparedEmit {
+        options,
+        out_path,
+        ir,
+        operations,
+    })
+}
+
 fn emit_rust_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    let options = parse_options(args, "emit rust")?;
-    let schema_path = options.required_schema("emit rust")?;
-    let out_path = options.required_out("emit rust")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let operations =
-        list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let rust = emit_rust_with_operations(&ir, &operations);
+    let prepared = prepare_emit(args, output, "emit rust")?;
+    let rust = emit_rust_with_operations(&prepared.ir, &prepared.operations);
 
     write_emit_artifact(
-        &out_path,
+        &prepared.out_path,
         &rust,
         "Rust output",
-        options.metadata_out.as_deref(),
+        prepared.options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
-        &out_path,
-        options.metadata_out.as_deref(),
-        &ir,
+        &prepared.out_path,
+        prepared.options.metadata_out.as_deref(),
+        &prepared.ir,
         RUST_GENERATOR_NAME,
         RUST_GENERATOR_VERSION,
     )?;
     if output.machine {
-        output.json(&serde_json::json!({"path":out_path,"metadata":options.metadata_out}))?;
+        output.json(
+            &serde_json::json!({"path":prepared.out_path,"metadata":prepared.options.metadata_out}),
+        )?;
     }
     Ok(EXIT_OK)
 }
 
 fn emit_typescript_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    let options = parse_options(args, "emit typescript")?;
-    let schema_path = options.required_schema("emit typescript")?;
-    let out_path = options.required_out("emit typescript")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let operations =
-        list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let typescript = emit_typescript_with_operations(&ir, &operations);
+    let prepared = prepare_emit(args, output, "emit typescript")?;
+    let typescript = emit_typescript_with_operations(&prepared.ir, &prepared.operations);
 
     write_emit_artifact(
-        &out_path,
+        &prepared.out_path,
         &typescript,
         "TypeScript output",
-        options.metadata_out.as_deref(),
+        prepared.options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
-        &out_path,
-        options.metadata_out.as_deref(),
-        &ir,
+        &prepared.out_path,
+        prepared.options.metadata_out.as_deref(),
+        &prepared.ir,
         TYPESCRIPT_GENERATOR_NAME,
         TYPESCRIPT_GENERATOR_VERSION,
     )?;
     if output.machine {
-        output.json(&serde_json::json!({"path":out_path,"metadata":options.metadata_out}))?;
+        output.json(
+            &serde_json::json!({"path":prepared.out_path,"metadata":prepared.options.metadata_out}),
+        )?;
     }
     Ok(EXIT_OK)
 }
 
 fn emit_le_binary_typescript_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    let options = parse_options(args, "emit le-binary-typescript")?;
-    let schema_path = options.required_schema("emit le-binary-typescript")?;
-    let out_path = options.required_out("emit le-binary-typescript")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let operations =
-        list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let codec_import = options
+    let prepared = prepare_emit(args, output, "emit le-binary-typescript")?;
+    let codec_import = prepared
+        .options
         .codec_import
         .as_deref()
         .unwrap_or(DEFAULT_CODEC_IMPORT);
-    let typescript = emit_le_binary_typescript(&ir, &operations, codec_import);
+    let typescript = emit_le_binary_typescript(&prepared.ir, &prepared.operations, codec_import);
 
     write_emit_artifact(
-        &out_path,
+        &prepared.out_path,
         &typescript,
         "LE binary TypeScript output",
-        options.metadata_out.as_deref(),
+        prepared.options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
-        &out_path,
-        options.metadata_out.as_deref(),
-        &ir,
+        &prepared.out_path,
+        prepared.options.metadata_out.as_deref(),
+        &prepared.ir,
         LE_BINARY_TYPESCRIPT_GENERATOR_NAME,
         TYPESCRIPT_GENERATOR_VERSION,
     )?;
     if output.machine {
-        output.json(&serde_json::json!({"path":out_path,"metadata":options.metadata_out}))?;
+        output.json(
+            &serde_json::json!({"path":prepared.out_path,"metadata":prepared.options.metadata_out}),
+        )?;
     }
     Ok(EXIT_OK)
 }
 
 fn emit_le_binary_rust_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    let options = parse_options(args, "emit le-binary-rust")?;
-    let schema_path = options.required_schema("emit le-binary-rust")?;
-    let out_path = options.required_out("emit le-binary-rust")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let operations =
-        list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
-    let codec_import = options
+    let prepared = prepare_emit(args, output, "emit le-binary-rust")?;
+    let codec_import = prepared
+        .options
         .codec_import
         .as_deref()
         .unwrap_or(LE_BINARY_RUST_DEFAULT_CODEC_IMPORT);
-    let rust = emit_le_binary_rust(&ir, &operations, codec_import);
+    let rust = emit_le_binary_rust(&prepared.ir, &prepared.operations, codec_import);
 
     write_emit_artifact(
-        &out_path,
+        &prepared.out_path,
         &rust,
         "LE binary Rust output",
-        options.metadata_out.as_deref(),
+        prepared.options.metadata_out.as_deref(),
     )?;
     write_emit_metadata_if_requested(
-        &out_path,
-        options.metadata_out.as_deref(),
-        &ir,
+        &prepared.out_path,
+        prepared.options.metadata_out.as_deref(),
+        &prepared.ir,
         LE_BINARY_RUST_GENERATOR_NAME,
         RUST_GENERATOR_VERSION,
     )?;
     if output.machine {
-        output.json(&serde_json::json!({"path":out_path,"metadata":options.metadata_out}))?;
+        output.json(
+            &serde_json::json!({"path":prepared.out_path,"metadata":prepared.options.metadata_out}),
+        )?;
     }
     Ok(EXIT_OK)
 }

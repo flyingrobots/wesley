@@ -93,7 +93,7 @@ Usage:
   wesley normalize-sdl --schema <path> [--hash]
 
 Options:
-  -s, --schema <path>  GraphQL SDL file; pass only once
+  -s, --schema <path>  GraphQL SDL file, or - for stdin; pass only once
   --hash               Print the SHA-256 of the normalized SDL"
 }
 
@@ -117,7 +117,7 @@ Usage:
   wesley schema diff --schema <path> --against <rev> [--format text|json|summary] [--breaking-only] [--exit-code]
 
 Options:
-  -s, --schema <path>  GraphQL SDL file; pass only once
+  -s, --schema <path>  GraphQL SDL file, or - for stdin (lower, hash, operations); pass only once
   --config <path>      Project manifest that names the schema; defaults to upward discovery
   --old <path>         Old/base GraphQL SDL file
   --new <path>         New/target GraphQL SDL file
@@ -143,7 +143,7 @@ Usage:
   wesley emit le-binary-rust --schema <path> --out <path> [--metadata-out <path>] [--codec-import <path>]
 
 Options:
-  -s, --schema <path>    GraphQL SDL file; pass only once
+  -s, --schema <path>    GraphQL SDL file, or - for stdin; pass only once
   --out <path>           Output file
   --metadata-out <path>  Deterministic metadata JSON sidecar
   --codec-import <path>  Module specifier for Writer/Reader/CodecError (le-binary-* only)"
@@ -159,7 +159,7 @@ Usage:
 
 Options:
   -o, --operation <path>  GraphQL operation file
-  -s, --schema <path>     Optional GraphQL schema SDL file; pass at most once
+  -s, --schema <path>     Optional GraphQL schema SDL file, or - for stdin; pass at most once
   -d, --directive <name>  Directive name, without or with @
   --json                  Emit JSON output"
 }

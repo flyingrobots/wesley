@@ -3,6 +3,7 @@
 use crate::error::{CliError, at_input_path};
 use crate::help::print_operation_help;
 use crate::parley::Output;
+use crate::schema_sdl_input::read_schema_input;
 use crate::{EXIT_OK, command_and_args, parse_options, read_file, wants_help};
 use wesley_core::{
     SelectionInput, extract_operation_directive_args, resolve_operation_selections,
@@ -33,11 +34,11 @@ fn selections(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let operation_path = options.required_operation("operation selections")?;
     let operation_sdl = read_file(output, &operation_path, "operation")?;
     let selections = if let Some(schema_path) = options.schema.as_ref() {
-        let schema_sdl = read_file(output, schema_path, "schema")?;
-        resolve_operation_selections_with_schema_input(&schema_sdl, &operation_sdl).map_err(
+        let schema_input = read_schema_input(output, schema_path)?;
+        resolve_operation_selections_with_schema_input(&schema_input.sdl, &operation_sdl).map_err(
             |failure| {
                 let path = match failure.input {
-                    SelectionInput::Schema => schema_path,
+                    SelectionInput::Schema => &schema_input.path,
                     SelectionInput::Operation => &operation_path,
                 };
                 at_input_path(path, failure.error)
