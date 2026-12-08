@@ -291,4 +291,45 @@ mod tests {
             CodecDef::Operation { .. }
         ));
     }
+
+    #[test]
+    fn defaulted_non_null_operation_argument_is_planned_as_option_while_required_stays_inline() {
+        let sdl = r#"
+            enum SortOrder {
+              ASC
+              DESC
+            }
+
+            type Query {
+              items(
+                requiredId: ID!
+                limit: Int! = 10
+                sort: SortOrder! = ASC
+                filter: String = "active"
+              ): [String!]!
+            }
+        "#;
+        let ir = lower_schema_sdl(sdl).expect("schema lowers");
+        let ops = list_schema_operations_sdl(sdl).expect("operations enumerable");
+        let defs = plan(&ir, &ops);
+
+        let CodecDef::Operation { fields, .. } = named(&defs, "items") else {
+            panic!("items is an operation");
+        };
+        let op_of = |name: &str| fields.iter().find(|f| f.name == name).unwrap().op.clone();
+
+        assert_eq!(op_of("requiredId"), CodecOp::Scalar(ScalarKind::String));
+        assert_eq!(
+            op_of("limit"),
+            CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::Int)))
+        );
+        assert_eq!(
+            op_of("sort"),
+            CodecOp::Option(Box::new(CodecOp::Named("SortOrder".to_string())))
+        );
+        assert_eq!(
+            op_of("filter"),
+            CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::String)))
+        );
+    }
 }
