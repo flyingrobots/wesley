@@ -423,6 +423,234 @@ fn repeated_schema_flag_is_a_usage_error() {
     }
 }
 
+fn run_schema_hash_json(sdl: &str, name: &str) -> serde_json::Value {
+    let schema_path = temp_file(&format!("{name}.graphql"), sdl);
+    let output = wesley()
+        .args(["schema", "hash", "--schema"])
+        .arg(&schema_path)
+        .arg("--json")
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    serde_json::from_str(&stdout).expect("stdout should be json")
+}
+
+fn is_hex_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+#[test]
+fn schema_hash_json_emits_per_type_hashes_alongside_schema_hash() {
+    let sdl = r#"
+        enum Status {
+            OK
+            ERROR
+        }
+
+        type Bootstrap {
+            version: String!
+            status: Status!
+        }
+
+        type End {
+            code: Int!
+        }
+    "#;
+    let json = run_schema_hash_json(sdl, "per-type-hashes-basic");
+
+    let schema_hash = json["schemaHash"]
+        .as_str()
+        .expect("schemaHash should be a string");
+    assert!(is_hex_sha256(schema_hash), "schemaHash: {schema_hash}");
+
+    let type_hashes = json["typeHashes"]
+        .as_object()
+        .expect("typeHashes should be a JSON object");
+    assert_eq!(
+        type_hashes.len(),
+        2,
+        "expected 2 object types: {type_hashes:?}"
+    );
+    assert!(type_hashes.contains_key("Bootstrap"));
+    assert!(type_hashes.contains_key("End"));
+    assert!(!type_hashes.contains_key("Status"));
+
+    let mut checked = 0usize;
+    for (name, hash) in type_hashes {
+        let hash_str = hash.as_str().expect("type hash should be a string");
+        assert!(is_hex_sha256(hash_str), "{name}: {hash_str}");
+        checked += 1;
+    }
+    assert_eq!(checked, 2);
+}
+
+#[test]
+fn editing_one_type_changes_only_its_hash_and_types_that_reach_it() {
+    let base_sdl = r#"
+        enum Severity {
+            WARN
+            FATAL
+        }
+
+        type Detail {
+            severity: Severity!
+            message: String!
+        }
+
+        type ErrorEvent {
+            detail: Detail!
+        }
+
+        type Heartbeat {
+            seq: Int!
+        }
+    "#;
+    let base = run_schema_hash_json(base_sdl, "reachability-base");
+
+    // Edit `Severity`: Detail reaches Severity, ErrorEvent reaches Detail -> Severity,
+    // while Heartbeat does not reach Severity.
+    let edited_enum_sdl = r#"
+        enum Severity {
+            INFO
+            WARN
+            FATAL
+        }
+
+        type Detail {
+            severity: Severity!
+            message: String!
+        }
+
+        type ErrorEvent {
+            detail: Detail!
+        }
+
+        type Heartbeat {
+            seq: Int!
+        }
+    "#;
+    let edited_enum = run_schema_hash_json(edited_enum_sdl, "reachability-enum");
+
+    assert_ne!(base["schemaHash"], edited_enum["schemaHash"]);
+    assert_ne!(
+        base["typeHashes"]["Detail"],
+        edited_enum["typeHashes"]["Detail"]
+    );
+    assert_ne!(
+        base["typeHashes"]["ErrorEvent"],
+        edited_enum["typeHashes"]["ErrorEvent"]
+    );
+    assert_eq!(
+        base["typeHashes"]["Heartbeat"],
+        edited_enum["typeHashes"]["Heartbeat"]
+    );
+
+    // Edit `Heartbeat` only: Detail and ErrorEvent stay unchanged.
+    let edited_heartbeat_sdl = r#"
+        enum Severity {
+            WARN
+            FATAL
+        }
+
+        type Detail {
+            severity: Severity!
+            message: String!
+        }
+
+        type ErrorEvent {
+            detail: Detail!
+        }
+
+        type Heartbeat {
+            seq: Int!
+            ts: String!
+        }
+    "#;
+    let edited_heartbeat = run_schema_hash_json(edited_heartbeat_sdl, "reachability-heartbeat");
+
+    assert_ne!(base["schemaHash"], edited_heartbeat["schemaHash"]);
+    assert_eq!(
+        base["typeHashes"]["Detail"],
+        edited_heartbeat["typeHashes"]["Detail"]
+    );
+    assert_eq!(
+        base["typeHashes"]["ErrorEvent"],
+        edited_heartbeat["typeHashes"]["ErrorEvent"]
+    );
+    assert_ne!(
+        base["typeHashes"]["Heartbeat"],
+        edited_heartbeat["typeHashes"]["Heartbeat"]
+    );
+}
+
+#[test]
+fn reordering_types_preserves_per_type_hashes() {
+    let first_sdl = r#"
+        type Alpha {
+            beta: Beta!
+        }
+
+        type Beta {
+            id: ID!
+        }
+    "#;
+    let second_sdl = r#"
+        type Beta {
+            id: ID!
+        }
+
+        type Alpha {
+            beta: Beta!
+        }
+    "#;
+    let first = run_schema_hash_json(first_sdl, "reorder-first");
+    let second = run_schema_hash_json(second_sdl, "reorder-second");
+
+    let first_hashes = first["typeHashes"]
+        .as_object()
+        .expect("typeHashes should be an object");
+    assert_eq!(first_hashes.len(), 2);
+    assert_eq!(first["typeHashes"], second["typeHashes"]);
+}
+
+#[test]
+fn cyclic_type_references_produce_deterministic_per_type_hashes() {
+    let first_sdl = r#"
+        type NodeA {
+            b: NodeB
+            selfRef: NodeA
+        }
+
+        type NodeB {
+            a: NodeA
+        }
+    "#;
+    let second_sdl = r#"
+        type NodeB {
+            a: NodeA
+        }
+
+        type NodeA {
+            b: NodeB
+            selfRef: NodeA
+        }
+    "#;
+    let first = run_schema_hash_json(first_sdl, "cyclic-first");
+    let second = run_schema_hash_json(second_sdl, "cyclic-second");
+
+    let first_hashes = first["typeHashes"]
+        .as_object()
+        .expect("typeHashes should be an object");
+    assert_eq!(first_hashes.len(), 2);
+    assert_eq!(first["typeHashes"], second["typeHashes"]);
+    assert_ne!(first["typeHashes"]["NodeA"], first["typeHashes"]["NodeB"]);
+}
+
 fn assert_normalized_sdl_fixture(name: &str) {
     let output = wesley()
         .args(["normalize-sdl", "--schema"])

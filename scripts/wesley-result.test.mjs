@@ -141,10 +141,24 @@ function payloadResult(id, value) {
 }
 test('the hash schema requires a digest string, without JS coercion', () => {
   const hash = 'ab'.repeat(32);
+  const typeHashes = { User: hash };
   const id = 'wesley.schema_hash.result';
-  assert.deepEqual(payloadResult(id, { schemaHash: hash }), { schemaHash: hash });
+  assert.deepEqual(payloadResult(id, { schemaHash: hash, typeHashes }), {
+    schemaHash: hash,
+    typeHashes
+  });
   for (const invalid of [[hash], hash + '\n', hash.toUpperCase(), false]) {
-    assert.throws(() => payloadResult(id, { schemaHash: invalid }));
+    assert.throws(() => payloadResult(id, { schemaHash: invalid, typeHashes }));
+  }
+  assert.throws(() => payloadResult(id, { schemaHash: hash }));
+  for (const invalidTypeHashes of [
+    null,
+    [hash],
+    { User: [hash] },
+    { User: hash + '\n' },
+    { User: hash.toUpperCase() }
+  ]) {
+    assert.throws(() => payloadResult(id, { schemaHash: hash, typeHashes: invalidTypeHashes }));
   }
 });
 test('identity and status fields in other command results retain their native types', () => {

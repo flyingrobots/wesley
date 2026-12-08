@@ -8,8 +8,9 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
-- `wesley`: schema-consuming CLI commands (`normalize-sdl`, `schema lower`, `schema hash`, `schema operations`, `emit *`, and `operation selections`) accept `--schema -` (and `-s -`) to read GraphQL SDL from stdin, rejecting empty stdin with a deterministic error (#174).
+- `wesley-core` exposes `compute_type_hashes` and `wesley schema hash --json` emits `typeHashes` (deterministic per-object-type transitive-closure SHA-256 hashes) alongside the unchanged `schemaHash` (#859).
 
+- `wesley`: schema-consuming CLI commands (`normalize-sdl`, `schema lower`, `schema hash`, `schema operations`, `emit *`, and `operation selections`) accept `--schema -` (and `-s -`) to read GraphQL SDL from stdin, rejecting empty stdin with a deterministic error (#174).
 - `wesley-cli-canon`: added the `wesley.cli.canon/v1` JSON Schema (`schemas/wesley-cli-canon-v1.schema.json`), strict JSON decoder/validator, RFC 8785 JCS canonicalizer, domain-separated SHA-256 fingerprint, and `qw` golden digest vector (#1060).
 
 - `WesleyIR`, `schemas/ir.schema.json`, and `wesley schema lower --json` preserve `schema`-level directive applications in the optional `schemaDirectives` map (omitted when empty) (#1079).
