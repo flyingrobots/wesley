@@ -208,3 +208,43 @@ fn directive_definition_and_enum_value_directive_changes_affect_only_using_types
     assert_ne!(base_hashes.get("Account"), edited_def_hashes.get("Account"));
     assert_eq!(base_hashes.get("Ping"), edited_def_hashes.get("Ping"));
 }
+
+#[test]
+fn adding_directive_to_unrelated_enum_value_does_not_change_other_type_hashes() {
+    let base_sdl = r#"
+        enum Role {
+            ADMIN
+            USER
+        }
+
+        type Account {
+            role: Role!
+        }
+
+        type Ping {
+            seq: Int!
+        }
+    "#;
+    let base_ir = lower_schema_sdl(base_sdl).expect("base schema should lower");
+    let base_hashes = compute_type_hashes(&base_ir).expect("base type hashes should compute");
+
+    let edited_sdl = r#"
+        enum Role {
+            ADMIN @deprecated(reason: "use SUPERUSER")
+            USER
+        }
+
+        type Account {
+            role: Role!
+        }
+
+        type Ping {
+            seq: Int!
+        }
+    "#;
+    let edited_ir = lower_schema_sdl(edited_sdl).expect("edited schema should lower");
+    let edited_hashes = compute_type_hashes(&edited_ir).expect("edited type hashes should compute");
+
+    assert_ne!(base_hashes.get("Account"), edited_hashes.get("Account"));
+    assert_eq!(base_hashes.get("Ping"), edited_hashes.get("Ping"));
+}

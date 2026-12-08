@@ -113,7 +113,7 @@ fn build_type_closure_ir(
         .iter()
         .filter_map(|name| directive_index.get(name.as_str()).map(|def| (*def).clone()))
         .collect();
-    let enum_value_directives = visited_types
+    let enum_value_directives: IndexMap<String, EnumMemberDirectives> = visited_types
         .iter()
         .filter_map(|name| {
             ir.enum_value_directives
@@ -121,9 +121,14 @@ fn build_type_closure_ir(
                 .map(|dirs| (name.clone(), dirs.clone()))
         })
         .collect();
+    let version = if enum_value_directives.is_empty() {
+        IR_SCHEMA_VERSION_1_0.to_owned()
+    } else {
+        IR_SCHEMA_VERSION.to_owned()
+    };
 
     WesleyIR {
-        version: ir.version.clone(),
+        version,
         metadata: None,
         types,
         directive_definitions,
