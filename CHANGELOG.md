@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-core` (`diff_schema_ir_with_profile`, `diff_schema_sdl_with_profile`, `DiffProfile`, `SemverBump`, `RootTypeDelta`, `ChangeKind::Description`) and `wesley schema diff` now group changes per root (`OBJECT`) type over their transitive closure, report `description` changes, and support `--profile graphql|json-wire` with SemVer classifications (`patch` for description-only, `minor` for optional field additions, `major` for required field additions, removals, retypes, and narrowed constraints) (#1080).
+
 - `wesley-core` exposes `compute_type_hashes` and `wesley schema hash --json` emits `typeHashes` (deterministic per-object-type transitive-closure SHA-256 hashes) alongside the unchanged `schemaHash` (#859).
 
 - `wesley`: schema-consuming CLI commands (`normalize-sdl`, `schema lower`, `schema hash`, `schema operations`, `emit *`, and `operation selections`) accept `--schema -` (and `-s -`) to read GraphQL SDL from stdin, rejecting empty stdin with a deterministic error (#174).

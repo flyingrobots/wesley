@@ -255,8 +255,13 @@ wesley schema diff --old shop.graphql --new shop-v2.graphql --human
 _Listing 6.2. Compare both versions in the order in which they were written._
 
 ```text
-safe      Field "description" added to Product
-BREAKING  Field "tags" removed from Product
+Product:
+  safe      Field "description" added to Product
+  BREAKING  Field "tags" removed from Product
+
+Query:
+  safe      Field "description" added to Product
+  BREAKING  Field "tags" removed from Product
 ```
 
 _Listing 6.3. The comparison separates the safe addition from the breaking removal._
