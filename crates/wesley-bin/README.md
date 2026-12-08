@@ -1,5 +1,8 @@
 # wesley-bin
 
+> [!IMPORTANT]
+> The `wesley-bin` crate is the Wesley compiler and installs the `wesley` executable. Releases up to `0.4.0-alpha.2` published it as `wesley-cli`. After that, the `wesley-cli` crate is a different project: [Wesley CLI](https://github.com/flyingrobots/wesley-cli), a Wesley extension that compiles CLI parsers for several languages.
+
 The `wesley-bin` package (published as `wesley-cli` at `0.4.0-alpha.2`) installs `wesley`, the command-line compiler for GraphQL schema definition language (SDL). Use Rust 1.88 or newer to install from source or the released prerelease.
 
 ```bash

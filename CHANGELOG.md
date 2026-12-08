@@ -29,6 +29,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Changed
 
 - Renamed the `wesley-cli` workspace crate to `wesley-bin` (`crates/wesley-bin/`) while keeping the `wesley` executable name (#1089).
+- The README and the `wesley-bin` README now say that `wesley-bin` is the compiler and that, after `0.4.0-alpha.2`, the `wesley-cli` crate is the separate [Wesley CLI](https://github.com/flyingrobots/wesley-cli) extension (#1108).
 
 - Maintained documentation was checked for the renamed repositories and the Ambyte language; every remaining old name is in a released changelog section or the generated `site/jim-web.js` bundle, so none changed; #1023 tracks the bundle (#1021).
 
