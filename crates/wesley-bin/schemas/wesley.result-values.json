@@ -148,13 +148,22 @@
   },
   "wesley.schema_hash.result": {
     "type": "object",
-    "required": ["schemaHash"],
+    "required": ["schemaHash", "typeHashes"],
     "properties": {
       "schemaHash": {
         "type": "string",
         "pattern": "^[0-9a-f]{64}$",
         "minLength": 64,
         "maxLength": 64
+      },
+      "typeHashes": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        }
       }
     }
   },

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 use wesley_core::{
-    SchemaDelta, compute_content_hash, compute_registry_hash, diff_schema_ir,
+    SchemaDelta, compute_content_hash, compute_registry_hash, compute_type_hashes, diff_schema_ir,
     list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
 };
 
@@ -74,7 +74,11 @@ fn hash(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let schema_hash = compute_registry_hash(&ir)?;
 
     if options.json || output.machine {
-        output.json(&serde_json::json!({ "schemaHash": schema_hash }))?;
+        let type_hashes = compute_type_hashes(&ir)?;
+        output.json(&serde_json::json!({
+            "schemaHash": schema_hash,
+            "typeHashes": type_hashes,
+        }))?;
     } else {
         output.text(schema_hash);
     }
