@@ -62,6 +62,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- GraphQL SDL lowering in `wesley-core` lowers `Float` (and `[Float]`) default values on directive arguments, field arguments, and input-object fields using the declared `Float` type so finite integer-form literals outside `i64` lower identically to their decimal-form equivalents while `Int` retains its 32-bit range check (#1031).
+
 - `wesley-emit-codec` plans non-null operation arguments with GraphQL defaults as `CodecOp::Option` so Rust and TypeScript LE-binary request codecs encode omitted and explicitly supplied values identically while keeping required arguments without defaults unchanged (#985).
 
 - `normalize_schema_sdl` in `wesley-core` and `wesley normalize-sdl` preserve custom directive declarations (including descriptions, sorted arguments and defaults, `repeatable`, and sorted locations) in normalized SDL output (#1030).
