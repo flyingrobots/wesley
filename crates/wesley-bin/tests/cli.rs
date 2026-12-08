@@ -12,6 +12,8 @@ mod emit;
 mod operation;
 #[path = "cli/schema.rs"]
 mod schema;
+#[path = "cli/schema_diff.rs"]
+mod schema_diff;
 #[path = "support/scratch.rs"]
 mod scratch;
 #[path = "cli/target.rs"]
