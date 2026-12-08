@@ -412,7 +412,6 @@ console.log(toHex(explicitBytes));
 "#;
 
 #[test]
-#[ignore = "RED before #985 fix"]
 fn defaulted_operation_arguments_round_trip_and_match_bytes_across_rust_and_typescript() {
     let dir = TempDir::new("le-binary-defaulted");
     let schema = dir.path().join("schema.graphql");

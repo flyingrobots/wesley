@@ -16,7 +16,9 @@
 
 use std::collections::BTreeSet;
 
-use wesley_core::{OperationType, SchemaOperation, TypeKind, TypeReference, WesleyIR};
+use wesley_core::{
+    OperationArgument, OperationType, SchemaOperation, TypeKind, TypeReference, WesleyIR,
+};
 
 /// A primitive wire scalar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,13 +152,28 @@ pub fn plan(ir: &WesleyIR, operations: &[SchemaOperation]) -> Vec<CodecDef> {
                 .iter()
                 .map(|argument| FieldPlan {
                     name: argument.name.clone(),
-                    op: op_for(&argument.r#type),
+                    op: op_for_operation_argument(argument),
                 })
                 .collect(),
         });
     }
 
     defs
+}
+
+/// Lower an operation argument into a [`CodecOp`].
+///
+/// An argument with a GraphQL default value can be omitted by the caller even
+/// when its GraphQL type is non-null (`limit: Int! = 10`), so it uses the same
+/// optional wire encoding (`0x00` omitted / `0x01` + value) as a nullable
+/// argument.
+fn op_for_operation_argument(argument: &OperationArgument) -> CodecOp {
+    let op = op_for(&argument.r#type);
+    if argument.default_value.is_some() && !matches!(op, CodecOp::Option(_)) {
+        CodecOp::Option(Box::new(op))
+    } else {
+        op
+    }
 }
 
 /// Lower one [`TypeReference`] into a [`CodecOp`]: nullable wraps in an option,
@@ -293,7 +310,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "RED before #985 fix"]
     fn defaulted_non_null_operation_argument_is_planned_as_option_while_required_stays_inline() {
         let sdl = r#"
             enum SortOrder {
