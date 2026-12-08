@@ -37,16 +37,17 @@ enum DoctorOutputFormat {
 }
 
 fn parse_doctor_options(args: &[String]) -> Result<DoctorOutputFormat, CliError> {
-    let mut output_format = DoctorOutputFormat::Text;
+    let mut json = false;
+    let mut output_format = None;
     let mut index = 0;
 
     while let Some(option) = args.get(index) {
         match option.as_str() {
-            "--json" => output_format = DoctorOutputFormat::Json,
+            "--json" => json = true,
             "--format" => {
                 index += 1;
                 let format = required_value(args, index, "--format")?;
-                output_format = match format.as_str() {
+                output_format = Some(match format.as_str() {
                     "text" => DoctorOutputFormat::Text,
                     "json" => DoctorOutputFormat::Json,
                     format => {
@@ -54,7 +55,7 @@ fn parse_doctor_options(args: &[String]) -> Result<DoctorOutputFormat, CliError>
                             "unknown output format '{format}'; expected text or json"
                         )));
                     }
-                };
+                });
             }
             "--help" | "-h" => {
                 return Err(CliError::usage(
@@ -76,7 +77,11 @@ fn parse_doctor_options(args: &[String]) -> Result<DoctorOutputFormat, CliError>
         index += 1;
     }
 
-    Ok(output_format)
+    if json {
+        Ok(DoctorOutputFormat::Json)
+    } else {
+        Ok(output_format.unwrap_or(DoctorOutputFormat::Text))
+    }
 }
 
 const DOCTOR_MINIMAL_SDL: &str = "type Query { health: Boolean }\n";
