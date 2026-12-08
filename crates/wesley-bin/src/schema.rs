@@ -4,7 +4,7 @@ use crate::config::schema_path_or_manifest_default;
 use crate::error::{CliError, at_input_path};
 use crate::help::print_schema_help;
 use crate::parley::Output;
-use crate::schema_sdl_input::SchemaSdlInput;
+use crate::schema_sdl_input::{SchemaSdlInput, read_schema_input};
 use crate::{
     EXIT_FAILURE, EXIT_OK, OutputFormat, ParsedOptions, command_and_args, parse_options, read_file,
     wants_help,
@@ -23,9 +23,9 @@ pub(super) fn run_normalize_sdl_command(
 ) -> Result<u8, CliError> {
     let options = parse_options(args, "normalize-sdl")?;
     let schema_path = options.required_schema("normalize-sdl")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
+    let input = read_schema_input(output, &schema_path)?;
     let normalized =
-        normalize_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+        normalize_schema_sdl(&input.sdl).map_err(|error| at_input_path(&input.path, error))?;
 
     if options.hash {
         output.text(compute_content_hash(&normalized));
@@ -60,8 +60,8 @@ pub(super) fn run_schema_command(args: &[String], output: &mut Output) -> Result
 fn lower(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "schema lower")?;
     let schema_path = schema_path_or_manifest_default(output, &options, "schema lower")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+    let input = read_schema_input(output, &schema_path)?;
+    let ir = lower_schema_sdl(&input.sdl).map_err(|error| at_input_path(&input.path, error))?;
     output.json(&ir)?;
     Ok(EXIT_OK)
 }
@@ -69,8 +69,8 @@ fn lower(args: &[String], output: &mut Output) -> Result<u8, CliError> {
 fn hash(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "schema hash")?;
     let schema_path = schema_path_or_manifest_default(output, &options, "schema hash")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let ir = lower_schema_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+    let input = read_schema_input(output, &schema_path)?;
+    let ir = lower_schema_sdl(&input.sdl).map_err(|error| at_input_path(&input.path, error))?;
     let schema_hash = compute_registry_hash(&ir)?;
 
     if options.json || output.machine {
@@ -89,9 +89,9 @@ fn hash(args: &[String], output: &mut Output) -> Result<u8, CliError> {
 fn operations(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "schema operations")?;
     let schema_path = schema_path_or_manifest_default(output, &options, "schema operations")?;
-    let sdl = read_file(output, &schema_path, "schema")?;
-    let operations =
-        list_schema_operations_sdl(&sdl).map_err(|error| at_input_path(&schema_path, error))?;
+    let input = read_schema_input(output, &schema_path)?;
+    let operations = list_schema_operations_sdl(&input.sdl)
+        .map_err(|error| at_input_path(&input.path, error))?;
 
     output.json(&operations)?;
     Ok(EXIT_OK)
@@ -153,6 +153,11 @@ fn read_schema_diff_inputs(
                 .schema
                 .clone()
                 .ok_or_else(|| CliError::usage("missing --schema for `schema diff`"))?;
+            if schema_path == Path::new("-") {
+                return Err(CliError::usage(
+                    "`schema diff` requires a file path for --schema, not `-`",
+                ));
+            }
             let revision = options
                 .revision
                 .as_deref()

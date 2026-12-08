@@ -3,8 +3,9 @@
 #[path = "receipt_paths.rs"]
 mod receipt_paths;
 
+use std::io::Write;
 use std::ops::{Deref, DerefMut};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 
 pub(super) struct WesleyCommand {
     command: Command,
@@ -21,6 +22,23 @@ pub(super) fn wesley() -> WesleyCommand {
         command,
         _scratch: scratch,
     }
+}
+
+pub(super) fn run_with_stdin(args: &[&str], stdin_bytes: &[u8]) -> Output {
+    let mut child = wesley();
+    child
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut spawned = child.spawn().expect("wesley should spawn");
+    {
+        let mut stdin = spawned.stdin.take().expect("stdin should be piped");
+        stdin
+            .write_all(stdin_bytes)
+            .expect("stdin bytes should write");
+    }
+    spawned.wait_with_output().expect("wesley should wait")
 }
 
 impl Deref for WesleyCommand {

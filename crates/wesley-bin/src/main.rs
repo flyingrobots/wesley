@@ -15,7 +15,7 @@ mod target;
 use error::CliError;
 use help::{print_doctor_help, print_help, print_normalize_sdl_help};
 use parley::Output;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
@@ -293,17 +293,17 @@ fn required_value(args: &[String], index: usize, option: &str) -> Result<String,
         return Err(CliError::usage(format!("missing value for {option}")));
     };
 
-    if value.starts_with('-') {
+    if value.starts_with('-') && !(option == "--schema" && value == "-") {
         return Err(CliError::usage(format!("missing value for {option}")));
     }
 
     Ok(value.clone())
 }
 
-fn read_file(output: &mut Output, path: &PathBuf, label: &str) -> Result<String, CliError> {
+fn read_file(output: &mut Output, path: &Path, label: &str) -> Result<String, CliError> {
     let result = fs::read_to_string(path).map_err(|source| CliError::Io {
         label: label.to_string(),
-        path: path.clone(),
+        path: path.to_path_buf(),
         source: source.to_string(),
     });
     output.input(path, label, &result)?;

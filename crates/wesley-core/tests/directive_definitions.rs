@@ -13,7 +13,7 @@ use indexmap::IndexMap;
 use serde_json::json;
 use wesley_core::{
     DirectiveDefinition, DirectiveLocation, FieldArgument, TypeReference, WesleyError, WesleyIR,
-    compute_registry_hash, lower_schema_sdl, to_canonical_json,
+    compute_registry_hash, lower_schema_sdl, normalize_schema_sdl, to_canonical_json,
 };
 
 fn lower(sdl: &str) -> WesleyIR {
@@ -466,4 +466,76 @@ fn schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures()
     assert_eq!(checked, schemas.len());
     assert!(checked >= 6, "checked {checked} fixtures");
     Ok(())
+}
+
+#[test]
+fn normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent() {
+    // Oracle: GraphQL specification section 3.13 (DirectiveDefinition syntax) and
+    // Wesley's idempotency contract for `normalize_schema_sdl`.
+    let sdl = r#"
+        enum AuditLevel {
+          LOW
+          HIGH
+        }
+
+        "Marks audited schema elements"
+        directive @audit(level: AuditLevel = HIGH) on OBJECT | FIELD_DEFINITION
+
+        directive @tag(priority: Int = 0, name: String!) repeatable on OBJECT | FIELD_DEFINITION
+
+        directive @internal on FIELD_DEFINITION
+
+        type Record @audit(level: LOW) @tag(name: "entity") {
+          id: ID! @internal
+          label: String @tag(name: "beta") @tag(name: "alpha", priority: 1)
+        }
+    "#;
+
+    let original_ir = lower(sdl);
+    let normalized = match normalize_schema_sdl(sdl) {
+        Ok(rendered) => rendered,
+        Err(error) => panic!("schema should normalize, got {error:?}"),
+    };
+
+    let expected_declarations = [
+        "\"\"\"Marks audited schema elements\"\"\"\ndirective @audit(level: AuditLevel = HIGH) on FIELD_DEFINITION | OBJECT",
+        "directive @internal on FIELD_DEFINITION",
+        "directive @tag(name: String!, priority: Int = 0) repeatable on FIELD_DEFINITION | OBJECT",
+    ];
+    for declaration in expected_declarations {
+        assert!(
+            normalized.contains(declaration),
+            "normalized SDL missing declaration `{declaration}`:\n{normalized}"
+        );
+    }
+
+    assert!(
+        normalized.contains("type Record @audit(level: LOW) @tag(name: \"entity\") {"),
+        "normalized SDL missing type applications:\n{normalized}"
+    );
+    assert!(
+        normalized.contains("  id: ID! @internal"),
+        "normalized SDL missing argumentless directive application:\n{normalized}"
+    );
+    assert!(
+        normalized
+            .contains("  label: String @tag(name: \"beta\") @tag(name: \"alpha\", priority: 1)"),
+        "normalized SDL missing repeated directive applications:\n{normalized}"
+    );
+
+    let mut expected_definitions = original_ir.directive_definitions;
+    for definition in &mut expected_definitions {
+        definition
+            .arguments
+            .sort_by(|left, right| left.name.cmp(&right.name));
+    }
+    let re_lowered = lower(&normalized);
+    assert_eq!(re_lowered.directive_definitions, expected_definitions);
+
+    let re_normalized = match normalize_schema_sdl(&normalized) {
+        Ok(rendered) => rendered,
+        Err(error) => panic!("normalized SDL should re-normalize, got {error:?}"),
+    };
+    assert_eq!(re_normalized, normalized);
+    assert_eq!(lower(&re_normalized), re_lowered);
 }

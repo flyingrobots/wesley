@@ -68,7 +68,7 @@ fn normalization_renders_the_directives_of_the_correct_enum_value() {
     let normalized = normalize_schema_sdl(SDL).expect("enum fixture normalizes");
     assert_eq!(
         normalized,
-        "enum Delivery {\n  BIKE @table(text: \"bike\") @marker @table(text: \"cycle\")\n  PICKUP\n  POST @table(text: \"by-mail\")\n}"
+        "directive @marker on ENUM_VALUE\n\ndirective @table(text: String!) repeatable on ENUM_VALUE\n\nenum Delivery {\n  BIKE @table(text: \"bike\") @marker @table(text: \"cycle\")\n  PICKUP\n  POST @table(text: \"by-mail\")\n}"
     );
 }
 
