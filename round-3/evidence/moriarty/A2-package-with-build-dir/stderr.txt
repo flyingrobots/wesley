@@ -1,0 +1,8 @@
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging probe-builddir v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/probe-builddir)
+    Packaged 4 files, 1.0KiB (720B compressed)
+   Verifying probe-builddir v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/probe-builddir)
+   Compiling probe-builddir v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/probe-builddir/bld/package/probe-builddir-0.0.0)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s

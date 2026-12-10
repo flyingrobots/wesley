@@ -1,0 +1,17 @@
+{
+  "name": "cli-canon-doc-example-reads-repository-schema",
+  "patch_sha256": "389c218f5d29d15dffce8da846593d499dbd069029e492930ba5898a9c819d00",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target",
+    "cargo",
+    "xtask",
+    "packaged-tests"
+  ],
+  "exit_code": 1,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 21.80703500000527,
+  "outcome": "FAILED"
+}

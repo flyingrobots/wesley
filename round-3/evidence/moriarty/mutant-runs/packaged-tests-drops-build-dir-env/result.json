@@ -1,0 +1,20 @@
+{
+  "name": "packaged-tests-drops-build-dir-env",
+  "patch_sha256": "c50ccd98ad11f9d0bef831ac73f7210041999eb8a715365601d27f1b52ea449e",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target",
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 7.433264000021154,
+  "outcome": "FAILED"
+}

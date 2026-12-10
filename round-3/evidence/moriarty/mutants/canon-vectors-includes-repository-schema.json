@@ -1,0 +1,7 @@
+{
+  "name": "canon-vectors-includes-repository-schema",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {"path": "canon-vectors-includes-repository-schema.diff", "sha256": "1de7eda04b7ee6b710223a06e7cb6f0cdab065a1bef1baebfea5534edc211494"},
+  "command": ["env", "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target", "cargo", "xtask", "packaged-tests"],
+  "expected_red": "Issue #1131 acceptance mutant: cargo xtask packaged-tests exits nonzero with Cargo's `couldn't read` error naming schemas/wesley-cli-canon-v1.schema.json from the unpacked archive, and does not print the tests-passed line."
+}

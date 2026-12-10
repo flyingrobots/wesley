@@ -1,0 +1,31 @@
+   Compiling getrandom v0.3.4
+   Compiling rand_core v0.10.1
+   Compiling ref-cast-impl v1.0.25
+   Compiling serde v1.0.230
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.4.3
+   Compiling strum_macros v0.28.0
+   Compiling cpufeatures v0.3.1
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling sha2 v0.11.3
+   Compiling bitflags v2.11.1
+   Compiling rand_xorshift v0.5.0
+   Compiling chacha20 v0.10.2
+   Compiling ref-cast v1.0.25
+   Compiling rand v0.10.4
+   Compiling ahash v0.8.12
+   Compiling fluent-uri v0.4.1
+   Compiling email_address v0.2.9
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-moriarty/crates/wesley-cli-canon)
+   Compiling jsonschema-value v0.64.1
+   Compiling proptest v1.12.0
+   Compiling referencing v0.64.1
+   Compiling strum v0.28.0
+   Compiling jsonschema v0.64.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.31s
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target/debug/build/wesley-cli-canon/829d480716ebb3e7/out/wesley_cli_canon-829d480716ebb3e7)
+     Running tests/canon_validation.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target/debug/build/wesley-cli-canon/7eba5fd9809a999e/out/canon_validation-7eba5fd9809a999e)
+     Running tests/canon_vectors.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target/debug/build/wesley-cli-canon/faa0d2e5d3b8d712/out/canon_vectors-faa0d2e5d3b8d712)
+     Running tests/repository_schema.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target/debug/build/wesley-cli-canon/6a90979e57d90ef9/out/repository_schema-6a90979e57d90ef9)
+   Doc-tests wesley_cli_canon

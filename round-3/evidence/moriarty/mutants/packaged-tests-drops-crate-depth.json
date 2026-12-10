@@ -1,0 +1,7 @@
+{
+  "name": "packaged-tests-drops-crate-depth",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {"path": "packaged-tests-drops-crate-depth.diff", "sha256": "50669166caddf70194dc28796508ea59714e89234aa327cb868e0c57fd3b4967"},
+  "command": ["env", "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target", "cargo", "test", "-p", "xtask", "--test", "packaged_tests"],
+  "expected_red": "Some packaged_tests integration test fails because the unpacked crate no longer mirrors its depth below the workspace root (a path that climbs out of the crate and stays in the workspace no longer ends in an empty mirror directory). Prediction: SURVIVES, because the stand-in's ../../../outside.txt then resolves to the scratch directory itself, which holds no outside.txt."
+}

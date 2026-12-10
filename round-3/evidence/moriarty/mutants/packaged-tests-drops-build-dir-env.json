@@ -1,0 +1,7 @@
+{
+  "name": "packaged-tests-drops-build-dir-env",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {"path": "packaged-tests-drops-build-dir-env.diff", "sha256": "c50ccd98ad11f9d0bef831ac73f7210041999eb8a715365601d27f1b52ea449e"},
+  "command": ["env", "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target", "cargo", "test", "-p", "xtask", "--test", "packaged_tests"],
+  "expected_red": "a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run fails because the second run exits 0 (reused build dir from a build-dir in a Cargo config file) instead of refusing with couldn't read outside.txt."
+}

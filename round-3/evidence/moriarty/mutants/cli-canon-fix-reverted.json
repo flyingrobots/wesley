@@ -1,0 +1,7 @@
+{
+  "name": "cli-canon-fix-reverted",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {"path": "cli-canon-fix-reverted.diff", "sha256": "f594156dd3a9c4f71a55e368f2ffd3d8aad3056e1761ccf2ac581ed2cae4c20d"},
+  "command": ["env", "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target", "cargo", "xtask", "packaged-tests"],
+  "expected_red": "With crates/wesley-cli-canon and test/fixtures/cli-canon restored to origin/main (the #1120 defect) and the head's xtask kept, cargo xtask packaged-tests exits nonzero with `couldn't read` errors for the test/fixtures/cli-canon fixtures and the schema, and prints no tests-passed line."
+}

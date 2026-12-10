@@ -1,0 +1,10 @@
+--- a/xtask/src/packaged_tests.rs
++++ b/xtask/src/packaged_tests.rs
+@@ -86,6 +86,5 @@
+     cargo_test
+         .args(["test", "--locked", "--offline"])
+         .current_dir(unpack_into.join(&unpacked_name))
+-        .env("CARGO_TARGET_DIR", &build)
+-        .env("CARGO_BUILD_BUILD_DIR", &build);
++        .env("CARGO_TARGET_DIR", &build);
+     let output = captured(&mut cargo_test, &label)?;

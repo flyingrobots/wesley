@@ -1,0 +1,8 @@
+--- a/crates/wesley-cli-canon/tests/canon_vectors.rs
++++ b/crates/wesley-cli-canon/tests/canon_vectors.rs
+@@ -17,4 +17,5 @@
+ const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
+ const QW_CANON_SHA256: &str = include_str!("fixtures/qw.canon.sha256");
++const _MUTANT_SCHEMA: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+
+ #[test]

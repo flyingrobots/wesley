@@ -1,0 +1,7 @@
+{
+  "name": "packaged-tests-unpacks-at-scratch-root",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {"path": "packaged-tests-unpacks-at-scratch-root.diff", "sha256": "75fb25e4fc4d69bb88c108187e1ceab3f9f56eb00c1c3dfd323b7b17623ff32a"},
+  "command": ["env", "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target", "cargo", "test", "-p", "xtask", "--test", "packaged_tests"],
+  "expected_red": "a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file fails because the planted outside.txt beside the scratch directory satisfies the include and the command exits 0."
+}

@@ -1,0 +1,20 @@
+{
+  "name": "packaged-tests-drops-crate-depth",
+  "patch_sha256": "50669166caddf70194dc28796508ea59714e89234aa327cb868e0c57fd3b4967",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target",
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 12.52093500000774,
+  "outcome": "PASSED"
+}

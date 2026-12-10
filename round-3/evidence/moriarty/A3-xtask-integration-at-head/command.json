@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "cwd": "~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-moriarty",
+  "extra_env": {
+    "CARGO_TARGET_DIR": "~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target"
+  },
+  "exit_code": 0,
+  "wall_seconds": 10.61,
+  "started_utc": "2026-12-10T08:34:51.278406+00:00"
+}

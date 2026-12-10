@@ -1,0 +1,7 @@
+{
+  "name": "cli-canon-doc-example-reads-repository-schema",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {"path": "cli-canon-doc-example-reads-repository-schema.diff", "sha256": "389c218f5d29d15dffce8da846593d499dbd069029e492930ba5898a9c819d00"},
+  "command": ["env", "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target", "cargo", "xtask", "packaged-tests"],
+  "expected_red": "Issue #1131 documentation-example edge on the real crate: with only the src/lib.rs doc example reading ../../../schemas/wesley-cli-canon-v1.schema.json, the integration tests pass from the archive, rustdoc reports couldn't read, and cargo xtask packaged-tests exits nonzero without the tests-passed line."
+}

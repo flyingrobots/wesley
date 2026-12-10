@@ -1,0 +1,20 @@
+{
+  "name": "packaged-tests-unpacks-at-scratch-root",
+  "patch_sha256": "75fb25e4fc4d69bb88c108187e1ceab3f9f56eb00c1c3dfd323b7b17623ff32a",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target",
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 12.828839833004167,
+  "outcome": "FAILED"
+}

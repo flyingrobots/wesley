@@ -1,0 +1,8 @@
+
+running 3 tests
+test a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file ... ok
+test a_documentation_example_that_reads_outside_the_crate_fails_the_run_after_other_tests_passed ... ok
+test a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.40s
+

@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "/usr/bin/time",
+    "-p",
+    "cargo",
+    "xtask",
+    "packaged-tests"
+  ],
+  "cwd": "~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-moriarty",
+  "extra_env": {
+    "CARGO_TARGET_DIR": "~/.local/state/baker-street/cases/wesley-pr1130-r6/moriarty/target"
+  },
+  "exit_code": 0,
+  "wall_seconds": 38.59,
+  "started_utc": "2026-12-10T08:39:58.740248+00:00"
+}
