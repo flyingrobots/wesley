@@ -4,6 +4,7 @@ pub mod capability;
 pub mod error;
 pub mod extension_generation;
 pub mod ir;
+pub(crate) mod normalized_literal;
 pub(crate) mod normalized_schema_definition;
 pub(crate) mod normalized_sdl;
 pub mod operation;
