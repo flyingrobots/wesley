@@ -75,15 +75,17 @@ fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Err
     let output = captured(&mut cargo_test, &label)?;
     require_success(&label, &output)?;
 
-    let passed = passed_test_count(&String::from_utf8_lossy(&output.stdout));
-    if passed == 0 {
-        return Err(Error::CheckFailed {
-            check: format!("packaged {crate_name} tests"),
-            failures: vec!["cargo test passed without running a test".to_string()],
-        });
-    }
+    let passed = require_tests_ran(crate_name, &String::from_utf8_lossy(&output.stdout))?;
     println!("xtask: packaged {unpacked_name}: {passed} tests passed from the unpacked archive");
     Ok(())
+}
+
+/// Returns the number of tests that passed, refusing a run in which none did.
+///
+/// `cargo test` exits zero when a package has no tests, which would let this
+/// check pass after proving nothing.
+fn require_tests_ran(_crate_name: &str, cargo_test_stdout: &str) -> Result<usize, Error> {
+    Ok(passed_test_count(cargo_test_stdout))
 }
 
 impl Workspace {
@@ -183,7 +185,44 @@ fn passed_test_count(cargo_test_stdout: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::passed_test_count;
+    use super::{passed_test_count, require_tests_ran};
+    use crate::Error;
+
+    #[test]
+    fn a_run_in_which_no_test_passed_is_refused_and_names_the_crate() {
+        let stdout = "\
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+";
+
+        let refusal = require_tests_ran("wesley-cli-canon", stdout);
+
+        assert!(
+            matches!(
+                &refusal,
+                Err(Error::CheckFailed { check, failures })
+                    if check == "packaged wesley-cli-canon tests"
+                        && failures == &["cargo test passed without running a test".to_string()]
+            ),
+            "expected a refusal naming the crate, got {refusal:?}"
+        );
+    }
+
+    #[test]
+    fn a_run_with_passed_tests_reports_their_number() {
+        let stdout = "\
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+";
+
+        let passed = require_tests_ran("wesley-cli-canon", stdout);
+
+        assert!(
+            matches!(passed, Ok(17)),
+            "expected 17 passed tests, got {passed:?}"
+        );
+    }
 
     #[test]
     fn passed_tests_are_summed_over_every_target_and_the_documentation_examples() {
