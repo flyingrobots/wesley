@@ -1,0 +1,4 @@
+# command: git merge-tree --write-tree --name-only 368222116b7b24a063089b1fa5df9f7753a4cd73 16c26867a032aa818b51ebda9988d26258ad2c03   (cwd: tree-holmes)
+# note: writes only unreferenced tree/blob objects to the shared object store; no ref, index or working file changes
+a11e5c885c24e8bcbe4b1034969b8d1196ea478d
+exit=0

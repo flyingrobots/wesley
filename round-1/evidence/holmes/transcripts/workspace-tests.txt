@@ -1,0 +1,123 @@
+# command: scripts/workspace-tests.sh 
+# working directory: $CASE
+# started: 2026-12-10T05:53:00Z
+## cargo test -p wesley-cli-canon --locked   (cwd: tree-holmes-base, revision 713a6cd0eee2cf7679d3d77de7baad80008f1822)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.50s
+     Running unittests src/lib.rs ($CASE/scratch/holmes/target-workspace-base/debug/build/wesley-cli-canon/829d480716ebb3e7/out/wesley_cli_canon-829d480716ebb3e7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canon_validation.rs ($CASE/scratch/holmes/target-workspace-base/debug/build/wesley-cli-canon/7eba5fd9809a999e/out/canon_validation-7eba5fd9809a999e)
+
+running 12 tests
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/canon_vectors.rs ($CASE/scratch/holmes/target-workspace-base/debug/build/wesley-cli-canon/faa0d2e5d3b8d712/out/canon_vectors-faa0d2e5d3b8d712)
+
+running 5 tests
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+test qw_canon_fixture_validates_against_draft_2020_12_schema ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests wesley_cli_canon
+
+running 1 test
+test crates/wesley-cli-canon/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+all doctests ran in 0.35s; merged doctests compilation took 0.02s
+exit=0
+## base: 18 test lines
+## working tree after the run (must print nothing):
+## cargo test -p wesley-cli-canon --locked   (cwd: tree-holmes, revision 368222116b7b24a063089b1fa5df9f7753a4cd73)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.70s
+     Running unittests src/lib.rs ($CASE/scratch/holmes/target-workspace-head/debug/build/wesley-cli-canon/829d480716ebb3e7/out/wesley_cli_canon-829d480716ebb3e7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canon_validation.rs ($CASE/scratch/holmes/target-workspace-head/debug/build/wesley-cli-canon/7eba5fd9809a999e/out/canon_validation-7eba5fd9809a999e)
+
+running 12 tests
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/canon_vectors.rs ($CASE/scratch/holmes/target-workspace-head/debug/build/wesley-cli-canon/faa0d2e5d3b8d712/out/canon_vectors-faa0d2e5d3b8d712)
+
+running 4 tests
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/repository_schema.rs ($CASE/scratch/holmes/target-workspace-head/debug/build/wesley-cli-canon/6a90979e57d90ef9/out/repository_schema-6a90979e57d90ef9)
+
+running 1 test
+test qw_canon_fixture_validates_against_draft_2020_12_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests wesley_cli_canon
+
+running 1 test
+test crates/wesley-cli-canon/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+all doctests ran in 0.38s; merged doctests compilation took 0.02s
+exit=0
+## head: 18 test lines
+## working tree after the run (must print nothing):
+## diff of sorted test names, base against head (no output means identical)
+identical test names
+## fixture blob identities
+base test/fixtures/cli-canon/qw.canon.json: ed84fdcca1643e93d71f758b434bb0e50e210581
+head crates/wesley-cli-canon/tests/fixtures/qw.canon.json: ed84fdcca1643e93d71f758b434bb0e50e210581
+base test/fixtures/cli-canon/qw.canon.sha256: 6c64a6e2f896ec14e65352151a89fd25c172912d
+head crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256: 6c64a6e2f896ec14e65352151a89fd25c172912d
+head test/fixtures/cli-canon/: test/fixtures/cli-canon/qw.graphql 
+schema blob base: 73b3e4d5c9291fbb4ae555f91f8020240ccc7f77
+schema blob head: 73b3e4d5c9291fbb4ae555f91f8020240ccc7f77
+## the moved test function: base canon_vectors.rs against head repository_schema.rs
+lines: base 15, head 15
+moved test function is byte-identical
+## fixtures in the head archive against the head tree
+archive tests/fixtures/qw.canon.json blob: ed84fdcca1643e93d71f758b434bb0e50e210581
+archive tests/fixtures/qw.canon.sha256 blob: 6c64a6e2f896ec14e65352151a89fd25c172912d
+# probe exit status: 0
+# finished: 2026-12-10T05:53:20Z
