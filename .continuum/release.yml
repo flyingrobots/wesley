@@ -15,8 +15,8 @@ versioning:
   goalpost_milestone_format: 'Goalpost: {name}'
 
 version_sources:
-  - path: crates/wesley-cli-canon/Cargo.toml
-    name: wesley-cli-canon
+  - path: crates/wesley-core/Cargo.toml
+    name: wesley-core
     type: cargo-manifest
     field: package.version
     required: true
@@ -27,8 +27,8 @@ version_sources:
     field: package.version
     required: true
     published: true
-  - path: crates/wesley-core/Cargo.toml
-    name: wesley-core
+  - path: crates/wesley-cli-canon/Cargo.toml
+    name: wesley-cli-canon
     type: cargo-manifest
     field: package.version
     required: true
