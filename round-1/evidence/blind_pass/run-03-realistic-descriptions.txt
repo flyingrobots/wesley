@@ -1,0 +1,39 @@
+$ cargo test --locked -p wesley-core --test blind_probe probe_realistic_block_descriptions -- --nocapture   (cwd: repository root of the candidate worktree)
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running tests/blind_probe.rs (target/debug/build/wesley-core/55104ff8ab8c2b34/out/blind_probe-55104ff8ab8c2b34)
+
+running 1 test
+=== block-desc-markdown-list
+source: "\"\"\"\nStorefront API\n  - products\n  - checkout\n\"\"\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"Storefront API\n  - products\n  - checkout\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: da39fb62f016713d21f5582509db6a0252d97719ed01d92405878816943e0b2b
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: FALSE
+n2: "\"\"\"Storefront API\n- products\n- checkout\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+
+=== block-desc-ends-with-quoted-word
+source: "\"\"\"\nThe API we call \"storefront\"\n\"\"\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"The API we call \"storefront\"\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 22de73a26f009f9b4273037dc3d15395df345c45541728a6436e2d46fd0ea765
+ops(source): ["Query Root.a"]
+ops(n1):     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+ir(source)==ir(n1): lower source ok=true n1 ok=false
+normalize(n1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+
+=== block-desc-two-paragraphs
+source: "\"\"\"\nStorefront API\n\nSecond paragraph.\n\"\"\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"Storefront API\n\nSecond paragraph.\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 396a18bf955cc57c6d0e87fa268a6f89bc461d353242210434eb6f8dd355b0d6
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+test probe_realistic_block_descriptions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.01s
+
+exit=0

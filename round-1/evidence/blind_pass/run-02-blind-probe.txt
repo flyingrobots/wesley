@@ -1,0 +1,339 @@
+$ cargo test --locked -p wesley-core --test blind_probe -- --nocapture --test-threads=1   (cwd: repository root of the candidate worktree)
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.37s
+     Running tests/blind_probe.rs (target/debug/build/wesley-core/55104ff8ab8c2b34/out/blind_probe-55104ff8ab8c2b34)
+
+running 4 tests
+test probe_repository_fixture_sweep ... SCHEMA-LINE test/fixtures/cli-canon/qw.graphql: ["schema @cliTool(intent: \"Manage WARPSpace\", name: \"qw\", version: \"1.0.0\") {"] described=true
+SCHEMA-LINE test/fixtures/composition/collision.graphql: ["extend schema @wes_import(from: \"core.graphql\") @wes_package(name: \"test.collision\")"] described=false
+SCHEMA-LINE test/fixtures/composition/core-dup.graphql: ["extend schema @wes_import(from: \"core.graphql\") @wes_package(name: \"test.core\")"] described=false
+SCHEMA-LINE test/fixtures/composition/core-ext.graphql: ["extend schema @wes_import(from: \"core.graphql\") @wes_package(name: \"test.core\")"] described=false
+SCHEMA-LINE test/fixtures/composition/core.graphql: ["extend schema @wes_package(name: \"test.core\")"] described=false
+SCHEMA-LINE test/fixtures/normalized-sdl/schema-definition.graphql: ["schema @contact(team: \"platform\") @contact(team: \"payments\") {"] described=true
+SCHEMA-LINE test/fixtures/normalized-sdl/schema-definition.normalized.graphql: ["schema @contact(team: \"platform\") @contact(team: \"payments\") {"] described=true
+swept 49 files: 7 with a schema line, 11 errors of any kind
+ok
+test probe_root_edge_cases ... === empty-description-on-default-roots
+source: "\"\" schema { query: Query }\ntype Query { a: Int }\n"
+n1: "\"\"\"\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: f04184b84854c8890ee696d7108e4bcef7540b40d8e2d688cb01d9bd530c1e1d
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== implicit-control
+source: "type Query { a: Int }\n"
+n1: "type Query {\n  a: Int\n}"
+n1 hash: 87826eddc27f0323154ad0a6d2fae22265b4b73a2655874e3636934f679243a8
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== one-type-two-kinds
+source: "schema { query: Query mutation: Query }\ntype Query { a: Int }\n"
+n1: "schema {\n  query: Query\n  mutation: Query\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: 791cbd2a7397b3c253ff14d38ef9e54c5098a8be11027c83aaa53546076f00dd
+ops(source): ["Mutation Query.a", "Query Query.a"]
+ops(n1):     ["Mutation Query.a", "Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== braceless-definition-plus-extension-binding
+source: "directive @frozen on SCHEMA\nschema @frozen\nextend schema { query: Query }\ntype Query { a: Int }\ntype Mutation { b: Int }\n"
+n1: "schema @frozen {\n  query: Query\n}\n\ndirective @frozen on SCHEMA\n\ntype Mutation {\n  b: Int\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: 052e4442234e68e1bd5558204aec275ec826010eed5a2381b752bc94bd72877f
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== extension-replaces-implicit-query
+source: "type Query { a: Int }\ntype Other { o: Int }\ntype Mutation { b: Int }\nextend schema { query: Other }\n"
+n1: "schema {\n  query: Other\n  mutation: Mutation\n}\n\ntype Mutation {\n  b: Int\n}\n\ntype Other {\n  o: Int\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: bf3cae3ff6fcd380ed1b94b89ea5696ee40831a3bfd1add5a76da60dc5dde9cb
+ops(source): ["Mutation Mutation.b", "Query Other.o"]
+ops(n1):     ["Mutation Mutation.b", "Query Other.o"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== duplicate-kind-in-definition
+source: "schema { query: A query: B }\ntype A { a: Int }\ntype B { b: Int }\n"
+n1: "schema {\n  query: B\n}\n\ntype A {\n  a: Int\n}\n\ntype B {\n  b: Int\n}"
+n1 hash: 25d9162847708a5aadb4cfccb2a1ce132062da5f8fc494289aa73ab7bb01bffc
+ops(source): ["Query B.b"]
+ops(n1):     ["Query B.b"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== root-bound-to-undefined-type
+source: "schema { query: Missing }\ntype Query { a: Int }\n"
+n1: "schema {\n  query: Missing\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: 191f8b068c3b50264c16c2ee1025b9c055311525d5c57166a00a52d19df17bdf
+ops(source): []
+ops(n1):     []
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== root-bound-to-default-name-not-defined
+source: "schema { query: Query subscription: Subscription }\ntype Query { a: Int }\n"
+n1: "schema {\n  query: Query\n  subscription: Subscription\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: d75ac8926910ba4662a30b1ebd839a2792f53ea5b2ed4638274c3356878476c7
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== default-named-interface
+source: "schema { query: Query }\ntype Query { a: Int }\ninterface Mutation { b: Int }\n"
+n1: "interface Mutation {\n  b: Int\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: 5907ae8997f517ad2bc361a446f86cc0237f0622eba7e30e2e453a88e5820441
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== default-named-interface-implicit
+source: "type Query { a: Int }\ninterface Mutation { b: Int }\n"
+n1: "interface Mutation {\n  b: Int\n}\n\ntype Query {\n  a: Int\n}"
+n1 hash: 5907ae8997f517ad2bc361a446f86cc0237f0622eba7e30e2e453a88e5820441
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== query-only-extended
+source: "schema { query: Query }\ntype Query { a: Int }\nextend type Query { c: Int }\n"
+n1: "type Query {\n  a: Int\n  c: Int\n}"
+n1 hash: e76c4dd1b33f25fa81ba7f51e58e05232352da99eca35b44abc48a9aad8e0702
+ops(source): ["Query Query.a", "Query Query.c"]
+ops(n1):     ["Query Query.a", "Query Query.c"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== description-directive-default-roots
+source: "directive @frozen on SCHEMA\n\"d\" schema @frozen { query: Query }\ntype Query { a: Int }\n"
+n1: "\"\"\"d\"\"\"\nschema @frozen {\n  query: Query\n}\n\ndirective @frozen on SCHEMA\n\ntype Query {\n  a: Int\n}"
+n1 hash: c122d940b7223142eb71554ee37da3d36b0c0b67c05b0e44cfefe0b6a5b2ab25
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== directive-order-b-a
+source: "directive @a on SCHEMA\ndirective @b on SCHEMA\nschema @b @a { query: Root }\ntype Root { a: Int }\n"
+n1: "schema @a @b {\n  query: Root\n}\n\ndirective @a on SCHEMA\n\ndirective @b on SCHEMA\n\ntype Root {\n  a: Int\n}"
+n1 hash: 58f80411f3a522042a233f48aa672a9f88b16a2a358a0d8b1720876bc9d33538
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== directive-order-a-b
+source: "directive @a on SCHEMA\ndirective @b on SCHEMA\nschema @a @b { query: Root }\ntype Root { a: Int }\n"
+n1: "schema @a @b {\n  query: Root\n}\n\ndirective @a on SCHEMA\n\ndirective @b on SCHEMA\n\ntype Root {\n  a: Int\n}"
+n1 hash: 58f80411f3a522042a233f48aa672a9f88b16a2a358a0d8b1720876bc9d33538
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== extension-only-directive-no-root-types
+source: "directive @frozen on SCHEMA\nextend schema @frozen\ntype Thing { a: Int }\n"
+n1: "extend schema @frozen\n\ndirective @frozen on SCHEMA\n\ntype Thing {\n  a: Int\n}"
+n1 hash: 771812bfdb4a2f5875d3334f9d34f480f9c3148c3cd9405d162231ed032af7f6
+ops(source): []
+ops(n1):     []
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== definition-binds-nothing-via-empty-extension
+source: "extend schema { mutation: M }\ntype M { m: Int }\n"
+n1: "schema {\n  mutation: M\n}\n\ntype M {\n  m: Int\n}"
+n1 hash: 2569ae29c7fd811ba62dcae4b8fb1c6fd16c3e5f18e03c094c281ad3aabc7704
+ops(source): ["Mutation M.m"]
+ops(n1):     ["Mutation M.m"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== three-definitions
+source: "schema { query: Q }\nschema { query: Q }\nschema { query: Q }\ntype Q { a: Int }\n"
+normalize(source): ERR LoweringError { message: "document has 3 schema definitions, expected at most one", area: "schema" }
+
+=== readme-listing-3
+source: "schema { query: Storefront }\nextend schema { mutation: Checkout }\ntype Storefront { product(id: ID!): String }\ntype Checkout { pay(order: ID!): Boolean! }\ntype Mutation { legacy: Boolean }\n"
+n1: "schema {\n  query: Storefront\n  mutation: Checkout\n}\n\ntype Checkout {\n  pay(order: ID!): Boolean!\n}\n\ntype Mutation {\n  legacy: Boolean\n}\n\ntype Storefront {\n  product(id: ID!): String\n}"
+n1 hash: 76c0e5b9a568423ba9c6178d85944f203271d04396b6f4365c3c4082d0456743
+ops(source): ["Mutation Checkout.pay", "Query Storefront.product"]
+ops(n1):     ["Mutation Checkout.pay", "Query Storefront.product"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+ok
+test probe_schema_description_fidelity ... === desc-plain
+source: "\"hello\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"hello\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 4f0e34c5bac76ed92747e3b3ddf2c3cb4e8700b819fda7de4e70f20e433bb73e
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-indented-continuation
+source: "\"a\\n  b\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"a\n  b\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 42c8a77811487b536ffc4b99c67bd73cc8c8fccc9efa5b1be45f9a07c67ef38e
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: FALSE
+n2: "\"\"\"a\nb\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+
+=== desc-flat-continuation
+source: "\"a\\nb\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"a\nb\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: d1a1e19e8aaa294ed1087c401d42bcf6de0f8c1cda3714f18f71ab211c7657e3
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-ends-with-quote
+source: "\"say \\\"hi\\\"\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"say \"hi\"\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: ce17332823ce6b178cf1110c71e226e2dee5342fe72bf82b3df188f8e08bf845
+ops(source): ["Query Root.a"]
+ops(n1):     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+ir(source)==ir(n1): lower source ok=true n1 ok=false
+normalize(n1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+
+=== desc-leading-newline
+source: "\"\\nlead\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"\nlead\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 715df0ea9ef3cbedd037239b2d1032bbc378af6d735d0c21f7623dc879e545a8
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: FALSE
+n2: "\"\"\"lead\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+
+=== desc-trailing-newline
+source: "\"trail\\n\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"trail\n\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 517a76645265064b838f4f5abf20bb4c8000f81a97544207323d77a96c2ff1de
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: FALSE
+n2: "\"\"\"trail\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+
+=== desc-leading-spaces
+source: "\"  lead\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"  lead\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 7a793db17b640dc4c5b3965fca35b2fcc1d88c842c082a514e31553e8b7b1d3a
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-empty
+source: "\"\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: a6d9d45cf1a14fdbd2724c5f3509190a62ee1e233a9a9fef423892e3b67e745a
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-backslash
+source: "\"back\\\\slash\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"back\\slash\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 326ae3b538fef20c46d3fded570922a370bde61352199a60b6fbf47283ab0c9d
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-triple-quote-inside
+source: "\"x \\\"\\\"\\\" y\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"x \\\"\\\"\\\" y\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 65120a4a5c4b90cd38b21371e1c537fc627cae73439cb12e8648cf745404d771
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-backslash-then-triple
+source: "\"x \\\\\\\"\\\"\\\" y\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"x \\\\\"\\\"\\\" y\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 0e6a86ba125d71eb2567502c40524b07ed579395a817ba81430d65699e6855d3
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: true
+
+=== desc-only-quote
+source: "\"\\\"\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"\"\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 8aa7e09c07f594f56618c7f137cefcb4ad0daa223e49b9ddd99c605d8ede6e05
+ops(source): ["Query Root.a"]
+ops(n1):     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+ir(source)==ir(n1): lower source ok=true n1 ok=false
+normalize(n1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+
+=== desc-carriage-return
+source: "\"a\\rb\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"a\rb\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 0a68186ebda7323fe51eb41cf0bb4f80b6700b4fbb9131172f9812fe71289bb0
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: FALSE
+n2: "\"\"\"a\nb\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+
+=== desc-tab-indent
+source: "\"a\\n\\tb\"\nschema { query: Root }\ntype Root { a: Int }\n"
+n1: "\"\"\"a\n\tb\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+n1 hash: 80084321e3534dd960411719834cabc8d5d7dd6972a209093459f334ad5a037f
+ops(source): ["Query Root.a"]
+ops(n1):     ["Query Root.a"]
+ir(source)==ir(n1): true
+n2 == n1: FALSE
+n2: "\"\"\"a\nb\"\"\"\nschema {\n  query: Root\n}\n\ntype Root {\n  a: Int\n}"
+
+ok
+test probe_type_description_control ... === type-desc-indented-continuation
+source: "\"a\\n  b\"\ntype Query { a: Int }\n"
+n1: "\"\"\"a\n  b\"\"\"\ntype Query {\n  a: Int\n}"
+n1 hash: e230c2a8b9db77b6e4b8ffd3776de3f3147e0dd73a744e5b2a4ec72178846ca7
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): false
+n2 == n1: FALSE
+n2: "\"\"\"a\nb\"\"\"\ntype Query {\n  a: Int\n}"
+
+=== type-desc-ends-with-quote
+source: "\"say \\\"hi\\\"\"\ntype Query { a: Int }\n"
+n1: "\"\"\"say \"hi\"\"\"\"\ntype Query {\n  a: Int\n}"
+n1 hash: d5bf5af3a304b6c626733264a42bb6df2a771e08ea719c1d143a33ff2771d133
+ops(source): ["Query Query.a"]
+ops(n1):     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+ir(source)==ir(n1): lower source ok=true n1 ok=false
+normalize(n1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+
+=== type-desc-trailing-newline
+source: "\"trail\\n\"\ntype Query { a: Int }\n"
+n1: "\"\"\"trail\n\"\"\"\ntype Query {\n  a: Int\n}"
+n1 hash: d62ee226e84da81dc9b48d2c81c49f189b6f9f8e7eaac0ebcf8f6923f53223ac
+ops(source): ["Query Query.a"]
+ops(n1):     ["Query Query.a"]
+ir(source)==ir(n1): false
+n2 == n1: FALSE
+n2: "\"\"\"trail\"\"\"\ntype Query {\n  a: Int\n}"
+
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+exit=0

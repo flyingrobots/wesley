@@ -1,0 +1,14 @@
+$ cargo test --locked -p wesley-bin --test cli normalize_sdl   (cwd: repository root of the candidate worktree)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.86s
+     Running tests/cli.rs (target/debug/build/wesley-bin/ebce134e17d79626/out/cli-ebce134e17d79626)
+
+running 5 tests
+test schema::normalize_sdl_emits_sorted_consolidated_sdl ... ok
+test schema::normalize_sdl_accepts_stdin_via_dash ... ok
+test schema::normalize_sdl_hash_emits_sha256_evidence ... ok
+test schema::normalize_sdl_preserves_semantic_directives_descriptions_and_defaults ... ok
+test schema::normalize_sdl_keeps_the_schema_description_directives_and_root_bindings ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.40s
+
+exit=0
