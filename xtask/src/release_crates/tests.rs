@@ -22,9 +22,7 @@ fn manifest_workspace_dependencies(publish_crate: &PublishCrate) -> Vec<String> 
     for table in ["dependencies", "build-dependencies", "dev-dependencies"] {
         if let Some(dependencies) = manifest.get(table).and_then(toml::Value::as_table) {
             for name in dependencies.keys() {
-                if PUBLISH_CRATES.iter().any(|other| other.name == name)
-                    && !found.contains(name)
-                {
+                if PUBLISH_CRATES.iter().any(|other| other.name == name) && !found.contains(name) {
                     found.push(name.clone());
                 }
             }
