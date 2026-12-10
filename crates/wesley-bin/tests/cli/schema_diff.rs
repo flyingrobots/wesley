@@ -489,3 +489,67 @@ fn schema_diff_version_check_requires_version_directive_flag() {
         "expected missing --version-directive error in stderr:\n{stderr}"
     );
 }
+
+#[test]
+fn schema_diff_profile_does_not_consume_the_next_flag() {
+    let schema = temp_file("diff-profile-flag-same.graphql", "type User { id: ID! }\n");
+
+    let output = wesley()
+        .args(["schema", "diff", "--profile", "--human", "json-wire", "--old"])
+        .arg(schema.as_os_str())
+        .arg("--new")
+        .arg(schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "--human after --profile must not be read as the profile value: stderr {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert!(stdout.contains("No changes detected"), "unexpected output:\n{stdout}");
+}
+
+#[test]
+fn schema_diff_version_check_passing_release_exits_zero_with_exit_code() {
+    let old_schema = temp_file(
+        "diff-ver-pass-old.graphql",
+        "directive @contract(version: String!) on OBJECT\ntype User @contract(version: \"1.0.0\") { id: ID! }\n",
+    );
+    let new_schema = temp_file(
+        "diff-ver-pass-new.graphql",
+        "directive @contract(version: String!) on OBJECT\ntype User @contract(version: \"1.0.1\") { \"The identifier.\" id: ID! }\n",
+    );
+
+    let output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "graphql",
+            "--check-version",
+            "--version-directive",
+            "contract",
+            "--exit-code",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "a correctly versioned release must exit 0 when the version check passes:\n{stdout}"
+    );
+    assert!(stdout.contains("PASS"), "expected PASS in summary output:\n{stdout}");
+    assert!(
+        !stdout.contains("BREAKING Directive"),
+        "the version directive's own value change must not print as breaking:\n{stdout}"
+    );
+}
