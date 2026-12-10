@@ -4,6 +4,7 @@
 use wesley_core::{WesleyError, lower_schema_sdl};
 
 #[test]
+#[ignore = "needs the HOLMES_EXACT oracle file; run with --ignored"]
 fn holmes_r2_exact() {
     let path = std::env::var("HOLMES_EXACT").expect("HOLMES_EXACT");
     let text = std::fs::read_to_string(path).unwrap();
