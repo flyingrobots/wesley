@@ -46,7 +46,7 @@ pub(super) fn render_graphql_value(
                 .map(|(key, value)| {
                     format!(
                         "{key}: {}",
-                        render_graphql_value(value, None, enum_type_names,)
+                        render_graphql_value(value, None, enum_type_names)
                     )
                 })
                 .collect::<Vec<_>>()
@@ -72,8 +72,12 @@ fn list_item_type_reference(type_reference: &TypeReference) -> Option<TypeRefere
         });
     }
 
-    let remaining_wrappers = type_reference.list_wrappers[1..].to_vec();
-    if remaining_wrappers.is_empty() {
+    let remaining_wrappers = type_reference
+        .list_wrappers
+        .get(1..)
+        .unwrap_or_default()
+        .to_vec();
+    let Some(next_nullable) = remaining_wrappers.first().map(|wrapper| wrapper.nullable) else {
         return Some(TypeReference {
             base: type_reference.base.clone(),
             nullable: type_reference.leaf_nullable.unwrap_or(true),
@@ -82,11 +86,11 @@ fn list_item_type_reference(type_reference: &TypeReference) -> Option<TypeRefere
             list_wrappers: Vec::new(),
             leaf_nullable: None,
         });
-    }
+    };
 
     Some(TypeReference {
         base: type_reference.base.clone(),
-        nullable: remaining_wrappers[0].nullable,
+        nullable: next_nullable,
         is_list: true,
         list_item_nullable: Some(
             remaining_wrappers

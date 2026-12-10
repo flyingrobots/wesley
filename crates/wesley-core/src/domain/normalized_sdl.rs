@@ -181,7 +181,7 @@ fn render_field(
         .map(|value| {
             format!(
                 " = {}",
-                render_graphql_value(value, Some(&field.r#type), enum_type_names,)
+                render_graphql_value(value, Some(&field.r#type), enum_type_names)
             )
         })
         .unwrap_or_default();
@@ -192,7 +192,7 @@ fn render_field(
         arguments,
         render_type_reference(&field.r#type),
         default_value,
-        render_directives(&field.directives, directive_argument_types, enum_type_names,)
+        render_directives(&field.directives, directive_argument_types, enum_type_names)
     )
 }
 
@@ -216,7 +216,7 @@ fn render_arguments(
                 .map(|value| {
                     format!(
                         " = {}",
-                        render_graphql_value(value, Some(&argument.r#type), enum_type_names,)
+                        render_graphql_value(value, Some(&argument.r#type), enum_type_names)
                     )
                 })
                 .unwrap_or_default();
@@ -228,7 +228,7 @@ fn render_arguments(
                 render_directives(
                     &argument.directives,
                     directive_argument_types,
-                    enum_type_names,
+                    enum_type_names
                 )
             )
         })
@@ -320,7 +320,7 @@ fn render_directive(
             let expected_type = argument_types.and_then(|types| types.get("value"));
             format!(
                 "@{name}(value: {})",
-                render_graphql_value(value, expected_type, enum_type_names,)
+                render_graphql_value(value, expected_type, enum_type_names)
             )
         }
     }
@@ -344,7 +344,7 @@ fn render_applied_directive(
             let expected_type = argument_types.and_then(|types| types.get(key));
             format!(
                 "{key}: {}",
-                render_graphql_value(value, expected_type, enum_type_names,)
+                render_graphql_value(value, expected_type, enum_type_names)
             )
         })
         .collect::<Vec<_>>()
