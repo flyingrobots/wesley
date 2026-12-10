@@ -23,6 +23,11 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
         dependencies: &[],
     },
     PublishCrate {
+        name: "wesley-cli-canon",
+        path: "crates/wesley-cli-canon",
+        dependencies: &[],
+    },
+    PublishCrate {
         name: "wesley-core",
         path: "crates/wesley-core",
         dependencies: &["wesley-ir"],
@@ -48,3 +53,6 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
         dependencies: &["wesley-core", "wesley-emit-rust", "wesley-emit-typescript"],
     },
 ];
+
+#[cfg(test)]
+mod tests;

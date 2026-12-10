@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-cli-canon` joins the published crate set: the release workflow, `cargo xtask` release checks, `.continuum/release.yml` and `RELEASE.md` now cover seven crates (#1112).
+
 - `wesley-core` (`check_schema_versions`, `check_schema_sdl_versions`, `SchemaVersionCheck`, `RootVersionCheck`, `SemverVersion`, `VersionCheckError`) and `wesley schema diff` (`--check-version --version-directive <name>`) now support opt-in declared-version checking per root (`OBJECT`) type against the SemVer bump required by the diff profile (#1081).
 
 - `wesley-core` (`diff_schema_ir_with_profile`, `diff_schema_sdl_with_profile`, `DiffProfile`, `SemverBump`, `RootTypeDelta`, `ChangeKind::Description`) and `wesley schema diff` now group changes per root (`OBJECT`) type over their transitive closure, report `description` changes, and support `--profile graphql|json-wire` with SemVer classifications (`patch` for description-only, `minor` for optional field additions, `major` for required field additions, removals, retypes, and narrowed constraints) (#1080).
