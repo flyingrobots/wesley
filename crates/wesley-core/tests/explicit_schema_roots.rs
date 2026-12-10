@@ -289,3 +289,101 @@ fn schema_extension_fills_omitted_slot_without_populating_other_omitted_slots() 
         "unexpected subscription error: {subscription_err:?}"
     );
 }
+
+#[test]
+fn implicit_root_schema_without_mutation_type_has_no_mutation_root() {
+    // Oracle: GraphQL specification, October 2021, §3.3.1 Root Operation Types
+    // (Default Root Operation Type Names): without a schema definition, a type
+    // named "Mutation" is presumed to be the mutation root. With no such type,
+    // the schema has no mutation root, so a mutation names an absent root.
+    let schema = r#"
+        type Query {
+          ping: String!
+        }
+    "#;
+    let operation = "mutation CreateThing { createThing }";
+
+    let compile_err = compile_operation_artifact(schema, operation, Some("CreateThing"))
+        .expect_err("absent implicit mutation root must fail compilation");
+    assert!(
+        matches!(
+            &compile_err,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a mutation root operation type"
+        ),
+        "unexpected compile error: {compile_err:?}"
+    );
+
+    let selection_err = resolve_operation_selections_with_schema_input(schema, operation)
+        .expect_err("absent implicit mutation root must fail selection resolution");
+    assert_eq!(selection_err.input, SelectionInput::Operation);
+    assert!(
+        matches!(
+            &selection_err.error,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a mutation root operation type"
+        ),
+        "unexpected selection error: {selection_err:?}"
+    );
+}
+
+#[test]
+fn schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots() {
+    // Oracle: GraphQL specification, October 2021. §3.3.1 Root Operation Types
+    // (Default Root Operation Type Names): with no schema definition, the types
+    // named "Query" and "Subscription" are the query and subscription roots.
+    // §3.3.2 Schema Extension: an extension represents "a schema which has been
+    // extended from an original schema", for example one that "adds additional
+    // operation types". The extension adds a mutation root; it does not remove
+    // the original schema's default roots.
+    let schema = r#"
+        extend schema {
+          mutation: RootMutation
+        }
+
+        type Query {
+          ping: String!
+        }
+
+        type RootMutation {
+          doThing: String!
+        }
+
+        type Subscription {
+          onThing: String!
+        }
+    "#;
+
+    let operations = list_schema_operations_sdl(schema).expect("extended operations should list");
+    let listed: Vec<(OperationType, &str, &str)> = operations
+        .iter()
+        .map(|operation| {
+            (
+                operation.operation_type,
+                operation.root_type_name.as_str(),
+                operation.field_name.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        listed,
+        vec![
+            (OperationType::Query, "Query", "ping"),
+            (OperationType::Mutation, "RootMutation", "doThing"),
+            (OperationType::Subscription, "Subscription", "onThing"),
+        ]
+    );
+
+    let mutation_artifact =
+        compile_operation_artifact(schema, "mutation DoThing { doThing }", Some("DoThing"))
+            .expect("extension-declared mutation should compile");
+    assert_eq!(mutation_artifact.operation.kind, OperationKind::Mutation);
+
+    assert_eq!(
+        resolve_operation_selections_with_schema_input(schema, "query Ping { ping }")
+            .expect("implicit query selection should resolve"),
+        vec!["Query.ping".to_string()]
+    );
+}
