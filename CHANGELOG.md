@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-core` (`check_schema_versions`, `check_schema_sdl_versions`, `SchemaVersionCheck`, `RootVersionCheck`, `SemverVersion`, `VersionCheckError`) and `wesley schema diff` (`--check-version --version-directive <name>`) now support opt-in declared-version checking per root (`OBJECT`) type against the SemVer bump required by the diff profile (#1081).
+
 - `wesley-core` (`diff_schema_ir_with_profile`, `diff_schema_sdl_with_profile`, `DiffProfile`, `SemverBump`, `RootTypeDelta`, `ChangeKind::Description`) and `wesley schema diff` now group changes per root (`OBJECT`) type over their transitive closure, report `description` changes, and support `--profile graphql|json-wire` with SemVer classifications (`patch` for description-only, `minor` for optional field additions, `major` for required field additions, removals, retypes, and narrowed constraints) (#1080).
 
 - `wesley-core` exposes `compute_type_hashes` and `wesley schema hash --json` emits `typeHashes` (deterministic per-object-type transitive-closure SHA-256 hashes) alongside the unchanged `schemaHash` (#859).
@@ -29,6 +31,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Changed
 
 - Renamed the `wesley-cli` workspace crate to `wesley-bin` (`crates/wesley-bin/`) while keeping the `wesley` executable name (#1089).
+- The README and the `wesley-bin` README now say that `wesley-bin` is the compiler and that the `wesley-cli` crate name will move, with the extension's first crates.io release, to the separate [Wesley CLI](https://github.com/flyingrobots/wesley-cli) extension (#1108).
 
 - Maintained documentation was checked for the renamed repositories and the Ambyte language; every remaining old name is in a released changelog section or the generated `site/jim-web.js` bundle, so none changed; #1023 tracks the bundle (#1021).
 

@@ -8,6 +8,11 @@ mod enum_values;
 mod fields;
 mod root_types;
 mod type_diff;
+mod version_check;
+
+pub use version_check::{
+    RootVersionCheck, SchemaVersionCheck, SemverVersion, VersionCheckError, check_schema_versions,
+};
 
 /// Compatibility profile governing how schema changes are classified.
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
