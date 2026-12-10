@@ -318,3 +318,73 @@ fn rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same() {
         "the family must contain equivalent spellings, or equivalence is untested"
     );
 }
+
+// The pieces a GraphQL block string treats specially, plus one ordinary
+// letter and the empty piece, which makes shorter descriptions.
+const DESCRIPTION_PIECES: [&str; 8] = ["", "a", " ", "\n", "\"", "\\", "\t", "\r"];
+const DESCRIPTION_LENGTH: u32 = 4;
+const DESCRIPTION_CASES: usize = DESCRIPTION_PIECES.len().pow(DESCRIPTION_LENGTH);
+
+// Each base-8 digit of the seed chooses one piece.
+fn description(seed: usize) -> String {
+    let mut text = String::new();
+    let mut remaining = seed;
+    for _ in 0..DESCRIPTION_LENGTH {
+        text.push_str(DESCRIPTION_PIECES[remaining % DESCRIPTION_PIECES.len()]);
+        remaining /= DESCRIPTION_PIECES.len();
+    }
+    text
+}
+
+// The source spells the description as a quoted string with JSON escapes,
+// which GraphQL reads the same way, so the decoded value is `description`.
+fn described_schema(description: &str) -> String {
+    let literal = serde_json::Value::from(description).to_string();
+    format!("{literal} schema {{ query: Query }}\ntype Query {{ health: String! }}")
+}
+
+#[test]
+fn normalizing_a_described_schema_twice_preserves_its_normal_form() {
+    // Class 3: a normal form is a fixed point, whatever the schema description
+    // holds. A normal form that no longer parses fails here too.
+    check_seeds(DESCRIPTION_CASES, |seed| {
+        let source = described_schema(&description(seed));
+        let normalized = normalize_schema_sdl(&source)
+            .unwrap_or_else(|error| panic!("seed {seed}: {source}: {error}"));
+        proptest::prop_assert_eq!(
+            normalize_schema_sdl(&normalized).ok(),
+            Some(normalized),
+            "seed {}: {}",
+            seed,
+            source
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn described_schemas_share_a_normal_form_only_when_their_descriptions_are_equal() {
+    // Class 3: the normal form is injective in the description. With the fixed
+    // point above, that makes the description read back unchanged.
+    let descriptions = (0..DESCRIPTION_CASES)
+        .map(description)
+        .collect::<BTreeSet<_>>();
+    let normal_forms = descriptions
+        .iter()
+        .map(|description| {
+            let source = described_schema(description);
+            normalize_schema_sdl(&source).unwrap_or_else(|error| panic!("{source}: {error}"))
+        })
+        .collect::<BTreeSet<_>>();
+    eprintln!(
+        "checked {} distinct descriptions from {DESCRIPTION_CASES} seeds: {} normal forms",
+        descriptions.len(),
+        normal_forms.len()
+    );
+
+    assert_eq!(
+        normal_forms.len(),
+        descriptions.len(),
+        "two descriptions share a normal form"
+    );
+}
