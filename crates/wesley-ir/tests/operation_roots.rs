@@ -61,7 +61,9 @@ fn legacy_ir_with_operation_roots_is_refused() {
 
         assert_eq!(
             read(&document).map(|_| ()),
-            Err(format!("operationRoots requires IR 1.2.0, found {version:?}")),
+            Err(format!(
+                "operationRoots requires IR 1.2.0, found {version:?}"
+            )),
             "version {version}"
         );
     }

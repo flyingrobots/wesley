@@ -25,9 +25,11 @@ const QUERY_MUTATION_IMPLICIT_BYTES: &str = r#"{"operationRoots":{"mutation":"Mu
 const QUERY_MUTATION_IMPLICIT_ID: &str =
     "d51f9c5b47bc417c5e7ac92cd9e384686c1bed5f783d9362535539127ac5025a";
 
-const MUTATION_OMITTED: &str = "schema { query: Query }\ntype Query { a: Int }\ntype Mutation { b: Int }";
+const MUTATION_OMITTED: &str =
+    "schema { query: Query }\ntype Query { a: Int }\ntype Mutation { b: Int }";
 const MUTATION_OMITTED_BYTES: &str = r#"{"operationRoots":{"query":"Query"},"types":[{"directives":{},"fields":[{"directives":{},"name":"b","type":{"base":"Int","isList":false,"nullable":true}}],"kind":"OBJECT","name":"Mutation"},{"directives":{},"fields":[{"directives":{},"name":"a","type":{"base":"Int","isList":false,"nullable":true}}],"kind":"OBJECT","name":"Query"}],"version":"1.2.0"}"#;
-const MUTATION_OMITTED_ID: &str = "748e93e3775a36af1dfec312ce741a641e07a68b2e98637d3ea315e44e639e91";
+const MUTATION_OMITTED_ID: &str =
+    "748e93e3775a36af1dfec312ce741a641e07a68b2e98637d3ea315e44e639e91";
 
 const NO_ROOTS: &str = "type Thing { a: Int }";
 const NO_ROOTS_BYTES: &str = r#"{"operationRoots":{},"types":[{"directives":{},"fields":[{"directives":{},"name":"a","type":{"base":"Int","isList":false,"nullable":true}}],"kind":"OBJECT","name":"Thing"}],"version":"1.2.0"}"#;
@@ -88,7 +90,10 @@ fn different_bindings_of_the_same_types_have_different_ir_and_schema_id() {
         operation_roots(&custom_mutation),
         json!({ "query": "Query", "mutation": "Writes" })
     );
-    assert_ne!(canonical_ir(&default_mutation), canonical_ir(&custom_mutation));
+    assert_ne!(
+        canonical_ir(&default_mutation),
+        canonical_ir(&custom_mutation)
+    );
     assert_ne!(schema_id(&default_mutation), schema_id(&custom_mutation));
 }
 
@@ -105,7 +110,8 @@ fn reordered_root_declarations_share_a_schema_id() {
 
 #[test]
 fn custom_root_names_are_recorded_under_their_operation_kind() {
-    let sdl = "schema { query: Root subscription: Feed }\ntype Root { a: Int }\ntype Feed { b: Int }";
+    let sdl =
+        "schema { query: Root subscription: Feed }\ntype Root { a: Int }\ntype Feed { b: Int }";
 
     assert_eq!(
         operation_roots(sdl),
