@@ -1,0 +1,5 @@
+55a89ef4fd89203316b63a8d2cbd65a85a31f76648d3b68b2769779085aae20e  cli-canon-gains-undeclared-core-dependency.patch
+108cceae7f6ea0c724829a520f321178db7dda684d891e24e63b77eb65e7a30b  cli-canon-published-last.patch
+12654661e7800e25885e10fa487c2bc7185993fe2af71d07fd5dfdd4f8381eff  cli-canon-removed-from-publish-set.patch
+257b91601ea054e3f61afa029b50b86867cdcf86454d30546106aec412d6d98d  core-before-ir-with-edge-dropped.patch
+fee9ff8e660701348c85c1fce49a2a9762ea0dce74917c8986f68daefa3c8814  core-published-before-ir.patch

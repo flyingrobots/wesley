@@ -1,0 +1,5 @@
+   Compiling xtask v0.1.0 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running unittests src/main.rs ($TMPDIR/…)
+error: test failed, to rerun pass `-p xtask --bin xtask`
+exit=101

@@ -1,0 +1,22 @@
+    Checking typenum v1.20.0
+   Compiling libc v0.2.186
+   Compiling serde_core v1.0.230
+    Checking const-oid v0.10.3
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+    Checking zmij v1.0.23
+    Checking cfg-if v1.0.4
+    Checking memchr v2.8.0
+    Checking itoa v1.0.19
+    Checking thiserror v1.0.69
+    Checking hex v0.4.3
+    Checking hybrid-array v0.4.15
+    Checking crypto-common v0.2.2
+    Checking block-buffer v0.12.1
+    Checking cpufeatures v0.3.1
+    Checking digest v0.11.3
+    Checking sha2 v0.11.3
+ Documenting wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.81s
+   Generated $TMPDIR/…
+exit=0

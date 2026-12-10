@@ -1,0 +1,16 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.230
+   Compiling quote v1.0.45
+   Compiling serde_json v1.0.157
+   Compiling hashbrown v0.17.0
+   Compiling serde v1.0.230
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+   Compiling indexmap v2.14.2
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.91s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/version.rs ($TMPDIR/…)
+   Doc-tests wesley_ir
+exit=0

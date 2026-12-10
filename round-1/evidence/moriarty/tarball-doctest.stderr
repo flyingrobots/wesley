@@ -1,0 +1,4 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+   Doc-tests wesley_cli_canon
+error: doctest failed, to rerun pass `--doc`
+exit=101
