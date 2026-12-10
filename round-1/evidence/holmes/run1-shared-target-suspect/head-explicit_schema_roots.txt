@@ -1,0 +1,20 @@
+   Compiling proptest v1.12.0
+   Compiling pretty_assertions v1.4.1
+   Compiling jsonschema v0.64.0
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.67s
+     Running tests/explicit_schema_roots.rs ($TMPDIR/…)
+
+running 8 tests
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

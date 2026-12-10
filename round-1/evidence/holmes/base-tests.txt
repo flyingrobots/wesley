@@ -1,0 +1,51 @@
+rev=4a9b8a91c79142d504bec45305dccf5e326c4072
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.82s
+     Running tests/explicit_schema_roots.rs ($TMPDIR/…)
+
+running 8 tests
+test explicit_mutation_only_schema_omits_ordinary_query_object ... 
+thread 'explicit_mutation_only_schema_omits_ordinary_query_object' (7644733) panicked at crates/wesley-core/tests/explicit_schema_roots.rs:124:5:
+assertion `left == right` failed
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test explicit_query_only_schema_omits_ordinary_mutation_object ... 
+thread 'explicit_query_only_schema_omits_ordinary_mutation_object' (7644734) panicked at crates/wesley-core/tests/explicit_schema_roots.rs:26:5:
+assertion `left == right` failed
+  left: 2
+ right: 1
+FAILED
+test explicit_query_only_schema_omits_ordinary_subscription_object ... 
+thread 'explicit_query_only_schema_omits_ordinary_subscription_object' (7644735) panicked at crates/wesley-core/tests/explicit_schema_roots.rs:75:5:
+assertion `left == right` failed
+  left: 2
+ right: 1
+FAILED
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... 
+thread 'implicit_root_schema_without_mutation_type_has_no_mutation_root' (7644738) panicked at crates/wesley-core/tests/explicit_schema_roots.rs:308:5:
+unexpected compile error: LoweringError { message: "Schema root operation 'createThing' not found for Mutation", area: "operation" }
+FAILED
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... 
+thread 'schema_extension_fills_omitted_slot_without_populating_other_omitted_slots' (7644740) panicked at crates/wesley-core/tests/explicit_schema_roots.rs:262:5:
+assertion `left == right` failed
+  left: 3
+ right: 2
+FAILED
+
+failures:
+
+failures:
+    explicit_mutation_only_schema_omits_ordinary_query_object
+    explicit_query_only_schema_omits_ordinary_mutation_object
+    explicit_query_only_schema_omits_ordinary_subscription_object
+    implicit_root_schema_without_mutation_type_has_no_mutation_root
+    schema_extension_fills_omitted_slot_without_populating_other_omitted_slots
+
+test result: FAILED. 3 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wesley-core --test explicit_schema_roots`

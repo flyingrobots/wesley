@@ -1,0 +1,58 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.01s
+     Running tests/holmes_probe.rs ($TMPDIR/…)
+
+running 1 test
+=== P1 schema{query:Query} + type Mutation
+list: Ok(["Query:Query.ping"])
+compile "mutation CreateThing { createThing }": Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+select "mutation CreateThing { createThing }": Err(input=Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== P2 extend schema before schema definition
+list: Ok(["Query:Q.ping", "Mutation:M.doThing"])
+compile "mutation D { doThing }": Ok(kind=Mutation)
+select "mutation D { doThing }": Ok(["M.doThing"])
+compile "subscription S { onThing }": Err(LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+select "subscription S { onThing }": Err(input=Operation, LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+=== P3 implicit with interface Mutation
+list: Ok(["Query:Query.ping"])
+compile "mutation C { createThing }": Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+select "mutation C { createThing }": Err(input=Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== P4 schema{mutation:RootMutation} + type Query
+list: Ok(["Mutation:RootMutation.doThing"])
+compile "{ ping }": Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+select "{ ping }": Err(input=Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+=== P5 implicit with only type Mutation
+list: Ok(["Mutation:Mutation.createThing"])
+compile "{ ping }": Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+select "{ ping }": Err(input=Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+compile "mutation C { createThing }": Ok(kind=Mutation)
+select "mutation C { createThing }": Ok(["Mutation.createThing"])
+=== P6 schema{query:A} extend schema{query:B}
+list: Ok(["Query:B.b"])
+compile "{ b }": Ok(kind=Query)
+select "{ b }": Ok(["B.b"])
+compile "{ a }": Err(LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" })
+select "{ a }": Err(input=Operation, LoweringError { message: "Type 'B' does not define selected field 'a'", area: "operation" })
+=== P7 schema{query:Missing} + type Mutation
+list: Ok([])
+compile "mutation C { createThing }": Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+select "mutation C { createThing }": Err(input=Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+compile "{ x }": Err(LoweringError { message: "Schema root operation 'x' not found for Query", area: "operation" })
+select "{ x }": Err(input=Schema, LoweringError { message: "Schema root operation type 'Missing' is not defined", area: "schema" })
+=== P8 schema{query:R mutation:R}
+list: Ok(["Query:R.f", "Mutation:R.f"])
+compile "mutation M { f }": Ok(kind=Mutation)
+select "mutation M { f }": Ok(["R.f"])
+=== P9 implicit; extend type Mutation only
+list: Ok(["Query:Query.ping", "Mutation:Mutation.createThing"])
+compile "mutation C { createThing }": Ok(kind=Mutation)
+select "mutation C { createThing }": Ok(["Mutation.createThing"])
+=== P10 implicit Mutation + extend schema{mutation:Other}
+list: Ok(["Query:Query.ping", "Mutation:Other.b"])
+compile "mutation X { b }": Ok(kind=Mutation)
+select "mutation X { b }": Ok(["Other.b"])
+compile "mutation Y { a }": Err(LoweringError { message: "Schema root operation 'a' not found for Mutation", area: "operation" })
+select "mutation Y { a }": Err(input=Operation, LoweringError { message: "Type 'Other' does not define selected field 'a'", area: "operation" })
+test holmes_probes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

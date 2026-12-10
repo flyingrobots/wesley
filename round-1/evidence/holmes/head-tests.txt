@@ -1,0 +1,209 @@
+rev=e909533f881c777deea7a3e4e4f129080cdd75c8
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling autocfg v1.5.0
+   Compiling memchr v2.8.0
+   Compiling serde_core v1.0.230
+   Compiling allocator-api2 v0.2.21
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.2
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.48
+   Compiling parking_lot_core v0.9.12
+   Compiling num-traits v0.2.19
+   Compiling hashbrown v0.17.0
+   Compiling serde v1.0.230
+   Compiling smallvec v1.15.1
+   Compiling pin-project-lite v0.2.19
+   Compiling once_cell v1.21.4
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling futures-core v0.3.34
+   Compiling futures-sink v0.3.34
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling errno v0.3.14
+   Compiling futures-channel v0.3.34
+   Compiling itoa v1.0.19
+   Compiling slab v0.4.12
+   Compiling parking_lot v0.12.5
+   Compiling futures-io v0.3.34
+   Compiling regex-syntax v0.8.12
+   Compiling typenum v1.20.0
+   Compiling num-integer v0.1.46
+   Compiling version_check v0.9.5
+   Compiling indexmap v2.14.2
+   Compiling futures-task v0.3.34
+   Compiling signal-hook-registry v1.4.8
+   Compiling ahash v0.8.12
+   Compiling mio v1.2.0
+   Compiling socket2 v0.6.3
+   Compiling rand_core v0.10.1
+   Compiling bytes v1.11.1
+   Compiling ref-cast v1.0.25
+   Compiling hybrid-array v0.4.15
+   Compiling num-bigint v0.4.8
+   Compiling rand_core v0.9.5
+   Compiling tracing-core v0.1.36
+   Compiling aho-corasick v1.1.4
+   Compiling serde_derive v1.0.230
+   Compiling futures-macro v0.3.34
+   Compiling tokio-macros v2.7.2
+   Compiling getrandom v0.4.3
+   Compiling ref-cast-impl v1.0.25
+   Compiling tracing-attributes v0.1.31
+   Compiling byteorder v1.5.0
+   Compiling thiserror v2.0.18
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling hdrhistogram v7.5.4
+   Compiling regex-automata v0.4.19
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling tracing v0.1.44
+   Compiling thiserror-impl v2.0.18
+   Compiling num-rational v0.4.2
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling num-iter v0.1.45
+   Compiling num-complex v0.4.6
+   Compiling thiserror v1.0.69
+   Compiling text-size v1.1.1
+   Compiling hashbrown v0.14.5
+   Compiling heck v0.5.0
+   Compiling tower-layer v0.3.3
+   Compiling jsonschema-value v0.64.1
+   Compiling sync_wrapper v1.0.2
+   Compiling const-oid v0.10.3
+   Compiling rustc-hash v1.1.0
+   Compiling unicode-general-category v1.1.0
+   Compiling countme v3.0.1
+   Compiling bit-vec v0.8.0
+   Compiling borrow-or-share v0.2.4
+   Compiling tower-service v0.3.3
+   Compiling digest v0.11.3
+   Compiling bit-set v0.8.0
+   Compiling rowan v0.16.1
+   Compiling strum_macros v0.28.0
+   Compiling num v0.4.3
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling rand v0.9.5
+   Compiling thiserror-impl v1.0.69
+   Compiling fluent-uri v0.4.1
+   Compiling async-trait v0.1.92
+   Compiling cpufeatures v0.3.1
+   Compiling hashlink v0.12.2
+   Compiling arraydeque v0.5.1
+   Compiling outref v0.5.2
+   Compiling percent-encoding v2.3.2
+   Compiling micromap v0.3.0
+   Compiling num-cmp v0.1.0
+   Compiling bytecount v0.6.9
+   Compiling vsimd v0.8.0
+   Compiling yaml-rust2 v0.13.2
+   Compiling strum v0.28.0
+   Compiling referencing v0.64.1
+   Compiling sha2 v0.11.3
+   Compiling uuid-simd v0.8.0
+   Compiling apollo-parser v0.8.7
+   Compiling email_address v0.2.9
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling fraction v0.17.0
+   Compiling rand v0.10.4
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling jsonschema-regex v0.64.1
+   Compiling rand_xorshift v0.5.0
+   Compiling chacha20 v0.10.2
+   Compiling hex v0.4.3
+   Compiling core_detect v1.0.0
+   Compiling diff v0.1.13
+   Compiling unarray v0.1.4
+   Compiling data-encoding v2.11.0
+   Compiling bitflags v2.11.1
+   Compiling yansi v1.0.1
+   Compiling proptest v1.12.0
+   Compiling tokio-util v0.7.18
+   Compiling pretty_assertions v1.4.1
+   Compiling tower v0.5.3
+   Compiling jsonschema v0.64.0
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.25s
+     Running tests/explicit_schema_roots.rs ($TMPDIR/…)
+
+running 8 tests
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/holmes_probe.rs ($TMPDIR/…)
+
+running 1 test
+test holmes_probes ... === P1 schema{query:Query} + type Mutation
+list: Ok(["Query:Query.ping"])
+compile "mutation CreateThing { createThing }": Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+select "mutation CreateThing { createThing }": Err(input=Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== P2 extend schema before schema definition
+list: Ok(["Query:Q.ping", "Mutation:M.doThing"])
+compile "mutation D { doThing }": Ok(kind=Mutation)
+select "mutation D { doThing }": Ok(["M.doThing"])
+compile "subscription S { onThing }": Err(LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+select "subscription S { onThing }": Err(input=Operation, LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+=== P3 implicit with interface Mutation
+list: Ok(["Query:Query.ping"])
+compile "mutation C { createThing }": Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+select "mutation C { createThing }": Err(input=Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== P4 schema{mutation:RootMutation} + type Query
+list: Ok(["Mutation:RootMutation.doThing"])
+compile "{ ping }": Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+select "{ ping }": Err(input=Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+=== P5 implicit with only type Mutation
+list: Ok(["Mutation:Mutation.createThing"])
+compile "{ ping }": Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+select "{ ping }": Err(input=Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+compile "mutation C { createThing }": Ok(kind=Mutation)
+select "mutation C { createThing }": Ok(["Mutation.createThing"])
+=== P6 schema{query:A} extend schema{query:B}
+list: Ok(["Query:B.b"])
+compile "{ b }": Ok(kind=Query)
+select "{ b }": Ok(["B.b"])
+compile "{ a }": Err(LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" })
+select "{ a }": Err(input=Operation, LoweringError { message: "Type 'B' does not define selected field 'a'", area: "operation" })
+=== P7 schema{query:Missing} + type Mutation
+list: Ok([])
+compile "mutation C { createThing }": Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+select "mutation C { createThing }": Err(input=Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+compile "{ x }": Err(LoweringError { message: "Schema root operation 'x' not found for Query", area: "operation" })
+select "{ x }": Err(input=Schema, LoweringError { message: "Schema root operation type 'Missing' is not defined", area: "schema" })
+=== P8 schema{query:R mutation:R}
+list: Ok(["Query:R.f", "Mutation:R.f"])
+compile "mutation M { f }": Ok(kind=Mutation)
+select "mutation M { f }": Ok(["R.f"])
+=== P9 implicit; extend type Mutation only
+list: Ok(["Query:Query.ping", "Mutation:Mutation.createThing"])
+compile "mutation C { createThing }": Ok(kind=Mutation)
+select "mutation C { createThing }": Ok(["Mutation.createThing"])
+=== P10 implicit Mutation + extend schema{mutation:Other}
+list: Ok(["Query:Query.ping", "Mutation:Other.b"])
+compile "mutation X { b }": Ok(kind=Mutation)
+select "mutation X { b }": Ok(["Other.b"])
+compile "mutation Y { a }": Err(LoweringError { message: "Schema root operation 'a' not found for Mutation", area: "operation" })
+select "mutation Y { a }": Err(input=Operation, LoweringError { message: "Type 'Other' does not define selected field 'a'", area: "operation" })
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

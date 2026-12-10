@@ -1,0 +1,389 @@
+//! Contracts for implicit, explicit, and extension-declared schema root bindings.
+
+use wesley_core::{
+    OperationKind, OperationType, SelectionInput, WesleyError, compile_operation_artifact,
+    list_schema_operations_sdl, resolve_operation_selections_with_schema_input,
+};
+
+#[test]
+fn explicit_query_only_schema_omits_ordinary_mutation_object() {
+    let schema = r#"
+        schema {
+          query: RootQuery
+        }
+
+        type RootQuery {
+          ping: String!
+        }
+
+        type Mutation {
+          createThing: String!
+        }
+    "#;
+    let operation = "mutation CreateThing { createThing }";
+
+    let operations = list_schema_operations_sdl(schema).expect("schema operations should list");
+    assert_eq!(operations.len(), 1);
+    assert_eq!(operations[0].operation_type, OperationType::Query);
+    assert_eq!(operations[0].root_type_name, "RootQuery");
+    assert_eq!(operations[0].field_name, "ping");
+
+    let compile_err = compile_operation_artifact(schema, operation, Some("CreateThing"))
+        .expect_err("omitted mutation root must fail compilation");
+    assert!(
+        matches!(
+            &compile_err,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a mutation root operation type"
+        ),
+        "unexpected compile error: {compile_err:?}"
+    );
+
+    let selection_err = resolve_operation_selections_with_schema_input(schema, operation)
+        .expect_err("omitted mutation root must fail selection resolution");
+    assert_eq!(selection_err.input, SelectionInput::Operation);
+    assert!(
+        matches!(
+            &selection_err.error,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a mutation root operation type"
+        ),
+        "unexpected selection error: {selection_err:?}"
+    );
+}
+
+#[test]
+fn explicit_query_only_schema_omits_ordinary_subscription_object() {
+    let schema = r#"
+        schema {
+          query: RootQuery
+        }
+
+        type RootQuery {
+          ping: String!
+        }
+
+        type Subscription {
+          onThing: String!
+        }
+    "#;
+    let operation = "subscription OnThing { onThing }";
+
+    let operations = list_schema_operations_sdl(schema).expect("schema operations should list");
+    assert_eq!(operations.len(), 1);
+    assert_eq!(operations[0].operation_type, OperationType::Query);
+    assert_eq!(operations[0].root_type_name, "RootQuery");
+    assert_eq!(operations[0].field_name, "ping");
+
+    let compile_err = compile_operation_artifact(schema, operation, Some("OnThing"))
+        .expect_err("omitted subscription root must fail compilation");
+    assert!(
+        matches!(
+            &compile_err,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a subscription root operation type"
+        ),
+        "unexpected compile error: {compile_err:?}"
+    );
+
+    let selection_err = resolve_operation_selections_with_schema_input(schema, operation)
+        .expect_err("omitted subscription root must fail selection resolution");
+    assert_eq!(selection_err.input, SelectionInput::Operation);
+    assert!(
+        matches!(
+            &selection_err.error,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a subscription root operation type"
+        ),
+        "unexpected selection error: {selection_err:?}"
+    );
+}
+
+#[test]
+fn explicit_mutation_only_schema_omits_ordinary_query_object() {
+    let schema = r#"
+        schema {
+          mutation: RootMutation
+        }
+
+        type RootMutation {
+          doThing: String!
+        }
+
+        type Query {
+          ping: String!
+        }
+    "#;
+    let shorthand_query = "{ ping }";
+
+    let operations = list_schema_operations_sdl(schema).expect("schema operations should list");
+    assert_eq!(operations.len(), 1);
+    assert_eq!(operations[0].operation_type, OperationType::Mutation);
+    assert_eq!(operations[0].root_type_name, "RootMutation");
+    assert_eq!(operations[0].field_name, "doThing");
+
+    let compile_err = compile_operation_artifact(schema, shorthand_query, None)
+        .expect_err("omitted query root must fail shorthand query compilation");
+    assert!(
+        matches!(
+            &compile_err,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a query root operation type"
+        ),
+        "unexpected compile error: {compile_err:?}"
+    );
+}
+
+#[test]
+fn implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds() {
+    let schema = r#"
+        type Query {
+          ping: String!
+        }
+
+        type Mutation {
+          createThing: String!
+        }
+
+        type Subscription {
+          onThing: String!
+        }
+    "#;
+
+    let operations = list_schema_operations_sdl(schema).expect("implicit operations should list");
+    assert_eq!(operations.len(), 3);
+    assert_eq!(operations[0].operation_type, OperationType::Query);
+    assert_eq!(operations[1].operation_type, OperationType::Mutation);
+    assert_eq!(operations[2].operation_type, OperationType::Subscription);
+
+    let query_artifact = compile_operation_artifact(schema, "query Ping { ping }", Some("Ping"))
+        .expect("implicit query should compile");
+    assert_eq!(query_artifact.operation.kind, OperationKind::Query);
+
+    let mutation_artifact = compile_operation_artifact(
+        schema,
+        "mutation CreateThing { createThing }",
+        Some("CreateThing"),
+    )
+    .expect("implicit mutation should compile");
+    assert_eq!(mutation_artifact.operation.kind, OperationKind::Mutation);
+
+    let subscription_artifact =
+        compile_operation_artifact(schema, "subscription OnThing { onThing }", Some("OnThing"))
+            .expect("implicit subscription should compile");
+    assert_eq!(
+        subscription_artifact.operation.kind,
+        OperationKind::Subscription
+    );
+
+    assert_eq!(
+        resolve_operation_selections_with_schema_input(
+            schema,
+            "mutation CreateThing { createThing }"
+        )
+        .expect("implicit mutation selection should resolve"),
+        vec!["Mutation.createThing".to_string()]
+    );
+}
+
+#[test]
+fn explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names() {
+    let schema = r#"
+        schema {
+          query: CustomQuery
+          mutation: CustomMutation
+          subscription: CustomSubscription
+        }
+
+        type CustomQuery {
+          ping: String!
+        }
+
+        type CustomMutation {
+          createThing: String!
+        }
+
+        type CustomSubscription {
+          onThing: String!
+        }
+    "#;
+
+    let operations = list_schema_operations_sdl(schema).expect("explicit operations should list");
+    assert_eq!(operations.len(), 3);
+    assert_eq!(operations[0].root_type_name, "CustomQuery");
+    assert_eq!(operations[1].root_type_name, "CustomMutation");
+    assert_eq!(operations[2].root_type_name, "CustomSubscription");
+
+    let mutation_artifact = compile_operation_artifact(
+        schema,
+        "mutation CreateThing { createThing }",
+        Some("CreateThing"),
+    )
+    .expect("explicit mutation should compile");
+    assert_eq!(mutation_artifact.operation.kind, OperationKind::Mutation);
+
+    assert_eq!(
+        resolve_operation_selections_with_schema_input(schema, "subscription OnThing { onThing }")
+            .expect("explicit subscription selection should resolve"),
+        vec!["CustomSubscription.onThing".to_string()]
+    );
+}
+
+#[test]
+fn schema_extension_fills_omitted_slot_without_populating_other_omitted_slots() {
+    let schema = r#"
+        schema {
+          query: RootQuery
+        }
+
+        extend schema {
+          mutation: RootMutation
+        }
+
+        type RootQuery {
+          ping: String!
+        }
+
+        type RootMutation {
+          doThing: String!
+        }
+
+        type Subscription {
+          onThing: String!
+        }
+    "#;
+
+    let operations = list_schema_operations_sdl(schema).expect("extended operations should list");
+    assert_eq!(operations.len(), 2);
+    assert_eq!(operations[0].operation_type, OperationType::Query);
+    assert_eq!(operations[0].root_type_name, "RootQuery");
+    assert_eq!(operations[1].operation_type, OperationType::Mutation);
+    assert_eq!(operations[1].root_type_name, "RootMutation");
+
+    let mutation_artifact =
+        compile_operation_artifact(schema, "mutation DoThing { doThing }", Some("DoThing"))
+            .expect("extension-declared mutation should compile");
+    assert_eq!(mutation_artifact.operation.kind, OperationKind::Mutation);
+
+    assert_eq!(
+        resolve_operation_selections_with_schema_input(schema, "mutation DoThing { doThing }")
+            .expect("extension-declared mutation selection should resolve"),
+        vec!["RootMutation.doThing".to_string()]
+    );
+
+    let subscription_err =
+        compile_operation_artifact(schema, "subscription OnThing { onThing }", Some("OnThing"))
+            .expect_err("unextended subscription slot must remain unavailable");
+    assert!(
+        matches!(
+            &subscription_err,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a subscription root operation type"
+        ),
+        "unexpected subscription error: {subscription_err:?}"
+    );
+}
+
+#[test]
+fn implicit_root_schema_without_mutation_type_has_no_mutation_root() {
+    // Oracle: GraphQL specification, October 2021, §3.3.1 Root Operation Types
+    // (Default Root Operation Type Names): without a schema definition, a type
+    // named "Mutation" is presumed to be the mutation root. With no such type,
+    // the schema has no mutation root, so a mutation names an absent root.
+    let schema = r#"
+        type Query {
+          ping: String!
+        }
+    "#;
+    let operation = "mutation CreateThing { createThing }";
+
+    let compile_err = compile_operation_artifact(schema, operation, Some("CreateThing"))
+        .expect_err("absent implicit mutation root must fail compilation");
+    assert!(
+        matches!(
+            &compile_err,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a mutation root operation type"
+        ),
+        "unexpected compile error: {compile_err:?}"
+    );
+
+    let selection_err = resolve_operation_selections_with_schema_input(schema, operation)
+        .expect_err("absent implicit mutation root must fail selection resolution");
+    assert_eq!(selection_err.input, SelectionInput::Operation);
+    assert!(
+        matches!(
+            &selection_err.error,
+            WesleyError::LoweringError { area, message }
+                if area == "operation"
+                    && message == "Schema does not define a mutation root operation type"
+        ),
+        "unexpected selection error: {selection_err:?}"
+    );
+}
+
+#[test]
+fn schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots() {
+    // Oracle: GraphQL specification, October 2021. §3.3.1 Root Operation Types
+    // (Default Root Operation Type Names): with no schema definition, the types
+    // named "Query" and "Subscription" are the query and subscription roots.
+    // §3.3.2 Schema Extension: an extension represents "a schema which has been
+    // extended from an original schema", for example one that "adds additional
+    // operation types". The extension adds a mutation root; it does not remove
+    // the original schema's default roots.
+    let schema = r#"
+        extend schema {
+          mutation: RootMutation
+        }
+
+        type Query {
+          ping: String!
+        }
+
+        type RootMutation {
+          doThing: String!
+        }
+
+        type Subscription {
+          onThing: String!
+        }
+    "#;
+
+    let operations = list_schema_operations_sdl(schema).expect("extended operations should list");
+    let listed: Vec<(OperationType, &str, &str)> = operations
+        .iter()
+        .map(|operation| {
+            (
+                operation.operation_type,
+                operation.root_type_name.as_str(),
+                operation.field_name.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        listed,
+        vec![
+            (OperationType::Query, "Query", "ping"),
+            (OperationType::Mutation, "RootMutation", "doThing"),
+            (OperationType::Subscription, "Subscription", "onThing"),
+        ]
+    );
+
+    let mutation_artifact =
+        compile_operation_artifact(schema, "mutation DoThing { doThing }", Some("DoThing"))
+            .expect("extension-declared mutation should compile");
+    assert_eq!(mutation_artifact.operation.kind, OperationKind::Mutation);
+
+    assert_eq!(
+        resolve_operation_selections_with_schema_input(schema, "query Ping { ping }")
+            .expect("implicit query selection should resolve"),
+        vec!["Query.ping".to_string()]
+    );
+}

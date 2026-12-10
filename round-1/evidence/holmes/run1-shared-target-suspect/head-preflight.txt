@@ -1,0 +1,1317 @@
+   Compiling serde_json v1.0.157
+   Compiling tokio v1.54.1
+   Compiling proc-macro2 v1.0.107
+   Compiling indexmap v2.14.2
+   Compiling syn v3.0.10
+   Compiling referencing v0.64.1
+   Compiling jsonschema-value v0.64.1
+   Compiling jsonschema v0.64.0
+   Compiling tokio-util v0.7.18
+   Compiling tower v0.5.3
+   Compiling ninelives v0.2.1
+   Compiling xtask v0.1.0 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.75s
+     Running `$TMPDIR/… preflight`
+xtask: cargo fmt --check
+xtask: checked 180 Rust source files
+xtask: cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.16s
+✅ No broken relative links found in markdown docs
+✅ No forbidden machine-local path literals found
+✅ Node retirement ledger guard passed
+xtask: cargo test --workspace
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/main.rs ($TMPDIR/…)
+
+running 8 tests
+test artifact::tests::failed_write_preserves_the_complete_previous_artifact ... ok
+test artifact::tests::identical_entries_under_aliased_parents_report_a_collision ... ok
+test artifact::tests::multiple_links_require_distinct_directory_entries ... ok
+test artifact::tests::an_unrelated_inherited_acl_is_refused_before_writing ... ok
+test artifact::tests::a_destination_created_during_generation_keeps_its_contents ... ok
+test artifact::tests::unrelated_file_data_survives_generation ... ok
+test artifact::tests::unavailable_entry_paths_refuse_an_unverifiable_output_before_writing ... ok
+test artifact::tests::replacement_does_not_drop_a_restrictive_acl ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/artifact_unix.rs ($TMPDIR/…)
+
+running 1 test
+test failed_emit_preserves_the_previous_artifact ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/artifact_windows.rs ($TMPDIR/…)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs ($TMPDIR/…)
+
+running 80 tests
+test doctor_help_exits_zero ... ok
+test doctor_rejects_unknown_format_even_when_json_is_set ... ok
+test cli_canon::wesley_schema_lower_preserves_schema_cli_tool_directive ... ok
+test cli_canon::wesley_schema_lower_preserves_qw_types_directives_defaults_and_descriptions ... ok
+test cli_canon::wesley_schema_lower_distinguishes_absent_from_explicit_null_default ... ok
+test config::config_changed_schemas_resolves_manifest_relative_paths_before_selection ... ok
+test config::config_yaml_manifest_changed_schemas_selects_matching_schema ... ok
+test doctor_reports_rust_native_health_checks_as_json ... ok
+test doctor_json_flag_wins_over_text_format_regardless_of_order ... ok
+test cli_command::receipt_storage_lives_with_the_command ... ok
+test doctor_reports_rust_native_health_checks_as_text ... ok
+test config::config_validate_and_changed_schemas_emit_domain_free_manifest_reports ... ok
+test emit::emit_destination_collision_is_refused_after_metadata_parent_creation ... ok
+test emit::emit_destination_collision_is_refused_for_a_symbolic_link ... ok
+test emit::emit_destination_collision_is_refused_for_le_binary_typescript ... ok
+test emit::emit_destination_collision_is_refused_for_le_binary_rust ... ok
+test emit::emit_destination_collision_is_refused_for_a_symbolic_parent ... ok
+test emit::emit_destination_allows_distinct_hard_link_names ... ok
+test emit::emit_destination_collision_is_refused_for_missing_relative_and_absolute_paths ... ok
+test emit::emit_commands_include_collection_operation_bindings ... ok
+test emit::emit_destination_collision_is_refused_for_relative_dot_segments ... ok
+test emit::emit_destination_collision_is_refused_for_rust ... ok
+test emit::emit_commands_write_deterministic_metadata_sidecars ... ok
+test emit::emit_destination_collision_is_refused_for_typescript ... ok
+test emit::emit_destination_keeps_directory_requirements_for_metadata_paths ... ok
+test emit::emit_destination_collision_is_refused_once_a_dangling_symlink_resolves ... ok
+test emit::emit_destination_preserves_an_existing_artifact_after_its_parent_is_created ... ok
+test help_exits_zero_without_footprint_command ... ok
+test emit::emit_rust_writes_ast_generated_models ... ok
+test nested_command_help_exits_zero ... ok
+test emit::emit_typescript_writes_ast_generated_declarations ... ok
+test operation::operation_directive_args_emit_generic_directive_data ... ok
+test emit::emit_destination_respects_volume_case_sensitivity ... ok
+test operation::operation_selections_accepts_schema_stdin_via_dash ... ok
+test operation::operation_selections_can_use_schema_coordinates ... ok
+test removed_footprint_checker_is_not_a_wesley_command ... ok
+test operation::operation_selections_emit_response_paths_as_json ... ok
+test schema::normalize_sdl_accepts_stdin_via_dash ... ok
+test schema::normalize_sdl_emits_sorted_consolidated_sdl ... ok
+test schema::normalize_sdl_hash_emits_sha256_evidence ... ok
+test schema::normalize_sdl_preserves_semantic_directives_descriptions_and_defaults ... ok
+test schema::cyclic_type_references_produce_deterministic_per_type_hashes ... ok
+test removed_law_commands_and_options_are_usage_errors ... ok
+test schema::schema_diff_emits_l1_delta_as_json ... ok
+test schema::schema_diff_rejects_stdin_schema_path ... ok
+test schema::schema_diff_exit_code_reports_breaking_changes ... ok
+test schema::reordering_types_preserves_per_type_hashes ... ok
+test schema::repeated_schema_flag_is_a_usage_error ... ok
+test schema::editing_one_type_changes_only_its_hash_and_types_that_reach_it ... ok
+test schema::schema_hash_accepts_short_flag_stdin_via_dash ... ok
+test schema::schema_hash_matches_l1_hash_fixture ... ok
+test emit::emit_commands_accept_stdin_via_dash ... ok
+test schema::schema_hash_json_emits_per_type_hashes_alongside_schema_hash ... ok
+test schema::schema_lower_emits_l1_ir_json ... ok
+test schema::schema_lower_reports_missing_schema_path ... ok
+test schema::schema_lower_rejects_empty_stdin_with_deterministic_error ... ok
+test schema::schema_lower_accepts_stdin_via_dash ... ok
+test every_option_a_usage_line_names_is_described_under_options ... ok
+test schema::schema_lower_reports_stdin_parse_error_location ... ok
+test schema_diff::schema_diff_description_only_change_reports_patch_in_json_wire_profile ... ok
+test schema::schema_operations_emit_root_operation_catalog_as_json ... ok
+test schema_diff::schema_diff_text_groups_changes_per_root_type ... ok
+test schema_diff::schema_diff_version_check_detects_transitive_closure_change_on_unannotated_helper ... ok
+test schema_diff::schema_diff_rejects_unknown_profile ... ok
+test schema_diff::schema_diff_summary_reports_semver_counts_in_json_wire_profile ... ok
+test schema::schema_operations_accepts_stdin_via_dash ... ok
+test scratch_directory_is_removed_when_its_owner_leaves_scope ... ok
+test scratch_file_is_removed_when_its_owner_leaves_scope ... ok
+test schema_diff::schema_diff_json_wire_classifies_optional_and_required_fields_and_exit_code ... ok
+test schema_diff::schema_diff_version_check_requires_version_directive_flag ... ok
+test target::target_verify_accepts_descriptor_without_execution ... ok
+test schema_diff::schema_diff_version_check_fails_when_shape_changes_without_required_bump ... ok
+test target::target_verify_does_not_execute_descriptor_program ... ok
+test target::target_verify_reports_descriptor_parse_errors ... ok
+test schema_diff::schema_diff_version_check_passes_when_declared_bump_satisfies_required_level ... ok
+test target::target_verify_rejects_windows_drive_like_paths ... ok
+test schema_help_documents_the_manifest_option_the_schema_commands_accept ... ok
+test target::target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor ... ok
+test schema::schema_diff_can_compare_worktree_schema_against_git_revision ... ok
+test schema::schema_diff_base_alias_accepts_absolute_schema_paths ... ok
+
+test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests/compiled_rust_fixture.rs ($TMPDIR/…)
+
+running 1 test
+test consumes_a_response_from_the_emitted_rust_model ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/le_binary_defaulted_args.rs ($TMPDIR/…)
+
+running 1 test
+test defaulted_operation_arguments_round_trip_and_match_bytes_across_rust_and_typescript ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/manifest_discovery.rs ($TMPDIR/…)
+
+running 3 tests
+test sandbox_is_removed_when_dropped ... ok
+test schema_commands_discover_manifest_inside_dot_wesley ... ok
+test schema_commands_discover_single_schema_manifest_when_schema_flag_is_omitted ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/parley.rs ($TMPDIR/…)
+
+running 1 test
+test version_bootstraps_a_real_receipt_and_records_its_result ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/parley_commands.rs ($TMPDIR/…)
+
+running 33 tests
+test broken_bootstrap_still_starts_the_reserved_receipt_with_its_head ... ok
+test binary_ts ... ok
+test bad_sdl_produces_a_diagnostic_and_a_failed_receipt ... ok
+test diff ... ok
+test config_inspect ... ok
+test a_read_only_stdout_descriptor_fails_the_protocol_instead_of_panicking ... ok
+test binary_rust ... ok
+test breaking_diff_returns_a_result_and_end_status_one_without_an_error ... ok
+test advertised_hash_schema_refuses_arrays_that_coerce_to_a_digest_string ... ok
+test config_valid ... ok
+test changed ... ok
+test failed_startup_diagnostic_write_exits_four ... ok
+test invalid_utf8_in_human_mode_reports_prose ... ok
+test normalize ... ok
+test directives ... ok
+test failed_descriptor_preserves_diagnostic_codes_before_the_final_failure ... ok
+test hash ... ok
+test doctor ... ok
+test humanize_is_an_alias_for_human_and_writes_a_receipt ... ok
+test lower ... ok
+test operations ... ok
+test receipt_digests_match_the_input_the_command_actually_read ... ok
+test rejected_local_ignore_uses_state_without_modifying_user_rules ... ok
+test nested_help_identifies_the_specific_command_and_lists_failure_schemas ... ok
+test target ... ok
+test selections ... ok
+test startup_with_no_writable_receipt_has_one_diagnostic_and_no_bootstrap ... ok
+test rust ... ok
+test short_aliases_declare_the_same_schema_and_operation_as_their_digests ... ok
+test version ... ok
+test unwritable_artifact_produces_a_completed_failure ... ok
+test typescript ... ok
+test root_help_discovers_every_executable_route ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/parley_paths.rs ($TMPDIR/…)
+
+running 1 test
+test invalid_fallback_receipt_path_reports_startup_failure ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/schema_parse_location.rs ($TMPDIR/…)
+
+running 15 tests
+test le_binary_rust_reports_schema_location ... ok
+test operation_selections_attribute_undefined_schema_root_to_schema_file ... ok
+test operation_selections_resolve_a_valid_schema_and_operation ... ok
+test diff_reports_schema_location ... ok
+test operation_selections_attribute_parse_error_to_operation_file ... ok
+test lower_reports_schema_location ... ok
+test le_binary_typescript_reports_schema_location ... ok
+test normalize_reports_schema_location ... ok
+test operation_selections_name_schema_for_undefined_field_return_type ... ok
+test hash_reports_schema_location ... ok
+test operations_reports_schema_location ... ok
+test rust_reports_schema_location ... ok
+test selections_reports_schema_location ... ok
+test typescript_reports_schema_location ... ok
+test revision_diff_labels_parse_errors_with_the_git_object_expression ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canon_validation.rs ($TMPDIR/…)
+
+running 12 tests
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/canon_vectors.rs ($TMPDIR/…)
+
+running 5 tests
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+test qw_canon_fixture_validates_against_draft_2020_12_schema ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 3 tests
+test domain::error::tests::parse_error_display_includes_line_and_column ... ok
+test domain::error::tests::parse_error_display_without_location_keeps_prefix ... ok
+test domain::operation::tests::operation_directives_json_matches_the_ordered_serde_encoding ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/directive_definitions.rs ($TMPDIR/…)
+
+running 19 tests
+test lowering_holds_built_in_directives_to_their_specified_locations ... ok
+test lowering_accepts_directive_argument_literals_the_specification_coerces ... ok
+test a_non_repeatable_directive_used_twice_on_an_enum_value_is_rejected ... ok
+test a_directive_definition_and_its_usages_keep_the_name_as_written ... ok
+test lowering_rejects_a_directive_used_at_a_location_its_definition_does_not_list ... ok
+test lowering_rejects_a_usage_that_omits_a_required_argument ... ok
+test a_repeatable_directive_may_be_used_twice_at_one_site ... ok
+test lowering_holds_directives_on_type_extensions_to_their_definitions ... ok
+test directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order ... ok
+test lowering_rejects_an_argument_the_definition_does_not_declare ... ok
+test a_declared_wes_table_follows_its_definition_on_repetition ... ok
+test directive_definitions_are_serialized_as_directive_definitions_and_hashed ... ok
+test lowering_accepts_undeclared_directives_from_the_wesley_directive_pack ... ok
+test an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_definition ... ok
+test lowering_rejects_an_undeclared_bare_database_alias_as_unknown ... ok
+test lowering_rejects_an_undeclared_directive_outside_the_wesley_namespace ... ok
+test normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent ... ok
+test lowering_rejects_directive_argument_literals_that_do_not_fit_the_declared_type ... ok
+test schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/enum_directives.rs ($TMPDIR/…)
+
+running 8 tests
+test an_unannotated_enum_keeps_its_original_registry_hash ... ok
+test normalization_renders_the_directives_of_the_correct_enum_value ... ok
+test moving_a_directive_across_a_repeat_is_a_member_change ... ok
+test diff_reports_an_enum_member_whose_directive_changed ... ok
+test moving_a_directive_across_a_repeat_changes_the_hash ... ok
+test a_changed_enum_value_argument_changes_the_registry_hash ... ok
+test legacy_type_extensions_remain_opaque_when_the_root_adds_a_new_field ... ok
+test lower_preserves_each_members_opaque_applications ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/explicit_schema_roots.rs ($TMPDIR/…)
+
+running 8 tests
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/extension_generation.rs ($TMPDIR/…)
+
+running 14 tests
+test generation_review_deserialization_rejects_authority_claims ... ok
+test generation_input_rejects_malformed_operation_coordinates ... ok
+test generation_input_classifies_invalid_projection_roles_as_tokens ... ok
+test conflicting_digests_for_one_coordinate_are_rejected_structurally ... ok
+test canonical_generation_input_ignores_ambient_metadata_and_set_order ... ok
+test settings_digest_requires_a_lowercase_sha256_hex_suffix ... ok
+test every_generation_input_class_moves_the_generation_digest ... ok
+test review_json_is_deterministic_and_explicitly_non_authoritative ... ok
+test provenance_recomputes_generator_source_and_output_digests ... ok
+test published_input_schema_accepts_documented_shape_arguments ... ok
+test generation_input_has_no_law_member ... ok
+test published_input_schema_rejects_malformed_nested_contracts ... ok
+test published_generation_schemas_reject_malformed_tokens ... ok
+test checked_generation_fixtures_match_public_api_and_published_schemas ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/generated_contracts.rs ($TMPDIR/…)
+
+running 5 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+
+running 8 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/ir_json_contract.rs ($TMPDIR/…)
+
+running 5 tests
+test rust_targets_preserve_explicit_null_defaults_in_lowered_ir ... ok
+test rust_targets_admit_schema_valid_metadata_from_older_documents ... ok
+test schema_directives_edge_cases_omit_empty_and_preserve_multiple_applications ... ok
+test the_producer_contract_rejects_an_undeclared_nested_field_member ... ok
+test every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/lean_core.rs ($TMPDIR/…)
+
+running 3 tests
+test the_synchronous_kernel_lowers_sdl_without_the_async_port ... ok
+test schema_diffing_works_without_the_async_port ... ok
+test the_registry_hash_is_stable_without_the_async_port ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lowering_validation.rs ($TMPDIR/…)
+
+running 23 tests
+test parse_errors_expose_stable_diagnostics_with_spans ... ok
+test diagnostic_fixture_rejects_mixed_type_kind_consolidation ... ok
+test rejects_duplicate_field_across_input_definition_and_extension ... ok
+test rejects_duplicate_field_across_interface_definition_and_extension ... ok
+test rejects_duplicate_field_across_object_definition_and_extension ... ok
+test rejects_duplicate_field_across_two_input_extensions ... ok
+test rejects_duplicate_field_across_two_interface_extensions ... ok
+test preserves_nested_list_type_references ... ok
+test rejects_duplicate_field_across_two_object_extensions ... ok
+test allows_extending_an_existing_type_definition ... ok
+test preserves_repeatable_custom_directives_across_extensions ... ok
+test rejects_duplicate_field_within_object_definition ... ok
+test preserves_repeated_custom_directives_as_ordered_values ... ok
+test rejects_duplicate_non_repeatable_custom_directives_across_base_and_extension ... ok
+test rejects_duplicate_plain_type_definitions ... ok
+test rejects_duplicate_non_repeatable_custom_directives_across_extensions ... ok
+test lowers_graphql_type_families_into_l1_ir ... ok
+test rejects_duplicate_non_repeatable_custom_directives_on_same_location ... ok
+test rejects_mixed_type_kind_consolidation ... ok
+test rejects_duplicate_undefined_custom_directives ... ok
+test normalize_sdl_preserves_enum_literals_without_rewriting_strings ... ok
+test valid_extension_with_distinct_fields_preserves_ir_and_hash ... ok
+test every_parity_schema_matches_its_reviewed_hash_and_ir ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/module_capability_registry.rs ($TMPDIR/…)
+
+running 9 tests
+test registry_reports_no_module_default_target_as_an_error ... ok
+test hermetic_cross_host_fixtures_accept_identical_outputs ... ok
+test registry_resolves_default_and_explicit_targets ... ok
+test registry_reports_requested_granted_and_denied_targets ... ok
+test hermetic_cross_host_fixtures_reject_host_specific_outputs ... ok
+test registry_rejects_duplicate_target_names ... ok
+test host_contract_reports_incompatible_capability_abi_before_execution ... ok
+test pure_wasm_host_policy_denies_ambient_imports_before_execution ... ok
+test stateless_runtime_policy_rejects_future_resource_handles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/operation_analysis.rs ($TMPDIR/…)
+
+running 16 tests
+test rejects_invalid_operation_syntax ... ok
+test rejects_multiple_operations ... ok
+test missing_directive_returns_empty_directive_args ... ok
+test records_schema_field_names_instead_of_aliases ... ok
+test rejects_cyclic_fragment_spreads ... ok
+test expands_fragments_and_inline_fragments ... ok
+test rejects_unknown_fragment_spreads ... ok
+test extracts_non_echo_directive_args ... ok
+test extracts_wes_footprint_directive_args_as_generic_directive_data ... ok
+test resolves_nested_response_path_selections ... ok
+test lists_schema_operations_with_arguments_results_and_directives ... ok
+test rejects_schema_coordinate_for_unknown_selected_field ... ok
+test uses_schema_declared_root_operation_types ... ok
+test lists_collection_fixture_schema_operations ... ok
+test resolves_schema_coordinate_selections ... ok
+test lists_catalog_service_fixture_artifact_shape ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/operation_artifact.rs ($TMPDIR/…)
+
+running 29 tests
+test argument_validation::operation_artifact_rejects_nullable_leaf_nested_list_variables ... ok
+test argument_validation::operation_artifact_rejects_flat_literals_for_nested_list_arguments ... ok
+test argument_validation::operation_artifact_rejects_duplicate_directive_arguments ... ok
+test directives::operation_artifact_preserves_variable_backed_executable_directives ... ok
+test directives::operation_artifact_preserves_operation_nested_and_fragment_directives ... ok
+test payload::nested_payload_requiredness_respects_nullable_ancestors ... ok
+test argument_validation::operation_artifact_rejects_invalid_root_argument_bindings ... ok
+test directives::wes_footprint_is_an_uninterpreted_directive ... ok
+test payload::payload_shape_preserves_duplicate_schema_fields_with_distinct_aliases ... ok
+test identity::selection_field_arguments_affect_operation_identity ... ok
+test argument_validation::operation_artifact_rejects_invalid_input_object_literals ... ok
+test identity::root_argument_bindings_are_preserved_and_affect_operation_identity ... ok
+test registration::operation_artifact_wire_shapes_serialize_with_stable_field_names ... ok
+test registration::registry_insert_normalizes_embedded_registration_descriptor ... ok
+test compiles_runtime_operation_into_domain_empty_operation_artifact ... ok
+test registration::resolves_artifact_by_registration_descriptor_and_rejects_tampering ... ok
+test requirements::canonical_requirements_bytes_are_deterministic ... ok
+test payload::payload_shape_uses_response_aliases ... ok
+test requirements::canonical_requirements_codec_is_explicit ... ok
+test requirements::canonical_requirements_json_keys_are_ordered_if_json_codec_is_used ... ok
+test identity::artifact_hashes_are_stable_and_sensitive_to_shape_and_directives ... ok
+test requirements::canonical_requirements_bytes_are_stable_across_repeated_compile ... ok
+test requirements::canonical_requirements_digest_matches_bytes ... ok
+test requirements::operation_artifact_exposes_requirements_artifact ... ok
+test selection_validation::operation_artifact_rejects_conflicting_response_names ... ok
+test selection_validation::operation_artifact_rejects_unsupported_executable_features ... ok
+test selection_validation::operation_artifact_rejects_invalid_subselection_shapes ... ok
+test selection_validation::operation_artifact_rejects_impossible_fragment_type_conditions ... ok
+test registration::runtime_optic_public_aliases_preserve_v0_1_api ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/parse_location.rs ($TMPDIR/…)
+
+running 4 tests
+test parse_error_line_advances_past_blank_lines ... ok
+test parse_error_column_counts_utf8_characters_not_bytes ... ok
+test missing_field_colon_parse_error_keeps_line_and_column ... ok
+test selection_resolution_reports_which_input_failed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/parser_corpus.rs ($TMPDIR/…)
+
+running 3 tests
+test operation_parser_replays_the_recorded_selection_paths ... ok
+test manifest_parser_replays_the_recorded_project_paths ... ok
+test schema_parser_replays_the_recorded_acceptance_cases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/project_manifest.rs ($TMPDIR/…)
+
+running 11 tests
+test project_manifest_rejects_mutually_exclusive_targets ... ok
+test project_manifest_rejects_multi_document_yaml ... ok
+test changed_schema_selection_uses_schema_and_global_globs ... ok
+test project_manifest_loads_yaml ... ok
+test changed_schema_selection_preserves_current_and_absolute_bundle_dirs ... ok
+test changed_schema_selection_accepts_both_separator_styles ... ok
+test project_manifest_rejects_dot_only_schema_ids ... ok
+test project_manifest_rejects_schema_ids_that_are_not_path_safe ... ok
+test project_manifest_loads_json_and_normalizes_defaults ... ok
+test glob_wildcards_preserve_byte_matching_and_star_backtracking ... ok
+test project_manifest_rejects_unknown_schema_path_fields ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resilience_policy.rs ($TMPDIR/…)
+
+running 4 tests
+test resilient_lowering_port_maps_timeout_to_resilience_error ... ok
+test resilient_lowering_port_does_not_preempt_synchronous_poll_work ... ok
+test resilient_lowering_port_preserves_compiler_parse_errors ... ok
+test resilient_lowering_port_disabled_policy_forwards_success ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/schema_delta.rs ($TMPDIR/…)
+
+running 7 tests
+test rejects_invalid_schema_syntax ... ok
+test classifies_field_changes_from_l1_shape ... ok
+test detects_type_kind_changes ... ok
+test detects_added_and_removed_types ... ok
+test identical_schemas_produce_empty_delta ... ok
+test detects_field_argument_changes ... ok
+test detects_enum_union_implements_and_directive_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/schema_delta_profiles.rs ($TMPDIR/…)
+
+running 8 tests
+test json_wire_field_removed_is_major_and_breaking ... ok
+test json_wire_optional_field_added_is_minor_and_non_breaking ... ok
+test json_wire_constraint_narrowed_is_major_and_breaking ... ok
+test json_wire_field_retyped_is_major_and_breaking ... ok
+test json_wire_required_field_added_is_major_and_breaking ... ok
+test per_root_type_grouping_propagates_reachable_changes_only_to_referencing_roots ... ok
+test description_only_changes_on_type_field_and_argument_report_description_kind_and_patch ... ok
+test graphql_profile_preserves_required_object_field_addition_as_non_breaking ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/schema_version_check.rs ($TMPDIR/…)
+
+running 7 tests
+test unchanged_versioned_type_passes_with_none_bump ... ok
+test transitive_closure_change_propagates_to_versioned_root_type ... ok
+test invalid_semver_and_missing_directive_return_typed_errors ... ok
+test single_string_argument_directive_is_accepted_regardless_of_arg_name ... ok
+test version_downgrade_and_directive_removal_fail_version_check ... ok
+test unbumped_or_underbumped_major_change_fails_version_check ... ok
+test matching_or_higher_declared_bump_satisfies_required_level ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/selection_error_input.rs ($TMPDIR/…)
+
+running 4 tests
+test unknown_return_type_belongs_to_schema ... ok
+test unknown_fragment_belongs_to_operation ... ok
+test subfields_of_builtin_scalar_belong_to_operation ... ok
+test unknown_field_belongs_to_operation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/semantic_profile.rs ($TMPDIR/…)
+
+running 16 tests
+test invalid_graphql_never_reaches_the_profile ... ok
+test enum_pattern_literal_cannot_masquerade_as_a_profile_string ... ok
+test declared_pattern_with_the_wrong_profile_type_is_not_ignored ... ok
+test refuses_an_unsupported_shape_version_at_envelope_construction ... ok
+test missing_model_is_refused_even_when_the_model_type_is_nullable ... ok
+test names_the_field_of_an_invalid_pattern ... ok
+test embedded_enum_directives_require_shape_version_one_one ... ok
+test declared_arguments_outside_the_profile_contract_are_not_ignored ... ok
+test resolves_presence_independently_of_nullability_once ... ok
+test names_the_field_of_an_unsupported_annotation ... ok
+test publishes_one_versioned_model_consumable_from_json ... ok
+test unresolved_field_type_never_reaches_the_profile ... ok
+test a_declared_string_pattern_default_is_not_silently_dropped ... ok
+test wraps_the_same_plain_shape_and_registry_hash ... ok
+test refuses_unreadable_envelope_versions_and_profile_identities ... ok
+test preserves_unanchored_search_as_distinct_from_whole_string_matching ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/semantic_schema_directives.rs ($TMPDIR/…)
+
+running 8 tests
+test a_profile_receives_no_applications_for_an_unannotated_schema ... ok
+test a_profile_receives_the_exact_custom_scalar_literal ... ok
+test a_legacy_profile_can_normalize_a_schema_with_a_large_custom_scalar_argument ... ok
+test a_profile_can_refuse_a_declared_directive_on_the_schema_definition ... ok
+test records_schema_applications_and_arguments_in_source_order ... ok
+test a_profile_can_refuse_an_annotation_with_a_large_custom_scalar_argument ... ok
+test schema_annotations_preserve_existing_types_and_match_profile_shape ... ok
+test a_profile_can_refuse_an_unsupported_annotation_on_a_schema_extension ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/type_hashes.rs ($TMPDIR/…)
+
+running 5 tests
+test single_type_closure_hash_matches_whole_schema_registry_hash ... ok
+test adding_directive_to_unrelated_enum_value_does_not_change_other_type_hashes ... ok
+test field_argument_input_type_changes_propagate_to_owning_object ... ok
+test directive_definition_and_enum_value_directive_changes_affect_only_using_types ... ok
+test interface_and_union_reachability_propagates_to_referencing_types ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 2 tests
+test tests::lowers_scalars_enums_options_and_nested_lists ... ok
+test tests::defaulted_non_null_operation_argument_is_planned_as_option_while_required_stays_inline ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 17 tests
+test le_binary::tests::skips_root_object_type_but_emits_its_operation_vars ... ok
+test le_binary::tests::runtime_port_contract_ties_reader_errors_to_imported_codec_error ... ok
+test le_binary::tests::emits_object_codec_with_required_nullable_and_list_fields ... ok
+test le_binary::tests::decode_wrappers_reject_trailing_bytes ... ok
+test le_binary::tests::emits_enum_codec_with_ordinal_discriminants ... ok
+test tests::rust_string_literal_escapes_remaining_control_characters ... ok
+test tests::sanitizes_reserved_field_names ... ok
+test le_binary::tests::emits_le_binary_rust_from_golden_fixture ... ok
+test tests::union_payload_enums_do_not_derive_eq ... ok
+test tests::emits_single_list_nullability_shapes ... ok
+test tests::emits_nested_graphql_lists_as_nested_rust_vectors ... ok
+test tests::emits_collection_model_shapes ... ok
+test tests::emits_rust_models_from_l1_ir ... ok
+test tests::operation_bindings_include_operation_scope_in_type_names ... ok
+test tests::emits_domain_empty_fixture_without_product_nouns ... ok
+test tests::emits_catalog_service_fixture_operation_bindings ... ok
+test tests::emits_collection_operation_bindings ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 17 tests
+test le_binary::tests::quotes_property_keys_that_are_not_identifiers ... ok
+test le_binary::tests::bracket_accesses_non_identifier_input_object_fields_from_ast ... ok
+test le_binary::tests::runtime_marker_assertion_rejects_any_op_prefixed_constant - should panic ... ok
+test le_binary::tests::runtime_marker_assertion_allows_schema_values_containing_op_sequence ... ok
+test tests::emits_collection_model_shapes ... ok
+test le_binary::tests::encodes_nullable_with_option_tag_and_required_inline ... ok
+test le_binary::tests::emits_codec_for_output_object_types_but_not_operation_roots ... ok
+test le_binary::tests::does_not_emit_runtime_operation_constants ... ok
+test le_binary::tests::emits_typescript_codec_for_minimal_schema ... ok
+test tests::quotes_non_identifier_property_names_in_the_ast_printer ... ok
+test tests::emits_nested_graphql_lists_as_nested_typescript_arrays ... ok
+test le_binary::tests::emits_le_binary_typescript_from_golden_fixture ... ok
+test tests::emits_typescript_declarations_from_l1_ir ... ok
+test tests::operation_bindings_include_operation_scope_in_symbol_names ... ok
+test tests::emits_generic_operation_bindings_from_golden_fixture ... ok
+test tests::emits_collection_operation_bindings ... ok
+test tests::emits_catalog_service_fixture_operation_bindings ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/version.rs ($TMPDIR/…)
+
+running 2 tests
+test a_target_can_reject_an_unknown_version_before_using_the_ir ... ok
+test a_target_admits_the_schema_version_this_crate_implements ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 2 tests
+test tests::reports_error_on_invalid_sdl ... ok
+test tests::compiles_valid_sdl_to_ir ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs ($TMPDIR/…)
+
+running 69 tests
+test autotag::tests::autotag_refuses_a_version_with_build_metadata ... ok
+test autotag::tests::autotag_refuses_a_package_version_that_is_not_a_string ... ok
+test autotag::tests::autotag_skips_a_push_with_no_pull_request ... ok
+test autotag::tests::autotag_refuses_a_manifest_without_package_version ... ok
+test autotag::tests::autotag_refuses_a_release_branch_whose_title_names_another_version ... ok
+test autotag::tests::autotag_skips_an_ordinary_merge_to_main ... ok
+test autotag::tests::autotag_refuses_a_release_branch_that_disagrees_with_the_manifest ... ok
+test autotag::tests::autotag_does_not_mistake_a_longer_version_in_the_title_for_a_match ... ok
+test autotag::tests::autotag_tags_a_merged_release_prep_pull_request ... ok
+test autotag::tests::autotag_skips_a_rerun_when_the_tag_already_points_at_this_commit ... ok
+test autotag::tests::autotag_fails_loudly_when_the_tag_exists_on_another_commit ... ok
+test autotag::tests::autotag_reads_package_version_from_a_whole_manifest ... ok
+test bench_ir::tests::bench_ir_options_use_advisory_defaults ... ok
+test bench_ir::tests::bench_ir_options_reject_zero_iterations ... ok
+test bench_ir::tests::sample_summary_uses_true_even_sample_median ... ok
+test bench_ir::tests::bench_ir_options_parse_report_flags ... ok
+test autotag::tests::autotag_refuses_a_lightweight_tag_even_at_the_release_commit ... ok
+test bench_ir::tests::benchmark_counts_have_an_upper_bound_in_both_option_forms ... ok
+test bench_ir::tests::bench_ir_fixture_corpus_covers_scale_shapes ... ok
+test built_cli::tests::the_executable_cargo_reports_is_used_even_under_a_target_triple ... ok
+test built_cli::tests::build_output_that_names_no_wesley_executable_is_refused ... ok
+test bench_ir::tests::ir_metric_counts_include_fields_directives_and_operations ... ok
+test bench_ir::tests::overlapping_benchmarks_only_remove_their_own_files ... ok
+test git_checks::tests::git_identity_guard_accepts_unset_or_collaborator_identities ... ok
+test git_checks::tests::git_identity_guard_rejects_fixture_identities_on_head_commits ... ok
+test git_checks::tests::git_identity_guard_rejects_known_fixture_identities ... ok
+test lean_core::tests::lean_core_check_matches_whole_crate_names_only ... ok
+test cli_result::tests::duplicate_nested_member_is_refused ... ok
+test cli_result::tests::conflicting_terminal_status_is_refused ... ok
+test docs_check::tests::documentation_leaves_protocol_relative_urls_outside_local_checks ... ok
+test lean_core::tests::lean_core_check_passes_a_tree_without_the_async_stack ... ok
+test lean_core::tests::lean_core_check_names_each_forbidden_crate_once_in_sorted_order ... ok
+test docs_check::tests::documentation_links_beginning_with_a_slash_use_the_repository_root ... ok
+test package_readme::tests::readme_local_links_must_resolve_inside_the_published_file_set ... ok
+test publish::tests::execute_publish_skips_crates_that_are_already_indexed ... ok
+test publish::tests::official_dry_run_reports_missing_internal_dependency_as_failure ... ok
+test release_files::tests::changelog_release_heading_requires_exact_dated_heading ... ok
+test release_guard::tests::a_lightweight_release_tag_is_refused ... ok
+test release_guard::tests::a_release_tag_naming_any_other_object_is_refused ... ok
+test release_guard::tests::an_annotated_release_tag_is_accepted ... ok
+test release_history::tests::previous_tag_returns_none_for_earliest_tag_and_unknown_tag ... ok
+test release_history::tests::previous_tag_returns_tag_immediately_before_current_in_sorted_list ... ok
+test release_issues::matches::tests::current_release_issue_text_ignores_comment_only_matches ... ok
+test node_retirement::tests::node_retirement_retired_packages_must_stay_absent ... ok
+test release_issues::tests::release_guard_does_not_query_release_gate_milestones ... ok
+test release_issues::matches::tests::prior_version_issue_lanes_find_older_semver_labels_and_milestones ... ok
+test release_issues::tests::release_guard_queries_github_issue_tracker ... ok
+test release_manifests::tests::a_dependency_that_only_shares_a_sibling_alias_is_not_a_sibling ... ok
+test node_retirement::tests::legacy_core_package_metadata_changes_do_not_count_as_authority ... ok
+test release_manifests::tests::bare_sibling_requirement_is_refused_because_cargo_reads_it_as_caret ... ok
+test node_retirement::tests::node_retirement_package_metadata_requires_private_compatibility_warning ... ok
+test release_manifests::tests::caret_sibling_requirement_is_refused ... ok
+test release_manifests::tests::renamed_sibling_pinned_exactly_passes ... ok
+test release_manifests::tests::renamed_sibling_requirement_is_refused ... ok
+test release_manifests::tests::shorthand_sibling_requirement_is_refused_too ... ok
+test release_manifests::tests::sibling_requirement_pinned_exactly_passes ... ok
+test release_manifests::tests::target_specific_sibling_pinned_exactly_passes ... ok
+test release_version::tests::release_prep_version_does_not_require_existing_git_tag ... ok
+test release_version::tests::semver_rejects_leading_zeroes_and_empty_prereleases ... ok
+test release_manifests::tests::target_specific_sibling_requirement_is_refused ... ok
+test rust_file_limits::tests::counts_code_in_literals_and_next_to_comments ... ok
+test rust_file_limits::tests::counts_utf8_crlf_and_escapes_within_multiline_strings ... ok
+test release_manifests::tests::root_package_json_version_mismatch_blocks_release_manifest_check ... ok
+test cli_result::tests::declared_optional_fields_and_forward_extensions_are_accepted ... ok
+test cli_result::tests::legal_payload_fraction_survives ... ok
+test cli_result::tests::protocol_integer_lexemes_are_checked_before_extracting_ir ... ok
+test cli_result::tests::unicode_member_names_are_compared_after_unescaping ... ok
+test cli_result::tests::declared_schemas_refuse_malformed_records_before_ir_is_exposed ... ok
+test node_retirement::tests::git_revision_exists_requires_commit_objects ... ok
+
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/bench_ir.rs ($TMPDIR/…)
+
+running 1 test
+test benchmark_preserves_sibling_and_writes_the_requested_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
+
+     Running tests/rust_file_limits.rs ($TMPDIR/…)
+
+running 5 tests
+test inner_attributes_after_comments_count_at_the_production_limit ... ok
+test only_the_marked_generated_fixture_directory_is_exempt ... ok
+test new_files_respect_inclusive_production_and_integration_test_limits ... ok
+test existing_ceilings_cannot_mask_growth_and_must_shrink_or_retire_with_the_file ... ok
+test prior_ceilings_cannot_be_raised_or_extended ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Doc-tests wesley_cli_canon
+
+running 1 test
+test crates/wesley-cli-canon/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+all doctests ran in 0.31s; merged doctests compilation took 0.03s
+   Doc-tests wesley_core
+
+running 1 test
+test crates/wesley-core/src/adapters/apollo/operation_document.rs - adapters::apollo::operation_document::resolve_operation_selections (line 22) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.57s; merged doctests compilation took 0.32s
+   Doc-tests wesley_emit_codec
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wesley_emit_rust
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wesley_emit_typescript
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wesley_ir
+
+running 1 test
+test crates/wesley-ir/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.52s; merged doctests compilation took 0.24s
+   Doc-tests wesley_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+xtask: cargo clippy -p wesley-core --all-targets --no-default-features --locked -- -D warnings
+   Compiling getrandom v0.3.4
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+    Checking scopeguard v1.2.0
+    Checking once_cell v1.21.4
+    Checking bitflags v2.11.1
+    Checking lock_api v0.4.14
+    Checking proptest v1.12.0
+    Checking parking_lot v0.12.5
+   Compiling ref-cast-impl v1.0.25
+   Compiling thiserror-impl v2.0.18
+   Compiling strum_macros v0.28.0
+   Compiling thiserror-impl v1.0.69
+    Checking ref-cast v1.0.25
+    Checking thiserror v1.0.69
+    Checking thiserror v2.0.18
+   Compiling serde_derive v1.0.230
+   Compiling tokio-macros v2.7.2
+    Checking strum v0.28.0
+    Checking tokio v1.54.1
+    Checking apollo-parser v0.8.7
+    Checking serde v1.0.230
+    Checking ahash v0.8.12
+    Checking fluent-uri v0.4.1
+    Checking email_address v0.2.9
+    Checking wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Checking jsonschema-value v0.64.1
+    Checking referencing v0.64.1
+    Checking wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Checking jsonschema v0.64.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.97s
+xtask: cargo test -p wesley-core --no-default-features
+   Compiling serde v1.0.230
+   Compiling getrandom v0.3.4
+   Compiling once_cell v1.21.4
+   Compiling ref-cast v1.0.25
+   Compiling thiserror v2.0.18
+   Compiling thiserror v1.0.69
+   Compiling strum v0.28.0
+   Compiling tokio v1.54.1
+   Compiling apollo-parser v0.8.7
+   Compiling ahash v0.8.12
+   Compiling fluent-uri v0.4.1
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling email_address v0.2.9
+   Compiling jsonschema-value v0.64.1
+   Compiling referencing v0.64.1
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling jsonschema v0.64.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.53s
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 3 tests
+test domain::error::tests::parse_error_display_includes_line_and_column ... ok
+test domain::error::tests::parse_error_display_without_location_keeps_prefix ... ok
+test domain::operation::tests::operation_directives_json_matches_the_ordered_serde_encoding ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/directive_definitions.rs ($TMPDIR/…)
+
+running 19 tests
+test a_non_repeatable_directive_used_twice_on_an_enum_value_is_rejected ... ok
+test lowering_accepts_undeclared_directives_from_the_wesley_directive_pack ... ok
+test an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_definition ... ok
+test a_repeatable_directive_may_be_used_twice_at_one_site ... ok
+test a_directive_definition_and_its_usages_keep_the_name_as_written ... ok
+test lowering_holds_built_in_directives_to_their_specified_locations ... ok
+test lowering_accepts_directive_argument_literals_the_specification_coerces ... ok
+test a_declared_wes_table_follows_its_definition_on_repetition ... ok
+test directive_definitions_are_serialized_as_directive_definitions_and_hashed ... ok
+test lowering_rejects_an_undeclared_bare_database_alias_as_unknown ... ok
+test lowering_rejects_a_directive_used_at_a_location_its_definition_does_not_list ... ok
+test lowering_rejects_a_usage_that_omits_a_required_argument ... ok
+test lowering_holds_directives_on_type_extensions_to_their_definitions ... ok
+test lowering_rejects_an_undeclared_directive_outside_the_wesley_namespace ... ok
+test lowering_rejects_an_argument_the_definition_does_not_declare ... ok
+test directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order ... ok
+test normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent ... ok
+test lowering_rejects_directive_argument_literals_that_do_not_fit_the_declared_type ... ok
+test schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/enum_directives.rs ($TMPDIR/…)
+
+running 8 tests
+test an_unannotated_enum_keeps_its_original_registry_hash ... ok
+test moving_a_directive_across_a_repeat_is_a_member_change ... ok
+test diff_reports_an_enum_member_whose_directive_changed ... ok
+test normalization_renders_the_directives_of_the_correct_enum_value ... ok
+test a_changed_enum_value_argument_changes_the_registry_hash ... ok
+test moving_a_directive_across_a_repeat_changes_the_hash ... ok
+test lower_preserves_each_members_opaque_applications ... ok
+test legacy_type_extensions_remain_opaque_when_the_root_adds_a_new_field ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/explicit_schema_roots.rs ($TMPDIR/…)
+
+running 8 tests
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/extension_generation.rs ($TMPDIR/…)
+
+running 14 tests
+test generation_review_deserialization_rejects_authority_claims ... ok
+test generation_input_classifies_invalid_projection_roles_as_tokens ... ok
+test generation_input_rejects_malformed_operation_coordinates ... ok
+test conflicting_digests_for_one_coordinate_are_rejected_structurally ... ok
+test published_input_schema_accepts_documented_shape_arguments ... ok
+test canonical_generation_input_ignores_ambient_metadata_and_set_order ... ok
+test published_input_schema_rejects_malformed_nested_contracts ... ok
+test generation_input_has_no_law_member ... ok
+test published_generation_schemas_reject_malformed_tokens ... ok
+test review_json_is_deterministic_and_explicitly_non_authoritative ... ok
+test settings_digest_requires_a_lowercase_sha256_hex_suffix ... ok
+test every_generation_input_class_moves_the_generation_digest ... ok
+test provenance_recomputes_generator_source_and_output_digests ... ok
+test checked_generation_fixtures_match_public_api_and_published_schemas ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/generated_contracts.rs ($TMPDIR/…)
+
+running 5 tests
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test generated_operations_retain_each_response_path ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+
+running 8 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/ir_json_contract.rs ($TMPDIR/…)
+
+running 5 tests
+test rust_targets_preserve_explicit_null_defaults_in_lowered_ir ... ok
+test the_producer_contract_rejects_an_undeclared_nested_field_member ... ok
+test schema_directives_edge_cases_omit_empty_and_preserve_multiple_applications ... ok
+test rust_targets_admit_schema_valid_metadata_from_older_documents ... ok
+test every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/lean_core.rs ($TMPDIR/…)
+
+running 3 tests
+test the_synchronous_kernel_lowers_sdl_without_the_async_port ... ok
+test schema_diffing_works_without_the_async_port ... ok
+test the_registry_hash_is_stable_without_the_async_port ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/module_capability_registry.rs ($TMPDIR/…)
+
+running 9 tests
+test registry_reports_no_module_default_target_as_an_error ... ok
+test registry_reports_requested_granted_and_denied_targets ... ok
+test hermetic_cross_host_fixtures_reject_host_specific_outputs ... ok
+test registry_resolves_default_and_explicit_targets ... ok
+test registry_rejects_duplicate_target_names ... ok
+test pure_wasm_host_policy_denies_ambient_imports_before_execution ... ok
+test stateless_runtime_policy_rejects_future_resource_handles ... ok
+test hermetic_cross_host_fixtures_accept_identical_outputs ... ok
+test host_contract_reports_incompatible_capability_abi_before_execution ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/operation_analysis.rs ($TMPDIR/…)
+
+running 16 tests
+test rejects_invalid_operation_syntax ... ok
+test missing_directive_returns_empty_directive_args ... ok
+test records_schema_field_names_instead_of_aliases ... ok
+test rejects_multiple_operations ... ok
+test extracts_non_echo_directive_args ... ok
+test expands_fragments_and_inline_fragments ... ok
+test extracts_wes_footprint_directive_args_as_generic_directive_data ... ok
+test rejects_cyclic_fragment_spreads ... ok
+test rejects_unknown_fragment_spreads ... ok
+test lists_schema_operations_with_arguments_results_and_directives ... ok
+test resolves_nested_response_path_selections ... ok
+test rejects_schema_coordinate_for_unknown_selected_field ... ok
+test resolves_schema_coordinate_selections ... ok
+test uses_schema_declared_root_operation_types ... ok
+test lists_collection_fixture_schema_operations ... ok
+test lists_catalog_service_fixture_artifact_shape ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/operation_artifact.rs ($TMPDIR/…)
+
+running 29 tests
+test argument_validation::operation_artifact_rejects_duplicate_directive_arguments ... ok
+test argument_validation::operation_artifact_rejects_nullable_leaf_nested_list_variables ... ok
+test argument_validation::operation_artifact_rejects_flat_literals_for_nested_list_arguments ... ok
+test directives::operation_artifact_preserves_variable_backed_executable_directives ... ok
+test directives::operation_artifact_preserves_operation_nested_and_fragment_directives ... ok
+test payload::nested_payload_requiredness_respects_nullable_ancestors ... ok
+test payload::payload_shape_preserves_duplicate_schema_fields_with_distinct_aliases ... ok
+test identity::root_argument_bindings_are_preserved_and_affect_operation_identity ... ok
+test identity::selection_field_arguments_affect_operation_identity ... ok
+test argument_validation::operation_artifact_rejects_invalid_root_argument_bindings ... ok
+test registration::operation_artifact_wire_shapes_serialize_with_stable_field_names ... ok
+test directives::wes_footprint_is_an_uninterpreted_directive ... ok
+test registration::registry_insert_normalizes_embedded_registration_descriptor ... ok
+test compiles_runtime_operation_into_domain_empty_operation_artifact ... ok
+test argument_validation::operation_artifact_rejects_invalid_input_object_literals ... ok
+test registration::resolves_artifact_by_registration_descriptor_and_rejects_tampering ... ok
+test identity::artifact_hashes_are_stable_and_sensitive_to_shape_and_directives ... ok
+test payload::payload_shape_uses_response_aliases ... ok
+test requirements::canonical_requirements_bytes_are_deterministic ... ok
+test requirements::canonical_requirements_codec_is_explicit ... ok
+test requirements::canonical_requirements_digest_matches_bytes ... ok
+test requirements::canonical_requirements_json_keys_are_ordered_if_json_codec_is_used ... ok
+test selection_validation::operation_artifact_rejects_conflicting_response_names ... ok
+test requirements::canonical_requirements_bytes_are_stable_across_repeated_compile ... ok
+test requirements::operation_artifact_exposes_requirements_artifact ... ok
+test selection_validation::operation_artifact_rejects_unsupported_executable_features ... ok
+test selection_validation::operation_artifact_rejects_impossible_fragment_type_conditions ... ok
+test selection_validation::operation_artifact_rejects_invalid_subselection_shapes ... ok
+test registration::runtime_optic_public_aliases_preserve_v0_1_api ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/parse_location.rs ($TMPDIR/…)
+
+running 4 tests
+test parse_error_line_advances_past_blank_lines ... ok
+test parse_error_column_counts_utf8_characters_not_bytes ... ok
+test missing_field_colon_parse_error_keeps_line_and_column ... ok
+test selection_resolution_reports_which_input_failed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/parser_corpus.rs ($TMPDIR/…)
+
+running 3 tests
+test operation_parser_replays_the_recorded_selection_paths ... ok
+test manifest_parser_replays_the_recorded_project_paths ... ok
+test schema_parser_replays_the_recorded_acceptance_cases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/project_manifest.rs ($TMPDIR/…)
+
+running 11 tests
+test project_manifest_rejects_schema_ids_that_are_not_path_safe ... ok
+test project_manifest_rejects_dot_only_schema_ids ... ok
+test project_manifest_rejects_mutually_exclusive_targets ... ok
+test project_manifest_loads_json_and_normalizes_defaults ... ok
+test changed_schema_selection_preserves_current_and_absolute_bundle_dirs ... ok
+test project_manifest_rejects_multi_document_yaml ... ok
+test changed_schema_selection_uses_schema_and_global_globs ... ok
+test project_manifest_rejects_unknown_schema_path_fields ... ok
+test changed_schema_selection_accepts_both_separator_styles ... ok
+test project_manifest_loads_yaml ... ok
+test glob_wildcards_preserve_byte_matching_and_star_backtracking ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/schema_delta.rs ($TMPDIR/…)
+
+running 7 tests
+test rejects_invalid_schema_syntax ... ok
+test detects_type_kind_changes ... ok
+test identical_schemas_produce_empty_delta ... ok
+test detects_added_and_removed_types ... ok
+test classifies_field_changes_from_l1_shape ... ok
+test detects_field_argument_changes ... ok
+test detects_enum_union_implements_and_directive_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/schema_delta_profiles.rs ($TMPDIR/…)
+
+running 8 tests
+test json_wire_field_removed_is_major_and_breaking ... ok
+test json_wire_field_retyped_is_major_and_breaking ... ok
+test json_wire_required_field_added_is_major_and_breaking ... ok
+test description_only_changes_on_type_field_and_argument_report_description_kind_and_patch ... ok
+test json_wire_optional_field_added_is_minor_and_non_breaking ... ok
+test graphql_profile_preserves_required_object_field_addition_as_non_breaking ... ok
+test json_wire_constraint_narrowed_is_major_and_breaking ... ok
+test per_root_type_grouping_propagates_reachable_changes_only_to_referencing_roots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/schema_version_check.rs ($TMPDIR/…)
+
+running 7 tests
+test single_string_argument_directive_is_accepted_regardless_of_arg_name ... ok
+test unchanged_versioned_type_passes_with_none_bump ... ok
+test transitive_closure_change_propagates_to_versioned_root_type ... ok
+test version_downgrade_and_directive_removal_fail_version_check ... ok
+test invalid_semver_and_missing_directive_return_typed_errors ... ok
+test matching_or_higher_declared_bump_satisfies_required_level ... ok
+test unbumped_or_underbumped_major_change_fails_version_check ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/selection_error_input.rs ($TMPDIR/…)
+
+running 4 tests
+test subfields_of_builtin_scalar_belong_to_operation ... ok
+test unknown_fragment_belongs_to_operation ... ok
+test unknown_field_belongs_to_operation ... ok
+test unknown_return_type_belongs_to_schema ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/semantic_profile.rs ($TMPDIR/…)
+
+running 16 tests
+test names_the_field_of_an_unsupported_annotation ... ok
+test publishes_one_versioned_model_consumable_from_json ... ok
+test refuses_an_unsupported_shape_version_at_envelope_construction ... ok
+test enum_pattern_literal_cannot_masquerade_as_a_profile_string ... ok
+test names_the_field_of_an_invalid_pattern ... ok
+test declared_pattern_with_the_wrong_profile_type_is_not_ignored ... ok
+test invalid_graphql_never_reaches_the_profile ... ok
+test declared_arguments_outside_the_profile_contract_are_not_ignored ... ok
+test refuses_unreadable_envelope_versions_and_profile_identities ... ok
+test missing_model_is_refused_even_when_the_model_type_is_nullable ... ok
+test embedded_enum_directives_require_shape_version_one_one ... ok
+test resolves_presence_independently_of_nullability_once ... ok
+test preserves_unanchored_search_as_distinct_from_whole_string_matching ... ok
+test a_declared_string_pattern_default_is_not_silently_dropped ... ok
+test unresolved_field_type_never_reaches_the_profile ... ok
+test wraps_the_same_plain_shape_and_registry_hash ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/semantic_schema_directives.rs ($TMPDIR/…)
+
+running 8 tests
+test a_legacy_profile_can_normalize_a_schema_with_a_large_custom_scalar_argument ... ok
+test a_profile_can_refuse_an_annotation_with_a_large_custom_scalar_argument ... ok
+test a_profile_receives_no_applications_for_an_unannotated_schema ... ok
+test a_profile_receives_the_exact_custom_scalar_literal ... ok
+test a_profile_can_refuse_an_unsupported_annotation_on_a_schema_extension ... ok
+test records_schema_applications_and_arguments_in_source_order ... ok
+test a_profile_can_refuse_a_declared_directive_on_the_schema_definition ... ok
+test schema_annotations_preserve_existing_types_and_match_profile_shape ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/type_hashes.rs ($TMPDIR/…)
+
+running 5 tests
+test single_type_closure_hash_matches_whole_schema_registry_hash ... ok
+test adding_directive_to_unrelated_enum_value_does_not_change_other_type_hashes ... ok
+test field_argument_input_type_changes_propagate_to_owning_object ... ok
+test directive_definition_and_enum_value_directive_changes_affect_only_using_types ... ok
+test interface_and_union_reachability_propagates_to_referencing_types ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests wesley_core
+
+running 1 test
+test crates/wesley-core/src/adapters/apollo/operation_document.rs - adapters::apollo::operation_document::resolve_operation_selections (line 22) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.71s; merged doctests compilation took 0.38s
+xtask: cargo tree -p wesley-core --no-default-features -e normal --prefix none
+xtask: cargo run --bin wesley -- --help
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running `$TMPDIR/… --help`
+{"tool":"wesley","v":"0.4.0-alpha.2","paths":{"receipt":"$TMPDIR/…"},"event":"run","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":0,"t":1796871132768,"_schema":{"id":"parley-vous.run.bootstrap","version":"1.0.0"}}
+{"name":"wesley","intent":"Compile a GraphQL schema","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.wesley.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":2,"t":1796871132771,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"normalize-sdl","intent":"Normalize SDL or hash its normalized text","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.normalize_sdl.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":3,"t":1796871132772,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"doctor","intent":"Run native health checks","effects":{"reads":[],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.doctor.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":4,"t":1796871132772,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"version","intent":"Report the Wesley CLI version","effects":{"reads":[],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.version.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":5,"t":1796871132772,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"config","intent":"Inspect project configuration","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.config.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":6,"t":1796871132772,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"target","intent":"Inspect external target descriptors","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.target.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":7,"t":1796871132773,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"schema","intent":"Lower and compare schemas","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.schema.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":8,"t":1796871132773,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"emit","intent":"Generate language artifacts","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.emit.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":9,"t":1796871132773,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"operation","intent":"Inspect GraphQL operations","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.operation.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":10,"t":1796871132773,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"config validate","intent":"Validate a project manifest","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.config_validate.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":11,"t":1796871132773,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"config inspect","intent":"Inspect the resolved project manifest","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.config_inspect.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":12,"t":1796871132774,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"config changed-schemas","intent":"Select schema sets affected by changed files","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.config_changed_schemas.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":13,"t":1796871132774,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"target verify","intent":"Validate an external target descriptor","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.target_verify.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":14,"t":1796871132774,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"schema lower","intent":"Lower SDL to Wesley L1 IR","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.schema_lower.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":15,"t":1796871132774,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"schema hash","intent":"Compute the Wesley registry hash","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.schema_hash.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":16,"t":1796871132775,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"schema operations","intent":"List schema root operations","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.schema_operations.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":17,"t":1796871132775,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"schema diff","intent":"Compare the two schema states","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.schema_diff.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":18,"t":1796871132775,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"emit rust","intent":"Write Rust bindings","effects":{"reads":["command inputs and project configuration"],"writes":["--out","--metadata-out (when supplied)"],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.emit_rust.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":19,"t":1796871132775,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"emit typescript","intent":"Write TypeScript bindings","effects":{"reads":["command inputs and project configuration"],"writes":["--out","--metadata-out (when supplied)"],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.emit_typescript.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":20,"t":1796871132775,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"emit le-binary-rust","intent":"Write Rust binary codecs","effects":{"reads":["command inputs and project configuration"],"writes":["--out","--metadata-out (when supplied)"],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.emit_le_binary_rust.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":21,"t":1796871132776,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"emit le-binary-typescript","intent":"Write TypeScript binary codecs","effects":{"reads":["command inputs and project configuration"],"writes":["--out","--metadata-out (when supplied)"],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.emit_le_binary_typescript.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":22,"t":1796871132776,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"operation selections","intent":"Resolve selected fields","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.operation_selections.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":23,"t":1796871132776,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"name":"operation directive-args","intent":"Extract operation directive arguments","effects":{"reads":["command inputs and project configuration"],"writes":[],"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]},"secrets":[],"emits":[{"id":"parley-vous.run.bootstrap","version":"1.0.0"},{"id":"parley-vous.receipt.head","version":"1.0.0"},{"id":"parley-vous.receipt.inputs","version":"1.0.0"},{"id":"parley-vous.end","version":"1.0.0"},{"id":"parley-vous.error","version":"1.0.0"},{"id":"parley-vous.warning","version":"1.0.0"},{"id":"parley-vous.startup.failed","version":"1.0.0"},{"id":"parley-vous.command","version":"1.0.0"},{"id":"parley-vous.schema","version":"1.0.0"},{"id":"wesley.operation_directive_args.result","version":"1.0.0"}],"event":"command","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":24,"t":1796871132777,"_schema":{"id":"parley-vous.command","version":"1.0.0"}}
+{"id":"parley-vous.run.bootstrap","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.run.bootstrap/1.0.0","title":"parley-vous run bootstrap","description":"First line of stdout, emitted before work begins so a crashed run still names its receipt.","type":"object","required":["event","t","seq","tool","v","run","paths","_schema"],"properties":{"event":{"const":"run"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"const":0,"description":"The bootstrap line is always the first line the run emits, so it is the only line with a pinned seq."},"tool":{"type":"string","minLength":1},"v":{"type":"string","minLength":1,"description":"The program's own version, distinct from _schema.version on the same line (spec §3)."},"inv":{"type":"string","minLength":1,"description":"Content-addressed identity of the question: tool, version, normalised args, and the bytes of every declared input; never a declared secret (spec §2.2, §5.3). Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2)."},"run":{"type":"string","minLength":1,"description":"Unique, lexicographically sortable identity of this execution."},"session":{"type":"string","minLength":1,"description":"Working period spanning runs. Supplied by the caller or inherited."},"paths":{"type":"object","required":["receipt"],"properties":{"receipt":{"type":"string","pattern":"^/","minLength":2,"description":"Absolute path of the receipt file for this run (spec §5). The only path the protocol defines; a program may add others it documents."}},"description":"Files this run writes."},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.run.bootstrap"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}},"dry_run":{"type":"boolean","description":"True when the run performed no subject-matter writes, no mutating remote action and no retention deletion (spec §4.3). Absent means false."}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":25,"t":1796871132777,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.receipt.head","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.receipt.head/1.0.0","title":"parley-vous receipt head","description":"First line of a receipt file. Carries what the bootstrap line deliberately omitted, so stdout stays small while the record stays complete.","type":"object","required":["event","t","seq","run","tool","v","argv","resolved","inputs","_schema"],"properties":{"event":{"const":"receipt.head"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter continues from the bootstrap line, which is seq 0 (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to (spec §2.1). ULID or equivalent: unique per execution and lexicographically sortable."},"tool":{"type":"string","minLength":1,"description":"The program that wrote this receipt, so a receipt read alone says what produced it (spec §5)."},"v":{"type":"string","minLength":1,"description":"That program's own version; with tool, a component of the inv preimage (spec §2.2) that a receipt read alone must carry."},"inv":{"type":"string","minLength":1,"description":"Content-addressed identity of the question (spec §2.2); never includes a declared secret. Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2)."},"session":{"type":"string","minLength":1},"argv":{"type":"array","items":{"type":"string"},"description":"As received, after §5.3 redaction: a declared secret appears as the literal [redacted]."},"resolved":{"type":"object","description":"After defaults, environment and path resolution. The gap between this and argv is where bugs live."},"inputs":{"type":"array","items":{"type":"object","required":["path"],"properties":{"path":{"type":"string","minLength":1},"role":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"error":{"type":"string","pattern":"^[a-z0-9_]+(\\.[a-z0-9_]+)+$","description":"Why the input could not be read; no digest then."}},"not":{"type":"object","required":["sha256","error"],"properties":{"sha256":{"type":"string"},"error":{"type":"string"}}}},"description":"Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2)."},"effects":{"type":"object","properties":{"reads":{"type":"array","items":{"type":"string"}},"writes":{"type":"array","items":{"type":"string"}},"network":{"type":"boolean"},"idempotent":{"type":"boolean"}}},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.receipt.head"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}},"redacted":{"type":"object","properties":{"argv":{"type":"array","items":{"type":"integer","minimum":0,"maximum":9007199254740991},"description":"Indexes into argv."},"resolved":{"type":"array","items":{"type":"string","minLength":1,"format":"json-pointer"},"description":"JSON Pointers (RFC 6901) into resolved."},"env":{"type":"array","items":{"type":"string","minLength":1},"description":"Names of declared environment variables that were present."},"inputs":{"type":"array","items":{"type":"integer","minimum":0,"maximum":9007199254740991},"description":"Indexes into inputs whose path carried a replaced value."},"sources":{"type":"array","items":{"type":"string","minLength":1},"description":"Logical names of declared credential sources that were present (spec §5.3)."}},"anyOf":[{"type":"object","required":["argv"],"properties":{"argv":{"type":"array","minItems":1}}},{"type":"object","required":["resolved"],"properties":{"resolved":{"type":"array","minItems":1}}},{"type":"object","required":["inputs"],"properties":{"inputs":{"type":"array","minItems":1}}},{"type":"object","required":["env"],"properties":{"env":{"type":"array","minItems":1}}},{"type":"object","required":["sources"],"properties":{"sources":{"type":"array","minItems":1}}}],"minProperties":1,"description":"Present and non-empty whenever a declared secret was supplied to the run; absent otherwise (spec §5.3). Lists where the head carries a replaced value, and which credential sources were present."},"dry_run":{"type":"boolean","description":"True when the run performed no subject-matter writes, no mutating remote action and no retention deletion (spec §4.3). Absent means false."}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":26,"t":1796871132778,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.receipt.inputs","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.receipt.inputs/1.0.0","title":"parley-vous receipt inputs","description":"The metadata-finalisation record: late input digests and, when known, inv; emitted once inputs are settled and before end (spec §2.2).","type":"object","required":["event","t","seq","run","inputs","_schema"],"properties":{"event":{"const":"receipt.inputs"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to (spec §2.1)."},"inputs":{"type":"array","items":{"type":"object","required":["path"],"properties":{"path":{"type":"string","minLength":1},"role":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"error":{"type":"string","pattern":"^[a-z0-9_]+(\\.[a-z0-9_]+)+$","description":"Why the input could not be read; no digest then."}},"not":{"type":"object","required":["sha256","error"],"properties":{"sha256":{"type":"string"},"error":{"type":"string"}}}},"description":"Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2)."},"inv":{"type":"string","minLength":1,"description":"Present when the identity could be computed (spec §2.2)."},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.receipt.inputs"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":27,"t":1796871132779,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.end","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.end/1.0.0","title":"parley-vous end","description":"The terminal event of a run that bootstrapped: written to stdout and to the receipt as one event. Its seq is the run's final sequence number (spec §3.3).","type":"object","required":["event","t","seq","run","status","receipt","redacted","_schema"],"properties":{"event":{"const":"end"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to (spec §2.1)."},"status":{"type":"integer","minimum":0,"maximum":255,"not":{"const":3},"description":"The exit status the process is about to exit with (spec §3.4); never 3, since a run that could not bootstrap has no end."},"receipt":{"type":"string","pattern":"^/","minLength":2,"description":"The receipt path, absolute, as the bootstrap line declared it."},"redacted":{"type":"boolean","description":"True exactly when the head carries redacted or any redaction event was emitted (spec §3.3)."},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.end"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":28,"t":1796871132779,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.error","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.error/1.0.0","title":"parley-vous error","description":"Errors are data. measured, limit and remedy are what make an error actionable in one step rather than several.","type":"object","required":["event","t","seq","run","code","problem","_schema"],"properties":{"event":{"const":"error"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter; 0 is the bootstrap line (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to. Required on every line so a detached line can still be attributed (spec §1.3)."},"code":{"type":"string","pattern":"^[a-z0-9_]+(\\.[a-z0-9_]+)+$","description":"Stable identifier: two or more dot-separated segments of lowercase letters, digits and underscores (spec §6). Never a prose message."},"problem":{"type":"string","minLength":1,"description":"What is wrong, in one sentence."},"measured":{"description":"The value observed, when the failure is a threshold."},"limit":{"description":"The threshold that was not met."},"remedy":{"type":"string","description":"The lever to pull. Omit rather than invent one."},"remedy_target":{"type":"string","description":"What the remedy applies to."},"retryable":{"type":"boolean"},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.error"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":29,"t":1796871132780,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.warning","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.warning/1.0.0","title":"parley-vous warning","description":"A recovered condition: the same shape as an error, on stderr and in the receipt, never changing the exit status (spec §6.1).","type":"object","required":["event","t","seq","run","code","problem","_schema"],"properties":{"event":{"const":"warning"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter; 0 is the bootstrap line (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to. Required on every line so a detached line can still be attributed (spec §1.3)."},"code":{"type":"string","pattern":"^[a-z0-9_]+(\\.[a-z0-9_]+)+$","description":"Stable identifier: two or more dot-separated segments of lowercase letters, digits and underscores (spec §6). Never a prose message."},"problem":{"type":"string","minLength":1,"description":"What is wrong, in one sentence."},"measured":{"description":"The value observed, when the failure is a threshold."},"limit":{"description":"The threshold that was not met."},"remedy":{"type":"string","description":"The lever to pull. Omit rather than invent one."},"remedy_target":{"type":"string","description":"What the remedy applies to."},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.warning"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":30,"t":1796871132780,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.startup.failed","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.startup.failed/1.0.0","title":"parley-vous startup failed","description":"The single line a run emits, on stderr, when it cannot reach the bootstrap line; exit status 3 (spec §3.2).","type":"object","required":["event","t","seq","run","tool","v","code","problem","_schema"],"properties":{"event":{"const":"startup.failed"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"seq":{"const":0,"description":"The only line the run emits (spec §1.3, §3.2)."},"run":{"type":"string","minLength":1},"tool":{"type":"string","minLength":1},"v":{"type":"string","minLength":1},"code":{"type":"string","pattern":"^startup\\.[a-z0-9_]+(\\.[a-z0-9_]+)*$","description":"A §6 code in the startup namespace."},"problem":{"type":"string","minLength":1},"remedy":{"type":"string"},"remedy_target":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.startup.failed"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":31,"t":1796871132780,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.command","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.command/1.0.0","title":"parley-vous command","description":"A command's description: name, intent, declared effects, declared secrets and the message types it can emit (spec §4.1 to §4.3). Emitted by --schema and --help.","type":"object","required":["event","t","seq","run","name","intent","effects","secrets","emits","_schema"],"properties":{"event":{"const":"command"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to (spec §2.1)."},"name":{"type":"string","minLength":1},"intent":{"type":"string","minLength":1,"description":"One line: what question the command answers."},"effects":{"type":"object","required":["reads","writes","network","idempotent","bookkeeping"],"properties":{"reads":{"type":"array","items":{"type":"string","minLength":1}},"writes":{"type":"array","items":{"type":"string","minLength":1},"description":"Subject-matter writes only (spec §4.3)."},"network":{"type":"boolean"},"idempotent":{"type":"boolean"},"bookkeeping":{"type":"array","items":{"type":"object","required":["op","scope"],"properties":{"op":{"enum":["create","append","delete"]},"scope":{"type":"string","minLength":1}}},"description":"Evidence writes: receipts, sidecars, the local ignore file, retention (spec §4.3)."}}},"secrets":{"type":"array","items":{"type":"string","minLength":1},"description":"Arguments by flag, environment variables by name, and credential sources by logical name, whose values are secrets (spec §4.3, §5.3)."},"emits":{"type":"array","items":{"type":"object","required":["id","version"],"properties":{"id":{"type":"string","minLength":1},"version":{"type":"string","pattern":"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"}}},"description":"Message types this command can emit, by exact (id, version)."},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.command"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":32,"t":1796871132780,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"parley-vous.schema","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://flyingrobots.dev/parley-vous/schemas/parley-vous.schema/1.0.0","title":"parley-vous schema","description":"One message schema, carried by --schema and --help (spec §4.1, §4.2).","type":"object","required":["event","t","seq","run","id","version","schema","_schema"],"properties":{"event":{"const":"schema"},"t":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"POSIX time in milliseconds (spec §1.3)."},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991,"description":"The run's single counter (spec §1.3)."},"run":{"type":"string","minLength":1,"description":"The execution this line belongs to (spec §2.1)."},"id":{"type":"string","minLength":1},"version":{"type":"string","pattern":"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},"schema":{"type":"object","description":"The JSON Schema document for that exact (id, version)."},"_schema":{"type":"object","required":["id","version"],"additionalProperties":false,"properties":{"id":{"const":"parley-vous.schema"},"version":{"const":"1.0.0","description":"Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."}}}}},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":33,"t":1796871132781,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.wesley.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.wesley.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.wesley.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":34,"t":1796871132781,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.normalize_sdl.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.normalize_sdl.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.normalize_sdl.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":35,"t":1796871132781,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.doctor.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["ok","checks"],"properties":{"ok":{"type":"boolean"},"checks":{"type":"array","items":{"type":"object"}}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.doctor.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.doctor.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":36,"t":1796871132781,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.version.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.version.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.version.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":37,"t":1796871132782,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.config.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.config.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.config.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":38,"t":1796871132785,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.target.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.target.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.target.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":39,"t":1796871132785,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.schema.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.schema.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.schema.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":40,"t":1796871132785,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.emit.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.emit.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.emit.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":41,"t":1796871132785,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.operation.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"string"},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.operation.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.operation.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":42,"t":1796871132785,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.config_validate.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["manifestPath","manifest","valid","resolvedSchemaPaths"],"properties":{"manifestPath":{"type":"string"},"manifest":{"type":"object"},"valid":{"type":"boolean"},"resolvedSchemaPaths":{"type":"array","items":{"type":"object"}}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.config_validate.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.config_validate.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":43,"t":1796871132786,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.config_inspect.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["manifestPath","manifest","valid","resolvedSchemaPaths"],"properties":{"manifestPath":{"type":"string"},"manifest":{"type":"object"},"valid":{"type":"boolean"},"resolvedSchemaPaths":{"type":"array","items":{"type":"object"}}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.config_inspect.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.config_inspect.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":44,"t":1796871132786,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.config_changed_schemas.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["manifestPath","changedFiles","selectedSchemaPaths"],"properties":{"manifestPath":{"type":"string"},"changedFiles":{"type":"array","items":{"type":"string"}},"selectedSchemaPaths":{"type":"array","items":{"type":"object"}}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.config_changed_schemas.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.config_changed_schemas.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":45,"t":1796871132786,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.target_verify.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["valid","descriptorPath","descriptor","diagnostics"],"properties":{"valid":{"type":"boolean"},"descriptorPath":{"type":"string"},"descriptor":{"type":"object","required":["apiVersion","name","protocol"],"properties":{"apiVersion":{"type":"string"},"name":{"type":"string"},"protocol":{"type":"string"}}},"diagnostics":{"type":"array","items":{"type":"object"}}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.target_verify.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.target_verify.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":46,"t":1796871132786,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.schema_lower.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["version","types"],"properties":{"types":{"type":"array"},"version":{"type":"string"}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.schema_lower.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.schema_lower.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":47,"t":1796871132786,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.schema_hash.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["schemaHash","typeHashes"],"properties":{"schemaHash":{"type":"string","pattern":"^[0-9a-f]{64}$","minLength":64,"maxLength":64},"typeHashes":{"type":"object","additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$","minLength":64,"maxLength":64}}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.schema_hash.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.schema_hash.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":48,"t":1796871132787,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.schema_operations.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"array","items":{"type":"object"}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.schema_operations.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.schema_operations.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":49,"t":1796871132787,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.schema_diff.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":["string","object"]},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.schema_diff.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.schema_diff.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":50,"t":1796871132787,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.emit_rust.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.emit_rust.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.emit_rust.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":51,"t":1796871132787,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.emit_typescript.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.emit_typescript.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.emit_typescript.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":52,"t":1796871132788,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.emit_le_binary_rust.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.emit_le_binary_rust.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.emit_le_binary_rust.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":53,"t":1796871132788,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.emit_le_binary_typescript.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.emit_le_binary_typescript.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.emit_le_binary_typescript.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":54,"t":1796871132788,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.operation_selections.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"array","items":{"type":"string"}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.operation_selections.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.operation_selections.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":55,"t":1796871132788,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.operation_directive_args.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{"type":"array","items":{"type":"object"}},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.operation_directive_args.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.operation_directive_args.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":56,"t":1796871132788,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"id":"wesley.human.result","version":"1.0.0","schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Wesley command result envelope","type":"object","required":["event","run","seq","t","value","_schema"],"properties":{"event":{"const":"result"},"run":{"type":"string","minLength":1},"seq":{"type":"integer","minimum":1,"maximum":9007199254740991},"t":{"type":"integer","minimum":0,"maximum":9007199254740991},"value":{},"_schema":{"type":"object","required":["id","version"],"properties":{"id":{"const":"wesley.human.result"},"version":{"const":"1.0.0"}}}},"$id":"https://flyingrobots.dev/wesley/schemas/wesley.human.result/1.0.0"},"event":"schema","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":57,"t":1796871132788,"_schema":{"id":"parley-vous.schema","version":"1.0.0"}}
+{"status":0,"receipt":"$TMPDIR/…","redacted":false,"event":"end","run":"01M9EXV5JZY9HENJVBDKFDNEFQ","seq":58,"t":1796871132788,"_schema":{"id":"parley-vous.end","version":"1.0.0"}}
+xtask: cargo build --quiet --bin wesley --message-format=json-render-diagnostics
+xtask: node scripts/run-doc-examples.mjs --wesley $TMPDIR/… README.md docs/getting-started.md
+README.md: checked 3 command names in prose
+README.md: ran 1, compared 1
+docs/getting-started.md: checked 1 command names in prose
+docs/getting-started.md: ran 8, compared 8
+xtask: node scripts/generate-cli-reference.mjs --wesley $TMPDIR/… --check
+docs/cli.md matches wesley 0.4.0-alpha.2
