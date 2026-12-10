@@ -1,0 +1,35 @@
+
+running 1 test
+PROBE small_int_form: defaults=["@d.a=1", "@d.b=[1,2]", "@d.z=0", "Query.ok(x)=1", "R.max=1"]
+PROBE small_int_form: canon_len=890 hash=87c8dd991a332a5644099f2b544db77cb5d9da82de9dec4a0fc920ee1499329a
+PROBE small_dec_form: defaults=["@d.a=1.0", "@d.b=[1.0,2.0]", "@d.z=0.0", "Query.ok(x)=1.0", "R.max=1.0"]
+PROBE small_dec_form: canon_len=902 hash=e480e03cf2faa50ec4aac12f5bf9a4b25037f59f06f478b9f361cff87da68e50
+PROBE neg_zero_int: defaults=["@d.a=0"]
+PROBE neg_zero_int: canon_len=381 hash=97b3145e7837b87918581231fa41939f3d8a1f4f5598c3c1a5f5c03535d43d0c
+PROBE above_2_53_int: defaults=["@d.a=9007199254740993"]
+PROBE above_2_53_int: canon_len=396 hash=70f546c824f6cdc7c1f933effa6e5d7a6927876d75c716111777e0a0b1997ac2
+PROBE nested_obj_int: defaults=["Query.ok(r)={\"max\":\"18446744073709551616\"}"]
+PROBE nested_obj_int: canon_len=464 hash=69e9aa269e791fc5b9c7136cbf305e349f63d8783863a1ee20abbedf28561533
+PROBE nested_obj_dec: defaults=["Query.ok(r)={\"max\":1.8446744073709552e+19}"]
+PROBE nested_obj_dec: canon_len=464 hash=641a0b07c11a10611f1827f98071cc637bdb60f23451a014f4e3d473058a7c00
+PROBE list_obj_int: defaults=["Query.ok(r)=[{\"max\":[\"18446744073709551616\"]}]"]
+PROBE list_obj_int: canon_len=514 hash=606f4b682075f916effc498717c9a17eb88680dd09d7a13c6790371714b1aadd
+PROBE usage_int: defaults=["@d.a=null", "Query.ok directives={\"d\":{\"a\":\"18446744073709551616\"}}"]
+PROBE usage_int: canon_len=396 hash=7a666d3a21af05618a16002b0c32e2b4bd5bb7680a31998a8d4062c8e67eeb92
+PROBE usage_dec: defaults=["@d.a=null", "Query.ok directives={\"d\":{\"a\":1.8446744073709552e+19}}"]
+PROBE usage_dec: canon_len=396 hash=bc6327fbae106cae9a00ca050e6a3b13320dddb3a5a7d13dceeadbedeb8d19ef
+PROBE single_as_list_int: defaults=["@d.a=\"18446744073709551616\""]
+PROBE single_as_list_int: canon_len=425 hash=cf31c20a37205e52716eaef6a8346e7705ec3ce587b8385154f471e19d1b1d00
+PROBE single_as_list_dec: defaults=["@d.a=1.8446744073709552e+19"]
+PROBE single_as_list_dec: canon_len=425 hash=3821d004a9af37e45f9f842d4f9f26ea85b0bee27ca23b8b14ba778093a6bb2c
+PROBE nonfinite_field_arg: defaults=["Query.ok(x)=\"10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\""]
+PROBE nonfinite_field_arg: canon_len=693 hash=c679c700eecd263bd33eb18f80b67d7575fbf13b2eb3c4d118139ecfadf5a13d
+PROBE int_field_arg_big: defaults=["Query.ok(x)=9223372036854775808"]
+PROBE int_field_arg_big: canon_len=307 hash=a6c4e9812735fd231284eb9dc29017ae3862e90304767c8c7a1975b7add42ced
+PROBE int_input_field_big: defaults=["Query.ok(r)=null", "R.n=2147483648"]
+PROBE int_input_field_big: canon_len=440 hash=81e65a1ff0cbc798d61a9607ea37386a34cd7743fae9a99663b1b52e917f2f38
+test holmes_probe ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+exit=0
