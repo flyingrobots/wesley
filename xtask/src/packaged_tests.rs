@@ -84,8 +84,14 @@ fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Err
 ///
 /// `cargo test` exits zero when a package has no tests, which would let this
 /// check pass after proving nothing.
-fn require_tests_ran(_crate_name: &str, cargo_test_stdout: &str) -> Result<usize, Error> {
-    Ok(passed_test_count(cargo_test_stdout))
+fn require_tests_ran(crate_name: &str, cargo_test_stdout: &str) -> Result<usize, Error> {
+    match passed_test_count(cargo_test_stdout) {
+        0 => Err(Error::CheckFailed {
+            check: format!("packaged {crate_name} tests"),
+            failures: vec!["cargo test passed without running a test".to_string()],
+        }),
+        passed => Ok(passed),
+    }
 }
 
 impl Workspace {
