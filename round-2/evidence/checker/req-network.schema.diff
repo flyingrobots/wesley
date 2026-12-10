@@ -1,0 +1,5 @@
+76c76,77
+<                 "outputs"
+---
+>                 "outputs",
+>                 "requiresNetwork"

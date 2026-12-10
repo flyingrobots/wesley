@@ -1,0 +1,17 @@
+ajv version 8.20.0
+head	both_omitted	useDefaults=false	valid	before:	after:	
+head	both_omitted	useDefaults=true	valid	before:	after:requiresNetwork=false,requiresAmbientFilesystem=false	
+head	network_omitted	useDefaults=false	valid	before:requiresAmbientFilesystem	after:requiresAmbientFilesystem=false	
+head	network_omitted	useDefaults=true	valid	before:requiresAmbientFilesystem	after:requiresAmbientFilesystem=false,requiresNetwork=false	
+head	ambient_omitted	useDefaults=false	valid	before:requiresNetwork	after:requiresNetwork=false	
+head	ambient_omitted	useDefaults=true	valid	before:requiresNetwork	after:requiresNetwork=false,requiresAmbientFilesystem=false	
+head	both_false	useDefaults=false	valid	before:requiresNetwork,requiresAmbientFilesystem	after:requiresNetwork=false,requiresAmbientFilesystem=false	
+head	both_false	useDefaults=true	valid	before:requiresNetwork,requiresAmbientFilesystem	after:requiresNetwork=false,requiresAmbientFilesystem=false	
+base	both_omitted	useDefaults=false	invalid	before:	after:	["/capabilities must have required property 'requiresNetwork'","/capabilities must have required property 'requiresAmbientFilesystem'"]
+base	both_omitted	useDefaults=true	invalid	before:	after:	["/capabilities must have required property 'requiresNetwork'","/capabilities must have required property 'requiresAmbientFilesystem'"]
+base	network_omitted	useDefaults=false	invalid	before:requiresAmbientFilesystem	after:requiresAmbientFilesystem=false	["/capabilities must have required property 'requiresNetwork'"]
+base	network_omitted	useDefaults=true	invalid	before:requiresAmbientFilesystem	after:requiresAmbientFilesystem=false	["/capabilities must have required property 'requiresNetwork'"]
+base	ambient_omitted	useDefaults=false	invalid	before:requiresNetwork	after:requiresNetwork=false	["/capabilities must have required property 'requiresAmbientFilesystem'"]
+base	ambient_omitted	useDefaults=true	invalid	before:requiresNetwork	after:requiresNetwork=false	["/capabilities must have required property 'requiresAmbientFilesystem'"]
+base	both_false	useDefaults=false	valid	before:requiresNetwork,requiresAmbientFilesystem	after:requiresNetwork=false,requiresAmbientFilesystem=false	
+base	both_false	useDefaults=true	valid	before:requiresNetwork,requiresAmbientFilesystem	after:requiresNetwork=false,requiresAmbientFilesystem=false	
