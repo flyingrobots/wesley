@@ -4,7 +4,9 @@
 //! accepted and refused spellings of a `Float` (finite binary64). Each `#[test]`
 //! checks one row group of that table through the public lowering entry point.
 
-use wesley_core::{WesleyError, WesleyIR, lower_schema_sdl, normalize_schema_sdl, to_canonical_json};
+use wesley_core::{
+    WesleyError, WesleyIR, lower_schema_sdl, normalize_schema_sdl, to_canonical_json,
+};
 
 fn sdl_with_directive_default(default: &str) -> String {
     format!("directive @f(x: Float = {default}) on FIELD_DEFINITION type Query {{ ok: Boolean }}")
@@ -36,7 +38,12 @@ fn refusal_message(default: &str) -> String {
 fn integral_spellings_that_lose_precision_are_refused() {
     // Oracle: the ruling row "9007199254740993, 9007199254740993.0, 9007199254740993e0:
     // refuse: precision loss". Also 1e300: integral, and not exactly an f64.
-    for default in ["9007199254740993", "9007199254740993.0", "9007199254740993e0", "1e300"] {
+    for default in [
+        "9007199254740993",
+        "9007199254740993.0",
+        "9007199254740993e0",
+        "1e300",
+    ] {
         let message = refusal_message(default);
         assert!(
             message.contains("exactly"),
@@ -50,7 +57,11 @@ fn integral_spellings_of_an_exact_f64_are_accepted_identically() {
     // Oracle: the ruling row "9007199254740992.0: accept exactly", and "1, 1.0, 1e0:
     // identical canonical value".
     let expected = serde_json::Value::from(9_007_199_254_740_992.0_f64);
-    for default in ["9007199254740992", "9007199254740992.0", "9007199254740992e0"] {
+    for default in [
+        "9007199254740992",
+        "9007199254740992.0",
+        "9007199254740992e0",
+    ] {
         assert_eq!(directive_default(default), expected, "`{default}`");
     }
 }
@@ -110,7 +121,13 @@ fn float_defaults_round_trip_through_normalized_sdl() {
     // the accepted literal domain. Normalize, then lower the normalized text again: the
     // canonical bytes must be unchanged. The inputs are accepted literals whose
     // shortest decimal spelling is not exact, so the formatter must not emit it.
-    for default in ["1152921504606846976", "18446744073709551616", "0.1", "5e-324", "-0.0"] {
+    for default in [
+        "1152921504606846976",
+        "18446744073709551616",
+        "0.1",
+        "5e-324",
+        "-0.0",
+    ] {
         let original = sdl_with_directive_default(default);
         let normalized = normalize_schema_sdl(&original)
             .unwrap_or_else(|error| panic!("`{default}` should normalize: {error:?}"));
