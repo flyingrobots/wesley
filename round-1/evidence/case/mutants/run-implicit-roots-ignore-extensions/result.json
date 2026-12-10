@@ -1,0 +1,19 @@
+{
+  "name": "implicit-roots-ignore-extensions",
+  "patch_sha256": "64852f46988ba4be1d9b7699803deb14bed22e3744f705f193e1d90cf9554823",
+  "base_head": "e909533f881c777deea7a3e4e4f129080cdd75c8",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=$TMPDIR/…",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "wesley-core"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 26.114076291996753,
+  "outcome": "PASSED"
+}

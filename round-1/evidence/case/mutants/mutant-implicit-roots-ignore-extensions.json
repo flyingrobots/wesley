@@ -1,0 +1,4 @@
+{"name":"implicit-roots-ignore-extensions","base_head":"e909533f881c777deea7a3e4e4f129080cdd75c8",
+"patch":{"path":"evidence/front_office/mutants/implicit-roots-ignore-extensions.patch","sha256":"64852f46988ba4be1d9b7699803deb14bed22e3744f705f193e1d90cf9554823"},
+"command":["env","CARGO_TARGET_DIR=$TMPDIR/…","cargo","test","--locked","-p","wesley-core"],
+"expected_red":"A wesley-core test fails because an implicit-root schema whose Query, Mutation or Subscription type exists only as an object type extension no longer gets that default root."}

@@ -1,0 +1,18 @@
+41,48c41,48
+< | Function                                                           | Gives you                                |
+< | ------------------------------------------------------------------ | ---------------------------------------- |
+< | `lower_schema_sdl`                                                 | the L1 IR for a schema                   |
+< | `normalize_schema_sdl`                                             | a canonical SDL rendering                |
+< | `compute_registry_hash`, `compute_content_hash`                    | SHA-256 hashes of an IR or of text       |
+< | `list_schema_operations_sdl`                                       | the fields of the root operation types   |
+< | `diff_schema_sdl`                                                  | added, removed, and modified types       |
+< | `resolve_operation_selections`, `extract_operation_directive_args` | facts about a GraphQL operation          |
+---
+> | Function                                                           | Gives you                              |
+> | ------------------------------------------------------------------ | -------------------------------------- |
+> | `lower_schema_sdl`                                                 | the L1 IR for a schema                 |
+> | `normalize_schema_sdl`                                             | a canonical SDL rendering              |
+> | `compute_registry_hash`, `compute_content_hash`                    | SHA-256 hashes of an IR or of text     |
+> | `list_schema_operations_sdl`                                       | the fields of the root operation types |
+> | `diff_schema_sdl`                                                  | added, removed, and modified types     |
+> | `resolve_operation_selections`, `extract_operation_directive_args` | facts about a GraphQL operation        |
