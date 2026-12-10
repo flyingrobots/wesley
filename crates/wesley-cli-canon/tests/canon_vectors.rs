@@ -1,36 +1,21 @@
-//! Golden vector, JSON Schema, JCS canonicalization, and invariance tests for
+//! Golden vector, JCS canonicalization, and invariance tests for
 //! `wesley.cli.canon/v1` (RFC 0001 §5).
+//!
+//! Every input is inside the crate directory, so these tests also build from
+//! the packaged crate. The JSON Schema test is in `repository_schema.rs`.
 //!
 //! Oracle (Testing Standard rule 6):
 //! - Golden `qw` digest: independent RFC 8785 JCS + SHA-256 computation in
-//!   `test/fixtures/cli-canon/qw.canon.sha256`.
-//! - Wire schema: `schemas/wesley-cli-canon-v1.schema.json` (Draft 2020-12).
+//!   `tests/fixtures/qw.canon.sha256`.
 //! - JCS ordering: RFC 8785 §3.2.3 UTF-16 code-unit ordering.
 
-use serde_json::{Value, json};
+use serde_json::json;
 use wesley_cli_canon::{
     canonicalize_jcs, canonicalize_value_jcs, decode_strict_json, fingerprint_v1, validate_canon,
 };
 
-const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
-const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
-const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
-
-#[test]
-fn qw_canon_fixture_validates_against_draft_2020_12_schema() {
-    let schema: Value = serde_json::from_str(CANON_SCHEMA_JSON).expect("schema must be valid JSON");
-    let validator = jsonschema::validator_for(&schema).expect("schema must compile");
-    let instance: Value =
-        serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must be valid JSON");
-    assert!(
-        validator.is_valid(&instance),
-        "qw.canon.json failed schema validation: {:?}",
-        validator
-            .iter_errors(&instance)
-            .map(|e| e.to_string())
-            .collect::<Vec<_>>()
-    );
-}
+const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
+const QW_CANON_SHA256: &str = include_str!("fixtures/qw.canon.sha256");
 
 #[test]
 fn qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256() {
