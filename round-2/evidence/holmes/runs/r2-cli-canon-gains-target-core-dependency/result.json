@@ -1,0 +1,15 @@
+{
+  "name": "r2-cli-canon-gains-target-core-dependency",
+  "patch_sha256": "2b467ba423c507f9ebb9c3042822b10eae0620d48a121e40a168bf929a68cd21",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "touch xtask/src/release_crates.rs xtask/src/release_crates/tests.rs && CARGO_TARGET_DIR=$TMPDIR/… cargo test -p xtask release_crates"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 2.1263855420111213,
+  "outcome": "PASSED"
+}

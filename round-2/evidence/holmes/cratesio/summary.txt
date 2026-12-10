@@ -1,0 +1,7 @@
+wesley-ir 200 0.4.0-alpha.2 ['0.4.0-alpha.2']
+wesley-cli-canon 404 - []
+wesley-core 200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2']
+wesley-emit-codec 200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2']
+wesley-emit-rust 200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2']
+wesley-emit-typescript 200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2']
+wesley-bin 404 - []

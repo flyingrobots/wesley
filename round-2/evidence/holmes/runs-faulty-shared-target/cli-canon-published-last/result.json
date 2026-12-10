@@ -1,0 +1,19 @@
+{
+  "name": "cli-canon-published-last",
+  "patch_sha256": "108cceae7f6ea0c724829a520f321178db7dda684d891e24e63b77eb65e7a30b",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=$TMPDIR/…",
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "release_crates"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 1.6589608330104966,
+  "outcome": "PASSED"
+}

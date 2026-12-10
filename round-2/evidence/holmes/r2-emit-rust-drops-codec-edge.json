@@ -1,0 +1,14 @@
+{
+ "name": "r2-emit-rust-drops-codec-edge",
+ "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+ "patch": {
+  "path": "mutants/r2-emit-rust-drops-codec-edge.patch",
+  "sha256": "39f328be5f7cbc0400ee29c31c181f686b7b4c02bd8010fb51419441a0682ed9"
+ },
+ "command": [
+  "sh",
+  "-c",
+  "touch xtask/src/release_crates.rs xtask/src/release_crates/tests.rs && CARGO_TARGET_DIR=$TMPDIR/… cargo test -p xtask release_crates"
+ ],
+ "expected_red": "declared_dependencies_match_the_manifests fails for wesley-emit-rust"
+}

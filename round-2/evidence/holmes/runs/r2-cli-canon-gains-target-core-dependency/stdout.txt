@@ -1,0 +1,19 @@
+
+running 4 tests
+test release_crates::tests::published_set_includes_the_standalone_cli_canon_crate ... ok
+test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... ok
+test release_crates::tests::every_crate_is_published_after_its_manifest_dependencies ... ok
+test release_crates::tests::declared_dependencies_match_the_manifests ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+

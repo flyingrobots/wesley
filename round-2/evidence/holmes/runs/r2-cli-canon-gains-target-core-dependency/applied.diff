@@ -1,0 +1,14 @@
+diff --git a/crates/wesley-cli-canon/Cargo.toml b/crates/wesley-cli-canon/Cargo.toml
+index 074c35fb..aab37fc2 100644
+--- a/crates/wesley-cli-canon/Cargo.toml
++++ b/crates/wesley-cli-canon/Cargo.toml
+@@ -19,6 +19,9 @@ serde_json = "1.0"
+ sha2 = "0.11"
+ thiserror = "1.0"
+ 
++[target.'cfg(unix)'.dependencies]
++wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2", default-features = false }
++
+ [dev-dependencies]
+ jsonschema = { version = "0.64", default-features = false }
+ proptest = { version = "1.9", default-features = false, features = ["std"] }

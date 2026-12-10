@@ -1,0 +1,15 @@
+{
+  "name": "core-before-ir-with-edge-dropped",
+  "patch_sha256": "257b91601ea054e3f61afa029b50b86867cdcf86454d30546106aec412d6d98d",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "touch xtask/src/release_crates.rs xtask/src/release_crates/tests.rs && CARGO_TARGET_DIR=$TMPDIR/… cargo test -p xtask release_crates"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 2.2972987499961164,
+  "outcome": "FAILED"
+}

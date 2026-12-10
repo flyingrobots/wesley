@@ -1,0 +1,28 @@
+diff --git a/xtask/src/release_crates.rs b/xtask/src/release_crates.rs
+index a00bb9a8..c4afcc0a 100644
+--- a/xtask/src/release_crates.rs
++++ b/xtask/src/release_crates.rs
+@@ -17,11 +17,6 @@ pub(crate) struct PublishCrate {
+ }
+ 
+ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
+-    PublishCrate {
+-        name: "wesley-ir",
+-        path: "crates/wesley-ir",
+-        dependencies: &[],
+-    },
+     PublishCrate {
+         name: "wesley-cli-canon",
+         path: "crates/wesley-cli-canon",
+@@ -32,6 +27,11 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
+         path: "crates/wesley-core",
+         dependencies: &["wesley-ir"],
+     },
++    PublishCrate {
++        name: "wesley-ir",
++        path: "crates/wesley-ir",
++        dependencies: &[],
++    },
+     PublishCrate {
+         name: "wesley-emit-codec",
+         path: "crates/wesley-emit-codec",

@@ -1,0 +1,14 @@
+{
+ "name": "r2-core-dropped-from-verified-package-args",
+ "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+ "patch": {
+  "path": "mutants/r2-core-dropped-from-verified-package-args.patch",
+  "sha256": "dd2e4bb69ffedb48058f02489ad59a8f7bfc5f726f06587ea62fc290be7ba497"
+ },
+ "command": [
+  "sh",
+  "-c",
+  "touch xtask/src/release_crates.rs xtask/src/release_crates/tests.rs && CARGO_TARGET_DIR=$TMPDIR/… cargo test -p xtask release_crates"
+ ],
+ "expected_red": "contract: wesley-core verified with packaged wesley-ir before upload (RELEASE.md L39); no test expected to fail (filter covers dependency-free crates only)"
+}

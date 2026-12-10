@@ -1,0 +1,5 @@
+   Compiling xtask v0.1.0 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.77s
+     Running unittests src/main.rs ($TMPDIR/…)
+     Running tests/bench_ir.rs ($TMPDIR/…)
+     Running tests/rust_file_limits.rs ($TMPDIR/…)
