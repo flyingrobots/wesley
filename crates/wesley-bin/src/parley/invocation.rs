@@ -31,6 +31,11 @@ pub(super) fn options(raw: &[String]) -> (bool, Vec<String>) {
     let mut args = Vec::new();
     let mut value = false;
     for arg in raw.iter().skip(1) {
+        // A flag never serves as the value of the option before it: `--profile --human` leaves
+        // `--profile` without a value and reads `--human` as the flag it is.
+        if value && arg.starts_with("--") {
+            value = false;
+        }
         if !value && matches!(arg.as_str(), "--human" | "--humanize") {
             human = true;
         } else {

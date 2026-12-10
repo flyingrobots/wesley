@@ -566,3 +566,43 @@ fn schema_diff_version_check_passing_release_exits_zero_with_exit_code() {
         "the version directive's own value change must not print as breaking:\n{stdout}"
     );
 }
+
+#[test]
+fn schema_diff_directive_alias_runs_the_version_check() {
+    let old_schema = temp_file(
+        "diff-alias-old.graphql",
+        "directive @contract(version: String!) on OBJECT\ntype User @contract(version: \"1.0.0\") { id: ID! }\n",
+    );
+    let new_schema = temp_file(
+        "diff-alias-new.graphql",
+        "directive @contract(version: String!) on OBJECT\ntype User @contract(version: \"1.0.0\") { id: ID!, email: String }\n",
+    );
+
+    let output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "json-wire",
+            "--check-version",
+            "--directive",
+            "contract",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "unbumped change must fail:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("FAIL"),
+        "expected FAIL from --directive:\n{stdout}"
+    );
+}

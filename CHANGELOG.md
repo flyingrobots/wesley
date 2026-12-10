@@ -66,6 +66,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `wesley schema diff --check-version` now judges a kind change (an object that becomes an interface or an input) and the deletion of a versioned root type as breaking, requiring `major`. Previously both passed with "required: none" (#1111).
+- Under the `graphql` profile, a change that only edits field descriptions requires `patch`, as it already did under `json-wire` (#1111).
+- Under `--check-version`, the printed diff leaves out the version argument, so a version bump no longer prints as breaking or fails `--exit-code` on a passing release (#1111).
+- Other arguments of the version directive now take part in the version check, so changing a wire name requires a bump (#1111).
+- `--profile` no longer consumes a following flag as its value, so `schema diff --profile --human json-wire` again exits 0 when nothing changed (#1111).
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
 - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).

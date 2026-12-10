@@ -95,3 +95,22 @@ fn change_to_another_version_directive_argument_is_not_invisible() {
     );
     assert_eq!(user.required_bump, SemverBump::Major);
 }
+
+#[test]
+fn non_semver_declared_version_is_an_error_not_a_pass() {
+    let old_sdl = r#"
+        directive @contract(version: String!) on OBJECT
+        type User @contract(version: "1.0") { id: ID! }
+    "#;
+    let new_sdl = r#"
+        directive @contract(version: String!) on OBJECT
+        type User @contract(version: "1.0") { id: ID! }
+    "#;
+
+    let error = check_schema_sdl_versions(old_sdl, new_sdl, DiffProfile::JsonWire, "contract")
+        .expect_err("a two-part version must be rejected");
+    assert!(
+        error.to_string().contains("invalid SemVer"),
+        "expected an invalid SemVer error, got {error}"
+    );
+}
