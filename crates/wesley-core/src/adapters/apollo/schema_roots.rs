@@ -4,11 +4,11 @@ use super::schema_directives::repeatable_directive_names_from_document;
 use super::schema_fields::{argument_parts_from_input_value, type_reference_from_type};
 use super::schema_types::type_node_name;
 use super::{
-    ApolloLoweringAdapter, lowering_error_value, named_type_name, operation_error,
-    operation_error_value, parse_document,
+    ApolloLoweringAdapter, description_from, lowering_error_value, named_type_name,
+    operation_error, operation_error_value, parse_document,
 };
 use crate::domain::error::WesleyError;
-use crate::domain::normalized_sdl::SchemaRoots;
+use crate::domain::normalized_schema_definition::{RootBindings, SchemaDefinitionForm};
 use crate::domain::operation::{OperationArgument, OperationType, SchemaOperation};
 use apollo_parser::cst;
 use indexmap::IndexMap;
@@ -116,34 +116,65 @@ impl RootTypes {
     }
 }
 
-pub(super) fn extract_schema_roots_from_document(
-    doc: &cst::Document,
-) -> Result<SchemaRoots, WesleyError> {
-    let mut schema_roots = SchemaRoots::default();
-    for def in doc.definitions() {
-        let root_defs = match def {
-            cst::Definition::SchemaDefinition(schema) => schema.root_operation_type_definitions(),
-            cst::Definition::SchemaExtension(schema) => schema.root_operation_type_definitions(),
-            _ => continue,
-        };
-        for root_def in root_defs {
-            let operation_type = root_def.operation_type().ok_or_else(|| {
-                operation_error_value("Schema root operation missing operation type".to_string())
-            })?;
-            let named_type = named_type_name(
-                root_def.named_type(),
-                "Schema root operation missing named type",
-            )?;
-            if operation_type.query_token().is_some() {
-                schema_roots.query = Some(named_type);
-            } else if operation_type.mutation_token().is_some() {
-                schema_roots.mutation = Some(named_type);
-            } else if operation_type.subscription_token().is_some() {
-                schema_roots.subscription = Some(named_type);
-            }
+impl From<RootTypes> for RootBindings {
+    fn from(root_types: RootTypes) -> Self {
+        Self {
+            query: root_types.query,
+            mutation: root_types.mutation,
+            subscription: root_types.subscription,
         }
     }
-    Ok(schema_roots)
+}
+
+/// Chooses how normalized SDL writes the schema's own definition.
+///
+/// The choice depends on what the document means, not on how it spells it. When
+/// the effective roots from [`resolve_root_types`] equal the implicit defaults
+/// from [`implicit_root_types`] and the schema has no description, no binding
+/// is written. Otherwise a `schema` definition lists every effective root, so a
+/// kind it leaves out stays absent when the text is read again.
+///
+/// # Errors
+///
+/// Returns a lowering error in the `schema` area when the document has more
+/// than one `schema` definition, or has one and no root operation binding.
+/// GraphQL allows neither (October 2021, section 3.3), and neither has a normal
+/// form: the first could carry two descriptions, and the second has no root to
+/// list. Also propagates the errors of root resolution.
+pub(super) fn schema_definition_form(
+    doc: &cst::Document,
+) -> Result<SchemaDefinitionForm, WesleyError> {
+    let mut definitions = doc.definitions().filter_map(|def| match def {
+        cst::Definition::SchemaDefinition(schema) => Some(schema),
+        _ => None,
+    });
+    let definition = definitions.next();
+    let further_definitions = definitions.count();
+    if further_definitions > 0 {
+        return Err(lowering_error_value(
+            "schema",
+            format!(
+                "document has {} schema definitions, expected at most one",
+                further_definitions.saturating_add(1)
+            ),
+        ));
+    }
+
+    let roots = RootBindings::from(resolve_root_types(doc)?);
+    if definition.is_some() && roots.is_empty() {
+        return Err(lowering_error_value(
+            "schema",
+            "schema definition binds no root operation type".to_string(),
+        ));
+    }
+
+    let description = definition.and_then(|schema| description_from(schema.description()));
+    if description.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
+        return Ok(SchemaDefinitionForm::ImplicitRoots);
+    }
+    // The roots are not empty here: a description needs a definition, which was
+    // just checked, and without one the roots only add to the implicit defaults.
+    Ok(SchemaDefinitionForm::Definition { description, roots })
 }
 
 pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyError> {

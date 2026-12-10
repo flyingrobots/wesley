@@ -57,7 +57,7 @@ use operation_document::{
 use schema_directives::directive_value_to_json;
 use schema_fields::{argument_parts_from_input_value, type_reference_from_type};
 use schema_index::SchemaIndex;
-use schema_roots::{extract_root_types, extract_schema_roots_from_document};
+use schema_roots::{extract_root_types, schema_definition_form};
 use schema_types::TypeBuildAccumulator;
 use selection_validation::{
     reject_operation_artifact_unsupported_schema_features,
@@ -107,14 +107,25 @@ pub(crate) fn lower_schema_and_directives(
 
 /// Renders GraphQL SDL as a deterministic Rust-core semantic view.
 ///
+/// The schema's own definition is part of that view. Its description, its
+/// schema-level directives and its operation root bindings are kept, whether
+/// they were written on `schema` or on `extend schema`. Root bindings that
+/// equal the implicit defaults (`Query`, `Mutation` and `Subscription`, for the
+/// object types of those names the document declares) are not written, so a
+/// schema that binds its roots explicitly to the defaults and one that leaves
+/// them implicit normalize to the same text. Any other set of roots is written
+/// as one `schema` definition that lists every root the schema has.
+///
 /// # Errors
 ///
 /// Propagates the parse and lowering errors from [`lower_schema_sdl`]. Rendering begins
-/// only after the schema has lowered successfully.
+/// only after the schema has lowered successfully. Also returns a lowering error in the
+/// `schema` area for a document with more than one `schema` definition, or with a `schema`
+/// definition and no root operation binding: neither has a normal form.
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
     let document = parse_document(sdl)?;
     let ir = ApolloLoweringAdapter::new(0).lower_document(&document)?;
-    let schema_roots = extract_schema_roots_from_document(&document)?;
+    let schema_definition = schema_definition_form(&document)?;
     let directive_argument_types = ir
         .directive_definitions
         .iter()
@@ -131,7 +142,7 @@ pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
     Ok(render_normalized_sdl(
         &ir,
         &directive_argument_types,
-        &schema_roots,
+        &schema_definition,
     ))
 }
 
