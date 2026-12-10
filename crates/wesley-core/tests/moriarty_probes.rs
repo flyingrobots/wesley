@@ -10,13 +10,13 @@ fn show(label: &str, sdl: &str) {
             let mut defaults = Vec::new();
             let mut rest = j.as_str();
             while let Some(i) = rest.find("\"defaultValue\":") {
-                let s = &rest[i + 15..];
+                let s = rest.get(i + 15..).unwrap_or("");
                 let end = s.find(",\"").unwrap_or(s.len().min(80));
-                defaults.push(s[..end].to_string());
-                rest = &s[end..];
+                defaults.push(s.get(..end).unwrap_or(s).to_string());
+                rest = s.get(end..).unwrap_or("");
             }
             let h = compute_registry_hash(&ir).unwrap();
-            println!("PROBE|{label}|OK|{}|{}", defaults.join(" ; "), &h[..16]);
+            println!("PROBE|{label}|OK|{}|{}", defaults.join(" ; "), h.get(..16).unwrap_or(h.as_str()));
         }
         Err(WesleyError::LoweringError { message, area }) => {
             println!("PROBE|{label}|ERR lowering area={area}|{message}|");
