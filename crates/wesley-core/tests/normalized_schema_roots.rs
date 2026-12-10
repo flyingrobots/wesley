@@ -6,8 +6,8 @@
 //! meanings share one canonical form.
 
 use wesley_core::{
-    OperationType, WesleyError, compute_content_hash, compute_registry_hash,
-    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
+    OperationType, WesleyError, compile_operation_artifact, compute_content_hash,
+    compute_registry_hash, list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
 };
 
 fn normalized(sdl: &str) -> String {
@@ -316,4 +316,61 @@ fn second_schema_definition_is_refused() {
             area: "schema".to_owned(),
         })
     );
+}
+
+#[test]
+fn enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum() {
+    // Oracle: GraphQL October 2021 section 2.9.6: an enum value is a bare name,
+    // and a string is not accepted where an enum is expected. Baker Street
+    // round 1 on pull request 1104, finding F-2: the nested enum was written
+    // as a string, and Wesley refused its own normalized text.
+    let sdl = "enum Tier { FREE PAID }\n\
+               input Plan { tier: Tier, fallback: Plan, allowed: [Tier!] }\n\
+               directive @plan(plan: Plan) on SCHEMA\n\
+               extend schema @plan(plan: { tier: PAID, fallback: { tier: FREE }, allowed: [FREE, PAID] })\n\
+               type Query { health: String! }\n";
+    let original_ir =
+        lower_schema_sdl(sdl).unwrap_or_else(|error| panic!("SDL should lower, got {error:?}"));
+
+    let rendered = normalized(sdl);
+
+    assert!(
+        rendered.starts_with(
+            "extend schema @plan(plan: { allowed: [FREE, PAID], fallback: { tier: FREE }, tier: PAID })\n\n"
+        ),
+        "nested enum values must be written as enum names:\n{rendered}"
+    );
+    assert_eq!(lower_schema_sdl(&rendered), Ok(original_ir));
+    assert_eq!(normalize_schema_sdl(&rendered), Ok(rendered));
+}
+
+#[test]
+fn operations_compile_the_same_against_normalized_custom_roots() {
+    // Oracle: flyingrobots/wesley#1110, "parse, normalize, parse again:
+    // semantics preserved", at the operation entry point that pull request 1106
+    // moved onto the root model. `Mutation` is a decoy: `Checkout` is the root.
+    let sdl = "schema { query: Storefront }\n\
+               extend schema { mutation: Checkout }\n\
+               type Storefront { product(id: ID!): String }\n\
+               type Checkout { pay(order: ID!): Boolean! }\n\
+               type Mutation { legacy: Boolean }\n";
+    let pay = "mutation Pay { pay(order: \"1\") }";
+    let legacy = "mutation Legacy { legacy }";
+    let rendered = normalized(sdl);
+
+    let pay_on_source = compile_operation_artifact(sdl, pay, Some("Pay"));
+    let pay_on_normalized = compile_operation_artifact(&rendered, pay, Some("Pay"));
+    let legacy_on_source = compile_operation_artifact(sdl, legacy, Some("Legacy"));
+    let legacy_on_normalized = compile_operation_artifact(&rendered, legacy, Some("Legacy"));
+
+    assert!(
+        pay_on_source.is_ok(),
+        "the bound root must compile: {pay_on_source:?}"
+    );
+    assert_eq!(pay_on_normalized, pay_on_source);
+    assert!(
+        legacy_on_source.is_err(),
+        "the decoy type is not a root: {legacy_on_source:?}"
+    );
+    assert_eq!(legacy_on_normalized, legacy_on_source);
 }
