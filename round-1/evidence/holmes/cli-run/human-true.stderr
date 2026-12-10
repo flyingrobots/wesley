@@ -1,0 +1,2 @@
+target.capability.network_denied: target verify does not grant network capability
+The command reported a failing check.

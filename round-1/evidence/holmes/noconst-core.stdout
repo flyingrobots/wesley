@@ -1,0 +1,18 @@
+
+running 1 test
+test target_descriptor_omitted_capability_flags_default_to_false_in_schema ... FAILED
+
+failures:
+
+---- target_descriptor_omitted_capability_flags_default_to_false_in_schema stdout ----
+
+thread 'target_descriptor_omitted_capability_flags_default_to_false_in_schema' (7558161) panicked at crates/wesley-core/tests/generated_json_artifacts.rs:167:5:
+target descriptor requesting network capability unexpectedly satisfied schemas/wesley-target-descriptor-v1.schema.json
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    target_descriptor_omitted_capability_flags_default_to_false_in_schema
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+

@@ -1,0 +1,11 @@
+
+running 6 tests
+test target::target_verify_reports_descriptor_parse_errors ... ok
+test target::target_verify_does_not_execute_descriptor_program ... ok
+test target::target_verify_accepts_descriptor_without_execution ... ok
+test target::target_verify_accepts_descriptor_with_omitted_capability_defaults ... ok
+test target::target_verify_rejects_windows_drive_like_paths ... ok
+test target::target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 0.68s
+

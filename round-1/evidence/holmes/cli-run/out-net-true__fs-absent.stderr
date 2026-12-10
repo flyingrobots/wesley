@@ -1,0 +1,2 @@
+{"code":"target.capability.network_denied","problem":"target.capability.network_denied: target verify does not grant network capability","event":"error","run":"01M9EXFFH8RXCDHXWCWJE6VTBH","seq":4,"t":1796870749737,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}
+{"code":"command.invalid","problem":"The command reported a failing check.","event":"error","run":"01M9EXFFH8RXCDHXWCWJE6VTBH","seq":5,"t":1796870749737,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}

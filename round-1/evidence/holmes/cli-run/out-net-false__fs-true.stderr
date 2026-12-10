@@ -1,0 +1,2 @@
+{"code":"target.capability.ambient_filesystem_denied","problem":"target.capability.ambient_filesystem_denied: target verify does not grant ambient filesystem capability","event":"error","run":"01M9EXFDZWHP6W2Z0G9TBXWHK0","seq":4,"t":1796870748159,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}
+{"code":"command.invalid","problem":"The command reported a failing check.","event":"error","run":"01M9EXFDZWHP6W2Z0G9TBXWHK0","seq":5,"t":1796870748159,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}

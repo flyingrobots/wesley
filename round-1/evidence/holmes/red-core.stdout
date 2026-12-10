@@ -1,0 +1,21 @@
+
+running 1 test
+test target_descriptor_omitted_capability_flags_default_to_false_in_schema ... FAILED
+
+failures:
+
+---- target_descriptor_omitted_capability_flags_default_to_false_in_schema stdout ----
+
+thread 'target_descriptor_omitted_capability_flags_default_to_false_in_schema' (7557873) panicked at crates/wesley-core/tests/generated_json_artifacts.rs:157:5:
+omitted-capability target descriptor fixture failed schemas/wesley-target-descriptor-v1.schema.json: [
+    "\"requiresNetwork\" is a required property",
+    "\"requiresAmbientFilesystem\" is a required property",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    target_descriptor_omitted_capability_flags_default_to_false_in_schema
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+

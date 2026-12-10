@@ -1,0 +1,4 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/holmes/tree-red/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.79s
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+error: test failed, to rerun pass `-p wesley-core --test generated_json_artifacts`

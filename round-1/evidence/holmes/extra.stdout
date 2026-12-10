@@ -1,0 +1,46 @@
+
+running 2 tests
+EXTRA timeout-float head_valid=true raw=30000.0
+test holmes_timeout_float ... ok
+MATRIX net=absent fs=absent base_valid=false head_valid=true
+MATRIX net=absent fs=false base_valid=false head_valid=true
+MATRIX net=absent fs=true base_valid=false head_valid=false
+MATRIX net=absent fs=null base_valid=false head_valid=false
+MATRIX net=absent fs=0 base_valid=false head_valid=false
+MATRIX net=absent fs=str_false base_valid=false head_valid=false
+MATRIX net=false fs=absent base_valid=false head_valid=true
+MATRIX net=false fs=false base_valid=true head_valid=true
+MATRIX net=false fs=true base_valid=false head_valid=false
+MATRIX net=false fs=null base_valid=false head_valid=false
+MATRIX net=false fs=0 base_valid=false head_valid=false
+MATRIX net=false fs=str_false base_valid=false head_valid=false
+MATRIX net=true fs=absent base_valid=false head_valid=false
+MATRIX net=true fs=false base_valid=false head_valid=false
+MATRIX net=true fs=true base_valid=false head_valid=false
+MATRIX net=true fs=null base_valid=false head_valid=false
+MATRIX net=true fs=0 base_valid=false head_valid=false
+MATRIX net=true fs=str_false base_valid=false head_valid=false
+MATRIX net=null fs=absent base_valid=false head_valid=false
+MATRIX net=null fs=false base_valid=false head_valid=false
+MATRIX net=null fs=true base_valid=false head_valid=false
+MATRIX net=null fs=null base_valid=false head_valid=false
+MATRIX net=null fs=0 base_valid=false head_valid=false
+MATRIX net=null fs=str_false base_valid=false head_valid=false
+MATRIX net=0 fs=absent base_valid=false head_valid=false
+MATRIX net=0 fs=false base_valid=false head_valid=false
+MATRIX net=0 fs=true base_valid=false head_valid=false
+MATRIX net=0 fs=null base_valid=false head_valid=false
+MATRIX net=0 fs=0 base_valid=false head_valid=false
+MATRIX net=0 fs=str_false base_valid=false head_valid=false
+MATRIX net=str_false fs=absent base_valid=false head_valid=false
+MATRIX net=str_false fs=false base_valid=false head_valid=false
+MATRIX net=str_false fs=true base_valid=false head_valid=false
+MATRIX net=str_false fs=null base_valid=false head_valid=false
+MATRIX net=str_false fs=0 base_valid=false head_valid=false
+MATRIX net=str_false fs=str_false base_valid=false head_valid=false
+EXISTING crates/wesley-bin/tests/fixtures/valid_target_descriptor.json base_valid=true head_valid=true
+EXISTING test/fixtures/external-targets/hello-wesley-target/target-descriptor.json base_valid=true head_valid=true
+test holmes_matrix ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

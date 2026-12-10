@@ -1,0 +1,7 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/holmes/tree-headrun/crates/wesley-core)
+   Compiling wesley-emit-codec v0.4.0-alpha.2 (round-1/evidence/holmes/tree-headrun/crates/wesley-emit-codec)
+   Compiling wesley-emit-rust v0.4.0-alpha.2 (round-1/evidence/holmes/tree-headrun/crates/wesley-emit-rust)
+   Compiling wesley-emit-typescript v0.4.0-alpha.2 (round-1/evidence/holmes/tree-headrun/crates/wesley-emit-typescript)
+   Compiling wesley-bin v0.4.0-alpha.2 (round-1/evidence/holmes/tree-headrun/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.87s
+     Running tests/cli.rs ($TMPDIR/…)
