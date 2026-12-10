@@ -10,16 +10,29 @@ fn holmes_r2_exact() {
     let (mut checked, mut mismatches) = (0, 0);
     for line in text.lines() {
         let (lit, want) = line.split_once(' ').unwrap();
-        let sdl = format!("directive @f(x: Float = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}");
+        let sdl = format!(
+            "directive @f(x: Float = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"
+        );
         let got = match lower_schema_sdl(&sdl) {
             Ok(ir) => {
-                let v = ir.directive_definitions[0].arguments[0].default_value.clone().unwrap();
+                let v = ir.directive_definitions[0].arguments[0]
+                    .default_value
+                    .clone()
+                    .unwrap();
                 let f = v.as_f64().unwrap();
                 // Check the accepted value equals the literal's nearest f64.
-                if Some(f) != lit.parse::<f64>().ok() { "WRONGVALUE" } else { "ACCEPT" }
+                if Some(f) != lit.parse::<f64>().ok() {
+                    "WRONGVALUE"
+                } else {
+                    "ACCEPT"
+                }
             }
-            Err(WesleyError::LoweringError { message, .. }) if message.contains("exactly") => "INEXACT",
-            Err(WesleyError::LoweringError { message, .. }) if message.contains("not finite") => "NONFINITE",
+            Err(WesleyError::LoweringError { message, .. }) if message.contains("exactly") => {
+                "INEXACT"
+            }
+            Err(WesleyError::LoweringError { message, .. }) if message.contains("not finite") => {
+                "NONFINITE"
+            }
             Err(e) => panic!("unexpected error for {lit}: {e:?}"),
         };
         checked += 1;

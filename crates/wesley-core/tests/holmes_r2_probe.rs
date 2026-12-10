@@ -76,29 +76,67 @@ fn holmes_r2_probe() {
     // Row 1: 1, 1.0, 1e0 identical, in each position.
     for lit in ["1", "1.0", "1e0", "10e-1", "0.1e1"] {
         row(&format!("dir_{lit}"), &dir(lit));
-        row(&format!("fieldarg_{lit}"), &format!("type Query {{ ok(x: Float = {lit}): Boolean }}"));
-        row(&format!("inputfield_{lit}"), &format!("input I {{ x: Float = {lit} }} type Query {{ ok(i: I): Boolean }}"));
-        row(&format!("nonnull_{lit}"), &format!("type Query {{ ok(x: Float! = {lit}): Boolean }}"));
+        row(
+            &format!("fieldarg_{lit}"),
+            &format!("type Query {{ ok(x: Float = {lit}): Boolean }}"),
+        );
+        row(
+            &format!("inputfield_{lit}"),
+            &format!("input I {{ x: Float = {lit} }} type Query {{ ok(i: I): Boolean }}"),
+        );
+        row(
+            &format!("nonnull_{lit}"),
+            &format!("type Query {{ ok(x: Float! = {lit}): Boolean }}"),
+        );
     }
     // Row 2: 1.0 vs 1.5.
     row("dir_1.5", &dir("1.5"));
     // Rows 3-5: exactness.
     for lit in [
-        "9007199254740992", "9007199254740993", "-9007199254740993", "9007199254740994",
-        "9223372036854775807", "9223372036854775808", "18446744073709551615",
-        "18446744073709551616", "18446744073709551617", "-18446744073709551616",
+        "9007199254740992",
+        "9007199254740993",
+        "-9007199254740993",
+        "9007199254740994",
+        "9223372036854775807",
+        "9223372036854775808",
+        "18446744073709551615",
+        "18446744073709551616",
+        "18446744073709551617",
+        "-18446744073709551616",
         "1267650600228229401496703205376",
-        MAX_F64_INT, MAX_F64_INT_PLUS1, TWO_POW_1024,
+        MAX_F64_INT,
+        MAX_F64_INT_PLUS1,
+        TWO_POW_1024,
     ] {
-        let short = if lit.len() > 40 { format!("{}..{}d", &lit[..12], lit.len()) } else { lit.to_string() };
+        let short = if lit.len() > 40 {
+            format!("{}..{}d", &lit[..12], lit.len())
+        } else {
+            lit.to_string()
+        };
         row(&format!("dir_{short}"), &dir(lit));
-        row(&format!("fieldarg_{short}"), &format!("type Query {{ ok(x: Float = {lit}): Boolean }}"));
-        row(&format!("inputfield_{short}"), &format!("input I {{ x: Float = {lit} }} type Query {{ ok(i: I): Boolean }}"));
-        row(&format!("list_{short}"), &format!("type Query {{ ok(x: [Float] = [1, {lit}]): Boolean }}"));
-        row(&format!("single_as_list_{short}"), &format!("type Query {{ ok(x: [Float] = {lit}): Boolean }}"));
+        row(
+            &format!("fieldarg_{short}"),
+            &format!("type Query {{ ok(x: Float = {lit}): Boolean }}"),
+        );
+        row(
+            &format!("inputfield_{short}"),
+            &format!("input I {{ x: Float = {lit} }} type Query {{ ok(i: I): Boolean }}"),
+        );
+        row(
+            &format!("list_{short}"),
+            &format!("type Query {{ ok(x: [Float] = [1, {lit}]): Boolean }}"),
+        );
+        row(
+            &format!("single_as_list_{short}"),
+            &format!("type Query {{ ok(x: [Float] = {lit}): Boolean }}"),
+        );
     }
     // Decimal and exponent forms of 2^53+1: same semantic value as the rejected integer form.
-    for lit in ["9007199254740993.0", "9.007199254740993e15", "9007199254740992.0"] {
+    for lit in [
+        "9007199254740993.0",
+        "9.007199254740993e15",
+        "9007199254740992.0",
+    ] {
         row(&format!("dir_{lit}"), &dir(lit));
     }
     // Row 6: overflow / non-finite.
@@ -106,52 +144,144 @@ fn holmes_r2_probe() {
         row(&format!("dir_{lit}"), &dir(lit));
     }
     row("dir_huge_int", &dir(&format!("1{}", "0".repeat(400))));
-    row("fieldarg_neg_huge_int", &format!("type Query {{ ok(x: Float = -1{}): Boolean }}", "0".repeat(400)));
+    row(
+        "fieldarg_neg_huge_int",
+        &format!(
+            "type Query {{ ok(x: Float = -1{}): Boolean }}",
+            "0".repeat(400)
+        ),
+    );
     row("dir_enum_Infinity", &dir("Infinity"));
     row("dir_enum_NaN", &dir("NaN"));
     row("dir_string_1", &dir("\"1\""));
     // Row 7: signed zero.
     for lit in ["0", "-0", "0.0", "-0.0", "0e0", "-0e0", "0e5", "-0.0e-3"] {
         row(&format!("dir_zero_{lit}"), &dir(lit));
-        row(&format!("inputfield_zero_{lit}"), &format!("input I {{ x: Float = {lit} }} type Query {{ ok(i: I): Boolean }}"));
+        row(
+            &format!("inputfield_zero_{lit}"),
+            &format!("input I {{ x: Float = {lit} }} type Query {{ ok(i: I): Boolean }}"),
+        );
     }
-    row("list_zeros", "type Query { ok(x: [Float] = [0, -0, 0.0, -0.0]): Boolean }");
-    row("nested_list", "type Query { ok(x: [[Float]] = [[1, -0], [2.5]]): Boolean }");
+    row(
+        "list_zeros",
+        "type Query { ok(x: [Float] = [0, -0, 0.0, -0.0]): Boolean }",
+    );
+    row(
+        "nested_list",
+        "type Query { ok(x: [[Float]] = [[1, -0], [2.5]]): Boolean }",
+    );
     // Row 8: Int unaffected.
-    for lit in ["7", "-3", "0", "-0", "2147483647", "2147483648", "-2147483649", "9223372036854775808", "1.0"] {
-        row(&format!("int_dir_{lit}"), &format!("directive @f(x: Int = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"));
-        row(&format!("int_fieldarg_{lit}"), &format!("type Query {{ ok(x: Int = {lit}): Boolean }}"));
-        row(&format!("int_inputfield_{lit}"), &format!("input I {{ x: Int = {lit} }} type Query {{ ok(i: I): Boolean }}"));
+    for lit in [
+        "7",
+        "-3",
+        "0",
+        "-0",
+        "2147483647",
+        "2147483648",
+        "-2147483649",
+        "9223372036854775808",
+        "1.0",
+    ] {
+        row(
+            &format!("int_dir_{lit}"),
+            &format!(
+                "directive @f(x: Int = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"
+            ),
+        );
+        row(
+            &format!("int_fieldarg_{lit}"),
+            &format!("type Query {{ ok(x: Int = {lit}): Boolean }}"),
+        );
+        row(
+            &format!("int_inputfield_{lit}"),
+            &format!("input I {{ x: Int = {lit} }} type Query {{ ok(i: I): Boolean }}"),
+        );
     }
-    row("int_list", "type Query { ok(x: [Int] = [1, -0, 2147483648]): Boolean }");
+    row(
+        "int_list",
+        "type Query { ok(x: [Int] = [1, -0, 2147483648]): Boolean }",
+    );
     // Row 9: custom scalars unaffected.
-    for lit in ["1", "-0", "1.0", "1e0", "9007199254740993", "18446744073709551617", "99999999999999999999", "1e999"] {
-        row(&format!("big_dir_{lit}"), &format!("scalar Big directive @f(x: Big = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"));
-        row(&format!("big_fieldarg_{lit}"), &format!("scalar Big type Query {{ ok(x: Big = {lit}): Boolean }}"));
-        row(&format!("big_inputfield_{lit}"), &format!("scalar Big input I {{ x: Big = {lit} }} type Query {{ ok(i: I): Boolean }}"));
+    for lit in [
+        "1",
+        "-0",
+        "1.0",
+        "1e0",
+        "9007199254740993",
+        "18446744073709551617",
+        "99999999999999999999",
+        "1e999",
+    ] {
+        row(
+            &format!("big_dir_{lit}"),
+            &format!(
+                "scalar Big directive @f(x: Big = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"
+            ),
+        );
+        row(
+            &format!("big_fieldarg_{lit}"),
+            &format!("scalar Big type Query {{ ok(x: Big = {lit}): Boolean }}"),
+        );
+        row(
+            &format!("big_inputfield_{lit}"),
+            &format!("scalar Big input I {{ x: Big = {lit} }} type Query {{ ok(i: I): Boolean }}"),
+        );
     }
     // A custom scalar named like Float in a list wrapper, and a Float-named enum? (type-directed only)
     row("ID_default_1", "type Query { ok(x: ID = 1): Boolean }");
-    row("String_default", "type Query { ok(x: String = \"1\"): Boolean }");
+    row(
+        "String_default",
+        "type Query { ok(x: String = \"1\"): Boolean }",
+    );
     // F-3 (tracked #1119): nested and applied Float values.
-    row("f3_nested_obj_int", "input R { max: Float } type Query { ok(r: R = {max: 1}): Boolean }");
-    row("f3_nested_obj_dec", "input R { max: Float } type Query { ok(r: R = {max: 1.0}): Boolean }");
-    row("f3_usage_int", "directive @d(a: Float) on FIELD_DEFINITION type Query { ok: Boolean @d(a: 18446744073709551616) }");
-    row("f3_usage_dec", "directive @d(a: Float) on FIELD_DEFINITION type Query { ok: Boolean @d(a: 18446744073709551616.0) }");
+    row(
+        "f3_nested_obj_int",
+        "input R { max: Float } type Query { ok(r: R = {max: 1}): Boolean }",
+    );
+    row(
+        "f3_nested_obj_dec",
+        "input R { max: Float } type Query { ok(r: R = {max: 1.0}): Boolean }",
+    );
+    row(
+        "f3_usage_int",
+        "directive @d(a: Float) on FIELD_DEFINITION type Query { ok: Boolean @d(a: 18446744073709551616) }",
+    );
+    row(
+        "f3_usage_dec",
+        "directive @d(a: Float) on FIELD_DEFINITION type Query { ok: Boolean @d(a: 18446744073709551616.0) }",
+    );
     // F-2: Int range on field args/input fields.
-    row("f2_int_fieldarg_big", "type Query { ok(x: Int = 9223372036854775808): Boolean }");
-    row("f2_int_inputfield_big", "input R { n: Int = 2147483648 } type Query { ok(r: R): Boolean }");
+    row(
+        "f2_int_fieldarg_big",
+        "type Query { ok(x: Int = 9223372036854775808): Boolean }",
+    );
+    row(
+        "f2_int_inputfield_big",
+        "input R { n: Int = 2147483648 } type Query { ok(r: R): Boolean }",
+    );
     // F-4: error area for field arg / input field / operation-only position.
-    row("f4_fieldarg_inexact", "type Query { ok(x: Float = 9007199254740993): Boolean }");
-    row("f4_inputfield_inexact", "input I { x: Float = 9007199254740993 } type Query { ok(i: I): Boolean }");
-    row("f4_mutation_arg_inexact", "schema { query: Q mutation: M } type Q { ok: Boolean } type M { go(x: Float = 9007199254740993): Boolean }");
+    row(
+        "f4_fieldarg_inexact",
+        "type Query { ok(x: Float = 9007199254740993): Boolean }",
+    );
+    row(
+        "f4_inputfield_inexact",
+        "input I { x: Float = 9007199254740993 } type Query { ok(i: I): Boolean }",
+    );
+    row(
+        "f4_mutation_arg_inexact",
+        "schema { query: Q mutation: M } type Q { ok: Boolean } type M { go(x: Float = 9007199254740993): Boolean }",
+    );
     match list_schema_operations_sdl("type Query { ok(x: Float = 9007199254740993): Boolean }") {
         Ok(ops) => println!("ROW f4_ops_only: ok {}", ops.len()),
         Err(e) => println!("ROW f4_ops_only: {}", err(&e)),
     }
 
     if let Ok(dir) = std::env::var("HOLMES_CORPUS") {
-        let mut paths: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+        let mut paths: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
         paths.sort();
         for p in paths {
             let sdl = std::fs::read_to_string(&p).unwrap();
