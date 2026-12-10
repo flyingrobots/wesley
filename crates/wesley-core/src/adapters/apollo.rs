@@ -5,6 +5,7 @@ use crate::domain::ir::{
     TypeReference, WesleyIR, compute_content_hash, compute_content_hash_bytes,
     compute_registry_hash, to_canonical_json,
 };
+use crate::domain::normalized_schema_definition::SchemaDefinition;
 use crate::domain::normalized_sdl::{DirectiveArgumentTypes, render_normalized_sdl};
 use crate::domain::operation_artifact::{
     CompiledOperation, IdentityRequirement, OPERATION_REQUIREMENTS_ARTIFACT_CODEC,
@@ -30,6 +31,7 @@ mod directive_usage;
 mod enum_values;
 mod executable_value;
 mod operation_document;
+mod schema_directive_spelling;
 mod schema_directives;
 mod schema_fields;
 mod schema_index;
@@ -54,6 +56,7 @@ use operation_document::{
     operation_kind, parse_operation_document, schema_operation_for_selected_field,
     selected_root_field,
 };
+use schema_directive_spelling::schema_directive_spellings;
 use schema_directives::directive_value_to_json;
 use schema_fields::{argument_parts_from_input_value, type_reference_from_type};
 use schema_index::SchemaIndex;
@@ -115,9 +118,10 @@ pub(crate) fn lower_schema_and_directives(
 /// schema has no description, so a schema that binds its roots explicitly to
 /// the defaults and one that leaves them implicit normalize to the same text.
 /// Any other set of roots, or a description, is written as one `schema`
-/// definition that lists every root the schema has. The description and the
-/// arguments of schema-level directives are spelled so that the text reads
-/// back with the same values.
+/// definition that lists every root the schema has. The description is spelled
+/// so that it reads back with the same value. The arguments of schema-level
+/// directives are written from the source literals, so an enum name, a string
+/// and an integer keep their kind; float literals take their binary64 value.
 ///
 /// # Errors
 ///
@@ -129,7 +133,10 @@ pub(crate) fn lower_schema_and_directives(
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
     let document = parse_document(sdl)?;
     let ir = ApolloLoweringAdapter::new(0).lower_document(&document)?;
-    let schema_definition = schema_definition_form(&document)?;
+    let schema_definition = SchemaDefinition {
+        form: schema_definition_form(&document)?,
+        directives: schema_directive_spellings(&document)?,
+    };
     let directive_argument_types = ir
         .directive_definitions
         .iter()

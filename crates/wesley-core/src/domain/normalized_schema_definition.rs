@@ -2,6 +2,8 @@
 //! normalized SDL: its description, its schema-level directives and its
 //! operation root bindings.
 
+use std::collections::BTreeMap;
+
 /// The effective operation roots of a schema: for each operation kind, the
 /// name of the type that serves it, or `None` when the schema has no such root.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,17 +37,34 @@ pub(crate) enum SchemaDefinitionForm {
     },
 }
 
+/// One directive application on the schema, with each argument already spelled
+/// as a canonical GraphQL literal.
+///
+/// The literals come from the source, not from the IR: the IR holds argument
+/// values as JSON, where an enum name, a string, and an integer too wide for
+/// 64 bits share one form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SchemaDirectiveSpelling {
+    pub(crate) name: String,
+    pub(crate) arguments: BTreeMap<String, String>,
+}
+
+/// Everything a schema says about itself, as normalized SDL writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SchemaDefinition {
+    pub(crate) form: SchemaDefinitionForm,
+    /// Applications from the `schema` definition and its extensions, in
+    /// document order.
+    pub(crate) directives: Vec<SchemaDirectiveSpelling>,
+}
+
 /// Renders the schema's own definition, or `None` when nothing needs writing.
 ///
-/// `directives` is the rendered schema-level directive list: empty, or a
-/// leading space followed by the applications. With implicit roots the
-/// directives go on `extend schema`, which adds no binding; otherwise they go
-/// on the `schema` definition.
-pub(crate) fn render_schema_definition(
-    form: &SchemaDefinitionForm,
-    directives: &str,
-) -> Option<String> {
-    match form {
+/// With implicit roots the directives go on `extend schema`, which adds no
+/// binding; otherwise they go on the `schema` definition.
+pub(crate) fn render_schema_definition(definition: &SchemaDefinition) -> Option<String> {
+    let directives = render_directives(&definition.directives);
+    match &definition.form {
         SchemaDefinitionForm::ImplicitRoots if directives.is_empty() => None,
         SchemaDefinitionForm::ImplicitRoots => Some(format!("extend schema{directives}")),
         SchemaDefinitionForm::Definition { description, roots } => {
@@ -68,6 +87,29 @@ pub(crate) fn render_schema_definition(
             Some(lines.join("\n"))
         }
     }
+}
+
+/// Renders the applications as they are ordered at every other site: by
+/// directive name, repeats of one name in document order, arguments by name.
+/// The result is empty, or a leading space followed by the applications.
+fn render_directives(directives: &[SchemaDirectiveSpelling]) -> String {
+    let mut ordered = directives.iter().collect::<Vec<_>>();
+    ordered.sort_by(|left, right| left.name.cmp(&right.name));
+    ordered
+        .into_iter()
+        .map(|directive| {
+            if directive.arguments.is_empty() {
+                return format!(" @{}", directive.name);
+            }
+            let arguments = directive
+                .arguments
+                .iter()
+                .map(|(name, literal)| format!("{name}: {literal}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(" @{}({arguments})", directive.name)
+        })
+        .collect()
 }
 
 /// Writes a description as a GraphQL string that reads back as exactly `text`.

@@ -1,7 +1,5 @@
-use super::normalized_literal::{
-    InputObjectFieldTypes, UNTYPED_INPUT_OBJECTS, render_graphql_value,
-};
-use super::normalized_schema_definition::{SchemaDefinitionForm, render_schema_definition};
+use super::normalized_literal::render_graphql_value;
+use super::normalized_schema_definition::{SchemaDefinition, render_schema_definition};
 use crate::domain::ir::{
     DirectiveDefinition, EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind,
     TypeReference, WesleyIR,
@@ -14,7 +12,7 @@ pub(crate) type DirectiveArgumentTypes = BTreeMap<String, BTreeMap<String, TypeR
 pub(crate) fn render_normalized_sdl(
     ir: &WesleyIR,
     directive_argument_types: &DirectiveArgumentTypes,
-    schema_definition: &SchemaDefinitionForm,
+    schema_definition: &SchemaDefinition,
 ) -> String {
     let mut directive_definitions = ir.directive_definitions.iter().collect::<Vec<_>>();
     directive_definitions.sort_by(|left, right| left.name.cmp(&right.name));
@@ -28,30 +26,7 @@ pub(crate) fn render_normalized_sdl(
         .map(|definition| definition.name.clone())
         .collect::<BTreeSet<_>>();
 
-    // Schema-level directives are new in normalized SDL, so their arguments are
-    // written with input object field types from the start. The other sites
-    // keep the untyped spelling until its digests are decided.
-    let input_object_field_types = ir
-        .types
-        .iter()
-        .filter(|definition| definition.kind == TypeKind::InputObject)
-        .map(|definition| {
-            let fields = definition
-                .fields
-                .iter()
-                .map(|field| (field.name.clone(), field.r#type.clone()))
-                .collect();
-            (definition.name.clone(), fields)
-        })
-        .collect::<InputObjectFieldTypes>();
-    let schema_directives = render_directives(
-        &ir.schema_directives,
-        directive_argument_types,
-        &enum_type_names,
-        &input_object_field_types,
-    );
-
-    render_schema_definition(schema_definition, &schema_directives)
+    render_schema_definition(schema_definition)
         .into_iter()
         .chain(directive_definitions.into_iter().map(|definition| {
             render_directive_definition(definition, directive_argument_types, &enum_type_names)
@@ -124,7 +99,6 @@ fn render_type_definition(
         &definition.directives,
         directive_argument_types,
         enum_type_names,
-        &UNTYPED_INPUT_OBJECTS,
     );
     match definition.kind {
         TypeKind::Scalar => lines.push(format!("{keyword} {name}{directives}")),
@@ -142,7 +116,6 @@ fn render_type_definition(
                             &application.arguments,
                             directive_argument_types,
                             enum_type_names,
-                            &UNTYPED_INPUT_OBJECTS,
                         ));
                     }
                 }
@@ -208,12 +181,7 @@ fn render_field(
         .map(|value| {
             format!(
                 " = {}",
-                render_graphql_value(
-                    value,
-                    Some(&field.r#type),
-                    enum_type_names,
-                    &UNTYPED_INPUT_OBJECTS
-                )
+                render_graphql_value(value, Some(&field.r#type), enum_type_names,)
             )
         })
         .unwrap_or_default();
@@ -224,12 +192,7 @@ fn render_field(
         arguments,
         render_type_reference(&field.r#type),
         default_value,
-        render_directives(
-            &field.directives,
-            directive_argument_types,
-            enum_type_names,
-            &UNTYPED_INPUT_OBJECTS
-        )
+        render_directives(&field.directives, directive_argument_types, enum_type_names,)
     )
 }
 
@@ -253,12 +216,7 @@ fn render_arguments(
                 .map(|value| {
                     format!(
                         " = {}",
-                        render_graphql_value(
-                            value,
-                            Some(&argument.r#type),
-                            enum_type_names,
-                            &UNTYPED_INPUT_OBJECTS
-                        )
+                        render_graphql_value(value, Some(&argument.r#type), enum_type_names,)
                     )
                 })
                 .unwrap_or_default();
@@ -271,7 +229,6 @@ fn render_arguments(
                     &argument.directives,
                     directive_argument_types,
                     enum_type_names,
-                    &UNTYPED_INPUT_OBJECTS
                 )
             )
         })
@@ -315,7 +272,6 @@ fn render_directives(
     directives: &IndexMap<String, serde_json::Value>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
-    input_object_field_types: &InputObjectFieldTypes,
 ) -> String {
     if directives.is_empty() {
         return String::new();
@@ -333,7 +289,6 @@ fn render_directives(
                         value,
                         directive_argument_types,
                         enum_type_names,
-                        input_object_field_types,
                     ));
                 }
             }
@@ -342,7 +297,6 @@ fn render_directives(
                 value,
                 directive_argument_types,
                 enum_type_names,
-                input_object_field_types,
             )),
         }
     }
@@ -355,28 +309,18 @@ fn render_directive(
     value: &serde_json::Value,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
-    input_object_field_types: &InputObjectFieldTypes,
 ) -> String {
     let argument_types = directive_argument_types.get(name);
     match value {
         serde_json::Value::Bool(true) => format!("@{name}"),
-        serde_json::Value::Object(arguments) => render_applied_directive(
-            name,
-            arguments,
-            directive_argument_types,
-            enum_type_names,
-            input_object_field_types,
-        ),
+        serde_json::Value::Object(arguments) => {
+            render_applied_directive(name, arguments, directive_argument_types, enum_type_names)
+        }
         value => {
             let expected_type = argument_types.and_then(|types| types.get("value"));
             format!(
                 "@{name}(value: {})",
-                render_graphql_value(
-                    value,
-                    expected_type,
-                    enum_type_names,
-                    input_object_field_types
-                )
+                render_graphql_value(value, expected_type, enum_type_names,)
             )
         }
     }
@@ -387,7 +331,6 @@ fn render_applied_directive(
     arguments: &serde_json::Map<String, serde_json::Value>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
-    input_object_field_types: &InputObjectFieldTypes,
 ) -> String {
     if arguments.is_empty() {
         return format!("@{name}");
@@ -401,12 +344,7 @@ fn render_applied_directive(
             let expected_type = argument_types.and_then(|types| types.get(key));
             format!(
                 "{key}: {}",
-                render_graphql_value(
-                    value,
-                    expected_type,
-                    enum_type_names,
-                    input_object_field_types
-                )
+                render_graphql_value(value, expected_type, enum_type_names,)
             )
         })
         .collect::<Vec<_>>()
