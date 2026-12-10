@@ -1,0 +1,207 @@
+## revision: 713a6cd0eee2cf7679d3d77de7baad80008f1822 dirty=0
+## toolchain: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew) / rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+## $ cargo package -p wesley-cli-canon
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty-base/crates/wesley-cli-canon)
+    Packaged 16 files, 104.3KiB (24.7KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty-base/crates/wesley-cli-canon)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.18s
+## exit=0
+## $ cargo package -p wesley-cli-canon --locked
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty-base/crates/wesley-cli-canon)
+    Packaged 16 files, 104.3KiB (24.7KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty-base/crates/wesley-cli-canon)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s
+## exit=0
+## crate sha256: 962a9d9d1fdba436e219d1e7b0dfe99e88d4e616d6795762890c7250c2e4b7ee  bytes=25265
+## packaged files
+wesley-cli-canon-0.4.0-alpha.2/.cargo_vcs_info.json
+wesley-cli-canon-0.4.0-alpha.2/Cargo.lock
+wesley-cli-canon-0.4.0-alpha.2/Cargo.toml
+wesley-cli-canon-0.4.0-alpha.2/Cargo.toml.orig
+wesley-cli-canon-0.4.0-alpha.2/README.md
+wesley-cli-canon-0.4.0-alpha.2/src/canon.rs
+wesley-cli-canon-0.4.0-alpha.2/src/command_fields.rs
+wesley-cli-canon-0.4.0-alpha.2/src/decoder.rs
+wesley-cli-canon-0.4.0-alpha.2/src/error.rs
+wesley-cli-canon-0.4.0-alpha.2/src/identifiers.rs
+wesley-cli-canon-0.4.0-alpha.2/src/jcs.rs
+wesley-cli-canon-0.4.0-alpha.2/src/lib.rs
+wesley-cli-canon-0.4.0-alpha.2/src/type_graph.rs
+wesley-cli-canon-0.4.0-alpha.2/src/validator.rs
+wesley-cli-canon-0.4.0-alpha.2/tests/canon_validation.rs
+wesley-cli-canon-0.4.0-alpha.2/tests/canon_vectors.rs
+## dirty after package=0
+## cwd (relative to case): scratch/moriarty/base/unpack/wesley-cli-canon-0.4.0-alpha.2
+## $ cargo test
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:15:29
+   |
+15 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.sha256`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:16:31
+   |
+16 | const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:17:33
+   |
+17 | const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+ --> tests/canon_validation.rs:9:29
+  |
+9 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_validation") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 3 previous errors
+## exit=101
+## $ cargo test --locked --offline
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:15:29
+   |
+15 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.sha256`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:16:31
+   |
+16 | const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:17:33
+   |
+17 | const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+ --> tests/canon_validation.rs:9:29
+  |
+9 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `wesley-cli-canon` (test "canon_validation") due to 1 previous error
+## exit=101
+## $ cargo test --doc
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+   Doc-tests wesley_cli_canon
+
+running 1 test
+test src/lib.rs - (line 8) ... FAILED
+
+failures:
+
+---- src/lib.rs - (line 8) stdout ----
+error: couldn't read `src/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> src/lib.rs:12:12
+   |
+12 | let json = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+
+Couldn't compile the test.
+
+failures:
+    src/lib.rs - (line 8)
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+all doctests ran in 0.06s; merged doctests compilation took 0.03s
+error: doctest failed, to rerun pass `--doc`
+## exit=101
+## $ cargo test --release --locked --offline
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:15:29
+   |
+15 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+ --> tests/canon_validation.rs:9:29
+  |
+9 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.sha256`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:16:31
+   |
+16 | const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:17:33
+   |
+17 | const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_validation") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 3 previous errors
+## exit=101
+## $ cargo test --all-targets --all-features --locked --offline
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:15:29
+   |
+15 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.sha256`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:16:31
+   |
+16 | const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:17:33
+   |
+17 | const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+ --> tests/canon_validation.rs:9:29
+  |
+9 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `wesley-cli-canon` (test "canon_validation") due to 1 previous error
+## exit=101
+## $ cargo clippy --all-targets --locked --offline -- -D warnings
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:15:29
+   |
+15 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+ --> tests/canon_validation.rs:9:29
+  |
+9 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.sha256`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:16:31
+   |
+16 | const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:17:33
+   |
+17 | const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `wesley-cli-canon` (test "canon_validation") due to 1 previous error
+## exit=101

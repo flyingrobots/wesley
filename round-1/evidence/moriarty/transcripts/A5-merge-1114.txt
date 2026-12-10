@@ -1,0 +1,143 @@
+## $ git merge --no-commit --no-ff 16c26867a032aa818b51ebda9988d26258ad2c03
+Auto-merging CHANGELOG.md
+Auto-merging crates/wesley-cli-canon/Cargo.toml
+Automatic merge went well; stopped before committing as requested
+## exit=0
+## $ git status --short
+M  .continuum/release.yml
+M  .github/workflows/release-crates.yml
+M  CHANGELOG.md
+M  RELEASE.md
+M  crates/wesley-cli-canon/Cargo.toml
+M  docs/README.md
+M  docs/architecture.md
+M  xtask/src/release_crates.rs
+A  xtask/src/release_crates/tests.rs
+## exit=0
+## $ git diff --cached -- crates/wesley-cli-canon/Cargo.toml
+diff --git a/crates/wesley-cli-canon/Cargo.toml b/crates/wesley-cli-canon/Cargo.toml
+index 194bb19e..b6d23a5a 100644
+--- a/crates/wesley-cli-canon/Cargo.toml
++++ b/crates/wesley-cli-canon/Cargo.toml
+@@ -10,6 +10,7 @@ readme = "README.md"
+ exclude = ["tests/repository_schema.rs"]
+ repository = "https://github.com/flyingrobots/wesley"
+ homepage = "https://github.com/flyingrobots/wesley#readme"
++documentation = "https://docs.rs/wesley-cli-canon"
+ keywords = ["wesley", "cli", "canon", "jcs", "schema"]
+ categories = ["compilers", "encoding"]
+ 
+## exit=0
+## $ cargo test -p xtask --locked release_crates
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.70s
+     Running unittests src/main.rs (scratch/moriarty/target-merge1114/debug/build/xtask/c6694cdd4ce906ad/out/xtask-c6694cdd4ce906ad)
+
+running 4 tests
+test release_crates::tests::published_set_includes_the_standalone_cli_canon_crate ... ok
+test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... ok
+test release_crates::tests::every_crate_is_published_after_its_manifest_dependencies ... ok
+test release_crates::tests::declared_dependencies_match_the_manifests ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+
+     Running tests/bench_ir.rs (scratch/moriarty/target-merge1114/debug/build/xtask/c6661ea105b1c9b6/out/bench_ir-c6661ea105b1c9b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/rust_file_limits.rs (scratch/moriarty/target-merge1114/debug/build/xtask/2e86d373a8e34018/out/rust_file_limits-2e86d373a8e34018)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+## exit=0
+## $ cargo xtask docs-check
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running `scratch/moriarty/target-merge1114/debug/xtask docs-check`
+✅ No broken relative links found in markdown docs
+✅ No forbidden machine-local path literals found
+✅ Node retirement ledger guard passed
+## exit=0
+## $ cargo package -p wesley-ir -p wesley-cli-canon -p wesley-core --allow-dirty
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty-merge1114/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.6KiB (25.2KiB compressed)
+   Packaging wesley-ir v0.4.0-alpha.2 (tree-moriarty-merge1114/crates/wesley-ir)
+    Packaged 10 files, 31.1KiB (9.0KiB compressed)
+   Packaging wesley-core v0.4.0-alpha.2 (tree-moriarty-merge1114/crates/wesley-core)
+    Packaged 83 files, 682.5KiB (131.6KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty-merge1114/crates/wesley-cli-canon)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.66s
+   Verifying wesley-ir v0.4.0-alpha.2 (tree-moriarty-merge1114/crates/wesley-ir)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.68s
+   Verifying wesley-core v0.4.0-alpha.2 (tree-moriarty-merge1114/crates/wesley-core)
+   Unpacking wesley-ir v0.4.0-alpha.2 (registry `scratch/moriarty/target-merge1114/package/tmp-registry`)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.39s
+## exit=0
+## $ cargo package --offline --allow-dirty --list -p wesley-cli-canon
+.cargo_vcs_info.json
+Cargo.lock
+Cargo.toml
+Cargo.toml.orig
+README.md
+src/canon.rs
+src/command_fields.rs
+src/decoder.rs
+src/error.rs
+src/identifiers.rs
+src/jcs.rs
+src/lib.rs
+src/type_graph.rs
+src/validator.rs
+tests/canon_validation.rs
+tests/canon_vectors.rs
+tests/fixtures/qw.canon.json
+tests/fixtures/qw.canon.sha256
+## exit=0
+## $ cargo test --locked --offline
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.27s
+     Running unittests src/lib.rs (scratch/moriarty/merge1114-unpack/target/debug/build/wesley-cli-canon/a88423b1aeb6889d/out/wesley_cli_canon-a88423b1aeb6889d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canon_validation.rs (scratch/moriarty/merge1114-unpack/target/debug/build/wesley-cli-canon/96032141dc58ee83/out/canon_validation-96032141dc58ee83)
+
+running 12 tests
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/canon_vectors.rs (scratch/moriarty/merge1114-unpack/target/debug/build/wesley-cli-canon/182022e453a19327/out/canon_vectors-182022e453a19327)
+
+running 4 tests
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests wesley_cli_canon
+
+running 1 test
+test src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+all doctests ran in 0.33s; merged doctests compilation took 0.02s
+## exit=0

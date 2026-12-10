@@ -1,0 +1,35 @@
+## $ cargo fmt --check
+## exit=0
+## $ cargo xtask rust-file-limits
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.78s
+     Running `scratch/moriarty/target-ws-head/debug/xtask rust-file-limits`
+xtask: checked 181 Rust source files
+## exit=0
+## $ cargo xtask docs-check
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running `scratch/moriarty/target-ws-head/debug/xtask docs-check`
+✅ No broken relative links found in markdown docs
+✅ No forbidden machine-local path literals found
+✅ Node retirement ledger guard passed
+## exit=0
+## $ cargo clippy -p wesley-cli-canon --all-targets --locked -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.97s
+## exit=0
+## $ cargo publish --dry-run -p wesley-cli-canon --locked
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.5KiB (25.1KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty/crates/wesley-cli-canon)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.43s
+   Uploading wesley-cli-canon v0.4.0-alpha.2 (tree-moriarty/crates/wesley-cli-canon)
+warning: aborting upload due to dry run
+## exit=0
+## moved test function: base canon_vectors.rs vs head repository_schema.rs (empty diff means identical)
+## diff exit=0 lines=15
+## jsonschema uses in packaged files
+## grep exit=1 (1 means no use)
+## packages in packaged Cargo.lock: 100
+## distinct packages under jsonschema: 0
+## distinct packages for all targets incl. dev: 86
+## distinct packages without jsonschema (pruned): 38
+## dirty=0

@@ -1,0 +1,5 @@
+--- a/crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256
++++ b/crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256
+@@ -1 +1 @@
+-81fcf1aa604d9161234cfe4e9e90e575e4ed69b3c770e7f7234785e75da70c5c
++81fcf1aa604d9161234cfe4e9e90e575e4ed69b3c770e7f7234785e75da70c5d

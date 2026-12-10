@@ -1,0 +1,17 @@
+## cwd: scratch/moriarty/head/unpack/wesley-cli-canon-0.4.0-alpha.2
+## $ cargo tree --offline --locked --prefix none | dedupe | wc -l
+      86
+## $ cargo tree --offline --locked --prefix none --prune jsonschema | dedupe | wc -l
+      38
+## packages reachable only through jsonschema (in the first list, not the second)
+ahash v0.8.12 aho-corasick v1.1.4 allocator-api2 v0.2.21 bit-set v0.8.0 bit-vec v0.8.0 borrow-or-share v0.2.4 bytecount v0.6.9 data-encoding v2.11.0 email_address v0.2.9 equivalent v1.0.2 fancy-regex v0.20.2 fluent-uri v0.4.1 foldhash v0.2.0 fraction v0.17.0 getrandom v0.3.4 hashbrown v0.17.0 heck v0.5.0 jsonschema v0.64.0 jsonschema-regex v0.64.1 jsonschema-value v0.64.1 lock_api v0.4.14 micromap v0.3.0 num v0.4.3 num-bigint v0.4.8 num-cmp v0.1.0 num-complex v0.4.6 num-integer v0.1.46 num-iter v0.1.45 num-rational v0.4.2 once_cell v1.21.4 outref v0.5.2 parking_lot v0.12.5 parking_lot_core v0.9.12 percent-encoding v2.3.2 ref-cast v1.0.25 ref-cast-impl v1.0.25 (proc-macro) referencing v0.64.1 regex v1.13.2 regex-automata v0.4.19 scopeguard v1.2.0 smallvec v1.15.1 strum v0.28.0 strum_macros v0.28.0 (proc-macro) unicode-general-category v1.1.0 uuid-simd v0.8.0 version_check v0.9.5 vsimd v0.8.0 zerocopy v0.8.48 
+## $ cargo tree --offline --locked --depth 1
+wesley-cli-canon v0.4.0-alpha.2 (scratch/moriarty/head/unpack/wesley-cli-canon-0.4.0-alpha.2)
+├── hex v0.4.3
+├── serde v1.0.230
+├── serde_json v1.0.157
+├── sha2 v0.11.3
+└── thiserror v1.0.69
+[dev-dependencies]
+├── jsonschema v0.64.0
+└── proptest v1.12.0

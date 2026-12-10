@@ -1,0 +1,12 @@
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (scratch/moriarty/mutants/escape-archive/scratch/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Updating crates.io index
+    Packaged 17 files, 108.5KiB (25.1KiB compressed)
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:19:34
+   |
+19 | const _ESCAPES_THE_CRATE: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

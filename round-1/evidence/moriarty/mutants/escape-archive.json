@@ -1,0 +1,14 @@
+{
+  "name": "packaged-test-includes-repository-schema",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "packaged-test-includes-repository-schema.patch",
+    "sha256": "6c265a14b63177d7923b8e3a3ac7a822fd9c0255a5bcc501d3907a84c8b958b3"
+  },
+  "command": [
+    "bash",
+    "-c",
+    "exec bash \"$MORIARTY_SCRIPTS/archive_test_in_copy.sh\" \"$MORIARTY_UNPACK\""
+  ],
+  "expected_red": "cargo test in the unpacked archive fails with: couldn't read .../schemas/wesley-cli-canon-v1.schema.json (the acceptance command detects the violation)."
+}

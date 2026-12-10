@@ -1,0 +1,19 @@
+{
+  "name": "schema-demands-absent-property",
+  "patch_sha256": "9169e821d35a338d7b12e3f3a92d707794ad2c584892e9e23bb04fedec23855d",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "command": [
+    "env",
+    "CARGO_TERM_COLOR=never",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-cli-canon",
+    "--locked"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.5815312080085278,
+  "outcome": "PASSED"
+}

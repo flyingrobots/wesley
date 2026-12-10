@@ -1,0 +1,6 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.60s
+     Running unittests src/lib.rs (scratch/moriarty/target-mut/debug/build/wesley-cli-canon/829d480716ebb3e7/out/wesley_cli_canon-829d480716ebb3e7)
+     Running tests/canon_validation.rs (scratch/moriarty/target-mut/debug/build/wesley-cli-canon/7eba5fd9809a999e/out/canon_validation-7eba5fd9809a999e)
+     Running tests/canon_vectors.rs (scratch/moriarty/target-mut/debug/build/wesley-cli-canon/faa0d2e5d3b8d712/out/canon_vectors-faa0d2e5d3b8d712)
+     Running tests/repository_schema.rs (scratch/moriarty/target-mut/debug/build/wesley-cli-canon/6a90979e57d90ef9/out/repository_schema-6a90979e57d90ef9)
+   Doc-tests wesley_cli_canon

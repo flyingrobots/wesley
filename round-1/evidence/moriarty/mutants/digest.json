@@ -1,0 +1,18 @@
+{
+  "name": "moved-digest-fixture-altered",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "moved-digest-fixture-altered.patch",
+    "sha256": "dccd719ead35196e1015fc0e525ac4d39ee4fb2c85f82fb47f3cdfa94fcb902a"
+  },
+  "command": [
+    "env",
+    "CARGO_TERM_COLOR=never",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-cli-canon",
+    "--locked"
+  ],
+  "expected_red": "qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 fails on assert_eq of the fingerprint against the altered digest."
+}

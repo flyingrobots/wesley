@@ -1,0 +1,18 @@
+{
+  "name": "schema-demands-absent-property",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "schema-demands-absent-property.patch",
+    "sha256": "9169e821d35a338d7b12e3f3a92d707794ad2c584892e9e23bb04fedec23855d"
+  },
+  "command": [
+    "env",
+    "CARGO_TERM_COLOR=never",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-cli-canon",
+    "--locked"
+  ],
+  "expected_red": "qw_canon_fixture_validates_against_draft_2020_12_schema fails with a schema validation message naming the missing required property moriartyAbsent."
+}

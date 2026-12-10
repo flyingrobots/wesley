@@ -1,0 +1,19 @@
+{
+  "name": "moved-digest-fixture-altered",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "evidence/moriarty/mutants/moved-digest-fixture-altered.patch",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=scratch/moriarty/target-mut",
+    "CARGO_TERM_COLOR=never",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-cli-canon",
+    "--locked"
+  ],
+  "expected_red": "qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 fails on assert_eq of the fingerprint against the altered digest."
+}

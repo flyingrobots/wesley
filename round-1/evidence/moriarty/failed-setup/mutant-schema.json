@@ -1,0 +1,19 @@
+{
+  "name": "schema-demands-absent-property",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "evidence/moriarty/mutants/schema-demands-absent-property.patch",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=scratch/moriarty/target-mut",
+    "CARGO_TERM_COLOR=never",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-cli-canon",
+    "--locked"
+  ],
+  "expected_red": "qw_canon_fixture_validates_against_draft_2020_12_schema fails with a schema validation message naming the missing required property moriartyAbsent."
+}

@@ -1,0 +1,16 @@
+{
+  "name": "packaged-test-includes-repository-schema",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "evidence/moriarty/mutants/packaged-test-includes-repository-schema.patch",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=scratch/moriarty/target-mut",
+    "bash",
+    "evidence/moriarty/scripts/archive_test_in_copy.sh",
+    "scratch/moriarty/mutant-escape-unpack"
+  ],
+  "expected_red": "cargo test in the unpacked archive fails with couldn't read .../schemas/wesley-cli-canon-v1.schema.json (the acceptance command detects the violation)."
+}

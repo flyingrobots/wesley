@@ -1,0 +1,11 @@
+--- a/schemas/wesley-cli-canon-v1.schema.json
++++ b/schemas/wesley-cli-canon-v1.schema.json
+@@ -5,7 +5,7 @@
+   "description": "Canonical, language-neutral CLI contract IR for profile cli/v1 (RFC 0001 section 5).",
+   "type": "object",
+   "additionalProperties": false,
+-  "required": ["format", "profile", "tool", "commands", "results", "types"],
++  "required": ["format", "profile", "tool", "commands", "results", "types", "moriartyAbsent"],
+   "properties": {
+     "format": {
+       "const": "wesley.cli.canon/v1"

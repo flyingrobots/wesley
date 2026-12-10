@@ -1,0 +1,15 @@
+{
+  "name": "packaged-test-includes-repository-schema",
+  "patch_sha256": "6c265a14b63177d7923b8e3a3ac7a822fd9c0255a5bcc501d3907a84c8b958b3",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "command": [
+    "bash",
+    "-c",
+    "exec bash \"$MORIARTY_SCRIPTS/archive_test_in_copy.sh\" \"$MORIARTY_UNPACK\""
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 9.333964416990057,
+  "outcome": "FAILED"
+}

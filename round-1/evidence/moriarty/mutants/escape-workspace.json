@@ -1,0 +1,18 @@
+{
+  "name": "packaged-test-includes-repository-schema",
+  "base_head": "368222116b7b24a063089b1fa5df9f7753a4cd73",
+  "patch": {
+    "path": "packaged-test-includes-repository-schema.patch",
+    "sha256": "6c265a14b63177d7923b8e3a3ac7a822fd9c0255a5bcc501d3907a84c8b958b3"
+  },
+  "command": [
+    "env",
+    "CARGO_TERM_COLOR=never",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-cli-canon",
+    "--locked"
+  ],
+  "expected_red": "A workspace gate reports that a packaged test target of wesley-cli-canon reads a file outside the crate directory (PR invariant: every file a packaged target reads at compile time is inside the package)."
+}
