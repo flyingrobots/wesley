@@ -1,0 +1,18 @@
+Mutant: block-string-admits-control-characters
+Patch: evidence/moriarty/block-string-admits-control-characters.patch (tree-moriarty-faults at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7)
+Change: block_string_holds refuses only '\r' instead of every control character other than '\n' and '\t'.
+Expected red: the documented rule (CHANGELOG, PR body, architecture.md) that a description holding
+"a carriage return or a control character other than a tab or line feed" is written as a quoted string.
+
+Command 1:
+CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-moriarty cargo test --locked --offline --manifest-path ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-moriarty-faults/Cargo.toml -p wesley-core --no-fail-fast --test normalized_schema_description --test generated_contracts --test normalized_schema_roots
+Result: exit 0; generated_contracts 9/9, normalized_schema_description 7/7, normalized_schema_roots 15/15 passed.
+Outcome: PASSED -> mutant SURVIVED.
+
+Command 2 (probe under the mutant):
+CARGO_TARGET_DIR=... cargo test --locked --offline --manifest-path .../tree-moriarty-faults/Cargo.toml -p wesley-core --test moriarty_probes -- --nocapture
+Under the mutant, P17a-e (descriptions with U+0001, U+0000, U+007F, U+0085, U+000C) are written as
+block strings holding the raw control character (the terminal shows """ab""" / """a b"""), and apollo-parser
+0.8.7 reads each back to the same value ("fixed point: yes"). So the mutant is observable in the bytes and
+the digest, but Wesley's own read-back does not detect it; only the spelling rule (and portability of the
+text to a GraphQL October 2021 lexer, whose SourceCharacter excludes these code points) is affected.

@@ -1,0 +1,41 @@
+Mutant: implicit-roots-count-any-type-kind
+Patch: evidence/moriarty/implicit-roots-count-any-type-kind.patch (applied to tree-moriarty-faults at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7)
+Expected red: #1110 row 1 -- an explicit binding equal to the implicit roots must share the implicit bytes; a non-object type named Mutation/Subscription is not an implicit root.
+
+Command 1 (narrowest relevant suites, run as whole crate):
+CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-moriarty cargo test --locked --offline --manifest-path ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-moriarty-faults/Cargo.toml -p wesley-core --no-fail-fast
+Result: exit 0. Every wesley-core test passed, including
+  explicit_schema_roots (9), generated_contracts (9), normalized_schema_roots (15),
+  normalized_schema_description (7), normalized_schema_directive_arguments (12),
+  operation_analysis (16), operation_artifact (29), doc-test (1).
+Outcome: PASSED -> mutant SURVIVED.
+
+Command 2 (probe showing the mutant is observable, not equivalent):
+CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-moriarty cargo test --locked --offline --manifest-path ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-moriarty-faults/Cargo.toml -p wesley-core --test moriarty_probes -- --nocapture
+Relevant output under the mutant:
+==== P16a explicit query beside input Mutation
+--- normalized
+schema {
+  query: Query
+}
+
+input Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+==== P16b implicit beside input Mutation
+--- normalized
+input Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+P16 same normal form: false
+P16 interface same normal form: false
+
+Undo: git -C tree-moriarty-faults apply -R <patch>; status --short shows only the untracked probe file.
