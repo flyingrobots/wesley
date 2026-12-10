@@ -1,0 +1,167 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f63527db..f6ae971b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -70,6 +70,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
+ - `schemas/wesley-target-descriptor-v1.schema.json` aligns `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` with `wesley target verify` by making both optional with `"default": false` while preserving `"const": false` and explicit refusal when set to `true` (#1052). The schema's `$id` is unchanged, so a validator holding an older copy still rejects a descriptor that omits either flag; writing both as `false` is valid under every copy. The `default` keyword is an annotation; read a missing flag as `false`, as `target verify` does. Ajv 8.20.0 leaves a missing flag out by default and, with `useDefaults: true`, adds each missing flag as `false`; the descriptor is valid either way.
+ - `wesley-core` (`list_schema_operations_sdl`, `compile_operation_artifact`, and `resolve_operation_selections_with_schema_input`) honors omitted operation kinds in explicit `schema { ... }` definitions instead of falling back to implicit `Query`/`Mutation`/`Subscription` names. Implicit defaults apply only when no `schema` definition is present, and only to object types of those names that the document defines or extends. A query, mutation or subscription against a schema without a root of that kind now fails with `Schema does not define a <kind> root operation type`; this includes a shorthand `{ ... }` query against a `schema` definition that binds no `query` root, even when a `type Query` exists. `extend schema { ... }` bindings fill an omitted slot without populating other omitted slots. On an implicit-root schema they add roots; a binding for a kind that already has a root replaces it, and flyingrobots/wesley#1115 will make this an error. The output of `wesley schema operations` and `wesley emit` changes the same way for these schemas (#1040).
+ - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
++- `wesley-cli-canon`: the integration tests and the documentation example compile from the packaged crate. The `qw` digest fixture moved from `test/fixtures/cli-canon/` to `crates/wesley-cli-canon/tests/fixtures/`, and the test that reads `schemas/wesley-cli-canon-v1.schema.json` is in a file excluded from the package (#1120).
+ 
+ - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
+ - `wesley-emit-codec` plans non-null operation arguments with GraphQL defaults as `CodecOp::Option` so Rust and TypeScript LE-binary request codecs encode omitted and explicitly supplied values identically while keeping required arguments without defaults unchanged (#985).
+diff --git a/crates/wesley-cli-canon/Cargo.toml b/crates/wesley-cli-canon/Cargo.toml
+index ac02776b..194bb19e 100644
+--- a/crates/wesley-cli-canon/Cargo.toml
++++ b/crates/wesley-cli-canon/Cargo.toml
+@@ -6,6 +6,8 @@ rust-version.workspace = true
+ description = "Wesley CLI Canon v1 wire model, strict validator, RFC 8785 JCS canonicalizer, and fingerprint"
+ license = "Apache-2.0"
+ readme = "README.md"
++# This test reads the JSON Schema at the repository root, which a package cannot contain.
++exclude = ["tests/repository_schema.rs"]
+ repository = "https://github.com/flyingrobots/wesley"
+ homepage = "https://github.com/flyingrobots/wesley#readme"
+ keywords = ["wesley", "cli", "canon", "jcs", "schema"]
+diff --git a/crates/wesley-cli-canon/README.md b/crates/wesley-cli-canon/README.md
+index 8fc35990..15da0c44 100644
+--- a/crates/wesley-cli-canon/README.md
++++ b/crates/wesley-cli-canon/README.md
+@@ -4,7 +4,7 @@ Wire model, strict JSON decoder, semantic validator, RFC 8785 JCS canonicalizer,
+ 
+ ## Wire keys (`wesley.cli.canon/v1`)
+ 
+-The Draft 2020-12 JSON Schema lives at `schemas/wesley-cli-canon-v1.schema.json`. Top-level keys:
++The Draft 2020-12 JSON Schema is [`schemas/wesley-cli-canon-v1.schema.json`](https://github.com/flyingrobots/wesley/blob/main/schemas/wesley-cli-canon-v1.schema.json) in the Wesley repository. It is not part of the packaged crate. Top-level keys:
+ 
+ - `format`: `"wesley.cli.canon/v1"`
+ - `profile`: `"cli/v1"`
+@@ -15,7 +15,7 @@ The Draft 2020-12 JSON Schema lives at `schemas/wesley-cli-canon-v1.schema.json`
+ 
+ ## Digest vector (`qw`)
+ 
+-- Input fixture: `test/fixtures/cli-canon/qw.canon.json`
++- Input fixture: `tests/fixtures/qw.canon.json`, with its digest in `tests/fixtures/qw.canon.sha256`. Both are in the packaged crate.
+ - Canonical bytes: 2,433 bytes (RFC 8785 JCS, UTF-8, no BOM, no trailing LF)
+ - Fingerprint (`SHA256(UTF8("wesley.cli.canon/v1") || 0x00 || canonical_bytes)`):
+   `81fcf1aa604d9161234cfe4e9e90e575e4ed69b3c770e7f7234785e75da70c5c`
+diff --git a/crates/wesley-cli-canon/src/lib.rs b/crates/wesley-cli-canon/src/lib.rs
+index fcaf7186..6ae81b00 100644
+--- a/crates/wesley-cli-canon/src/lib.rs
++++ b/crates/wesley-cli-canon/src/lib.rs
+@@ -8,7 +8,7 @@
+ //! ```
+ //! use wesley_cli_canon::{decode_strict_json, fingerprint_v1};
+ //!
+-//! let json = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
++//! let json = include_str!("../tests/fixtures/qw.canon.json");
+ //! let canon = decode_strict_json(json).expect("valid qw canon fixture");
+ //! let digest = fingerprint_v1(&canon).expect("fingerprint");
+ //! assert_eq!(digest.len(), 64);
+diff --git a/crates/wesley-cli-canon/tests/canon_validation.rs b/crates/wesley-cli-canon/tests/canon_validation.rs
+index eb079fa9..99458c3b 100644
+--- a/crates/wesley-cli-canon/tests/canon_validation.rs
++++ b/crates/wesley-cli-canon/tests/canon_validation.rs
+@@ -6,7 +6,7 @@ use proptest::prelude::*;
+ use serde_json::{Value, json};
+ use wesley_cli_canon::{CanonError, canonicalize_value_jcs, decode_strict_json};
+ 
+-const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
++const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
+ 
+ fn qw_value() -> Value {
+     serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must parse as Value")
+diff --git a/crates/wesley-cli-canon/tests/canon_vectors.rs b/crates/wesley-cli-canon/tests/canon_vectors.rs
+index f66040f3..c55fa096 100644
+--- a/crates/wesley-cli-canon/tests/canon_vectors.rs
++++ b/crates/wesley-cli-canon/tests/canon_vectors.rs
+@@ -1,36 +1,21 @@
+-//! Golden vector, JSON Schema, JCS canonicalization, and invariance tests for
++//! Golden vector, JCS canonicalization, and invariance tests for
+ //! `wesley.cli.canon/v1` (RFC 0001 §5).
+ //!
++//! Every input is inside the crate directory, so these tests also build from
++//! the packaged crate. The JSON Schema test is in `repository_schema.rs`.
++//!
+ //! Oracle (Testing Standard rule 6):
+ //! - Golden `qw` digest: independent RFC 8785 JCS + SHA-256 computation in
+-//!   `test/fixtures/cli-canon/qw.canon.sha256`.
+-//! - Wire schema: `schemas/wesley-cli-canon-v1.schema.json` (Draft 2020-12).
++//!   `tests/fixtures/qw.canon.sha256`.
+ //! - JCS ordering: RFC 8785 §3.2.3 UTF-16 code-unit ordering.
+ 
+-use serde_json::{Value, json};
++use serde_json::json;
+ use wesley_cli_canon::{
+     canonicalize_jcs, canonicalize_value_jcs, decode_strict_json, fingerprint_v1, validate_canon,
+ };
+ 
+-const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+-const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+-const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+-
+-#[test]
+-fn qw_canon_fixture_validates_against_draft_2020_12_schema() {
+-    let schema: Value = serde_json::from_str(CANON_SCHEMA_JSON).expect("schema must be valid JSON");
+-    let validator = jsonschema::validator_for(&schema).expect("schema must compile");
+-    let instance: Value =
+-        serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must be valid JSON");
+-    assert!(
+-        validator.is_valid(&instance),
+-        "qw.canon.json failed schema validation: {:?}",
+-        validator
+-            .iter_errors(&instance)
+-            .map(|e| e.to_string())
+-            .collect::<Vec<_>>()
+-    );
+-}
++const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
++const QW_CANON_SHA256: &str = include_str!("fixtures/qw.canon.sha256");
+ 
+ #[test]
+ fn qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256() {
+diff --git a/test/fixtures/cli-canon/qw.canon.json b/crates/wesley-cli-canon/tests/fixtures/qw.canon.json
+similarity index 100%
+rename from test/fixtures/cli-canon/qw.canon.json
+rename to crates/wesley-cli-canon/tests/fixtures/qw.canon.json
+diff --git a/test/fixtures/cli-canon/qw.canon.sha256 b/crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256
+similarity index 100%
+rename from test/fixtures/cli-canon/qw.canon.sha256
+rename to crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256
+diff --git a/crates/wesley-cli-canon/tests/repository_schema.rs b/crates/wesley-cli-canon/tests/repository_schema.rs
+new file mode 100644
+index 00000000..8add8ef4
+--- /dev/null
++++ b/crates/wesley-cli-canon/tests/repository_schema.rs
+@@ -0,0 +1,31 @@
++//! The `qw` canon fixture against the repository's `wesley.cli.canon/v1` JSON
++//! Schema.
++//!
++//! The schema is defined once, in `schemas/` at the repository root, which is
++//! outside the crate directory. `Cargo.toml` therefore excludes this file from
++//! the packaged crate: it builds only in the repository, and the other test
++//! files build from the package too.
++//!
++//! Oracle (Testing Standard rule 6): the wire schema
++//! `schemas/wesley-cli-canon-v1.schema.json` (Draft 2020-12).
++
++use serde_json::Value;
++
++const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
++const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
++
++#[test]
++fn qw_canon_fixture_validates_against_draft_2020_12_schema() {
++    let schema: Value = serde_json::from_str(CANON_SCHEMA_JSON).expect("schema must be valid JSON");
++    let validator = jsonschema::validator_for(&schema).expect("schema must compile");
++    let instance: Value =
++        serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must be valid JSON");
++    assert!(
++        validator.is_valid(&instance),
++        "qw.canon.json failed schema validation: {:?}",
++        validator
++            .iter_errors(&instance)
++            .map(|e| e.to_string())
++            .collect::<Vec<_>>()
++    );
++}
