@@ -9,6 +9,7 @@ mod help;
 mod operation;
 mod parley;
 mod schema;
+mod schema_diff_format;
 mod schema_sdl_input;
 mod target;
 
@@ -73,6 +74,8 @@ struct ParsedOptions {
     changed_file: Option<PathBuf>,
     format: Option<String>,
     profile: Option<String>,
+    version_directive: Option<String>,
+    check_version: bool,
     breaking_only: bool,
     exit_code: bool,
     json: bool,
@@ -126,6 +129,24 @@ impl ParsedOptions {
             profile => Err(CliError::usage(format!(
                 "unknown diff profile '{profile}'; expected graphql or json-wire"
             ))),
+        }
+    }
+
+    fn version_check_directive(&self) -> Result<Option<String>, CliError> {
+        if self.check_version {
+            self.version_directive
+                .clone()
+                .or_else(|| self.directive.clone())
+                .ok_or_else(|| {
+                    CliError::usage("missing --version-directive for `schema diff --check-version`")
+                })
+                .map(Some)
+        } else if self.version_directive.is_some() {
+            Err(CliError::usage(
+                "--version-directive requires --check-version",
+            ))
+        } else {
+            Ok(None)
         }
     }
 }
@@ -256,6 +277,30 @@ fn parse_options(args: &[String], command: &str) -> Result<ParsedOptions, CliErr
             "--profile" => {
                 return Err(CliError::usage(format!(
                     "unknown option '--profile' for `{command}`"
+                )));
+            }
+            "--version-directive" if command == "schema diff" => {
+                index += 1;
+                let name = required_value(args, index, "--version-directive")?;
+                let name = name.trim_start_matches('@').to_string();
+                if name.is_empty() {
+                    return Err(CliError::usage(
+                        "missing directive name for --version-directive",
+                    ));
+                }
+                options.version_directive = Some(name);
+            }
+            "--version-directive" => {
+                return Err(CliError::usage(format!(
+                    "unknown option '--version-directive' for `{command}`"
+                )));
+            }
+            "--check-version" if command == "schema diff" => {
+                options.check_version = true;
+            }
+            "--check-version" => {
+                return Err(CliError::usage(format!(
+                    "unknown option '--check-version' for `{command}`"
                 )));
             }
             "--breaking-only" => {

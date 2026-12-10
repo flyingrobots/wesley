@@ -163,6 +163,31 @@ pub fn diff_schema_sdl_with_profile(
     Ok(diff_schema_ir_with_profile(&old_ir, &new_ir, profile))
 }
 
+/// Verifies each root (`OBJECT`) type's declared version directive against the
+/// SemVer bump required by `profile`.
+///
+/// # Errors
+///
+/// Returns a parse/lowering error if either SDL is invalid, or a lowering error
+/// wrapping [`crate::VersionCheckError`] when version extraction or validation fails.
+pub fn check_schema_sdl_versions(
+    old_sdl: &str,
+    new_sdl: &str,
+    profile: DiffProfile,
+    directive_name: &str,
+) -> Result<crate::SchemaVersionCheck, WesleyError> {
+    let adapter = ApolloLoweringAdapter::new(0);
+    let old_ir = adapter.parse_and_lower(old_sdl)?;
+    let new_ir = adapter.parse_and_lower(new_sdl)?;
+
+    crate::check_schema_versions(&old_ir, &new_ir, profile, directive_name).map_err(|error| {
+        WesleyError::LoweringError {
+            message: error.to_string(),
+            area: "version-check".to_string(),
+        }
+    })
+}
+
 fn description_from(description: Option<cst::Description>) -> Option<String> {
     description
         .and_then(|description| description.string_value())
