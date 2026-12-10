@@ -757,14 +757,21 @@ fn hello_external_target_fixture_satisfies_protocol_schemas() {
 }
 
 #[test]
-fn target_descriptor_omitted_capability_flags_default_to_false_in_schema() {
+fn target_descriptor_schema_accepts_omitted_capability_flags() {
     let omitted_fixture =
         read_json("crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json");
+
     assert_schema_valid(
         "schemas/wesley-target-descriptor-v1.schema.json",
         "omitted-capability target descriptor fixture",
         &omitted_fixture,
     );
+}
+
+#[test]
+fn target_descriptor_schema_refuses_requested_capabilities() {
+    let omitted_fixture =
+        read_json("crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json");
 
     let mut network_enabled = omitted_fixture.clone();
     network_enabled["capabilities"]["requiresNetwork"] = json!(true);
