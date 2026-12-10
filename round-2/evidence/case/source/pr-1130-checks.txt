@@ -1,0 +1,9 @@
+Analyze (javascript-typescript)	pass	1m13s	https://github.com/flyingrobots/wesley/actions/runs/48493700908/job/148970624934	
+Analyze (rust)	pass	4m36s	https://github.com/flyingrobots/wesley/actions/runs/48493700908/job/148970624523	
+CodeQL	pass	2s	https://github.com/flyingrobots/wesley/runs/148971140872	
+Minimum supported Rust	pass	1m5s	https://github.com/flyingrobots/wesley/actions/runs/48493700851/job/148970626048	
+Parser fuzz smoke	pass	1m40s	https://github.com/flyingrobots/wesley/actions/runs/48493700851/job/148970625837	
+Repository hygiene preflight	pass	43s	https://github.com/flyingrobots/wesley/actions/runs/48493700860/job/148970625419	
+Rust product preflight	pass	6m36s	https://github.com/flyingrobots/wesley/actions/runs/48493700851/job/148970625907	
+Windows artifact replacement	pass	2m2s	https://github.com/flyingrobots/wesley/actions/runs/48493700851/job/148970625566	
+dependency-review	pass	12s	https://github.com/flyingrobots/wesley/actions/runs/48493701025/job/148970625139	

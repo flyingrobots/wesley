@@ -1,0 +1,741 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f63527db..5fac63e6 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -20,6 +20,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
+ - `WesleyIR`, `schemas/ir.schema.json`, and `wesley schema lower --json` preserve `schema`-level directive applications in the optional `schemaDirectives` map (omitted when empty) (#1079).
+ - Linux CI runs coverage-guided smoke tests for the public GraphQL SDL, operation-selection and manifest parsers, seeded from the checked-in replay corpus. CI retains crash inputs when the smoke fails (#916).
+ 
++- `cargo xtask packaged-tests`, which `cargo xtask preflight` now runs, packages `wesley-cli-canon` and runs its tests and documentation example from the unpacked archive, outside the workspace. The run builds in a directory of its own whatever target or build directory the environment or a Cargo configuration file names, and a file beside its scratch directory cannot stand in for a workspace file (#1131).
++
+ - The CLI integration suite compiles a representative emitted Rust model with the workspace’s locked dependencies (#878).
+ 
+ - Windows CI runs the existing standalone SDL IR contract and parser corpus suites (#916).
+@@ -70,6 +72,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
+ - `schemas/wesley-target-descriptor-v1.schema.json` aligns `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` with `wesley target verify` by making both optional with `"default": false` while preserving `"const": false` and explicit refusal when set to `true` (#1052). The schema's `$id` is unchanged, so a validator holding an older copy still rejects a descriptor that omits either flag; writing both as `false` is valid under every copy. The `default` keyword is an annotation; read a missing flag as `false`, as `target verify` does. Ajv 8.20.0 leaves a missing flag out by default and, with `useDefaults: true`, adds each missing flag as `false`; the descriptor is valid either way.
+ - `wesley-core` (`list_schema_operations_sdl`, `compile_operation_artifact`, and `resolve_operation_selections_with_schema_input`) honors omitted operation kinds in explicit `schema { ... }` definitions instead of falling back to implicit `Query`/`Mutation`/`Subscription` names. Implicit defaults apply only when no `schema` definition is present, and only to object types of those names that the document defines or extends. A query, mutation or subscription against a schema without a root of that kind now fails with `Schema does not define a <kind> root operation type`; this includes a shorthand `{ ... }` query against a `schema` definition that binds no `query` root, even when a `type Query` exists. `extend schema { ... }` bindings fill an omitted slot without populating other omitted slots. On an implicit-root schema they add roots; a binding for a kind that already has a root replaces it, and flyingrobots/wesley#1115 will make this an error. The output of `wesley schema operations` and `wesley emit` changes the same way for these schemas (#1040).
+ - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
++- `wesley-cli-canon`: the integration tests and the documentation example compile from the packaged crate. The `qw` digest fixture moved from `test/fixtures/cli-canon/` to `crates/wesley-cli-canon/tests/fixtures/`, and the test that reads `schemas/wesley-cli-canon-v1.schema.json` is in a file excluded from the package (#1120).
+ 
+ - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
+ - `wesley-emit-codec` plans non-null operation arguments with GraphQL defaults as `CodecOp::Option` so Rust and TypeScript LE-binary request codecs encode omitted and explicitly supplied values identically while keeping required arguments without defaults unchanged (#985).
+diff --git a/crates/wesley-cli-canon/Cargo.toml b/crates/wesley-cli-canon/Cargo.toml
+index ac02776b..194bb19e 100644
+--- a/crates/wesley-cli-canon/Cargo.toml
++++ b/crates/wesley-cli-canon/Cargo.toml
+@@ -6,6 +6,8 @@ rust-version.workspace = true
+ description = "Wesley CLI Canon v1 wire model, strict validator, RFC 8785 JCS canonicalizer, and fingerprint"
+ license = "Apache-2.0"
+ readme = "README.md"
++# This test reads the JSON Schema at the repository root, which a package cannot contain.
++exclude = ["tests/repository_schema.rs"]
+ repository = "https://github.com/flyingrobots/wesley"
+ homepage = "https://github.com/flyingrobots/wesley#readme"
+ keywords = ["wesley", "cli", "canon", "jcs", "schema"]
+diff --git a/crates/wesley-cli-canon/README.md b/crates/wesley-cli-canon/README.md
+index 8fc35990..15da0c44 100644
+--- a/crates/wesley-cli-canon/README.md
++++ b/crates/wesley-cli-canon/README.md
+@@ -4,7 +4,7 @@ Wire model, strict JSON decoder, semantic validator, RFC 8785 JCS canonicalizer,
+ 
+ ## Wire keys (`wesley.cli.canon/v1`)
+ 
+-The Draft 2020-12 JSON Schema lives at `schemas/wesley-cli-canon-v1.schema.json`. Top-level keys:
++The Draft 2020-12 JSON Schema is [`schemas/wesley-cli-canon-v1.schema.json`](https://github.com/flyingrobots/wesley/blob/main/schemas/wesley-cli-canon-v1.schema.json) in the Wesley repository. It is not part of the packaged crate. Top-level keys:
+ 
+ - `format`: `"wesley.cli.canon/v1"`
+ - `profile`: `"cli/v1"`
+@@ -15,7 +15,7 @@ The Draft 2020-12 JSON Schema lives at `schemas/wesley-cli-canon-v1.schema.json`
+ 
+ ## Digest vector (`qw`)
+ 
+-- Input fixture: `test/fixtures/cli-canon/qw.canon.json`
++- Input fixture: `tests/fixtures/qw.canon.json`, with its digest in `tests/fixtures/qw.canon.sha256`. Both are in the packaged crate.
+ - Canonical bytes: 2,433 bytes (RFC 8785 JCS, UTF-8, no BOM, no trailing LF)
+ - Fingerprint (`SHA256(UTF8("wesley.cli.canon/v1") || 0x00 || canonical_bytes)`):
+   `81fcf1aa604d9161234cfe4e9e90e575e4ed69b3c770e7f7234785e75da70c5c`
+diff --git a/crates/wesley-cli-canon/src/lib.rs b/crates/wesley-cli-canon/src/lib.rs
+index fcaf7186..6ae81b00 100644
+--- a/crates/wesley-cli-canon/src/lib.rs
++++ b/crates/wesley-cli-canon/src/lib.rs
+@@ -8,7 +8,7 @@
+ //! ```
+ //! use wesley_cli_canon::{decode_strict_json, fingerprint_v1};
+ //!
+-//! let json = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
++//! let json = include_str!("../tests/fixtures/qw.canon.json");
+ //! let canon = decode_strict_json(json).expect("valid qw canon fixture");
+ //! let digest = fingerprint_v1(&canon).expect("fingerprint");
+ //! assert_eq!(digest.len(), 64);
+diff --git a/crates/wesley-cli-canon/tests/canon_validation.rs b/crates/wesley-cli-canon/tests/canon_validation.rs
+index eb079fa9..99458c3b 100644
+--- a/crates/wesley-cli-canon/tests/canon_validation.rs
++++ b/crates/wesley-cli-canon/tests/canon_validation.rs
+@@ -6,7 +6,7 @@ use proptest::prelude::*;
+ use serde_json::{Value, json};
+ use wesley_cli_canon::{CanonError, canonicalize_value_jcs, decode_strict_json};
+ 
+-const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
++const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
+ 
+ fn qw_value() -> Value {
+     serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must parse as Value")
+diff --git a/crates/wesley-cli-canon/tests/canon_vectors.rs b/crates/wesley-cli-canon/tests/canon_vectors.rs
+index f66040f3..c55fa096 100644
+--- a/crates/wesley-cli-canon/tests/canon_vectors.rs
++++ b/crates/wesley-cli-canon/tests/canon_vectors.rs
+@@ -1,36 +1,21 @@
+-//! Golden vector, JSON Schema, JCS canonicalization, and invariance tests for
++//! Golden vector, JCS canonicalization, and invariance tests for
+ //! `wesley.cli.canon/v1` (RFC 0001 §5).
+ //!
++//! Every input is inside the crate directory, so these tests also build from
++//! the packaged crate. The JSON Schema test is in `repository_schema.rs`.
++//!
+ //! Oracle (Testing Standard rule 6):
+ //! - Golden `qw` digest: independent RFC 8785 JCS + SHA-256 computation in
+-//!   `test/fixtures/cli-canon/qw.canon.sha256`.
+-//! - Wire schema: `schemas/wesley-cli-canon-v1.schema.json` (Draft 2020-12).
++//!   `tests/fixtures/qw.canon.sha256`.
+ //! - JCS ordering: RFC 8785 §3.2.3 UTF-16 code-unit ordering.
+ 
+-use serde_json::{Value, json};
++use serde_json::json;
+ use wesley_cli_canon::{
+     canonicalize_jcs, canonicalize_value_jcs, decode_strict_json, fingerprint_v1, validate_canon,
+ };
+ 
+-const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+-const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+-const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+-
+-#[test]
+-fn qw_canon_fixture_validates_against_draft_2020_12_schema() {
+-    let schema: Value = serde_json::from_str(CANON_SCHEMA_JSON).expect("schema must be valid JSON");
+-    let validator = jsonschema::validator_for(&schema).expect("schema must compile");
+-    let instance: Value =
+-        serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must be valid JSON");
+-    assert!(
+-        validator.is_valid(&instance),
+-        "qw.canon.json failed schema validation: {:?}",
+-        validator
+-            .iter_errors(&instance)
+-            .map(|e| e.to_string())
+-            .collect::<Vec<_>>()
+-    );
+-}
++const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
++const QW_CANON_SHA256: &str = include_str!("fixtures/qw.canon.sha256");
+ 
+ #[test]
+ fn qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256() {
+diff --git a/test/fixtures/cli-canon/qw.canon.json b/crates/wesley-cli-canon/tests/fixtures/qw.canon.json
+similarity index 100%
+rename from test/fixtures/cli-canon/qw.canon.json
+rename to crates/wesley-cli-canon/tests/fixtures/qw.canon.json
+diff --git a/test/fixtures/cli-canon/qw.canon.sha256 b/crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256
+similarity index 100%
+rename from test/fixtures/cli-canon/qw.canon.sha256
+rename to crates/wesley-cli-canon/tests/fixtures/qw.canon.sha256
+diff --git a/crates/wesley-cli-canon/tests/repository_schema.rs b/crates/wesley-cli-canon/tests/repository_schema.rs
+new file mode 100644
+index 00000000..8add8ef4
+--- /dev/null
++++ b/crates/wesley-cli-canon/tests/repository_schema.rs
+@@ -0,0 +1,31 @@
++//! The `qw` canon fixture against the repository's `wesley.cli.canon/v1` JSON
++//! Schema.
++//!
++//! The schema is defined once, in `schemas/` at the repository root, which is
++//! outside the crate directory. `Cargo.toml` therefore excludes this file from
++//! the packaged crate: it builds only in the repository, and the other test
++//! files build from the package too.
++//!
++//! Oracle (Testing Standard rule 6): the wire schema
++//! `schemas/wesley-cli-canon-v1.schema.json` (Draft 2020-12).
++
++use serde_json::Value;
++
++const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
++const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
++
++#[test]
++fn qw_canon_fixture_validates_against_draft_2020_12_schema() {
++    let schema: Value = serde_json::from_str(CANON_SCHEMA_JSON).expect("schema must be valid JSON");
++    let validator = jsonschema::validator_for(&schema).expect("schema must compile");
++    let instance: Value =
++        serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must be valid JSON");
++    assert!(
++        validator.is_valid(&instance),
++        "qw.canon.json failed schema validation: {:?}",
++        validator
++            .iter_errors(&instance)
++            .map(|e| e.to_string())
++            .collect::<Vec<_>>()
++    );
++}
+diff --git a/docs/ci.md b/docs/ci.md
+index e2d2462e..be69fd08 100644
+--- a/docs/ci.md
++++ b/docs/ci.md
+@@ -12,7 +12,7 @@ cargo xtask preflight
+ 
+ _Listing 1. Run the native checks used by the product job._
+ 
+-Preflight checks the Git identity, runs `cargo fmt --check`, checks Rust file sizes, then runs `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
++Preflight checks the Git identity, runs `cargo fmt --check`, checks Rust file sizes, then runs `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, `cargo xtask packaged-tests`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
+ 
+ ## On a pull request
+ 
+@@ -94,6 +94,7 @@ A test executes something and checks what happened. Tests do not search document
+ 
+ - Rust file sizes and names: run `cargo xtask rust-file-limits` from the repository root. Product preflight runs the same check on tracked and untracked, nonignored Rust sources. See [the Rust standard](rust-standard.md#24-ci-gates) for thresholds and historical allowances.
+ - Rust: `cargo xtask preflight` runs the debug workspace tests. The hosted product job also runs `cargo test --release --workspace --all-features --locked` to exercise optimized code and Rust documentation examples. Run this command separately to reproduce that step locally or inside the contributor container. Its artifacts use the release profile.
++- Packaged crate: `cargo xtask packaged-tests`, which preflight runs, packages `wesley-cli-canon`, unpacks the `.crate` archive into a scratch directory outside the workspace and runs `cargo test --locked --offline` there, with a build directory that is new on every run. It sets `CARGO_TARGET_DIR` and `CARGO_BUILD_BUILD_DIR` for that run, so a target or build directory named in the environment or in a Cargo configuration file is not used. It unpacks the archive as deep below an empty directory as the crate lies below the workspace root, so a path that climbs out of the crate and stays in the workspace finds nothing, whatever surrounds the scratch directory. It fails when a test or documentation example reads a file that the archive does not hold, which the workspace tests cannot see, and when no test ran. On success its last line reports the count, for example `xtask: packaged wesley-cli-canon-0.4.0-alpha.2: 17 tests passed from the unpacked archive`. It needs `tar` on the `PATH` and the dependencies already in Cargo's cache. The test in `crates/wesley-cli-canon/tests/repository_schema.rs` reads the JSON Schema at the repository root, so the crate's manifest excludes it from the package and only the workspace run executes it; Cargo reports that exclusion as a warning each time it packages the crate.
+ - Node: `pnpm test`.
+ - bats: the suites under `test/` run the CLI, the fixture generators, and the static file server, and check their output. To run them all:
+ 
+diff --git a/xtask/src/main.rs b/xtask/src/main.rs
+index 31435153..729b6a58 100644
+--- a/xtask/src/main.rs
++++ b/xtask/src/main.rs
+@@ -12,6 +12,7 @@ mod lean_core;
+ mod node_retirement;
+ mod package_archives;
+ mod package_readme;
++mod packaged_tests;
+ mod preflight;
+ mod publish;
+ mod release_ci;
+@@ -78,6 +79,7 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
+         "docs-check" => run_docs_check(),
+         "rust-file-limits" => rust_file_limits::run(),
+         "lean-core-check" => lean_core::run(),
++        "packaged-tests" => packaged_tests::run(),
+         "built-cli" => built_cli::print_path(),
+         "docs-replay" => docs_replay::run(),
+         "release-autotag-plan" => autotag::run_release_autotag_plan(),
+@@ -185,6 +187,7 @@ Commands:
+   docs-check        Run Rust-native documentation hygiene checks
+   rust-file-limits   Check Rust source line limits and forbidden file names
+   lean-core-check   Lint and test wesley-core without default features and check its dependencies
++  packaged-tests    Run the wesley-cli-canon tests from its packaged crate, outside the workspace
+   built-cli         Build the wesley binary and print the path Cargo gave it
+   docs-replay       Replay the documented CLI sessions and check the generated CLI reference
+   preflight         Run the strict pre-PR/release quality gate
+diff --git a/xtask/src/packaged_tests.rs b/xtask/src/packaged_tests.rs
+new file mode 100644
+index 00000000..ad763da5
+--- /dev/null
++++ b/xtask/src/packaged_tests.rs
+@@ -0,0 +1,319 @@
++//! Run a crate's tests from its packaged archive, outside the workspace.
++//!
++//! A test or documentation example that reads a file outside its crate
++//! directory compiles in the workspace and fails from the `.crate` archive,
++//! because the archive holds only the crate directory. Workspace tests cannot
++//! see that, so this check packages the crate, unpacks the archive into a
++//! scratch directory and runs `cargo test` there.
++
++use crate::{EXIT_FAILURE, Error, command_label, run_command};
++use std::path::{Path, PathBuf};
++use std::process::{Command, Output};
++
++/// Crates whose packaged tests must build and pass.
++const PACKAGED_TEST_CRATES: &[&str] = &["wesley-cli-canon"];
++
++/// What `cargo metadata` says about the workspace this check runs in.
++struct Workspace {
++    root: PathBuf,
++    target_directory: PathBuf,
++    packages: Vec<serde_json::Value>,
++}
++
++/// Packages each listed crate and runs its tests from the unpacked archive.
++pub(crate) fn run() -> Result<(), Error> {
++    let workspace = read_workspace()?;
++    for crate_name in PACKAGED_TEST_CRATES {
++        run_packaged_tests(&workspace, crate_name)?;
++    }
++    Ok(())
++}
++
++fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Error> {
++    let version = workspace.version_of(crate_name)?;
++    let unpacked_name = format!("{crate_name}-{version}");
++    run_command(
++        "cargo",
++        &[
++            "package",
++            "-p",
++            crate_name,
++            "--locked",
++            "--offline",
++            "--allow-dirty",
++        ],
++    )?;
++    let archive = workspace
++        .target_directory
++        .join("package")
++        .join(format!("{unpacked_name}.crate"));
++
++    let scratch = tempfile::tempdir().map_err(|source| {
++        Error::Usage(format!("failed to create a scratch directory: {source}"))
++    })?;
++    require_outside_workspace(&workspace.root, scratch.path())?;
++
++    // The archive is unpacked as deep below an empty directory as the crate
++    // lies below the workspace root. A path that climbs out of the crate and
++    // stays in the workspace then ends in that empty directory, never in
++    // whatever happens to surround the scratch directory.
++    let unpack_into = scratch
++        .path()
++        .join("workspace")
++        .join(workspace.parent_of(crate_name)?);
++    std::fs::create_dir_all(&unpack_into).map_err(|source| {
++        Error::Usage(format!("failed to create a scratch directory: {source}"))
++    })?;
++    let unpack = [
++        "-xzf".as_ref(),
++        archive.as_os_str(),
++        "-C".as_ref(),
++        unpack_into.as_os_str(),
++    ];
++    let label = format!("tar -xzf {unpacked_name}.crate -C <scratch directory>");
++    println!("xtask: {label}");
++    require_success(&label, &captured(Command::new("tar").args(unpack), &label)?)?;
++
++    // The build is new on every run. Cargo gives every packaged file the same
++    // modification time, so a reused build makes it treat changed sources as
++    // unchanged and rerun the tests it built before. Both variables are set
++    // because either a target or a build directory named in the environment
++    // or in a Cargo configuration file would otherwise be shared between runs.
++    let label = format!("cargo test --locked --offline (in the unpacked {unpacked_name})");
++    println!("xtask: {label}");
++    let build = scratch.path().join("target");
++    let mut cargo_test = Command::new("cargo");
++    cargo_test
++        .args(["test", "--locked", "--offline"])
++        .current_dir(unpack_into.join(&unpacked_name))
++        .env("CARGO_TARGET_DIR", &build)
++        .env("CARGO_BUILD_BUILD_DIR", &build);
++    let output = captured(&mut cargo_test, &label)?;
++    require_success(&label, &output)?;
++
++    let passed = require_tests_ran(crate_name, &String::from_utf8_lossy(&output.stdout))?;
++    println!("xtask: packaged {unpacked_name}: {passed} tests passed from the unpacked archive");
++    Ok(())
++}
++
++/// Returns the number of tests that passed, refusing a run in which none did.
++///
++/// `cargo test` exits zero when a package has no tests, which would let this
++/// check pass after proving nothing.
++fn require_tests_ran(crate_name: &str, cargo_test_stdout: &str) -> Result<usize, Error> {
++    match passed_test_count(cargo_test_stdout) {
++        0 => Err(Error::CheckFailed {
++            check: format!("packaged {crate_name} tests"),
++            failures: vec!["cargo test passed without running a test".to_string()],
++        }),
++        passed => Ok(passed),
++    }
++}
++
++impl Workspace {
++    fn field_of(&self, crate_name: &str, field: &str) -> Result<&str, Error> {
++        self.packages
++            .iter()
++            .find(|package| package.get("name").and_then(|name| name.as_str()) == Some(crate_name))
++            .and_then(|package| package.get(field))
++            .and_then(|value| value.as_str())
++            .ok_or_else(|| Error::Usage(format!("`{crate_name}` is not a workspace package")))
++    }
++
++    fn version_of(&self, crate_name: &str) -> Result<&str, Error> {
++        self.field_of(crate_name, "version")
++    }
++
++    /// The directory that holds the crate directory, relative to the workspace
++    /// root. It is empty for a crate directly under the root.
++    fn parent_of(&self, crate_name: &str) -> Result<&Path, Error> {
++        Path::new(self.field_of(crate_name, "manifest_path")?)
++            .parent()
++            .and_then(Path::parent)
++            .and_then(|parent| parent.strip_prefix(&self.root).ok())
++            .ok_or_else(|| {
++                Error::Usage(format!(
++                    "`{crate_name}` is not in a directory below the workspace root"
++                ))
++            })
++    }
++}
++
++fn read_workspace() -> Result<Workspace, Error> {
++    let args = ["metadata", "--format-version", "1", "--no-deps", "--locked"];
++    let label = command_label("cargo", &args);
++    println!("xtask: {label}");
++    let output = captured(Command::new("cargo").args(args), &label)?;
++    if !output.status.success() {
++        return Err(command_failed(label, &output));
++    }
++    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
++        .map_err(|source| Error::Usage(format!("`{label}` did not print JSON: {source}")))?;
++    let path = |key: &str| {
++        metadata
++            .get(key)
++            .and_then(|value| value.as_str())
++            .map(PathBuf::from)
++            .ok_or_else(|| Error::Usage(format!("`{label}` printed no `{key}`")))
++    };
++    Ok(Workspace {
++        root: path("workspace_root")?,
++        target_directory: path("target_directory")?,
++        packages: metadata
++            .get("packages")
++            .and_then(|packages| packages.as_array())
++            .cloned()
++            .unwrap_or_default(),
++    })
++}
++
++/// Refuses a scratch directory inside the workspace, where Cargo would treat
++/// the unpacked crate as a workspace member and the run would prove nothing
++/// about the archive.
++fn require_outside_workspace(workspace_root: &Path, scratch: &Path) -> Result<(), Error> {
++    let resolve = |path: &Path| {
++        path.canonicalize().map_err(|source| {
++            Error::Usage(format!("failed to resolve {}: {source}", path.display()))
++        })
++    };
++    if resolve(scratch)?.starts_with(resolve(workspace_root)?) {
++        return Err(Error::Usage(format!(
++            "the scratch directory {} is inside the workspace; set TMPDIR to a directory outside it",
++            scratch.display()
++        )));
++    }
++    Ok(())
++}
++
++fn captured(command: &mut Command, label: &str) -> Result<Output, Error> {
++    command
++        .output()
++        .map_err(|source| Error::Usage(format!("failed to spawn `{label}`: {source}")))
++}
++
++/// Replays what the command printed, then fails if it did.
++fn require_success(label: &str, output: &Output) -> Result<(), Error> {
++    print!("{}", String::from_utf8_lossy(&output.stdout));
++    eprint!("{}", String::from_utf8_lossy(&output.stderr));
++    if output.status.success() {
++        Ok(())
++    } else {
++        Err(command_failed(label.to_string(), output))
++    }
++}
++
++fn command_failed(command: String, output: &Output) -> Error {
++    Error::CommandFailed {
++        command,
++        code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
++    }
++}
++
++/// Counts the tests that `cargo test` reported as passed.
++///
++/// Sums the `N passed` figure of every `test result: ok.` line, one line per
++/// test target and one for the documentation examples. A target that failed
++/// contributes nothing.
++fn passed_test_count(cargo_test_stdout: &str) -> usize {
++    cargo_test_stdout
++        .lines()
++        .filter_map(|line| line.strip_prefix("test result: ok. "))
++        .filter_map(|counts| counts.split_whitespace().next())
++        .filter_map(|passed| passed.parse::<usize>().ok())
++        .sum()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{passed_test_count, require_tests_ran};
++    use crate::Error;
++
++    #[test]
++    fn a_run_in_which_no_test_passed_is_refused_and_names_the_crate() {
++        let stdout = "\
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++";
++
++        let refusal = require_tests_ran("wesley-cli-canon", stdout);
++
++        assert!(
++            matches!(
++                &refusal,
++                Err(Error::CheckFailed { check, failures })
++                    if check == "packaged wesley-cli-canon tests"
++                        && failures == &["cargo test passed without running a test".to_string()]
++            ),
++            "expected a refusal naming the crate, got {refusal:?}"
++        );
++    }
++
++    #[test]
++    fn a_run_with_passed_tests_reports_their_number() {
++        let stdout = "\
++test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
++test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
++";
++
++        let passed = require_tests_ran("wesley-cli-canon", stdout);
++
++        assert!(
++            matches!(passed, Ok(17)),
++            "expected 17 passed tests, got {passed:?}"
++        );
++    }
++
++    #[test]
++    fn passed_tests_are_summed_over_every_target_and_the_documentation_examples() {
++        let stdout = "\
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++running 12 tests
++test duplicate_json_keys_are_rejected_before_map_conversion ... ok
++
++test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
++
++running 4 tests
++
++test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++running 1 test
++test src/lib.rs - (line 8) ... ok
++
++test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
++";
++
++        assert_eq!(passed_test_count(stdout), 17);
++    }
++
++    #[test]
++    fn a_failed_target_contributes_no_passed_tests() {
++        let stdout = "\
++running 4 tests
++
++test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++";
++
++        assert_eq!(passed_test_count(stdout), 0);
++    }
++
++    #[test]
++    fn output_without_a_result_line_counts_no_tests() {
++        assert_eq!(passed_test_count("error: could not compile\n"), 0);
++    }
++
++    #[test]
++    fn a_test_name_that_quotes_a_result_line_is_not_counted() {
++        let stdout = "\
++running 1 test
++test prints test result: ok. 9 passed ... ok
++
++test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++";
++
++        assert_eq!(passed_test_count(stdout), 1);
++    }
++}
+diff --git a/xtask/src/preflight.rs b/xtask/src/preflight.rs
+index 4a2a459f..44dd69fe 100644
+--- a/xtask/src/preflight.rs
++++ b/xtask/src/preflight.rs
+@@ -2,7 +2,7 @@
+ use crate::docs_check::run_docs_check;
+ use crate::git_checks::check_git_identity_guard;
+ use crate::release_manifests::read_toml_manifest;
+-use crate::{Error, docs_replay, lean_core, run_command, rust_file_limits};
++use crate::{Error, docs_replay, lean_core, packaged_tests, run_command, rust_file_limits};
+ use std::path::Path;
+ 
+ pub(super) fn run() -> Result<(), Error> {
+@@ -26,6 +26,7 @@ pub(super) fn run() -> Result<(), Error> {
+     run_docs_check()?;
+     run_command("cargo", &["test", "--workspace"])?;
+     lean_core::run()?;
++    packaged_tests::run()?;
+     run_command("cargo", &["run", "--bin", "wesley", "--", "--help"])?;
+     docs_replay::run()
+ }
+diff --git a/xtask/tests/packaged_tests.rs b/xtask/tests/packaged_tests.rs
+new file mode 100644
+index 00000000..69f9822f
+--- /dev/null
++++ b/xtask/tests/packaged_tests.rs
+@@ -0,0 +1,164 @@
++//! Run `cargo xtask packaged-tests` on a stand-in workspace under ambient
++//! settings that could let it reuse an earlier build or read a file that is
++//! not in the archive.
++//!
++//! Size class: large. Each run of the command packages, unpacks and tests a
++//! crate with no dependencies, and most tests run it twice. Budget: 60 seconds
++//! per test.
++use std::{
++    fs,
++    path::Path,
++    process::{Command, Output},
++};
++use tempfile::TempDir;
++
++const CRATE_DIRECTORY: &str = "crates/wesley-cli-canon";
++const PASSING_TEST: &str = "#[test]\nfn passes() {}\n";
++const TEST_THAT_READS_OUTSIDE_THE_CRATE: &str = "\
++const _OUTSIDE: &str = include_str!(\"../../../outside.txt\");
++
++#[test]
++fn passes() {}
++";
++
++fn put(root: &Path, path: &str, body: &str) {
++    let file = root.join(path);
++    fs::create_dir_all(file.parent().unwrap()).unwrap();
++    fs::write(file, body).unwrap();
++}
++
++/// A workspace whose one member has the name the command packages, one
++/// passing test and no dependencies. `outside.txt` is in the workspace and
++/// outside the crate, so it is not in the archive.
++fn workspace() -> TempDir {
++    let root = tempfile::tempdir().unwrap();
++    let p = root.path();
++    put(
++        p,
++        "Cargo.toml",
++        "[workspace]\nresolver = \"3\"\nmembers = [\"crates/wesley-cli-canon\"]\n",
++    );
++    put(
++        p,
++        "Cargo.lock",
++        "version = 4\n\n[[package]]\nname = \"wesley-cli-canon\"\nversion = \"0.0.0\"\n",
++    );
++    put(
++        p,
++        &format!("{CRATE_DIRECTORY}/Cargo.toml"),
++        "[package]\nname = \"wesley-cli-canon\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\
++         description = \"Stand-in\"\nlicense = \"Apache-2.0\"\n",
++    );
++    put(
++        p,
++        &format!("{CRATE_DIRECTORY}/src/lib.rs"),
++        "//! Stand-in.\n",
++    );
++    put(
++        p,
++        &format!("{CRATE_DIRECTORY}/tests/reads.rs"),
++        PASSING_TEST,
++    );
++    put(p, "outside.txt", "in the workspace, not in the crate\n");
++    root
++}
++
++fn read_outside_the_crate(workspace: &Path) {
++    put(
++        workspace,
++        &format!("{CRATE_DIRECTORY}/tests/reads.rs"),
++        TEST_THAT_READS_OUTSIDE_THE_CRATE,
++    );
++}
++
++/// Runs the command in `workspace` with only the given Cargo build settings
++/// and temporary directory in its environment.
++fn packaged_tests(workspace: &Path, ambient: &[(&str, &Path)]) -> Output {
++    let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
++    for name in [
++        "CARGO_TARGET_DIR",
++        "CARGO_BUILD_TARGET_DIR",
++        "CARGO_BUILD_BUILD_DIR",
++    ] {
++        command.env_remove(name);
++    }
++    command
++        .arg("packaged-tests")
++        .current_dir(workspace)
++        .envs(ambient.iter().copied())
++        .output()
++        .unwrap()
++}
++
++fn transcript(output: &Output) -> String {
++    format!(
++        "exit status: {:?}\nstdout:\n{}\nstderr:\n{}",
++        output.status.code(),
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    )
++}
++
++fn assert_one_packaged_test_passed(output: &Output) {
++    assert!(
++        output.status.success()
++            && String::from_utf8_lossy(&output.stdout).contains(": 1 tests passed"),
++        "expected the unchanged crate to pass with one test\n{}",
++        transcript(output)
++    );
++}
++
++fn assert_refused_for_the_file_outside_the_crate(output: &Output) {
++    let stderr = String::from_utf8_lossy(&output.stderr);
++    assert!(
++        !output.status.success()
++            && stderr.contains("couldn't read")
++            && stderr.contains("outside.txt"),
++        "expected a failure to read outside.txt from the unpacked archive\n{}",
++        transcript(output)
++    );
++}
++
++// The configuration file reaches only the run in the unpacked archive. The
++// same settings given as environment variables also reach `cargo package`,
++// whose verification build rewrites this stand-in's library and so hides a
++// reused build; with them this test cannot fail.
++#[test]
++fn a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run() {
++    let workspace = workspace();
++    let shared = tempfile::tempdir().unwrap();
++    let temporary = tempfile::tempdir().unwrap();
++    put(
++        temporary.path(),
++        ".cargo/config.toml",
++        &format!(
++            "[build]\nbuild-dir = '{0}'\ntarget-dir = '{0}'\n",
++            shared.path().display()
++        ),
++    );
++    let ambient = [
++        ("TMPDIR", temporary.path()),
++        ("TMP", temporary.path()),
++        ("TEMP", temporary.path()),
++    ];
++
++    assert_one_packaged_test_passed(&packaged_tests(workspace.path(), &ambient));
++    read_outside_the_crate(workspace.path());
++
++    assert_refused_for_the_file_outside_the_crate(&packaged_tests(workspace.path(), &ambient));
++}
++
++#[test]
++fn a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file() {
++    let workspace = workspace();
++    let temporary = tempfile::tempdir().unwrap();
++    put(temporary.path(), "outside.txt", "planted\n");
++    let ambient = [
++        ("TMPDIR", temporary.path()),
++        ("TMP", temporary.path()),
++        ("TEMP", temporary.path()),
++    ];
++    read_outside_the_crate(workspace.path());
++
++    assert_refused_for_the_file_outside_the_crate(&packaged_tests(workspace.path(), &ambient));
++}
