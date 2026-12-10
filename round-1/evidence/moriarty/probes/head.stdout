@@ -1,0 +1,30 @@
+
+running 5 tests
+test m_a_1_in_range_integer_form_float_default ... PROBE M-A-1 int-form: OK hash=a6ea85384c22704585ba1a6883d5a1d9de163f3f7900330981af2c3d81505a28 defaults=["\"defaultValue\":1.0,\"directives\":{},\"name\":\"x\",\"type\":{\"base\"", "\"defaultValue\":0.0,\"directives\":{},\"name\":\"z\",\"type\":{\"base\"", "\"defaultValue\":-5.0,\"directives\":{},\"name\":\"n\",\"type\":{\"base", "\"defaultValue\":[1.0,2.0],\"directives\":{},\"name\":\"l\",\"type\":{", "\"defaultValue\":1.0,\"directives\":{},\"name\":\"f\",\"type\":{\"base\"", "\"defaultValue\":1.0,\"directives\":{},\"name\":\"a\",\"type\":{\"base\""]
+PROBE M-A-1 dec-form: OK hash=a6ea85384c22704585ba1a6883d5a1d9de163f3f7900330981af2c3d81505a28 defaults=["\"defaultValue\":1.0,\"directives\":{},\"name\":\"x\",\"type\":{\"base\"", "\"defaultValue\":0.0,\"directives\":{},\"name\":\"z\",\"type\":{\"base\"", "\"defaultValue\":-5.0,\"directives\":{},\"name\":\"n\",\"type\":{\"base", "\"defaultValue\":[1.0,2.0],\"directives\":{},\"name\":\"l\",\"type\":{", "\"defaultValue\":1.0,\"directives\":{},\"name\":\"f\",\"type\":{\"base\"", "\"defaultValue\":1.0,\"directives\":{},\"name\":\"a\",\"type\":{\"base\""]
+PROBE M-A-1 int-form == dec-form: true
+ok
+test m_a_2_float_inside_object_default ... PROBE M-A-2 int-form: OK hash=fddd9c79cf38f70c17fe0446e1fe062811e93fc1de310ab998975b9ccc585332 defaults=["\"defaultValue\":{\"max\":\"18446744073709551616\"},\"directives\":{"]
+PROBE M-A-2 dec-form: OK hash=4281ef57034240b5e926f259704df248a79eac61f49b295c0966144c03ea859d defaults=["\"defaultValue\":{\"max\":1.8446744073709552e+19},\"directives\":{"]
+PROBE M-A-2 int-form == dec-form: false
+ok
+test m_a_3_float_in_directive_application ... PROBE M-A-3 int-form: OK hash=1e3af920131b9b56033189ed6db9f460a669736c176a304a7c9b6335086dbeaf defaults=[]
+PROBE M-A-3 dec-form: OK hash=37afb59af779691c1c68340667664df03be674f0cb2bfd6af2500c106cb68d26 defaults=[]
+PROBE M-A-3 int-form == dec-form: false
+ok
+test m_a_4_non_float_types_unchanged ... PROBE M-A-4 Int field-arg 2^31: OK hash=f00513fb7392b96cb0f74fee041aedf4aad5062881b6bb600552d21b6696421d defaults=["\"defaultValue\":2147483648,\"directives\":{},\"name\":\"a\",\"type\":"]
+PROBE M-A-4 Int input-field 2^63: OK hash=ed4af1c1261f03fcdf6e74ca88996e13c4c2e803b1ecbcee8a6ada443e7a6980 defaults=["\"defaultValue\":9223372036854775808,\"directives\":{},\"name\":\"f"]
+PROBE M-A-4 ID 2^64: OK hash=8a8b887c8db6d4135b42d2b0447dd4479f1af1619348b3b2e45b3942275280e2 defaults=["\"defaultValue\":\"18446744073709551616\",\"directives\":{},\"name\""]
+PROBE M-A-4 custom scalar 2^64: OK hash=67d92d92f59833ef78e8a1d565f643ec9c1aaa04545c6291f8b40ade9202f8db defaults=["\"defaultValue\":\"18446744073709551616\",\"directives\":{},\"name\""]
+PROBE M-A-4 list coercion [Float] single int: OK hash=e96befc81c6dc34c23a840ef226b783485fc066fa2a160471a644ada44c160bb defaults=["\"defaultValue\":1.8446744073709552e+19,\"directives\":{},\"name\""]
+PROBE M-A-4 nested [[Float]]: OK hash=07851f6a662ce80d54c29898276a9b6f041ecb12811d3beca18f4a5f7d240afb defaults=["\"defaultValue\":[[1.8446744073709552e+19]],\"directives\":{},\"n"]
+PROBE M-A-4 Float = null: OK hash=b7fee3a3d11f2f9adb5ff9809403d4d0544c9c1f2330bfb3c754abb36a80e097 defaults=["\"defaultValue\":null,\"directives\":{},\"name\":\"a\",\"type\":{\"base"]
+PROBE M-A-4 Float = -0: OK hash=41d5be255c6f79c1b036e385e0d3629d270e5ca9759d4e9204d63bd6619e49f3 defaults=["\"defaultValue\":-0.0,\"directives\":{},\"name\":\"a\",\"type\":{\"base"]
+PROBE M-A-4 Float = 2^53+1 int: OK hash=d1b8faa77f9c6dfe69297cc9f1ffae753f44c50a3027d1fdb4b12705811a8960 defaults=["\"defaultValue\":9007199254740992.0,\"directives\":{},\"name\":\"a\""]
+ok
+test m_a_5_non_finite_on_field_arg_and_input_field ... PROBE M-A-5 field arg: ERR LoweringError { message: "Invalid finite float directive argument '10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'", area: "directive" }
+PROBE M-A-5 input field: ERR LoweringError { message: "Invalid finite float directive argument '10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'", area: "directive" }
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

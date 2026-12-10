@@ -1,0 +1,28 @@
+
+running 23 tests
+test float_directive_default_rejects_non_finite_integer_literal ... ok
+test a_declared_wes_table_follows_its_definition_on_repetition ... ok
+test a_directive_definition_and_its_usages_keep_the_name_as_written ... ok
+test a_non_repeatable_directive_used_twice_on_an_enum_value_is_rejected ... ok
+test an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_definition ... ok
+test a_repeatable_directive_may_be_used_twice_at_one_site ... ok
+test lowering_accepts_directive_argument_literals_the_specification_coerces ... ok
+test lowering_holds_built_in_directives_to_their_specified_locations ... ok
+test directive_definitions_are_serialized_as_directive_definitions_and_hashed ... ok
+test float_field_argument_and_input_field_defaults_outside_i64_lower_consistently ... ok
+test lowering_rejects_a_directive_used_at_a_location_its_definition_does_not_list ... ok
+test lowering_holds_directives_on_type_extensions_to_their_definitions ... ok
+test directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order ... ok
+test lowering_accepts_undeclared_directives_from_the_wesley_directive_pack ... ok
+test int_directive_default_retains_32_bit_range_check ... ok
+test lowering_rejects_an_undeclared_directive_outside_the_wesley_namespace ... ok
+test lowering_rejects_an_undeclared_bare_database_alias_as_unknown ... ok
+test lowering_rejects_a_usage_that_omits_a_required_argument ... ok
+test lowering_rejects_an_argument_the_definition_does_not_declare ... ok
+test float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decimal_forms ... ok
+test normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent ... ok
+test lowering_rejects_directive_argument_literals_that_do_not_fit_the_declared_type ... ok
+test schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+

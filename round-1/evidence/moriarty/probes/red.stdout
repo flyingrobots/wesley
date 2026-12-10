@@ -1,0 +1,56 @@
+
+running 23 tests
+test a_non_repeatable_directive_used_twice_on_an_enum_value_is_rejected ... ok
+test an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_definition ... ok
+test a_directive_definition_and_its_usages_keep_the_name_as_written ... ok
+test float_directive_default_rejects_non_finite_integer_literal ... FAILED
+test a_declared_wes_table_follows_its_definition_on_repetition ... ok
+test a_repeatable_directive_may_be_used_twice_at_one_site ... ok
+test float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decimal_forms ... FAILED
+test lowering_holds_built_in_directives_to_their_specified_locations ... ok
+test float_field_argument_and_input_field_defaults_outside_i64_lower_consistently ... FAILED
+test lowering_accepts_undeclared_directives_from_the_wesley_directive_pack ... ok
+test lowering_holds_directives_on_type_extensions_to_their_definitions ... ok
+test int_directive_default_retains_32_bit_range_check ... ok
+test lowering_rejects_a_directive_used_at_a_location_its_definition_does_not_list ... ok
+test lowering_accepts_directive_argument_literals_the_specification_coerces ... ok
+test directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order ... ok
+test lowering_rejects_a_usage_that_omits_a_required_argument ... ok
+test lowering_rejects_an_undeclared_bare_database_alias_as_unknown ... ok
+test lowering_rejects_an_undeclared_directive_outside_the_wesley_namespace ... ok
+test directive_definitions_are_serialized_as_directive_definitions_and_hashed ... ok
+test lowering_rejects_an_argument_the_definition_does_not_declare ... ok
+test normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent ... ok
+test lowering_rejects_directive_argument_literals_that_do_not_fit_the_declared_type ... ok
+test schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures ... ok
+
+failures:
+
+---- float_directive_default_rejects_non_finite_integer_literal stdout ----
+
+thread 'float_directive_default_rejects_non_finite_integer_literal' (7549964) panicked at crates/wesley-core/tests/directive_definitions.rs:646:5:
+expected LoweringError for non-finite Float default, got: Ok(WesleyIR { version: "1.0.0", metadata: None, types: [TypeDefinition { name: "Query", kind: Object, description: None, directives: {}, implements: [], fields: [Field { name: "ok", description: None, type: TypeReference { base: "Boolean", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, arguments: [], default_value: None, directives: {} }], enum_values: [], union_members: [] }], directive_definitions: [DirectiveDefinition { name: "limit", description: None, arguments: [FieldArgument { name: "n", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(String("10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000")), directives: {} }], locations: [FieldDefinition], repeatable: false }], enum_value_directives: {}, schema_directives: {} })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decimal_forms stdout ----
+
+thread 'float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decimal_forms' (7549965) panicked at crates/wesley-core/tests/directive_definitions.rs:575:5:
+assertion `left == right` failed
+  left: [DirectiveDefinition { name: "bounds", description: None, arguments: [FieldArgument { name: "aboveI64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(Number(9223372036854775808)), directives: {} }, FieldArgument { name: "pow64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(String("18446744073709551616")), directives: {} }, FieldArgument { name: "negPow64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(String("-18446744073709551616")), directives: {} }, FieldArgument { name: "listPow64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: true, list_item_nullable: Some(false), list_wrappers: [], leaf_nullable: None }, default_value: Some(Array [String("18446744073709551616"), String("-18446744073709551616")]), directives: {} }], locations: [FieldDefinition], repeatable: false }]
+ right: [DirectiveDefinition { name: "bounds", description: None, arguments: [FieldArgument { name: "aboveI64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(Number(9.223372036854776e+18)), directives: {} }, FieldArgument { name: "pow64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(Number(1.8446744073709552e+19)), directives: {} }, FieldArgument { name: "negPow64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(Number(-1.8446744073709552e+19)), directives: {} }, FieldArgument { name: "listPow64", description: None, type: TypeReference { base: "Float", nullable: true, is_list: true, list_item_nullable: Some(false), list_wrappers: [], leaf_nullable: None }, default_value: Some(Array [Number(1.8446744073709552e+19), Number(-1.8446744073709552e+19)]), directives: {} }], locations: [FieldDefinition], repeatable: false }]
+
+---- float_field_argument_and_input_field_defaults_outside_i64_lower_consistently stdout ----
+
+thread 'float_field_argument_and_input_field_defaults_outside_i64_lower_consistently' (7549966) panicked at crates/wesley-core/tests/directive_definitions.rs:619:5:
+assertion `left == right` failed
+  left: WesleyIR { version: "1.0.0", metadata: None, types: [TypeDefinition { name: "Query", kind: Object, description: None, directives: {}, implements: [], fields: [Field { name: "within", description: None, type: TypeReference { base: "Boolean", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, arguments: [FieldArgument { name: "limit", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(String("18446744073709551616")), directives: {} }, FieldArgument { name: "input", description: None, type: TypeReference { base: "RangeInput", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: None, directives: {} }], default_value: None, directives: {} }], enum_values: [], union_members: [] }, TypeDefinition { name: "RangeInput", kind: InputObject, description: None, directives: {}, implements: [], fields: [Field { name: "max", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, arguments: [], default_value: Some(String("18446744073709551616")), directives: {} }], enum_values: [], union_members: [] }], directive_definitions: [], enum_value_directives: {}, schema_directives: {} }
+ right: WesleyIR { version: "1.0.0", metadata: None, types: [TypeDefinition { name: "Query", kind: Object, description: None, directives: {}, implements: [], fields: [Field { name: "within", description: None, type: TypeReference { base: "Boolean", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, arguments: [FieldArgument { name: "limit", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: Some(Number(1.8446744073709552e+19)), directives: {} }, FieldArgument { name: "input", description: None, type: TypeReference { base: "RangeInput", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, default_value: None, directives: {} }], default_value: None, directives: {} }], enum_values: [], union_members: [] }, TypeDefinition { name: "RangeInput", kind: InputObject, description: None, directives: {}, implements: [], fields: [Field { name: "max", description: None, type: TypeReference { base: "Float", nullable: true, is_list: false, list_item_nullable: None, list_wrappers: [], leaf_nullable: None }, arguments: [], default_value: Some(Number(1.8446744073709552e+19)), directives: {} }], enum_values: [], union_members: [] }], directive_definitions: [], enum_value_directives: {}, schema_directives: {} }
+
+
+failures:
+    float_directive_default_rejects_non_finite_integer_literal
+    float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decimal_forms
+    float_field_argument_and_input_field_defaults_outside_i64_lower_consistently
+
+test result: FAILED. 20 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+

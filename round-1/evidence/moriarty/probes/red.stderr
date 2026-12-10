@@ -1,0 +1,7 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/base-copy/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.64s
+     Running tests/directive_definitions.rs (round-1/evidence/moriarty/base-target/debug/build/wesley-core/513b2289dfaf6071/out/directive_definitions-513b2289dfaf6071)
+error: test failed, to rerun pass `-p wesley-core --test directive_definitions`

@@ -1,0 +1,30 @@
+
+running 5 tests
+test m_a_1_in_range_integer_form_float_default ... PROBE M-A-1 int-form: OK hash=5c01ba1f9c7be8b0309b61f6771f61235a5fbceda674c40e410a1cd6481e3a66 defaults=["\"defaultValue\":1,\"directives\":{},\"name\":\"x\",\"type\":{\"base\":\"", "\"defaultValue\":0,\"directives\":{},\"name\":\"z\",\"type\":{\"base\":\"", "\"defaultValue\":-5,\"directives\":{},\"name\":\"n\",\"type\":{\"base\":", "\"defaultValue\":[1,2],\"directives\":{},\"name\":\"l\",\"type\":{\"bas", "\"defaultValue\":1,\"directives\":{},\"name\":\"f\",\"type\":{\"base\":\"", "\"defaultValue\":1,\"directives\":{},\"name\":\"a\",\"type\":{\"base\":\""]
+PROBE M-A-1 dec-form: OK hash=a6ea85384c22704585ba1a6883d5a1d9de163f3f7900330981af2c3d81505a28 defaults=["\"defaultValue\":1.0,\"directives\":{},\"name\":\"x\",\"type\":{\"base\"", "\"defaultValue\":0.0,\"directives\":{},\"name\":\"z\",\"type\":{\"base\"", "\"defaultValue\":-5.0,\"directives\":{},\"name\":\"n\",\"type\":{\"base", "\"defaultValue\":[1.0,2.0],\"directives\":{},\"name\":\"l\",\"type\":{", "\"defaultValue\":1.0,\"directives\":{},\"name\":\"f\",\"type\":{\"base\"", "\"defaultValue\":1.0,\"directives\":{},\"name\":\"a\",\"type\":{\"base\""]
+PROBE M-A-1 int-form == dec-form: false
+ok
+test m_a_2_float_inside_object_default ... PROBE M-A-2 int-form: OK hash=fddd9c79cf38f70c17fe0446e1fe062811e93fc1de310ab998975b9ccc585332 defaults=["\"defaultValue\":{\"max\":\"18446744073709551616\"},\"directives\":{"]
+PROBE M-A-2 dec-form: OK hash=4281ef57034240b5e926f259704df248a79eac61f49b295c0966144c03ea859d defaults=["\"defaultValue\":{\"max\":1.8446744073709552e+19},\"directives\":{"]
+PROBE M-A-2 int-form == dec-form: false
+ok
+test m_a_3_float_in_directive_application ... PROBE M-A-3 int-form: OK hash=1e3af920131b9b56033189ed6db9f460a669736c176a304a7c9b6335086dbeaf defaults=[]
+PROBE M-A-3 dec-form: OK hash=37afb59af779691c1c68340667664df03be674f0cb2bfd6af2500c106cb68d26 defaults=[]
+PROBE M-A-3 int-form == dec-form: false
+ok
+test m_a_4_non_float_types_unchanged ... PROBE M-A-4 Int field-arg 2^31: OK hash=f00513fb7392b96cb0f74fee041aedf4aad5062881b6bb600552d21b6696421d defaults=["\"defaultValue\":2147483648,\"directives\":{},\"name\":\"a\",\"type\":"]
+PROBE M-A-4 Int input-field 2^63: OK hash=ed4af1c1261f03fcdf6e74ca88996e13c4c2e803b1ecbcee8a6ada443e7a6980 defaults=["\"defaultValue\":9223372036854775808,\"directives\":{},\"name\":\"f"]
+PROBE M-A-4 ID 2^64: OK hash=8a8b887c8db6d4135b42d2b0447dd4479f1af1619348b3b2e45b3942275280e2 defaults=["\"defaultValue\":\"18446744073709551616\",\"directives\":{},\"name\""]
+PROBE M-A-4 custom scalar 2^64: OK hash=67d92d92f59833ef78e8a1d565f643ec9c1aaa04545c6291f8b40ade9202f8db defaults=["\"defaultValue\":\"18446744073709551616\",\"directives\":{},\"name\""]
+PROBE M-A-4 list coercion [Float] single int: OK hash=dd42178c82a662cb0eb76a984cbebf634ff2143359d56623f02fa920f0b340e2 defaults=["\"defaultValue\":\"18446744073709551616\",\"directives\":{},\"name\""]
+PROBE M-A-4 nested [[Float]]: OK hash=8c2d095a728faaaebda9c4d05046e662b0df964a093f6ec110328f302d246a07 defaults=["\"defaultValue\":[[\"18446744073709551616\"]],\"directives\":{},\"n"]
+PROBE M-A-4 Float = null: OK hash=b7fee3a3d11f2f9adb5ff9809403d4d0544c9c1f2330bfb3c754abb36a80e097 defaults=["\"defaultValue\":null,\"directives\":{},\"name\":\"a\",\"type\":{\"base"]
+PROBE M-A-4 Float = -0: OK hash=ab9fc1e3b554bc9925d0cc27777de18f913c101458935d19908c8adc180bbf9c defaults=["\"defaultValue\":0,\"directives\":{},\"name\":\"a\",\"type\":{\"base\":\""]
+PROBE M-A-4 Float = 2^53+1 int: OK hash=fbca56bc157678031f63f2b93de246600ffb6fe4234b6853cb6f69e910227f08 defaults=["\"defaultValue\":9007199254740993,\"directives\":{},\"name\":\"a\",\""]
+ok
+test m_a_5_non_finite_on_field_arg_and_input_field ... PROBE M-A-5 field arg: OK hash=762c1cf35262faf5f175f362e758a069b607030b8d04587a779bb36df2720ff1 defaults=["\"defaultValue\":\"10000000000000000000000000000000000000000000"]
+PROBE M-A-5 input field: OK hash=caa2c23be0ee3f94e5a162375683bf84a149ce8791c92c1a832797b11c4c1a5d defaults=["\"defaultValue\":\"10000000000000000000000000000000000000000000"]
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

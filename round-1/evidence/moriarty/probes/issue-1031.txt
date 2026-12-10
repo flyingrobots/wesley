@@ -1,0 +1,75 @@
+title:	Lower GraphQL Float directive defaults using the declared type
+state:	OPEN
+author:	flyingrobots (James Ross)
+labels:	
+comments:	0
+assignees:	
+projects:	
+milestone:	
+issue-type:	
+parent:	
+sub-issues:	
+sub-issues-completed:	
+blocked-by:	
+blocking:	
+number:	1031
+--
+```yaml
+.dag: issue-dag/2
+.id: flyingrobots/wesley#1031
+.kind: task
+.type: bug
+.blocked_by: []
+.size_hours: 3
+```
+
+## Outcome
+Lower GraphQL Float directive defaults using the declared type.
+
+## Scope
+The cited behavior and its focused regression or contract witness.
+
+## Out of scope
+Other review findings and changes to original review-thread state.
+
+## Prerequisites
+None.
+
+## Safe intermediate state
+The change is independently verifiable. Ordinary behavior elsewhere is preserved.
+
+## Acceptance
+- [ ] A public lowering fixture covers equivalent integer-form and decimal-form representations of a finite Float outside the signed 64-bit integer range. Both lower consistently, and the Int type retains its own range checks.
+
+## Background
+[Review finding](https://github.com/flyingrobots/wesley/pull/887#discussion_r4719039076).
+
+## Observed
+The directive-definition lowering path reads the declared argument type but converts the default through an untyped helper. That helper parses an integer-form literal through i64, even when the declared type is Float and the value is finite and exactly representable. [Source](https://github.com/flyingrobots/wesley/blob/6b2c4814dafaa81a6db12c6e4a3576ca5cb6eea1/crates/wesley-core/src/adapters/apollo/schema_fields.rs#L290).
+
+## Expected
+A public lowering fixture covers equivalent integer-form and decimal-form representations of a finite Float outside the signed 64-bit integer range. Both lower consistently, and the Int type retains its own range checks.
+
+## Reproduction
+Current source was inspected at the linked revision. A focused fixture independently verifies the behavior.
+
+## Blast radius
+The cited implementation or contract. Production exposure is unmeasured.
+
+## Hypothesis
+The noted outcome remains possible. The acceptance test or contract evidence can confirm it.
+
+## Diagnosis
+
+## Contracts touched
+The cited behavior. Determine any version implications during diagnosis.
+
+## Docs and changelog
+Record verified behavior changes as the repository requires.
+
+## Risks
+A check may pass without observing the reported behavior. Require a witness that distinguishes the expected outcome.
+
+## Definition of Done
+The finding has a retained disposition and the acceptance witness passes.
+

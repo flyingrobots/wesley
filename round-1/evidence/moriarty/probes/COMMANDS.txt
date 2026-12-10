@@ -1,0 +1,12 @@
+# All paths relative to evidence/moriarty unless absolute. H = ../../tree-moriarty (head 3e3f045c, probe files copied in then removed). B = base-copy (worktree at 4a9b8a91, created with git -C ~/git/wesley worktree add --detach).
+# M-A-1..5 probes (moriarty_probes.rs copied into crates/wesley-core/tests/ in H and B):
+(cd H && timeout 900 cargo test -p wesley-core --test moriarty_probes -- --nocapture --test-threads=1)  > probes/head.stdout 2> probes/head.stderr   # exit 0
+(cd B && CARGO_TARGET_DIR=base-target timeout 900 cargo test -p wesley-core --test moriarty_probes -- --nocapture --test-threads=1) > probes/base.stdout 2> probes/base.stderr # exit 0
+# M-A-6 normalize probe (moriarty_normalize_probe.rs), same pattern -> probes/norm-head.*, probes/norm-base.*  (exit 0 both)
+# M-A-7 RED/GREEN replay: head directive_definitions.rs copied over B's copy.
+(cd H && timeout 900 cargo test -p wesley-core --test directive_definitions) > probes/green.stdout   # exit 0, 23 passed
+(cd B && CARGO_TARGET_DIR=base-target timeout 900 cargo test -p wesley-core --test directive_definitions) > probes/red.stdout  # exit 101, 20 passed 3 failed
+# M-A-8 mutant float-in-range-keeps-i64:
+~/.local/bin/python3.12 ~/.agents/skills/baker-street/scripts/run_mutant.py --repo ~/git/wesley --mutant mutant-float-in-range-keeps-i64.json --out mutant-run-1 --timeout 800
+~/.local/bin/python3.12 ~/.agents/skills/baker-street/scripts/run_mutant.py --repo ~/git/wesley --mutant mutant-float-in-range-keeps-i64-fullcrate.json --out mutant-run-2 --timeout 1100
+# Issue snapshot: gh issue view 1031 -R flyingrobots/wesley > probes/issue-1031.txt

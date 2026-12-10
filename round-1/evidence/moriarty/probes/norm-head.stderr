@@ -1,0 +1,3 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running tests/moriarty_normalize_probe.rs (target/debug/build/wesley-core/42bf2ed19b92fdc4/out/moriarty_normalize_probe-42bf2ed19b92fdc4)

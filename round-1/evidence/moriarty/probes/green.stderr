@@ -1,0 +1,6 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.63s
+     Running tests/directive_definitions.rs (target/debug/build/wesley-core/513b2289dfaf6071/out/directive_definitions-513b2289dfaf6071)
