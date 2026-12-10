@@ -1,0 +1,12 @@
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -93,8 +93,7 @@ pub(crate) fn render_schema_definition(definition: &SchemaDefinition) -> Option<
+ /// directive name, repeats of one name in document order, arguments by name.
+ /// The result is empty, or a leading space followed by the applications.
+ fn render_directives(directives: &[SchemaDirectiveSpelling]) -> String {
+-    let mut ordered = directives.iter().collect::<Vec<_>>();
+-    ordered.sort_by(|left, right| left.name.cmp(&right.name));
++    let ordered = directives.iter().collect::<Vec<_>>();
+     ordered
+         .into_iter()
+         .map(|directive| {

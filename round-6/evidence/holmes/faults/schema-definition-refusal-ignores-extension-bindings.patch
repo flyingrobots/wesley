@@ -1,0 +1,11 @@
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -161,7 +161,7 @@ pub(super) fn schema_definition_form(
+     }
+
+     let roots = RootBindings::from(resolve_root_types(doc)?);
+-    if definition.is_some() && roots.is_empty() {
++    if definition.as_ref().is_some_and(|schema| schema.root_operation_type_definitions().next().is_none()) {
+         return Err(lowering_error_value(
+             "schema",
+             "schema definition binds no root operation type".to_string(),

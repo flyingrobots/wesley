@@ -1,0 +1,11 @@
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -139,7 +139,7 @@ fn block_string_holds(text: &str) -> bool {
+     }
+     if text
+         .chars()
+-        .any(|character| character.is_control() && !matches!(character, '\n' | '\t'))
++        .any(|character| character == '\r')
+     {
+         return false;
+     }
