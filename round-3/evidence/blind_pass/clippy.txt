@@ -1,0 +1,4 @@
+    Checking ninelives v0.2.1
+    Checking wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.41s
+EXIT=0

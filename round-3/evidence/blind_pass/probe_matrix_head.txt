@@ -1,0 +1,126 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s
+     Running tests/blind_probe_matrix.rs (target/debug/build/wesley-core/2c4ff2158b35049b/out/blind_probe_matrix-2c4ff2158b35049b)
+
+running 1 test
+=== A interface Query (implicit), shorthand query
+  list    = Ok([])
+  compile = Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+=== B input Mutation (implicit), mutation op
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== C scalar Subscription (implicit), subscription op
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+=== D no Query type at all (implicit), shorthand query
+  list    = Ok([])
+  compile = Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+=== E explicit schema binds same type to query and mutation
+  list    = Ok(["Query:Root.a", "Mutation:Root.a"])
+  compile = Ok(kind=Mutation)
+  select  = Ok(["Root.a"])
+=== F implicit; extend schema { query: Other } AFTER type Query
+  list    = Ok(["Query:Other.pong"])
+  compile = Err(LoweringError { message: "Schema root operation 'ping' not found for Query", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Type 'Other' does not define selected field 'ping'", area: "operation" })
+=== F2 same, operation selects pong
+  list    = Ok(["Query:Other.pong"])
+  compile = Ok(kind=Query)
+  select  = Ok(["Other.pong"])
+=== G implicit; extend schema { query: Other } BEFORE type Query
+  list    = Ok(["Query:Other.pong"])
+  compile = Ok(kind=Query)
+  select  = Ok(["Other.pong"])
+=== H two extend schema bind mutation; last wins?
+  list    = Ok(["Query:Query.ping", "Mutation:M2.b"])
+  compile = Ok(kind=Mutation)
+  select  = Ok(["M2.b"])
+=== H2 same, select a
+  list    = Ok(["Query:Query.ping", "Mutation:M2.b"])
+  compile = Err(LoweringError { message: "Schema root operation 'a' not found for Mutation", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Type 'M2' does not define selected field 'a'", area: "operation" })
+=== I explicit schema binds undefined query type
+  list    = Ok([])
+  compile = Err(LoweringError { message: "Schema root operation 'ping' not found for Query", area: "operation" })
+  select  = Err(Schema, LoweringError { message: "Schema root operation type 'Missing' is not defined", area: "schema" })
+=== J implicit; only `extend type Query` in document
+  list    = Ok(["Query:Query.ping"])
+  compile = Ok(kind=Query)
+  select  = Ok(["Query.ping"])
+=== K schema definition placed AFTER the types, with description
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== L implicit; directive-only extend schema keeps defaults
+  list    = Ok(["Query:Query.ping", "Mutation:Mutation.a"])
+  compile = Ok(kind=Mutation)
+  select  = Ok(["Mutation.a"])
+=== M explicit schema with directive
+  list    = Ok(["Query:Q.ping"])
+  compile = Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== N explicit schema { query: Mutation }; mutation op
+  list    = Ok(["Query:Mutation.a"])
+  compile = Err(LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" })
+=== N2 explicit schema { query: Mutation }; query op
+  list    = Ok(["Query:Mutation.a"])
+  compile = Ok(kind=Query)
+  select  = Ok(["Mutation.a"])
+=== O explicit + extend schema rebinding query
+  list    = Ok(["Query:Q2.b"])
+  compile = Ok(kind=Query)
+  select  = Ok(["Q2.b"])
+=== P implicit; extend schema binds undefined mutation type
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Schema root operation 'a' not found for Mutation", area: "operation" })
+  select  = Err(Schema, LoweringError { message: "Schema root operation type 'Nope' is not defined", area: "schema" })
+=== Q implicit; extend schema { mutation: Mutation } with type Mutation defined
+  list    = Ok(["Query:Query.ping", "Mutation:Mutation.a"])
+  compile = Ok(kind=Mutation)
+  select  = Ok(["Mutation.a"])
+=== R implicit; extend type Mutation with directive only, no definition
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Schema root operation 'a' not found for Mutation", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Type 'Mutation' does not define selected field 'a'", area: "operation" })
+=== S two schema definitions
+  list    = Ok(["Query:Q1.a", "Mutation:M.b"])
+  compile = Ok(kind=Mutation)
+  select  = Ok(["M.b"])
+=== T implicit baseline: field unknown on existing Mutation
+  list    = Ok(["Query:Query.ping", "Mutation:Mutation.a"])
+  compile = Err(LoweringError { message: "Schema root operation 'nope' not found for Mutation", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Type 'Mutation' does not define selected field 'nope'", area: "operation" })
+=== U explicit query-only; unknown field on query root
+  list    = Ok(["Query:Q.a"])
+  compile = Err(LoweringError { message: "Schema root operation 'nope' not found for Query", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Type 'Q' does not define selected field 'nope'", area: "operation" })
+=== V explicit; schema with empty braces
+  list    = Err(ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) })
+  compile = Err(ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) })
+  select  = Err(Schema, ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) })
+=== W implicit; subscription against Query-only schema
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" })
+=== X explicit all three; fragment on root
+  list    = Ok(["Query:Q.a", "Mutation:M.b"])
+  compile = Err(LoweringError { message: "Operation artifact v0 requires a concrete top-level field selection", area: "operation" })
+  select  = Ok(["Q.a"])
+=== Y implicit; fragment typed on Mutation used in query when Mutation absent
+  list    = Ok(["Query:Query.ping"])
+  compile = Err(LoweringError { message: "Operation artifact v0 requires a concrete top-level field selection", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" })
+=== Z case-sensitivity: type query (lowercase) implicit
+  list    = Ok([])
+  compile = Err(LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+  select  = Err(Operation, LoweringError { message: "Schema does not define a query root operation type", area: "operation" })
+test probe_matrix ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+EXIT=0

@@ -1,0 +1,116 @@
+##### MUTATION m1_defaults_always_present
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..76ede185 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -188,7 +188,7 @@ pub(super) fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, Wesl
+         };
+         object_type_names.insert(type_node_name(name, "Object type missing name")?);
+     }
+-    let default_root = |name: &str| object_type_names.contains(name).then(|| name.to_string());
++    let default_root = |name: &str| Some(name.to_string()).filter(|_| object_type_names.len() < usize::MAX);
+ 
+     Ok(RootTypes {
+         query: default_root("Query"),
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p wesley-core --test explicit_schema_roots`
+EXIT=101
+##### MUTATION m2_schema_definition_ignored
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..601ec875 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -138,7 +138,7 @@ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, Wesle
+     let has_schema_definition = doc
+         .definitions()
+         .any(|def| matches!(def, cst::Definition::SchemaDefinition(_)));
+-    let mut root_types = if has_schema_definition {
++    let mut root_types = if has_schema_definition && false {
+         RootTypes {
+             query: None,
+             mutation: None,
+test explicit_query_only_schema_omits_ordinary_mutation_object ... FAILED
+test explicit_mutation_only_schema_omits_ordinary_query_object ... FAILED
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... FAILED
+test explicit_query_only_schema_omits_ordinary_subscription_object ... FAILED
+test result: FAILED. 5 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p wesley-core --test explicit_schema_roots`
+EXIT=101
+##### MUTATION m3_extension_only_types_ignored
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..23ffbf2a 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -183,7 +183,6 @@ pub(super) fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, Wesl
+     for def in doc.definitions() {
+         let name = match def {
+             cst::Definition::ObjectTypeDefinition(node) => node.name(),
+-            cst::Definition::ObjectTypeExtension(node) => node.name(),
+             _ => continue,
+         };
+         object_type_names.insert(type_node_name(name, "Object type missing name")?);
+test implicit_root_schema_counts_extension_only_mutation_type_as_root ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p wesley-core --test explicit_schema_roots`
+EXIT=101
+##### MUTATION m4_extend_schema_treated_as_definition
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..36c10f32 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -137,7 +137,7 @@ pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyEr
+ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
+     let has_schema_definition = doc
+         .definitions()
+-        .any(|def| matches!(def, cst::Definition::SchemaDefinition(_)));
++        .any(|def| matches!(def, cst::Definition::SchemaDefinition(_) | cst::Definition::SchemaExtension(_)));
+     let mut root_types = if has_schema_definition {
+         RootTypes {
+             query: None,
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p wesley-core --test explicit_schema_roots`
+EXIT=101
+##### MUTATION m5_non_object_kinds_count_as_default_roots
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..d4a37549 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -184,6 +184,9 @@ pub(super) fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, Wesl
+         let name = match def {
+             cst::Definition::ObjectTypeDefinition(node) => node.name(),
+             cst::Definition::ObjectTypeExtension(node) => node.name(),
++            cst::Definition::InterfaceTypeDefinition(node) => node.name(),
++            cst::Definition::InputObjectTypeDefinition(node) => node.name(),
++            cst::Definition::ScalarTypeDefinition(node) => node.name(),
+             _ => continue,
+         };
+         object_type_names.insert(type_node_name(name, "Object type missing name")?);
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+EXIT=0

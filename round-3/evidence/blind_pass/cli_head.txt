@@ -1,0 +1,19 @@
+## schema operations
+{"tool":"wesley","v":"0.4.0-alpha.2","paths":{"receipt":"$TMPDIR/…"},"event":"run","run":"01M9F696XNHZZJ2VSNP3HHDY6W","seq":0,"t":1796879981495,"_schema":{"id":"parley-vous.run.bootstrap","version":"1.0.0"}}
+{"value":[{"operationType":"QUERY","rootTypeName":"RootQuery","fieldName":"ping","arguments":[],"resultType":{"base":"String","nullable":false,"isList":false},"directives":{}}],"event":"result","run":"01M9F696XNHZZJ2VSNP3HHDY6W","seq":3,"t":1796879981499,"_schema":{"id":"wesley.schema_operations.result","version":"1.0.0"}}
+{"status":0,"receipt":"$TMPDIR/…","redacted":false,"event":"end","run":"01M9F696XNHZZJ2VSNP3HHDY6W","seq":4,"t":1796879981499,"_schema":{"id":"parley-vous.end","version":"1.0.0"}}
+EXIT=0
+## operation selections
+{"tool":"wesley","v":"0.4.0-alpha.2","paths":{"receipt":"$TMPDIR/…"},"event":"run","run":"01M9F696YEWX8VTCPA6E39S5H4","seq":0,"t":1796879981518,"_schema":{"id":"parley-vous.run.bootstrap","version":"1.0.0"}}
+{"code":"compiler.invalid","problem":"https://github.com/flyingrobots/wesley/blob/baker-street/pr-1106/round-3/evidence/blind_pass/cli/m.graphql: Lowering error: Schema does not define a mutation root operation type in operation","event":"error","run":"01M9F696YEWX8VTCPA6E39S5H4","seq":3,"t":1796879981521,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}
+{"status":2,"receipt":"$TMPDIR/…","redacted":false,"event":"end","run":"01M9F696YEWX8VTCPA6E39S5H4","seq":4,"t":1796879981521,"_schema":{"id":"parley-vous.end","version":"1.0.0"}}
+EXIT=2
+## emit rust
+{"tool":"wesley","v":"0.4.0-alpha.2","paths":{"receipt":"$TMPDIR/…"},"event":"run","run":"01M9F696YV8VAPKCQDGVA7S6TP","seq":0,"t":1796879981532,"_schema":{"id":"parley-vous.run.bootstrap","version":"1.0.0"}}
+{"value":{"path":"https://github.com/flyingrobots/wesley/blob/baker-street/pr-1106/round-3/evidence/blind_pass/cli/out.rs","metadata":null},"event":"result","run":"01M9F696YV8VAPKCQDGVA7S6TP","seq":3,"t":1796879981538,"_schema":{"id":"wesley.emit_rust.result","version":"1.0.0"}}
+{"status":0,"receipt":"$TMPDIR/…","redacted":false,"event":"end","run":"01M9F696YV8VAPKCQDGVA7S6TP","seq":4,"t":1796879981538,"_schema":{"id":"parley-vous.end","version":"1.0.0"}}
+EXIT=0
+4:pub struct Mutation {
+10:pub struct QueryPingRequest {
+13:pub type QueryPingResponse = String;
+15:impl QueryPingRequest {

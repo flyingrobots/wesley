@@ -1,0 +1,17 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.58s
+     Running tests/blind_probe_more.rs (target/debug/build/wesley-core/7e0a2e556c692b6b/out/blind_probe_more-7e0a2e556c692b6b)
+
+running 7 tests
+test duplicate_binding_inside_one_schema_block_last_wins ... ok
+test explicit_root_extension_fields_are_listed ... ok
+test implicit_and_equivalent_explicit_schema_list_the_same_operations ... ok
+selected-name-vs-root precedence: LoweringError { message: "Selected GraphQL operation 'Nope' not found", area: "operation" }
+test missing_root_error_precedes_unknown_selected_operation_name ... ok
+test shorthand_query_selection_fails_against_mutation_only_explicit_schema ... ok
+test selected_query_compiles_when_document_also_holds_rootless_mutation ... ok
+test artifact_identity_unchanged_by_adding_unbound_default_named_type ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+EXIT=0
