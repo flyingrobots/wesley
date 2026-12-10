@@ -495,7 +495,14 @@ fn schema_diff_profile_does_not_consume_the_next_flag() {
     let schema = temp_file("diff-profile-flag-same.graphql", "type User { id: ID! }\n");
 
     let output = wesley()
-        .args(["schema", "diff", "--profile", "--human", "json-wire", "--old"])
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "--human",
+            "json-wire",
+            "--old",
+        ])
         .arg(schema.as_os_str())
         .arg("--new")
         .arg(schema.as_os_str())
@@ -509,7 +516,10 @@ fn schema_diff_profile_does_not_consume_the_next_flag() {
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
-    assert!(stdout.contains("No changes detected"), "unexpected output:\n{stdout}");
+    assert!(
+        stdout.contains("No changes detected"),
+        "unexpected output:\n{stdout}"
+    );
 }
 
 #[test]
@@ -547,7 +557,10 @@ fn schema_diff_version_check_passing_release_exits_zero_with_exit_code() {
         Some(0),
         "a correctly versioned release must exit 0 when the version check passes:\n{stdout}"
     );
-    assert!(stdout.contains("PASS"), "expected PASS in summary output:\n{stdout}");
+    assert!(
+        stdout.contains("PASS"),
+        "expected PASS in summary output:\n{stdout}"
+    );
     assert!(
         !stdout.contains("BREAKING Directive"),
         "the version directive's own value change must not print as breaking:\n{stdout}"

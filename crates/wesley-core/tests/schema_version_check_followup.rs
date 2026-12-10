@@ -48,7 +48,10 @@ fn deleting_a_versioned_root_type_requires_major_and_fails() {
         .expect("version check should produce a report");
 
     let user = entry(&check, "User");
-    assert!(!user.passed, "deleting a versioned root type must fail: {user:?}");
+    assert!(
+        !user.passed,
+        "deleting a versioned root type must fail: {user:?}"
+    );
     assert_eq!(user.required_bump, SemverBump::Major);
 }
 
@@ -86,6 +89,9 @@ fn change_to_another_version_directive_argument_is_not_invisible() {
         .expect("version check should produce a report");
 
     let user = entry(&check, "User");
-    assert!(!user.passed, "a changed wire argument must not be invisible: {user:?}");
+    assert!(
+        !user.passed,
+        "a changed wire argument must not be invisible: {user:?}"
+    );
     assert_eq!(user.required_bump, SemverBump::Major);
 }
