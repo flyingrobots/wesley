@@ -109,7 +109,7 @@ fn holmes_r2_probe() {
         TWO_POW_1024,
     ] {
         let short = if lit.len() > 40 {
-            format!("{}..{}d", &lit[..12], lit.len())
+            format!("{}..{}d", lit.get(..12).unwrap_or(lit), lit.len())
         } else {
             lit.to_string()
         };
