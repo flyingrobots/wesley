@@ -113,8 +113,8 @@ Usage:
   wesley schema hash [--config <path>] [--json]
   wesley schema operations --schema <path> [--json]
   wesley schema operations [--config <path>] [--json]
-  wesley schema diff --old <path> --new <path> [--format text|json|summary] [--profile graphql|json-wire] [--breaking-only] [--exit-code]
-  wesley schema diff --schema <path> --against <rev> [--format text|json|summary] [--profile graphql|json-wire] [--breaking-only] [--exit-code]
+  wesley schema diff --old <path> --new <path> [--format text|json|summary] [--profile graphql|json-wire] [--check-version --version-directive <name>] [--breaking-only] [--exit-code]
+  wesley schema diff --schema <path> --against <rev> [--format text|json|summary] [--profile graphql|json-wire] [--check-version --version-directive <name>] [--breaking-only] [--exit-code]
 
 Options:
   -s, --schema <path>  GraphQL SDL file, or - for stdin (lower, hash, operations); pass only once
@@ -125,6 +125,8 @@ Options:
   --base <rev>         Alias for --against
   --format <format>    diff output format: text, json, or summary
   --profile <profile>  diff compatibility profile: graphql (default) or json-wire
+  --check-version      diff: verify per-root-type declared versions against required SemVer bumps
+  --version-directive <name>  diff: directive name (with or without @) carrying each root type's version
   --breaking-only      diff: report only breaking changes
   --exit-code          diff: exit 1 when the change is breaking
   --json               Emit JSON output"
