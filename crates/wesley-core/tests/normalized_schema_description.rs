@@ -97,6 +97,34 @@ fn distinct_schema_descriptions_have_distinct_normal_forms() {
 }
 
 #[test]
+fn empty_schema_description_and_no_description_each_read_back_as_themselves() {
+    // Oracle: GraphQL October 2021 sections 3.2 and 3.3: `""` before `schema` is a
+    // description whose value is the empty string, and a schema without one has
+    // no description; flyingrobots/wesley#1110 says canonicalization must never
+    // erase that distinction and that normalized SDL is a fixed point. The two
+    // tests above compare descriptions with each other, never with "no
+    // description", so they pass when `""` is read as no description (Baker
+    // Street round 6 on pull request 1104, finding F-6).
+    let empty = normalized(&described_schema(""));
+    let absent = normalized("schema { query: Query }\ntype Query { health: String! }\n");
+
+    assert_ne!(
+        empty, absent,
+        "an empty schema description and no description share the normal form:\n{empty}"
+    );
+    assert_eq!(
+        normalized(&empty),
+        empty,
+        "the normal form with an empty description is not a fixed point"
+    );
+    assert_eq!(
+        normalized(&absent),
+        absent,
+        "the normal form with no description is not a fixed point"
+    );
+}
+
+#[test]
 fn block_and_quoted_spellings_of_one_description_share_a_normal_form() {
     // Oracle: GraphQL October 2021 section 2.9.4, block string value: common
     // indentation and blank first and last lines are not part of the value.
