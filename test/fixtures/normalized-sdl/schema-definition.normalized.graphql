@@ -1,0 +1,19 @@
+"""Storefront API"""
+schema @contact(team: "platform") @contact(team: "payments") {
+  query: Storefront
+  mutation: Checkout
+}
+
+directive @contact(team: String!) repeatable on SCHEMA
+
+type Checkout {
+  pay(order: ID!): Boolean!
+}
+
+type Mutation {
+  legacy: Boolean
+}
+
+type Storefront {
+  product(id: ID!): String
+}
