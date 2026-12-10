@@ -1,0 +1,66 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+error[E0382]: borrow of moved value: `definition`
+    --> crates/wesley-core/src/adapters/apollo/schema_roots.rs:172:33
+     |
+ 151 |     let definition = definitions.next();
+     |         ---------- move occurs because `definition` has type `std::option::Option<apollo_parser::cst::SchemaDefinition>`, which does not implement the `Copy` trait
+...
+ 171 |     let description = definition.and_then(|schema| description_from(schema.description()));
+     |                                  --------------------------------------------------------- `definition` moved due to this method call
+ 172 |     if description.is_none() && definition.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
+     |                                 ^^^^^^^^^^ value borrowed here after move
+     |
+note: `std::option::Option::<T>::and_then` takes ownership of the receiver `self`, which moves `definition`
+    --> /opt/homebrew/Cellar/rust/1.100.1/lib/rustlib/src/rust/library/core/src/option.rs:1539:33
+     |
+1539 |     pub const fn and_then<U, F>(self, f: F) -> Option<U>
+     |                                 ^^^^
+help: consider calling `.as_ref()` to borrow the value's contents
+     |
+ 171 |     let description = definition.as_ref().and_then(|schema| description_from(schema.description()));
+     |                                 +++++++++
+help: consider calling `.as_mut()` to mutably borrow the value's contents
+     |
+ 171 |     let description = definition.as_mut().and_then(|schema| description_from(schema.description()));
+     |                                 +++++++++
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+     |
+ 171 |     let description = definition.clone().and_then(|schema| description_from(schema.description()));
+     |                                 ++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `wesley-core` (lib) due to 1 previous error
+exit 101
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+error[E0382]: borrow of moved value: `definition`
+    --> crates/wesley-core/src/adapters/apollo/schema_roots.rs:172:33
+     |
+ 151 |     let definition = definitions.next();
+     |         ---------- move occurs because `definition` has type `std::option::Option<apollo_parser::cst::SchemaDefinition>`, which does not implement the `Copy` trait
+...
+ 171 |     let description = definition.and_then(|schema| description_from(schema.description()));
+     |                                  --------------------------------------------------------- `definition` moved due to this method call
+ 172 |     if description.is_none() && definition.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
+     |                                 ^^^^^^^^^^ value borrowed here after move
+     |
+note: `std::option::Option::<T>::and_then` takes ownership of the receiver `self`, which moves `definition`
+    --> /opt/homebrew/Cellar/rust/1.100.1/lib/rustlib/src/rust/library/core/src/option.rs:1539:33
+     |
+1539 |     pub const fn and_then<U, F>(self, f: F) -> Option<U>
+     |                                 ^^^^
+help: consider calling `.as_ref()` to borrow the value's contents
+     |
+ 171 |     let description = definition.as_ref().and_then(|schema| description_from(schema.description()));
+     |                                 +++++++++
+help: consider calling `.as_mut()` to mutably borrow the value's contents
+     |
+ 171 |     let description = definition.as_mut().and_then(|schema| description_from(schema.description()));
+     |                                 +++++++++
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+     |
+ 171 |     let description = definition.clone().and_then(|schema| description_from(schema.description()));
+     |                                 ++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `wesley-core` (lib) due to 1 previous error
+exit 101

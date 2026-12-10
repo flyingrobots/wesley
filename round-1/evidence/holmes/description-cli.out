@@ -1,0 +1,112 @@
+##### desc-ends-with-quote / base: pass 1
+exit 0
+type Storefront {
+  product(id: ID!): String
+}
+pass 1 digest: e0a753547137cf7d7f662fcb85178213ad3c30a5d16e6822212c685c368b1384
+##### desc-ends-with-quote / base: pass 2 (normalize the pass-1 output)
+exit 0
+type Storefront {
+  product(id: ID!): String
+}
+pass 2 digest: e0a753547137cf7d7f662fcb85178213ad3c30a5d16e6822212c685c368b1384
+IDENTICAL BYTES
+##### desc-ends-with-quote / base: schema operations on pass-1 output
+[]
+##### desc-ends-with-quote / head: pass 1
+exit 0
+"""Storefront API. Set the header to "strict""""
+schema {
+  query: Storefront
+}
+
+type Storefront {
+  product(id: ID!): String
+}
+pass 1 digest: b9af58fb8f06e60d95d2b296e34179ab44ac56ce63074bc6617d328f1dded948
+##### desc-ends-with-quote / head: pass 2 (normalize the pass-1 output)
+exit 2
+pass1.graphql:1:1: expected definition
+pass 2 digest: pass1.graphql:1:1: expected definition
+BYTES DIFFER
+##### desc-ends-with-quote / head: schema operations on pass-1 output
+pass1.graphql:1:1: expected definition
+##### desc-indented-list / base: pass 1
+exit 0
+type Storefront {
+  product(id: ID!): String
+}
+pass 1 digest: e0a753547137cf7d7f662fcb85178213ad3c30a5d16e6822212c685c368b1384
+##### desc-indented-list / base: pass 2 (normalize the pass-1 output)
+exit 0
+type Storefront {
+  product(id: ID!): String
+}
+pass 2 digest: e0a753547137cf7d7f662fcb85178213ad3c30a5d16e6822212c685c368b1384
+IDENTICAL BYTES
+##### desc-indented-list / base: schema operations on pass-1 output
+[]
+##### desc-indented-list / head: pass 1
+exit 0
+"""Storefront API
+  - products
+  - checkout"""
+schema {
+  query: Storefront
+}
+
+type Storefront {
+  product(id: ID!): String
+}
+pass 1 digest: cc53e3c35faed488c507cf516e5419a60aab773465d8214a672f4d8b25d92b22
+##### desc-indented-list / head: pass 2 (normalize the pass-1 output)
+exit 0
+"""Storefront API
+- products
+- checkout"""
+schema {
+  query: Storefront
+}
+
+type Storefront {
+  product(id: ID!): String
+}
+pass 2 digest: e01a84a6de641afc5a1bc7499531e4489f3e6189953c7c452286773d21018c1a
+BYTES DIFFER
+##### desc-indented-list / head: schema operations on pass-1 output
+[
+  {
+    "operationType": "QUERY",
+    "rootTypeName": "Storefront",
+    "fieldName": "product",
+    "arguments": [
+      {
+        "name": "id",
+##### type-desc-ends-with-quote / base: pass 1
+exit 0
+"""Set the header to "strict""""
+type Query {
+  product(id: ID!): String
+}
+pass 1 digest: c6a5fc10240f7c6654e11de4b0e20757bcda6324a44b3af7f7719467a3bc8b0a
+##### type-desc-ends-with-quote / base: pass 2 (normalize the pass-1 output)
+exit 2
+pass1.graphql:1:1: expected definition
+pass 2 digest: pass1.graphql:1:1: expected definition
+BYTES DIFFER
+##### type-desc-ends-with-quote / base: schema operations on pass-1 output
+pass1.graphql:1:1: expected definition
+##### type-desc-ends-with-quote / head: pass 1
+exit 0
+"""Set the header to "strict""""
+type Query {
+  product(id: ID!): String
+}
+pass 1 digest: c6a5fc10240f7c6654e11de4b0e20757bcda6324a44b3af7f7719467a3bc8b0a
+##### type-desc-ends-with-quote / head: pass 2 (normalize the pass-1 output)
+exit 2
+pass1.graphql:1:1: expected definition
+pass 2 digest: pass1.graphql:1:1: expected definition
+BYTES DIFFER
+##### type-desc-ends-with-quote / head: schema operations on pass-1 output
+pass1.graphql:1:1: expected definition

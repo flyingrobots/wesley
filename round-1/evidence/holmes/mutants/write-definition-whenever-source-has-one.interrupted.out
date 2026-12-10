@@ -1,0 +1,123 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.67s
+     Running tests/generated_contracts.rs (target/debug/build/wesley-core/0eddefbd358f6fe4/out/generated_contracts-0eddefbd358f6fe4)
+
+running 7 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... FAILED
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... ok
+
+failures:
+
+---- rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same stdout ----
+checked 343 rooted schemas: 118 meanings, 125 normal forms
+
+thread 'rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same' (8824478) panicked at crates/wesley-core/tests/generated_contracts.rs:307:5:
+one meaning, several normal forms: [
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }\ntype Subscription { inSubscription: Int }",
+            [
+                "Subscription Subscription.inSubscription",
+            ],
+        ),
+        {
+            "schema {\n  subscription: Subscription\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+        },
+    ),
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype Mutation { inMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }",
+            [
+                "Mutation Mutation.inMutation",
+            ],
+        ),
+        {
+            "schema {\n  mutation: Mutation\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}",
+        },
+    ),
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype Mutation { inMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }\ntype Subscription { inSubscription: Int }",
+            [
+                "Mutation Mutation.inMutation",
+                "Subscription Subscription.inSubscription",
+            ],
+        ),
+        {
+            "schema {\n  mutation: Mutation\n  subscription: Subscription\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+        },
+    ),
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype Query { inQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }",
+            [
+                "Query Query.inQuery",
+            ],
+        ),
+        {
+            "schema {\n  query: Query\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Query {\n  inQuery: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Query {\n  inQuery: Int\n}",
+        },
+    ),
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype Query { inQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }\ntype Subscription { inSubscription: Int }",
+            [
+                "Query Query.inQuery",
+                "Subscription Subscription.inSubscription",
+            ],
+        ),
+        {
+            "schema {\n  query: Query\n  subscription: Subscription\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Query {\n  inQuery: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Query {\n  inQuery: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+        },
+    ),
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype Query { inQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype Mutation { inMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }",
+            [
+                "Mutation Mutation.inMutation",
+                "Query Query.inQuery",
+            ],
+        ),
+        {
+            "schema {\n  query: Query\n  mutation: Mutation\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}\n\ntype Query {\n  inQuery: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}\n\ntype Query {\n  inQuery: Int\n}",
+        },
+    ),
+    (
+        (
+            "type CustomQuery { inCustomQuery: Int }\ntype Query { inQuery: Int }\ntype CustomMutation { inCustomMutation: Int }\ntype Mutation { inMutation: Int }\ntype CustomSubscription { inCustomSubscription: Int }\ntype Subscription { inSubscription: Int }",
+            [
+                "Mutation Mutation.inMutation",
+                "Query Query.inQuery",
+                "Subscription Subscription.inSubscription",
+            ],
+        ),
+        {
+            "schema {\n  query: Query\n  mutation: Mutation\n  subscription: Subscription\n}\n\ntype CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}\n\ntype Query {\n  inQuery: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+            "type CustomMutation {\n  inCustomMutation: Int\n}\n\ntype CustomQuery {\n  inCustomQuery: Int\n}\n\ntype CustomSubscription {\n  inCustomSubscription: Int\n}\n\ntype Mutation {\n  inMutation: Int\n}\n\ntype Query {\n  inQuery: Int\n}\n\ntype Subscription {\n  inSubscription: Int\n}",
+        },
+    ),
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+error: test failed, to rerun pass `-p wesley-core --test generated_contracts`
+     Running tests/normalized_schema_roots.rs (target/debug/build/wesley-core/682207d429cda271/out/normalized_schema_roots-682207d429cda271)
+
+running 13 tests
+test implicit_root_schema_normalizes_without

@@ -1,0 +1,10 @@
+"""
+Storefront API. Set the header to "strict"
+"""
+schema {
+  query: Storefront
+}
+
+type Storefront {
+  product(id: ID!): String
+}

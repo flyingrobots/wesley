@@ -1,0 +1,83 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.86s
+     Running tests/generated_contracts.rs (target/debug/build/wesley-core/0eddefbd358f6fe4/out/generated_contracts-0eddefbd358f6fe4)
+
+running 7 tests
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test generated_operations_retain_each_response_path ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... FAILED
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... FAILED
+
+failures:
+
+---- rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same stdout ----
+checked 343 rooted schemas: 118 meanings, 111 normal forms
+
+thread 'rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same' (8815799) panicked at crates/wesley-core/tests/generated_contracts.rs:311:5:
+assertion `left == right` failed: two meanings share a normal form
+  left: 111
+ right: 118
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form stdout ----
+
+thread 'normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form' (8815797) panicked at crates/wesley-core/tests/generated_contracts.rs:24:37:
+initial case seed 197; Test failed: assertion failed: `(left == right)` 
+  left: `["Mutation Mutation.inMutation", "Query Query.inQuery"]`, 
+ right: `["Query Query.inQuery"]`: seed 197: schema { query: Query }
+type CustomQuery { inCustomQuery: Int }
+type Query { inQuery: Int }
+type CustomMutation { inCustomMutation: Int }
+type Mutation { inMutation: Int }
+type CustomSubscription { inCustomSubscription: Int }
+normalized: type CustomMutation {
+  inCustomMutation: Int
+}
+
+type CustomQuery {
+  inCustomQuery: Int
+}
+
+type CustomSubscription {
+  inCustomSubscription: Int
+}
+
+type Mutation {
+  inMutation: Int
+}
+
+type Query {
+  inQuery: Int
+} at crates/wesley-core/tests/generated_contracts.rs:248.
+minimal failing input: 197
+
+
+failures:
+    normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form
+    rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same
+
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+error: test failed, to rerun pass `-p wesley-core --test generated_contracts`
+exit 101
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+   Compiling wesley-emit-codec v0.4.0-alpha.2 (<worktree>/crates/wesley-emit-codec)
+   Compiling wesley-emit-typescript v0.4.0-alpha.2 (<worktree>/crates/wesley-emit-typescript)
+   Compiling wesley-emit-rust v0.4.0-alpha.2 (<worktree>/crates/wesley-emit-rust)
+   Compiling wesley-bin v0.4.0-alpha.2 (<worktree>/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running tests/cli.rs (target/debug/build/wesley-bin/ebce134e17d79626/out/cli-ebce134e17d79626)
+
+running 5 tests
+test schema::normalize_sdl_accepts_stdin_via_dash ... ok
+test schema::normalize_sdl_keeps_the_schema_description_directives_and_root_bindings ... ok
+test schema::normalize_sdl_emits_sorted_consolidated_sdl ... ok
+test schema::normalize_sdl_hash_emits_sha256_evidence ... ok
+test schema::normalize_sdl_preserves_semantic_directives_descriptions_and_defaults ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.42s
+
+exit 0

@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index 24c3f47c..5775dd43 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -169,7 +169,7 @@ pub(super) fn schema_definition_form(
+     }
+ 
+     let description = definition.and_then(|schema| description_from(schema.description()));
+-    if description.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
++    if description.is_none() && definition.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
+         return Ok(SchemaDefinitionForm::ImplicitRoots);
+     }
+     // The roots are not empty here: a description needs a definition, which was

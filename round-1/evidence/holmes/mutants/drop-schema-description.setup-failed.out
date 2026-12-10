@@ -1,0 +1,32 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+error: unused import: `description_from`
+ --> crates/wesley-core/src/adapters/apollo/schema_roots.rs:7:28
+  |
+7 |     ApolloLoweringAdapter, description_from, lowering_error_value, named_type_name,
+  |                            ^^^^^^^^^^^^^^^^
+  |
+note: the lint level is defined here
+ --> crates/wesley-core/src/lib.rs:1:9
+  |
+1 | #![deny(warnings)]
+  |         ^^^^^^^^
+  = note: `#[deny(unused_imports)]` implied by `#[deny(warnings)]`
+
+error: could not compile `wesley-core` (lib) due to 1 previous error
+exit 101
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+error: unused import: `description_from`
+ --> crates/wesley-core/src/adapters/apollo/schema_roots.rs:7:28
+  |
+7 |     ApolloLoweringAdapter, description_from, lowering_error_value, named_type_name,
+  |                            ^^^^^^^^^^^^^^^^
+  |
+note: the lint level is defined here
+ --> crates/wesley-core/src/lib.rs:1:9
+  |
+1 | #![deny(warnings)]
+  |         ^^^^^^^^
+  = note: `#[deny(unused_imports)]` implied by `#[deny(warnings)]`
+
+error: could not compile `wesley-core` (lib) due to 1 previous error
+exit 101

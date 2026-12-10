@@ -1,0 +1,685 @@
+   Compiling libc v0.2.186
+   Compiling allocator-api2 v0.2.21
+   Compiling num-traits v0.2.19
+   Compiling parking_lot_core v0.9.12
+   Compiling scopeguard v1.2.0
+   Compiling smallvec v1.15.1
+   Compiling serde_json v1.0.157
+   Compiling regex-syntax v0.8.12
+   Compiling version_check v0.9.5
+   Compiling rand_core v0.10.1
+   Compiling lock_api v0.4.14
+   Compiling ref-cast v1.0.25
+   Compiling ref-cast-impl v1.0.25
+   Compiling ahash v0.8.12
+   Compiling aho-corasick v1.1.4
+   Compiling hashbrown v0.17.0
+   Compiling getrandom v0.4.3
+   Compiling indexmap v2.14.2
+   Compiling heck v0.5.0
+   Compiling jsonschema-value v0.64.1
+   Compiling borrow-or-share v0.2.4
+   Compiling unicode-general-category v1.1.0
+   Compiling num-integer v0.1.46
+   Compiling hdrhistogram v7.5.4
+   Compiling num-bigint v0.4.8
+   Compiling num-iter v0.1.45
+   Compiling num-complex v0.4.6
+   Compiling bit-vec v0.8.0
+   Compiling regex-automata v0.4.19
+   Compiling bit-set v0.8.0
+   Compiling getrandom v0.3.4
+   Compiling errno v0.3.14
+   Compiling mio v1.2.0
+   Compiling socket2 v0.6.3
+   Compiling parking_lot v0.12.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling rand_core v0.9.5
+   Compiling tokio v1.54.1
+   Compiling rand_chacha v0.9.0
+   Compiling num-rational v0.4.2
+   Compiling rand v0.9.5
+   Compiling fluent-uri v0.4.1
+   Compiling cpufeatures v0.3.1
+   Compiling num v0.4.3
+   Compiling strum_macros v0.28.0
+   Compiling hashlink v0.12.2
+   Compiling percent-encoding v2.3.2
+   Compiling outref v0.5.2
+   Compiling bytecount v0.6.9
+   Compiling micromap v0.3.0
+   Compiling num-cmp v0.1.0
+   Compiling vsimd v0.8.0
+   Compiling yaml-rust2 v0.13.2
+   Compiling referencing v0.64.1
+   Compiling sha2 v0.11.3
+   Compiling fraction v0.17.0
+   Compiling uuid-simd v0.8.0
+   Compiling rand v0.10.4
+   Compiling wesley-ir v0.4.0-alpha.2 (<worktree>/crates/wesley-ir)
+   Compiling jsonschema-regex v0.64.1
+   Compiling chacha20 v0.10.2
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling rand_xorshift v0.5.0
+   Compiling email_address v0.2.9
+   Compiling bitflags v2.11.1
+   Compiling yansi v1.0.1
+   Compiling core_detect v1.0.0
+   Compiling diff v0.1.13
+   Compiling unarray v0.1.4
+   Compiling data-encoding v2.11.0
+   Compiling strum v0.28.0
+   Compiling pretty_assertions v1.4.1
+   Compiling proptest v1.12.0
+   Compiling jsonschema v0.64.0
+   Compiling tokio-util v0.7.18
+   Compiling tower v0.5.3
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.89s
+     Running tests/holmes_probe.rs (target/debug/build/wesley-core/eb414f8c40ababe2/out/holmes_probe-eb414f8c40ababe2)
+
+running 1 test
+=== desc-plain
+--- input
+"plain" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (fb4fc0d80d97c4beaa4412673eb05e41d282fe6f1ae2a858dd255132410063ee)
+"""plain"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== desc-empty
+--- input
+"" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (f04184b84854c8890ee696d7108e4bcef7540b40d8e2d688cb01d9bd530c1e1d)
+""""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== desc-ends-with-quote
+--- input
+"say \"hi\"" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (f18222eb9c46fd836b961ec6d4dd6e128d96073b45d8160401a1475f044a5435)
+"""say "hi""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- second pass ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- ops before ["Query Query.a"]
+--- ops after  ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- IR equal before/after: ERR before=None after=Some(ParseError { message: "expected definition", line: Some(1), column: Some(1) })
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+
+=== desc-backslash
+--- input
+"a\\b" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (8c01241e236e735cf763275c724eb1a54587d1cedd2de69e53c269d512497de4)
+"""a\b"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== desc-indented-second-line
+--- input
+"first\n  second" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (a623e0cbddee103c3c15a596bfa9c1f76c4c71981a970d30708a2717d9572173)
+"""first
+  second"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: false
+--- second pass
+"""first
+second"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- third == second: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== desc-leading-space
+--- input
+"  lead" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (97cdd9eb91efdc47419312061a0a17a2717ce8a5468544fa8184ee29726bc7ac)
+"""  lead"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== desc-leading-newline
+--- input
+"\nlead" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (da1983b656cf79f32e88a7f0ca11b9f4c7d88a950543035521a30b6325fcab5c)
+"""
+lead"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: false
+--- second pass
+"""lead"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- third == second: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== desc-contains-triple-quote
+--- input
+"a \"\"\" b" schema { query: Query }
+type Query { a: Int }
+
+--- normalized (6af0093b809779932a74a636e663dc8afc0523ad233e9912fc3ed8a082cb40f6)
+"""a \"\"\" b"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== type-desc-ends-with-quote
+--- input
+"say \"hi\"" type Query { a: Int }
+
+--- normalized (d5bf5af3a304b6c626733264a42bb6df2a771e08ea719c1d143a33ff2771d133)
+"""say "hi""""
+type Query {
+  a: Int
+}
+--- second pass ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- ops before ["Query Query.a"]
+--- ops after  ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- IR equal before/after: ERR before=None after=Some(ParseError { message: "expected definition", line: Some(1), column: Some(1) })
+--- registry before e94f01a21b37afab8c9e3c23516570616e67b7b8cc1fb67fbadc757d30abd13f
+--- registry after  ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+
+=== type-desc-indented-second-line
+--- input
+"first\n  second" type Query { a: Int }
+
+--- normalized (507c37c748756590c7c990058057af1a3791d81316bece084ec8eb9361786c3d)
+"""first
+  second"""
+type Query {
+  a: Int
+}
+--- idempotent: false
+--- second pass
+"""first
+second"""
+type Query {
+  a: Int
+}
+--- third == second: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: false
+--- registry before d44427056de299bd9687e41e79f7750b33f8f9cb9b6cb63f36c387e626e643b6
+--- registry after  01261f2fd445152c963fa10c56efc892d872bb88f19aaf80332292cd2a3129b7
+
+=== type-desc-leading-newline
+--- input
+"\nlead" type Query { a: Int }
+
+--- normalized (977863679e7c670d438f62ffe2e53e1fdf11e2386da2d12955bace853eef2710)
+"""
+lead"""
+type Query {
+  a: Int
+}
+--- idempotent: false
+--- second pass
+"""lead"""
+type Query {
+  a: Int
+}
+--- third == second: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: false
+--- registry before 621b1c8e7243ccd37248090a037bd460be56fbcaede2baee16f89c55121c0a78
+--- registry after  e870cc3edcdbc9681f7ab8aac9275e3a08b5322b86ea07ed50dff5552aa71141
+
+### description vs none: normalized equal = false; registry equal = true
+    a: Ok("\"\"\"d\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  a: Int\n}")
+    b: Ok("type Query {\n  a: Int\n}")
+
+### two descriptions: normalized equal = false; registry equal = true
+    a: Ok("\"\"\"d\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  a: Int\n}")
+    b: Ok("\"\"\"e\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  a: Int\n}")
+
+### empty description vs none: normalized equal = false; registry equal = true
+    a: Ok("\"\"\"\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  a: Int\n}")
+    b: Ok("type Query {\n  a: Int\n}")
+
+### schema directive order, different names: normalized equal = true; registry equal = true
+    a: Ok("extend schema @a @b\n\ndirective @a on SCHEMA\n\ndirective @b on SCHEMA\n\ntype Query {\n  a: Int\n}")
+    b: Ok("extend schema @a @b\n\ndirective @a on SCHEMA\n\ndirective @b on SCHEMA\n\ntype Query {\n  a: Int\n}")
+
+### schema directive order, repeats: normalized equal = false; registry equal = false
+    a: Ok("extend schema @t(n: 1) @t(n: 2)\n\ndirective @t(n: Int) repeatable on SCHEMA\n\ntype Query {\n  a: Int\n}")
+    b: Ok("extend schema @t(n: 2) @t(n: 1)\n\ndirective @t(n: Int) repeatable on SCHEMA\n\ntype Query {\n  a: Int\n}")
+
+### directive on definition vs on extension: normalized equal = true; registry equal = true
+    a: Ok("extend schema @a\n\ndirective @a on SCHEMA\n\ndirective @b on SCHEMA\n\ntype Query {\n  a: Int\n}")
+    b: Ok("extend schema @a\n\ndirective @a on SCHEMA\n\ndirective @b on SCHEMA\n\ntype Query {\n  a: Int\n}")
+
+### type directive order, different names (older policy): normalized equal = true; registry equal = true
+    a: Ok("directive @a on OBJECT\n\ndirective @b on OBJECT\n\ntype Query @a @b {\n  a: Int\n}")
+    b: Ok("directive @a on OBJECT\n\ndirective @b on OBJECT\n\ntype Query @a @b {\n  a: Int\n}")
+
+=== one type for two kinds
+--- input
+schema { query: Query mutation: Query }
+type Query { a: Int }
+
+--- normalized (791cbd2a7397b3c253ff14d38ef9e54c5098a8be11027c83aaa53546076f00dd)
+schema {
+  query: Query
+  mutation: Query
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Mutation Query.a", "Query Query.a"]
+--- ops after  ["Mutation Query.a", "Query Query.a"]
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== interface named Mutation
+--- input
+schema { query: Query }
+type Query { a: Int }
+interface Mutation { b: Int }
+
+--- normalized (5907ae8997f517ad2bc361a446f86cc0237f0622eba7e30e2e453a88e5820441)
+interface Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before ad7ae270359e7890dba63bdd6506a615311bb1845e52e46ffc7824053295ec5b
+--- registry after  ad7ae270359e7890dba63bdd6506a615311bb1845e52e46ffc7824053295ec5b
+
+=== implicit, interface named Mutation
+--- input
+type Query { a: Int }
+interface Mutation { b: Int }
+
+--- normalized (5907ae8997f517ad2bc361a446f86cc0237f0622eba7e30e2e453a88e5820441)
+interface Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before ad7ae270359e7890dba63bdd6506a615311bb1845e52e46ffc7824053295ec5b
+--- registry after  ad7ae270359e7890dba63bdd6506a615311bb1845e52e46ffc7824053295ec5b
+
+=== default name swapped
+--- input
+schema { query: Mutation mutation: Query }
+type Query { a: Int }
+type Mutation { b: Int }
+
+--- normalized (4569d00adfa4d88a21ee0e67736eb29f03a65989de6b9c8f55a3cfe8d9cf1b5c)
+schema {
+  query: Mutation
+  mutation: Query
+}
+
+type Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Mutation Query.a", "Query Mutation.b"]
+--- ops after  ["Mutation Query.a", "Query Mutation.b"]
+--- IR equal before/after: true
+--- registry before 66ff3d56478efbab77cb84dabafdd373b27223db18529cd78e4d54bf3d2f90e9
+--- registry after  66ff3d56478efbab77cb84dabafdd373b27223db18529cd78e4d54bf3d2f90e9
+
+=== extension replaces implicit query
+--- input
+type Query { a: Int }
+type Other { o: Int }
+extend schema { query: Other }
+
+--- normalized (38bc3228b803752b010c5612da6146a537b56cb98ef84313b9df544233bcd691)
+schema {
+  query: Other
+}
+
+type Other {
+  o: Int
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Other.o"]
+--- ops after  ["Query Other.o"]
+--- IR equal before/after: true
+--- registry before a2f25d0e975297ce4c620149bd44346dfd4f6357dbd7690ddb4671ea2c499e07
+--- registry after  a2f25d0e975297ce4c620149bd44346dfd4f6357dbd7690ddb4671ea2c499e07
+
+=== root only via extend type
+--- input
+schema { query: Query }
+type Query { a: Int }
+extend type Query { b: Int }
+
+--- normalized (8c1a3f819749012a77d9c6b34dc79c1d169e6ba5012ecc642d1d7d43b50bb9cb)
+type Query {
+  a: Int
+  b: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a", "Query Query.b"]
+--- ops after  ["Query Query.a", "Query Query.b"]
+--- IR equal before/after: true
+--- registry before 3ce17efc98fd59cef7aeca72dea172f3fc5d6849aa4db0b0e1a7efcd9c0ca957
+--- registry after  3ce17efc98fd59cef7aeca72dea172f3fc5d6849aa4db0b0e1a7efcd9c0ca957
+
+=== no schema, no root types, directive only
+--- input
+directive @a on SCHEMA
+extend schema @a
+type T { a: Int }
+
+--- normalized (46888e70bfcd05383f25c09101d148c8bc3e946ed016e536121f40a8bcf4b2c9)
+extend schema @a
+
+directive @a on SCHEMA
+
+type T {
+  a: Int
+}
+--- idempotent: true
+--- ops before []
+--- ops after  []
+--- IR equal before/after: true
+--- registry before 166736d5d5d9a130da814a7894f055f62fb8c2605f27fc12802101471e097669
+--- registry after  166736d5d5d9a130da814a7894f055f62fb8c2605f27fc12802101471e097669
+
+=== definition without braces plus extension binding
+--- input
+directive @a on SCHEMA
+schema @a
+extend schema { query: T }
+type T { a: Int }
+
+--- normalized (150af65758278613a60b90f369338127a24bc666d7ee10031b313b80fd31124e)
+schema @a {
+  query: T
+}
+
+directive @a on SCHEMA
+
+type T {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query T.a"]
+--- ops after  ["Query T.a"]
+--- IR equal before/after: true
+--- registry before 166736d5d5d9a130da814a7894f055f62fb8c2605f27fc12802101471e097669
+--- registry after  166736d5d5d9a130da814a7894f055f62fb8c2605f27fc12802101471e097669
+
+=== empty braces
+--- input
+schema { }
+type Query { a: Int }
+
+--- normalize ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+
+=== description, braces-less, no roots
+--- input
+"d" schema
+type Query { a: Int }
+
+--- normalize ERR LoweringError { message: "schema definition binds no root operation type", area: "schema" }
+
+=== description and directive on implicit-equal roots
+--- input
+directive @a on SCHEMA
+"d" schema @a { query: Query }
+type Query { a: Int }
+
+--- normalized (b73d024bef7ba0695aea227268d79d578b6d9af318e564d248922fdedf61835c)
+"""d"""
+schema @a {
+  query: Query
+}
+
+directive @a on SCHEMA
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before ["Query Query.a"]
+--- ops after  ["Query Query.a"]
+--- IR equal before/after: true
+--- registry before bdfa6b48ff8a709f88581f9c19c83884e1dccdf3e33e81b84430e90a5b7dde0e
+--- registry after  bdfa6b48ff8a709f88581f9c19c83884e1dccdf3e33e81b84430e90a5b7dde0e
+
+=== binding to undefined type
+--- input
+schema { query: Missing }
+type Query { a: Int }
+
+--- normalized (191f8b068c3b50264c16c2ee1025b9c055311525d5c57166a00a52d19df17bdf)
+schema {
+  query: Missing
+}
+
+type Query {
+  a: Int
+}
+--- idempotent: true
+--- ops before []
+--- ops after  []
+--- IR equal before/after: true
+--- registry before 9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+--- registry after  9d257fbc7fb91d372cc4dbb51cbe4c98cffafbbb25442d07e5ae149cf3b0c90a
+
+=== duplicate kind in one definition
+--- input
+schema { query: A query: B }
+type A { a: Int }
+type B { b: Int }
+
+--- normalized (25d9162847708a5aadb4cfccb2a1ce132062da5f8fc494289aa73ab7bb01bffc)
+schema {
+  query: B
+}
+
+type A {
+  a: Int
+}
+
+type B {
+  b: Int
+}
+--- idempotent: true
+--- ops before ["Query B.b"]
+--- ops after  ["Query B.b"]
+--- IR equal before/after: true
+--- registry before 5dee2cda05ce4a3de314d60d3201fef425fb186dca4bf0bfa14c77ad08dd6aad
+--- registry after  5dee2cda05ce4a3de314d60d3201fef425fb186dca4bf0bfa14c77ad08dd6aad
+
+=== subscription only
+--- input
+schema { subscription: S }
+type S { s: Int }
+type Query { a: Int }
+
+--- normalized (c8fadcad95878e488245754752b2dcb28817b4e4778fb3ae682f8413b557a4fe)
+schema {
+  subscription: S
+}
+
+type Query {
+  a: Int
+}
+
+type S {
+  s: Int
+}
+--- idempotent: true
+--- ops before ["Subscription S.s"]
+--- ops after  ["Subscription S.s"]
+--- IR equal before/after: true
+--- registry before 237b59ec19829ef3cb48bc0a66429becc258e5abdc7d0802c00a122496ebcb8e
+--- registry after  237b59ec19829ef3cb48bc0a66429becc258e5abdc7d0802c00a122496ebcb8e
+
+=== readme-listing-3
+--- input
+schema { query: Storefront }
+extend schema { mutation: Checkout }
+type Storefront { product(id: ID!): String }
+type Checkout { pay(order: ID!): Boolean! }
+type Mutation { legacy: Boolean }
+
+--- normalized (76c0e5b9a568423ba9c6178d85944f203271d04396b6f4365c3c4082d0456743)
+schema {
+  query: Storefront
+  mutation: Checkout
+}
+
+type Checkout {
+  pay(order: ID!): Boolean!
+}
+
+type Mutation {
+  legacy: Boolean
+}
+
+type Storefront {
+  product(id: ID!): String
+}
+--- idempotent: true
+--- ops before ["Mutation Checkout.pay", "Query Storefront.product"]
+--- ops after  ["Mutation Checkout.pay", "Query Storefront.product"]
+--- IR equal before/after: true
+--- registry before b0454d37112d56c2c98dd1c0571df9e6be9d21cc13a2959ba3dc0f38e49b8d42
+--- registry after  b0454d37112d56c2c98dd1c0571df9e6be9d21cc13a2959ba3dc0f38e49b8d42
+
+test holmes_probe ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

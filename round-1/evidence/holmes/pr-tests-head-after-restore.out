@@ -1,0 +1,53 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.66s
+     Running tests/generated_contracts.rs (target/debug/build/wesley-core/0eddefbd358f6fe4/out/generated_contracts-0eddefbd358f6fe4)
+
+running 7 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... ok
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/normalized_schema_roots.rs (target/debug/build/wesley-core/682207d429cda271/out/normalized_schema_roots-682207d429cda271)
+
+running 13 tests
+test explicit_query_binding_without_other_default_types_normalizes_to_the_implicit_bytes ... ok
+test explicit_bindings_equal_to_the_defaults_normalize_to_the_implicit_bytes ... ok
+test schema_description_survives_normalizing ... ok
+test different_root_bindings_have_different_digests ... ok
+test implicit_root_schema_normalizes_without_a_schema_definition ... ok
+test reordered_root_declarations_have_one_normal_form ... ok
+test root_omitted_beside_a_default_named_type_stays_omitted_after_normalizing ... ok
+test schema_definition_without_root_operations_is_refused ... ok
+test normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and_is_idempotent ... ok
+test schema_directives_and_custom_roots_share_one_schema_definition ... ok
+test second_schema_definition_is_refused ... ok
+test schema_directives_separate_a_schema_from_its_undirected_twin ... ok
+test schema_directives_on_an_implicit_root_schema_survive_as_a_schema_extension ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+exit 0
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+   Compiling wesley-emit-codec v0.4.0-alpha.2 (<worktree>/crates/wesley-emit-codec)
+   Compiling wesley-emit-typescript v0.4.0-alpha.2 (<worktree>/crates/wesley-emit-typescript)
+   Compiling wesley-emit-rust v0.4.0-alpha.2 (<worktree>/crates/wesley-emit-rust)
+   Compiling wesley-bin v0.4.0-alpha.2 (<worktree>/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.97s
+     Running tests/cli.rs (target/debug/build/wesley-bin/ebce134e17d79626/out/cli-ebce134e17d79626)
+
+running 5 tests
+test schema::normalize_sdl_emits_sorted_consolidated_sdl ... ok
+test schema::normalize_sdl_accepts_stdin_via_dash ... ok
+test schema::normalize_sdl_preserves_semantic_directives_descriptions_and_defaults ... ok
+test schema::normalize_sdl_keeps_the_schema_description_directives_and_root_bindings ... ok
+test schema::normalize_sdl_hash_emits_sha256_evidence ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.41s
+
+exit 0

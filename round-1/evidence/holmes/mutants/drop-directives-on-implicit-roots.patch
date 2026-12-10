@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/domain/normalized_schema_definition.rs b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+index 3e177609..7e614b19 100644
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -49,7 +49,7 @@ pub(crate) fn render_schema_definition(
+ ) -> Option<String> {
+     match form {
+         SchemaDefinitionForm::ImplicitRoots if directives.is_empty() => None,
+-        SchemaDefinitionForm::ImplicitRoots => Some(format!("extend schema{directives}")),
++        SchemaDefinitionForm::ImplicitRoots => None,
+         SchemaDefinitionForm::Definition { description, roots } => {
+             let mut lines = Vec::new();
+             push_description(&mut lines, "", description.as_deref());

@@ -1,0 +1,6 @@
+"""
+Set the header to "strict"
+"""
+type Query {
+  product(id: ID!): String
+}

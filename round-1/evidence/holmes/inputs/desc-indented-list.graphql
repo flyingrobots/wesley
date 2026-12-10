@@ -1,0 +1,12 @@
+"""
+Storefront API
+  - products
+  - checkout
+"""
+schema {
+  query: Storefront
+}
+
+type Storefront {
+  product(id: ID!): String
+}
