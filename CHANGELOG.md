@@ -67,7 +67,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
-- `schemas/wesley-target-descriptor-v1.schema.json` aligns `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` with `wesley target verify` by making both optional with `"default": false` while preserving `"const": false` and explicit refusal when set to `true` (#1052).
+- `schemas/wesley-target-descriptor-v1.schema.json` aligns `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` with `wesley target verify` by making both optional with `"default": false` while preserving `"const": false` and explicit refusal when set to `true` (#1052). The schema's `$id` is unchanged, so a validator holding an older copy still rejects a descriptor that omits either flag; writing both as `false` is valid under every copy. The `default` keyword is an annotation: JSON Schema validators do not insert it into the descriptor.
 
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
