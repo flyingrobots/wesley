@@ -1,0 +1,21 @@
+
+running 6 tests
+test w_r_2b_normalized_sdl_changes_for_in_range_integer_form ... CHECK normalized: type Query {
+  q(a: Float = 1.0): Boolean
+}
+ok
+test w_r_3a_non_finite_refused_on_all_three_positions ... ok
+test w_r_3a_outside_i64_matches_decimal_form ... CHECK 9223372036854775808 vs 9223372036854775808.0: int=Some(Number(9.223372036854776e+18)) dec=Some(Number(9.223372036854776e+18))
+CHECK -9223372036854775809 vs -9223372036854775809.0: int=Some(Number(-9.223372036854776e+18)) dec=Some(Number(-9.223372036854776e+18))
+CHECK 18446744073709551616 vs 18446744073709551616.0: int=Some(Number(1.8446744073709552e+19)) dec=Some(Number(1.8446744073709552e+19))
+ok
+test w_r_3b_above_2_pow_53_matches_decimal_form ... CHECK 9007199254740993 vs 9007199254740993.0: int=Some(Number(9007199254740992.0)) dec=Some(Number(9007199254740992.0))
+ok
+test w_r_3b_neg_zero_matches_decimal_form ... CHECK -0 vs -0.0: int=Some(Number(-0.0)) dec=Some(Number(-0.0))
+ok
+test w_r_4_int_range_checked_only_on_directive_definitions ... CHECK directive Int 2^31: Err(LoweringError { message: "directive definition '@d' argument 'a' default expects 'Int' but received an integer outside the 32-bit range", area: "directive" })
+CHECK root-op Int 2^31 ok=true
+ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
