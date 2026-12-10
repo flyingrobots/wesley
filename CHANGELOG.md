@@ -67,6 +67,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `wesley-core` (`list_schema_operations_sdl`, `compile_operation_artifact`, and `resolve_operation_selections_with_schema_input`) honors omitted operation kinds in explicit `schema { ... }` definitions instead of falling back to implicit `Query`/`Mutation`/`Subscription` names. Implicit defaults apply only when no `schema` definition is present, and only to object types of those names that the document defines or extends. A query, mutation or subscription against a schema without a root of that kind now fails with `Schema does not define a <kind> root operation type`; this includes a shorthand `{ ... }` query against a `schema` definition that binds no `query` root, even when a `type Query` exists. `extend schema { ... }` bindings fill an omitted slot without populating other omitted slots. On an implicit-root schema they add roots; a binding for a kind that already has a root replaces it, and flyingrobots/wesley#1115 will make this an error. The output of `wesley schema operations` and `wesley emit` changes the same way for these schemas (#1040).
+
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
 - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
