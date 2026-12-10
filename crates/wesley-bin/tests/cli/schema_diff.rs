@@ -606,3 +606,73 @@ fn schema_diff_directive_alias_runs_the_version_check() {
         "expected FAIL from --directive:\n{stdout}"
     );
 }
+
+#[test]
+fn schema_diff_breaking_only_json_reports_the_version_check_verdict() {
+    let old_schema = temp_file(
+        "diff-breaking-only-old.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+          email: String!
+        }
+        "#,
+    );
+    let correctly_bumped = temp_file(
+        "diff-breaking-only-pass.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "2.0.0") {
+          id: ID!
+        }
+        "#,
+    );
+    let unbumped = temp_file(
+        "diff-breaking-only-fail.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+        }
+        "#,
+    );
+
+    for (new_schema, expect_passed) in [(&correctly_bumped, true), (&unbumped, false)] {
+        let output = wesley()
+            .args([
+                "schema",
+                "diff",
+                "--profile",
+                "json-wire",
+                "--check-version",
+                "--version-directive",
+                "contract",
+                "--breaking-only",
+                "--format",
+                "json",
+                "--old",
+            ])
+            .arg(old_schema.as_os_str())
+            .arg("--new")
+            .arg(new_schema.as_os_str())
+            .output()
+            .expect("wesley should run");
+
+        let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+        let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+        let changes = json["changes"]
+            .as_array()
+            .expect("changes should be an array");
+        assert!(!changes.is_empty(), "a removed field is breaking: {stdout}");
+        assert!(
+            changes.iter().all(|change| change["breaking"] == true),
+            "--breaking-only must list only breaking changes: {stdout}"
+        );
+        assert_eq!(json["versionCheck"]["passed"], expect_passed, "{stdout}");
+        assert_eq!(json["versionCheck"]["directive"], "contract");
+    }
+}
