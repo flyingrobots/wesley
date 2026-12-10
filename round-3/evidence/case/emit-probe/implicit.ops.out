@@ -1,0 +1,26 @@
+[
+  {
+    "operationType": "QUERY",
+    "rootTypeName": "Query",
+    "fieldName": "ping",
+    "arguments": [],
+    "resultType": {
+      "base": "String",
+      "nullable": true,
+      "isList": false
+    },
+    "directives": {}
+  },
+  {
+    "operationType": "MUTATION",
+    "rootTypeName": "Mutation",
+    "fieldName": "doThing",
+    "arguments": [],
+    "resultType": {
+      "base": "String",
+      "nullable": true,
+      "isList": false
+    },
+    "directives": {}
+  }
+]

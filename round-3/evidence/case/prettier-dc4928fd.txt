@@ -1,0 +1,4 @@
+pnpm exec prettier --check CHANGELOG.md crates/wesley-core/README.md (cwd: worktree at dc4928fd)
+Checking formatting...
+All matched files use Prettier code style!
+exit=0

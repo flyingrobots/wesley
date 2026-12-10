@@ -1,0 +1,14 @@
+[
+  {
+    "operationType": "QUERY",
+    "rootTypeName": "Query",
+    "fieldName": "ping",
+    "arguments": [],
+    "resultType": {
+      "base": "String",
+      "nullable": true,
+      "isList": false
+    },
+    "directives": {}
+  }
+]

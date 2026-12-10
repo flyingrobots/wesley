@@ -1,0 +1,2 @@
+type Query { ping: String }
+type Mutation { doThing: String }
