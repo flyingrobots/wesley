@@ -1,0 +1,49 @@
+$ target/debug/wesley --human normalize-sdl --schema moriarty-scratch/quoted.graphql > moriarty-scratch/quoted.n1.graphql
+exit=0
+"""The API we call "storefront""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+$ target/debug/wesley --human normalize-sdl --hash --schema moriarty-scratch/quoted.graphql
+af75f6a0fe479c301474fff1b9a5b695c89aab1d1e59641065e113b52e844a1a
+exit=0
+$ target/debug/wesley --human normalize-sdl --schema moriarty-scratch/quoted.n1.graphql
+moriarty-scratch/quoted.n1.graphql:1:1: expected definition
+exit=2
+$ target/debug/wesley --human normalize-sdl --hash --schema moriarty-scratch/quoted.n1.graphql
+moriarty-scratch/quoted.n1.graphql:1:1: expected definition
+exit=2
+
+$ target/debug/wesley --human normalize-sdl --schema moriarty-scratch/indented.graphql > moriarty-scratch/indented.n1.graphql
+exit=0
+"""Storefront API
+  - indented note"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+$ target/debug/wesley --human normalize-sdl --hash --schema moriarty-scratch/indented.graphql
+bf0c4ef299c02fc7124765087c343eca71c7b17d66ce9a47368bc055c5039d95
+exit=0
+$ target/debug/wesley --human normalize-sdl --schema moriarty-scratch/indented.n1.graphql
+"""Storefront API
+- indented note"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+exit=0
+$ target/debug/wesley --human normalize-sdl --hash --schema moriarty-scratch/indented.n1.graphql
+08feb6490539dbfd318030fd59ab3e07723cba68b217d1e92b8981e14fa20150
+exit=0
+

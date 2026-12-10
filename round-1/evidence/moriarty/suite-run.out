@@ -1,0 +1,56 @@
+$ cargo test --locked -p wesley-core --test normalized_schema_roots --test generated_contracts -- --nocapture
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running tests/generated_contracts.rs (target/debug/build/wesley-core/0eddefbd358f6fe4/out/generated_contracts-0eddefbd358f6fe4)
+
+running 7 tests
+checked 16 generated case seeds (0..16)
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+checked 16 generated case seeds (0..16)
+test generated_operations_retain_each_response_path ... ok
+checked 64 generated case seeds (0..64)
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+checked 64 generated case seeds (0..64)
+test ignored_comments_preserve_lowered_fields ... ok
+checked 64 generated case seeds (0..64)
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+checked 343 rooted schemas: 118 meanings, 118 normal forms
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... ok
+checked 343 generated case seeds (0..343)
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/normalized_schema_roots.rs (target/debug/build/wesley-core/682207d429cda271/out/normalized_schema_roots-682207d429cda271)
+
+running 13 tests
+test implicit_root_schema_normalizes_without_a_schema_definition ... ok
+test schema_definition_without_root_operations_is_refused ... ok
+test explicit_query_binding_without_other_default_types_normalizes_to_the_implicit_bytes ... ok
+test different_root_bindings_have_different_digests ... ok
+test schema_description_survives_normalizing ... ok
+test root_omitted_beside_a_default_named_type_stays_omitted_after_normalizing ... ok
+test schema_directives_and_custom_roots_share_one_schema_definition ... ok
+test explicit_bindings_equal_to_the_defaults_normalize_to_the_implicit_bytes ... ok
+test second_schema_definition_is_refused ... ok
+test reordered_root_declarations_have_one_normal_form ... ok
+test schema_directives_separate_a_schema_from_its_undirected_twin ... ok
+test normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and_is_idempotent ... ok
+test schema_directives_on_an_implicit_root_schema_survive_as_a_schema_extension ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+exit=0
+$ cargo test --locked -p wesley-bin --test cli normalize_sdl
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.97s
+     Running tests/cli.rs (target/debug/build/wesley-bin/ebce134e17d79626/out/cli-ebce134e17d79626)
+
+running 5 tests
+test schema::normalize_sdl_emits_sorted_consolidated_sdl ... ok
+test schema::normalize_sdl_accepts_stdin_via_dash ... ok
+test schema::normalize_sdl_preserves_semantic_directives_descriptions_and_defaults ... ok
+test schema::normalize_sdl_keeps_the_schema_description_directives_and_root_bindings ... ok
+test schema::normalize_sdl_hash_emits_sha256_evidence ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.53s
+
+exit=0

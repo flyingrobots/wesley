@@ -1,0 +1,5 @@
+"""
+The API we call "storefront"
+"""
+schema { query: Query }
+type Query { a: Int }

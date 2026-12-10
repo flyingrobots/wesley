@@ -1,0 +1,6 @@
+"""
+Storefront API
+  - indented note
+"""
+schema { query: Query }
+type Query { a: Int }

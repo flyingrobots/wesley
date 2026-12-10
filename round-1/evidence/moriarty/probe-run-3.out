@@ -1,0 +1,10 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running tests/moriarty_probe.rs (target/debug/build/wesley-core/e653ce8180409976/out/moriarty_probe-e653ce8180409976)
+
+running 1 test
+compared 3430 (schema, operation) pairs; disagreements: 0
+test e_operation_entry_points_agree_before_and_after_normalizing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 8.48s
+

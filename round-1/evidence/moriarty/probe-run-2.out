@@ -1,0 +1,191 @@
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running tests/moriarty_probe.rs (target/debug/build/wesley-core/e653ce8180409976/out/moriarty_probe-e653ce8180409976)
+
+running 1 test
+test d_controls_and_narrowing ... === control-type-directive-nested-enum
+--- source
+enum E { X Y }
+input I { e: E }
+directive @c(i: I) on OBJECT
+type Query @c(i: { e: X }) { a: Int }
+
+--- N1 = normalize(source)
+directive @c(i: I) on OBJECT
+
+enum E {
+  X
+  Y
+}
+
+input I {
+  e: E
+}
+
+type Query @c(i: { e: "X" }) {
+  a: Int
+}
+--- hash(N1) b274ca63b7c6dc7ef7443a93e57ef98c9be1348c9773a947fac8c954ac24eb3e
+--- normalize(N1): ERR LoweringError { message: "directive '@c' at OBJECT 'Query' argument 'i' expects 'E' but received a String value", area: "directive" }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- lower: source ok=true N1 ok=false Some(LoweringError { message: "directive '@c' at OBJECT 'Query' argument 'i' expects 'E' but received a String value", area: "directive" })
+
+=== schema-directive-nested-enum-minimal
+--- source
+enum E { X Y }
+input I { e: E }
+directive @c(i: I) on SCHEMA
+extend schema @c(i: { e: X })
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @c(i: { e: "X" })
+
+directive @c(i: I) on SCHEMA
+
+enum E {
+  X
+  Y
+}
+
+input I {
+  e: E
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) d496a8324440746408bfb21251d456b7eb69b20cbfe0a575edc97e73fa92db6b
+--- normalize(N1): ERR LoweringError { message: "directive '@c' at SCHEMA 'schema' argument 'i' expects 'E' but received a String value", area: "directive" }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- lower: source ok=true N1 ok=false Some(LoweringError { message: "directive '@c' at SCHEMA 'schema' argument 'i' expects 'E' but received a String value", area: "directive" })
+
+=== schema-directive-enum-list
+--- source
+enum E { X Y }
+directive @c(l: [E!]) on SCHEMA
+extend schema @c(l: [X, Y])
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @c(l: [X, Y])
+
+directive @c(l: [E!]) on SCHEMA
+
+enum E {
+  X
+  Y
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 18231474967e48ec712b5c82d232aa449f6c7e93be859213df9a0db0b067447d
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== schema-directive-top-level-enum
+--- source
+enum E { X Y }
+directive @c(e: E) on SCHEMA
+extend schema @c(e: X)
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @c(e: X)
+
+directive @c(e: E) on SCHEMA
+
+enum E {
+  X
+  Y
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) de87736c51b07cd3b6b3b4fc2978f022d1cd35984f1b9f14b77894ddc83a0bca
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== schema-directive-nested-enum-with-custom-roots
+--- source
+enum E { X Y }
+input I { e: E }
+directive @c(i: I) on SCHEMA
+schema @c(i: { e: X }) { query: Root }
+type Root { a: Int }
+
+--- N1 = normalize(source)
+schema @c(i: { e: "X" }) {
+  query: Root
+}
+
+directive @c(i: I) on SCHEMA
+
+enum E {
+  X
+  Y
+}
+
+input I {
+  e: E
+}
+
+type Root {
+  a: Int
+}
+--- hash(N1) 9b2fba6da410e5a94f6bf12dac13a0d50aea27da8bd04bd7da9e31088488edd6
+--- normalize(N1): ERR LoweringError { message: "directive '@c' at SCHEMA 'schema' argument 'i' expects 'E' but received a String value", area: "directive" }
+--- ops(source) ["Query Root.a"]
+--- ops(N1)     ["Query Root.a"]
+--- lower: source ok=true N1 ok=false Some(LoweringError { message: "directive '@c' at SCHEMA 'schema' argument 'i' expects 'E' but received a String value", area: "directive" })
+
+=== control-type-desc-ends-with-quote
+--- source
+"say \"hi\"" type Query { a: Int }
+
+--- N1 = normalize(source)
+"""say "hi""""
+type Query {
+  a: Int
+}
+--- hash(N1) d5bf5af3a304b6c626733264a42bb6df2a771e08ea719c1d143a33ff2771d133
+--- normalize(N1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- lower: source ok=true N1 ok=false Some(ParseError { message: "expected definition", line: Some(1), column: Some(1) })
+
+=== desc-block-ends-with-quoted-word
+--- source
+"""
+The API we call "storefront"
+"""
+schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""The API we call "storefront""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) af75f6a0fe479c301474fff1b9a5b695c89aab1d1e59641065e113b52e844a1a
+--- normalize(N1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- lower: source ok=true N1 ok=false Some(ParseError { message: "expected definition", line: Some(1), column: Some(1) })
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+

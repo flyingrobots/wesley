@@ -1,0 +1,1020 @@
+   Compiling libc v0.2.186
+   Compiling num-traits v0.2.19
+   Compiling allocator-api2 v0.2.21
+   Compiling parking_lot_core v0.9.12
+   Compiling smallvec v1.15.1
+   Compiling scopeguard v1.2.0
+   Compiling serde_json v1.0.157
+   Compiling regex-syntax v0.8.12
+   Compiling version_check v0.9.5
+   Compiling rand_core v0.10.1
+   Compiling lock_api v0.4.14
+   Compiling ref-cast v1.0.25
+   Compiling ahash v0.8.12
+   Compiling ref-cast-impl v1.0.25
+   Compiling aho-corasick v1.1.4
+   Compiling hashbrown v0.17.0
+   Compiling getrandom v0.4.3
+   Compiling indexmap v2.14.2
+   Compiling heck v0.5.0
+   Compiling jsonschema-value v0.64.1
+   Compiling unicode-general-category v1.1.0
+   Compiling num-integer v0.1.46
+   Compiling num-complex v0.4.6
+   Compiling num-bigint v0.4.8
+   Compiling num-iter v0.1.45
+   Compiling hdrhistogram v7.5.4
+   Compiling bit-vec v0.8.0
+   Compiling regex-automata v0.4.19
+   Compiling borrow-or-share v0.2.4
+   Compiling bit-set v0.8.0
+   Compiling getrandom v0.3.4
+   Compiling errno v0.3.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.0
+   Compiling socket2 v0.6.3
+   Compiling parking_lot v0.12.5
+   Compiling rand_core v0.9.5
+   Compiling tokio v1.54.1
+   Compiling num-rational v0.4.2
+   Compiling rand_chacha v0.9.0
+   Compiling cpufeatures v0.3.1
+   Compiling rand v0.9.5
+   Compiling num v0.4.3
+   Compiling fluent-uri v0.4.1
+   Compiling strum_macros v0.28.0
+   Compiling hashlink v0.12.2
+   Compiling outref v0.5.2
+   Compiling percent-encoding v2.3.2
+   Compiling micromap v0.3.0
+   Compiling num-cmp v0.1.0
+   Compiling bytecount v0.6.9
+   Compiling vsimd v0.8.0
+   Compiling yaml-rust2 v0.13.2
+   Compiling referencing v0.64.1
+   Compiling sha2 v0.11.3
+   Compiling fraction v0.17.0
+   Compiling uuid-simd v0.8.0
+   Compiling rand v0.10.4
+   Compiling wesley-ir v0.4.0-alpha.2 (<worktree>/crates/wesley-ir)
+   Compiling jsonschema-regex v0.64.1
+   Compiling rand_xorshift v0.5.0
+   Compiling chacha20 v0.10.2
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling email_address v0.2.9
+   Compiling core_detect v1.0.0
+   Compiling diff v0.1.13
+   Compiling unarray v0.1.4
+   Compiling data-encoding v2.11.0
+   Compiling bitflags v2.11.1
+   Compiling strum v0.28.0
+   Compiling yansi v1.0.1
+   Compiling proptest v1.12.0
+   Compiling pretty_assertions v1.4.1
+   Compiling jsonschema v0.64.0
+   Compiling tokio-util v0.7.18
+   Compiling tower v0.5.3
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 (<worktree>/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.01s
+     Running tests/moriarty_probe.rs (target/debug/build/wesley-core/e653ce8180409976/out/moriarty_probe-e653ce8180409976)
+
+running 3 tests
+test a_schema_descriptions ... === desc-block-indented-continuation
+--- source
+"""
+Storefront API
+  - indented note
+"""
+schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""Storefront API
+  - indented note"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) bf0c4ef299c02fc7124765087c343eca71c7b17d66ce9a47368bc055c5039d95
+--- idempotent: false
+--- N2 = normalize(N1)
+"""Storefront API
+- indented note"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N3 == N2: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== control-type-desc-block-indented-continuation
+--- source
+"""
+Storefront API
+  - indented note
+"""
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""Storefront API
+  - indented note"""
+type Query {
+  a: Int
+}
+--- hash(N1) c49f2f8ce45356b6b0bb01031f2193591271933eb802cf4168fda0a431b57b7a
+--- idempotent: false
+--- N2 = normalize(N1)
+"""Storefront API
+- indented note"""
+type Query {
+  a: Int
+}
+--- N3 == N2: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): false
+
+=== desc-all-lines-after-first-indented
+--- source
+"Title\n  one\n  two" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""Title
+  one
+  two"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) b6ad83bf4f75d4ad73e2e077661e05faf2e483c9ebefd8f5b5068f033146a600
+--- idempotent: false
+--- N2 = normalize(N1)
+"""Title
+one
+two"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N3 == N2: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== desc-ends-with-quote
+--- source
+"say \"hi\"" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""say "hi""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) f18222eb9c46fd836b961ec6d4dd6e128d96073b45d8160401a1475f044a5435
+--- normalize(N1): ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ERR ParseError { message: "expected definition", line: Some(1), column: Some(1) }
+--- lower: source ok=true N1 ok=false Some(ParseError { message: "expected definition", line: Some(1), column: Some(1) })
+
+=== desc-ends-with-backslash
+--- source
+"path C:\\" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""path C:\"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 0c29eb3202a2571408e339de0c41b1e5fe69a7db444a857498d2d739e4dd3301
+--- normalize(N1): ERR ParseError { message: "unterminated string value", line: Some(1), column: Some(1) }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ERR ParseError { message: "unterminated string value", line: Some(1), column: Some(1) }
+--- lower: source ok=true N1 ok=false Some(ParseError { message: "unterminated string value", line: Some(1), column: Some(1) })
+
+=== desc-leading-spaces
+--- source
+"  two leading spaces" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""  two leading spaces"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) de5e370f5c9c554b8676c481666ca5460a94ce7c521fb627956a56d6aa59c472
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== desc-trailing-newline
+--- source
+"trailing newline\n" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""trailing newline
+"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) b6c3a95392978d66d73a666478ba9e082a9d2d48026116c75dd7a168b3c02a03
+--- idempotent: false
+--- N2 = normalize(N1)
+"""trailing newline"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N3 == N2: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== desc-leading-blank-line
+--- source
+"\n\nafter blank lines" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""
+
+after blank lines"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) ed6a79ca3bfe283235fa5f9aeb4a4d0baef230906e42955e997ee8d02df4bbf3
+--- idempotent: false
+--- N2 = normalize(N1)
+"""after blank lines"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N3 == N2: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== desc-empty
+--- source
+"" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+""""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) f04184b84854c8890ee696d7108e4bcef7540b40d8e2d688cb01d9bd530c1e1d
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== desc-triple-quote
+--- source
+"a\"\"\"b" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""a\"\"\"b"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 2f342d88123ccc9493ce74191bd2d2545e4cbceab28f04331030789ac007e406
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== desc-carriage-return
+--- source
+"a\rb" schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+"""ab"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 86fc9eeb07980735d5497c73874e28569bea5bc8a55299447a4c03ddcf5aeeba
+--- idempotent: false
+--- N2 = normalize(N1)
+"""a
+b"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N3 == N2: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== PAIR desc-triple-quote-vs-literal-backslashes
+--- A
+"a\"\"\"b" schema { query: Query }
+type Query { a: Int }
+
+--- B
+"a\\\"\\\"\\\"b" schema { query: Query }
+type Query { a: Int }
+
+--- same normalized bytes: true
+--- N(A)
+"""a\"\"\"b"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N(B)
+"""a\"\"\"b"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+
+=== PAIR desc-indented-vs-flush
+--- A
+"T\n  x" schema { query: Query }
+type Query { a: Int }
+
+--- B
+"T\nx" schema { query: Query }
+type Query { a: Int }
+
+--- same normalized bytes: false
+--- N(A)
+"""T
+  x"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N(B)
+"""T
+x"""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+
+=== PAIR desc-empty-vs-none
+--- A
+"" schema { query: Query }
+type Query { a: Int }
+
+--- B
+schema { query: Query }
+type Query { a: Int }
+
+--- same normalized bytes: false
+--- N(A)
+""""""
+schema {
+  query: Query
+}
+
+type Query {
+  a: Int
+}
+--- N(B)
+type Query {
+  a: Int
+}
+
+ok
+test b_root_shapes ... === extend-type-query-only
+--- source
+extend type Query { a: Int }
+
+--- N1 = normalize(source)
+type Query {
+  a: Int
+}
+--- hash(N1) 87826eddc27f0323154ad0a6d2fae22265b4b73a2655874e3636934f679243a8
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== schema-binds-extension-only-query
+--- source
+schema { query: Query }
+extend type Query { a: Int }
+
+--- N1 = normalize(source)
+type Query {
+  a: Int
+}
+--- hash(N1) 87826eddc27f0323154ad0a6d2fae22265b4b73a2655874e3636934f679243a8
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== root-bound-to-missing-type
+--- source
+schema { query: Missing }
+type A { a: Int }
+
+--- N1 = normalize(source)
+schema {
+  query: Missing
+}
+
+type A {
+  a: Int
+}
+--- hash(N1) 171d787cdf6cab6838013363a281e49dcd5ae66f369244c5d7573babe3a6b0cb
+--- idempotent: true
+--- ops(source) []
+--- ops(N1)     []
+--- IR(source) == IR(N1): true
+
+=== root-bound-to-interface-named-query
+--- source
+schema { query: Query }
+interface Query { a: Int }
+type T implements Query { a: Int }
+
+--- N1 = normalize(source)
+schema {
+  query: Query
+}
+
+interface Query {
+  a: Int
+}
+
+type T implements Query {
+  a: Int
+}
+--- hash(N1) 9e1b6b03cfee740c949708911afa8226d703369ff7e59f2f1a558f2238a638a6
+--- idempotent: true
+--- ops(source) []
+--- ops(N1)     []
+--- IR(source) == IR(N1): true
+
+=== interface-named-query-implicit
+--- source
+interface Query { a: Int }
+type T implements Query { a: Int }
+
+--- N1 = normalize(source)
+interface Query {
+  a: Int
+}
+
+type T implements Query {
+  a: Int
+}
+--- hash(N1) 122be4a7b1e0d817c81f8c598f7fef0f9b72d7e1f3c189c6c5e1d614c92f6470
+--- idempotent: true
+--- ops(source) []
+--- ops(N1)     []
+--- IR(source) == IR(N1): true
+
+=== extension-binds-default-without-definition
+--- source
+extend schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+type Query {
+  a: Int
+}
+--- hash(N1) 87826eddc27f0323154ad0a6d2fae22265b4b73a2655874e3636934f679243a8
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== definition-plus-extension-equal-defaults
+--- source
+schema { query: Query }
+extend schema { mutation: Mutation }
+type Query { a: Int }
+type Mutation { b: Int }
+
+--- N1 = normalize(source)
+type Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) bf84477c39ae42bbd34ae21778279373a4e25651aaacbb25fc79f337e3f831c8
+--- idempotent: true
+--- ops(source) ["Mutation Mutation.b", "Query Query.a"]
+--- ops(N1)     ["Mutation Mutation.b", "Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== duplicate-kind-in-definition
+--- source
+schema { query: A query: B }
+type A { a: Int }
+type B { b: Int }
+
+--- N1 = normalize(source)
+schema {
+  query: B
+}
+
+type A {
+  a: Int
+}
+
+type B {
+  b: Int
+}
+--- hash(N1) 25d9162847708a5aadb4cfccb2a1ce132062da5f8fc494289aa73ab7bb01bffc
+--- idempotent: true
+--- ops(source) ["Query B.b"]
+--- ops(N1)     ["Query B.b"]
+--- IR(source) == IR(N1): true
+
+=== same-type-two-kinds
+--- source
+schema { query: R mutation: R }
+type R { a: Int }
+
+--- N1 = normalize(source)
+schema {
+  query: R
+  mutation: R
+}
+
+type R {
+  a: Int
+}
+--- hash(N1) d9ca3356c43c04fe14392cfa5c785a2bbc30cef1b0daadac9e3c40a7a2291f3e
+--- idempotent: true
+--- ops(source) ["Mutation R.a", "Query R.a"]
+--- ops(N1)     ["Mutation R.a", "Query R.a"]
+--- IR(source) == IR(N1): true
+
+=== swapped-defaults
+--- source
+schema { query: Mutation mutation: Query }
+type Query { a: Int }
+type Mutation { b: Int }
+
+--- N1 = normalize(source)
+schema {
+  query: Mutation
+  mutation: Query
+}
+
+type Mutation {
+  b: Int
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 4569d00adfa4d88a21ee0e67736eb29f03a65989de6b9c8f55a3cfe8d9cf1b5c
+--- idempotent: true
+--- ops(source) ["Mutation Query.a", "Query Mutation.b"]
+--- ops(N1)     ["Mutation Query.a", "Query Mutation.b"]
+--- IR(source) == IR(N1): true
+
+=== empty-braces
+--- source
+schema { }
+type Query { a: Int }
+
+--- normalize(source): ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+
+=== braceless-definition-with-extension-binding
+--- source
+directive @f on SCHEMA
+schema @f
+extend schema { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @f
+
+directive @f on SCHEMA
+
+type Query {
+  a: Int
+}
+--- hash(N1) 3aca0e8d3c5a6e888f770d9475ba2367bfa41ec7d6eaff68f7befa7a504fef04
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== extension-empty-braces
+--- source
+extend schema { }
+type Query { a: Int }
+
+--- normalize(source): ERR ParseError { message: "expected directives or Root Operation Type Definition", line: Some(2), column: Some(1) }
+
+=== no-types-directive-only
+--- source
+extend schema @wes_package(name: "x")
+
+--- N1 = normalize(source)
+extend schema @wes_package(name: "x")
+--- hash(N1) 9b1032cc78e3b4f1be372281f007171fc5027e875521a423af49941b95b53f5c
+--- idempotent: true
+--- ops(source) []
+--- ops(N1)     []
+--- IR(source) == IR(N1): true
+
+=== type-named-schema
+--- source
+schema { query: schema }
+type schema { a: Int }
+
+--- N1 = normalize(source)
+schema {
+  query: schema
+}
+
+type schema {
+  a: Int
+}
+--- hash(N1) 0f0788c0396f6db49c01149de49cef9842702ffb6fe6b806e390f2db98542976
+--- idempotent: true
+--- ops(source) ["Query schema.a"]
+--- ops(N1)     ["Query schema.a"]
+--- IR(source) == IR(N1): true
+
+=== default-type-declared-only-as-scalar
+--- source
+schema { query: Q }
+type Q { a: Int }
+scalar Mutation
+
+--- N1 = normalize(source)
+schema {
+  query: Q
+}
+
+scalar Mutation
+
+type Q {
+  a: Int
+}
+--- hash(N1) ee5bc78d282cf2e5af5db2dff2e23e16b0b9282e142377c95091adfc2c270550
+--- idempotent: true
+--- ops(source) ["Query Q.a"]
+--- ops(N1)     ["Query Q.a"]
+--- IR(source) == IR(N1): true
+
+=== subscription-only
+--- source
+schema { subscription: S }
+type S { a: Int }
+type Query { q: Int }
+
+--- N1 = normalize(source)
+schema {
+  subscription: S
+}
+
+type Query {
+  q: Int
+}
+
+type S {
+  a: Int
+}
+--- hash(N1) 55bb88c29c7abe175102af9fc81edbdba6434fd02559e4da74a75d07ecddee0f
+--- idempotent: true
+--- ops(source) ["Subscription S.a"]
+--- ops(N1)     ["Subscription S.a"]
+--- IR(source) == IR(N1): true
+
+ok
+test c_schema_directives ... === directive-order-b-then-a
+--- source
+directive @a on SCHEMA
+directive @b on SCHEMA
+schema @b @a { query: R }
+type R { a: Int }
+
+--- N1 = normalize(source)
+schema @a @b {
+  query: R
+}
+
+directive @a on SCHEMA
+
+directive @b on SCHEMA
+
+type R {
+  a: Int
+}
+--- hash(N1) 9f7f713c9865e8fcc7ad2dad32f970144f4de9d304fd4a68a519e9668d70a499
+--- idempotent: true
+--- ops(source) ["Query R.a"]
+--- ops(N1)     ["Query R.a"]
+--- IR(source) == IR(N1): true
+
+=== PAIR directive-order
+--- A
+directive @a on SCHEMA
+directive @b on SCHEMA
+schema @b @a { query: R }
+type R { a: Int }
+
+--- B
+directive @a on SCHEMA
+directive @b on SCHEMA
+schema @a @b { query: R }
+type R { a: Int }
+
+--- same normalized bytes: true
+--- N(A)
+schema @a @b {
+  query: R
+}
+
+directive @a on SCHEMA
+
+directive @b on SCHEMA
+
+type R {
+  a: Int
+}
+--- N(B)
+schema @a @b {
+  query: R
+}
+
+directive @a on SCHEMA
+
+directive @b on SCHEMA
+
+type R {
+  a: Int
+}
+
+=== directive-string-escapes
+--- source
+directive @c(team: String) on SCHEMA
+extend schema @c(team: "a\"b\\c\nd")
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @c(team: "a\"b\\c\nd")
+
+directive @c(team: String) on SCHEMA
+
+type Query {
+  a: Int
+}
+--- hash(N1) c47a1257d1ee153ca6cb6a7928f8070515e5bc3abbcd6ed89dd4c42e8f7174e3
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== directive-block-string-arg
+--- source
+directive @c(team: String) on SCHEMA
+extend schema @c(team: """
+  two
+    lines
+  """)
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @c(team: "two\n  lines")
+
+directive @c(team: String) on SCHEMA
+
+type Query {
+  a: Int
+}
+--- hash(N1) 0faba3200290fc553571e95ca99fe77105daced7d0a8a10f8f4b0d3e53964864
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== directive-rich-args
+--- source
+enum E { X Y }
+input I { e: E, n: [Int], f: Float, s: String }
+directive @c(i: I, e: E, l: [String!], b: Boolean, z: ID) on SCHEMA
+extend schema @c(i: { e: X, n: [1, 2], f: 1.5e3, s: "X" }, e: Y, l: ["X", "Y"], b: false, z: null)
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @c(b: false, e: Y, i: { e: "X", f: 1500.0, n: [1, 2], s: "X" }, l: ["X", "Y"], z: null)
+
+directive @c(b: Boolean, e: E, i: I, l: [String!], z: ID) on SCHEMA
+
+enum E {
+  X
+  Y
+}
+
+input I {
+  e: E
+  f: Float
+  n: [Int]
+  s: String
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 8a1bb038a14a1ba9d80bf702fb4579ae551f4570182dc875a57bd01eb8735841
+--- normalize(N1): ERR LoweringError { message: "directive '@c' at SCHEMA 'schema' argument 'i' expects 'E' but received a String value", area: "directive" }
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- lower: source ok=true N1 ok=false Some(LoweringError { message: "directive '@c' at SCHEMA 'schema' argument 'i' expects 'E' but received a String value", area: "directive" })
+
+=== undeclared-wes-directive-with-enum-like-string
+--- source
+enum E { X }
+extend schema @wes_cfg(mode: X, name: "X")
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @wes_cfg(mode: "X", name: "X")
+
+enum E {
+  X
+}
+
+type Query {
+  a: Int
+}
+--- hash(N1) 7506c4a84126847a972eb0cc5e8434b9a4e52b0f728adcf35a2585c0d1d3c24d
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== PAIR wes-directive-enum-vs-string
+--- A
+enum E { X }
+extend schema @wes_cfg(mode: X)
+type Query { a: Int }
+
+--- B
+enum E { X }
+extend schema @wes_cfg(mode: "X")
+type Query { a: Int }
+
+--- same normalized bytes: true
+--- N(A)
+extend schema @wes_cfg(mode: "X")
+
+enum E {
+  X
+}
+
+type Query {
+  a: Int
+}
+--- N(B)
+extend schema @wes_cfg(mode: "X")
+
+enum E {
+  X
+}
+
+type Query {
+  a: Int
+}
+
+=== directive-on-definition-and-extension-default-roots
+--- source
+directive @t(n: String) repeatable on SCHEMA
+extend schema @t(n: "z")
+schema @t(n: "a") { query: Query }
+type Query { a: Int }
+
+--- N1 = normalize(source)
+extend schema @t(n: "z") @t(n: "a")
+
+directive @t(n: String) repeatable on SCHEMA
+
+type Query {
+  a: Int
+}
+--- hash(N1) c926a6e67900310492b30b981d28e2cbcf4aaed7be9c48f24bb1b3bd359d009f
+--- idempotent: true
+--- ops(source) ["Query Query.a"]
+--- ops(N1)     ["Query Query.a"]
+--- IR(source) == IR(N1): true
+
+=== PAIR repeat-order-across-definition-and-extension
+--- A
+directive @t(n: String) repeatable on SCHEMA
+extend schema @t(n: "z")
+schema @t(n: "a") { query: Query }
+type Query { a: Int }
+
+--- B
+directive @t(n: String) repeatable on SCHEMA
+schema @t(n: "a") { query: Query }
+extend schema @t(n: "z")
+type Query { a: Int }
+
+--- same normalized bytes: false
+--- N(A)
+extend schema @t(n: "z") @t(n: "a")
+
+directive @t(n: String) repeatable on SCHEMA
+
+type Query {
+  a: Int
+}
+--- N(B)
+extend schema @t(n: "a") @t(n: "z")
+
+directive @t(n: String) repeatable on SCHEMA
+
+type Query {
+  a: Int
+}
+
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
