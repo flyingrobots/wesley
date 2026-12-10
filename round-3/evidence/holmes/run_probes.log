@@ -1,0 +1,12 @@
+run-02-head-probe exit=0
+run-03-base-explicit_schema_roots exit=101
+run-04-base-probe exit=0
+mutant1 prepare exit=0
+run-05-mutant-ignore-type-extensions exit=101
+mutant2 prepare exit=0
+run-06-mutant-always-default exit=101
+mutant3 prepare exit=0
+run-07-mutant-extension-counts-as-definition exit=101
+git status bytes=       0
+run-09-head-wesley-core-all exit=0
+final status exit=0

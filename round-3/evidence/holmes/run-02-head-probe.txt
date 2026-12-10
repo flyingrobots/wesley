@@ -1,0 +1,153 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running tests/holmes_probe.rs (target/debug/build/wesley-core/da5e3646c7c1d157/out/holmes_probe-da5e3646c7c1d157)
+
+running 2 tests
+test probe_fixture_sweep ... SWEEP files=47
+SWEEP crates/wesley-core/tests/fixtures/nested_response_operation.graphql => OK []
+SWEEP example/ops/all_products.graphql => OK []
+SWEEP example/ops/orders_by_user.graphql => OK []
+SWEEP schemas/directives.graphql => OK []
+SWEEP test/fixtures/blade/schema-v1.graphql => OK []
+SWEEP test/fixtures/blade/schema-v2.graphql => OK []
+SWEEP test/fixtures/cli-canon/qw.graphql => OK [Query:Query._cli]
+SWEEP test/fixtures/composition/collision.graphql => OK []
+SWEEP test/fixtures/composition/core-dup.graphql => OK []
+SWEEP test/fixtures/composition/core-ext.graphql => OK []
+SWEEP test/fixtures/composition/core.graphql => OK []
+SWEEP test/fixtures/composition/game.graphql => OK []
+SWEEP test/fixtures/composition/protocol.graphql => OK []
+SWEEP test/fixtures/consumer-models/catalog-service.graphql => OK [Mutation:Mutation.createItem, Mutation:Mutation.renameItem, Query:Query.itemPage]
+SWEEP test/fixtures/consumer-models/collection-models.graphql => OK []
+SWEEP test/fixtures/consumer-models/collections.graphql => OK [Mutation:Mutation.createCollection, Mutation:Mutation.addItem, Mutation:Mutation.removeItem, Query:Query.itemPage, Query:Query.collectionCount]
+SWEEP test/fixtures/examples/ecommerce.graphql => OK []
+SWEEP test/fixtures/examples/multi-tenant.graphql => ERR ParseError { message: "expected a Name", line: Some(28), column: Some(4) }
+SWEEP test/fixtures/examples/rpc-example.graphql => OK []
+SWEEP test/fixtures/examples/schema-v2.graphql => OK []
+SWEEP test/fixtures/examples/schema-with-rls.graphql => ERR ParseError { message: "expected an Argument", line: Some(36), column: Some(43) }
+SWEEP test/fixtures/examples/schema.graphql => OK []
+SWEEP test/fixtures/extension-generation/catalog.graphql => OK [Query:Query.entry, Mutation:Mutation.addEntry]
+SWEEP test/fixtures/extension-generation/schema.graphql => OK [Query:Query.projection]
+SWEEP test/fixtures/external-targets/hello-wesley-target/schema.graphql => OK [Query:Query.hello]
+SWEEP test/fixtures/freaky-rls-schema.graphql => OK [Query:Query.hello]
+SWEEP test/fixtures/freaky-rpc-schema.graphql => ERR ParseError { message: "unexpected line terminator", line: Some(18), column: Some(46) }
+SWEEP test/fixtures/ir-parity/directive-heavy-schema.graphql => OK []
+SWEEP test/fixtures/ir-parity/large-schema.graphql => OK []
+SWEEP test/fixtures/ir-parity/medium-schema.graphql => OK []
+SWEEP test/fixtures/ir-parity/nested-list-schema.graphql => OK []
+SWEEP test/fixtures/ir-parity/schema-extensions-schema.graphql => OK []
+SWEEP test/fixtures/ir-parity/small-schema.graphql => OK []
+SWEEP test/fixtures/ir-parity-invalid/parser-syntax-error.graphql => ERR ParseError { message: "expected R_CURLY, got EOF", line: Some(3), column: Some(1) }
+SWEEP test/fixtures/normalized-sdl/directives-and-defaults.graphql => OK []
+SWEEP test/fixtures/normalized-sdl/directives-and-defaults.normalized.graphql => OK []
+SWEEP test/fixtures/normalized-sdl/extension-folded.graphql => OK [Query:Query.search, Query:Query.viewer]
+SWEEP test/fixtures/normalized-sdl/extension-folded.normalized.graphql => OK [Query:Query.search, Query:Query.viewer]
+SWEEP test/fixtures/operation-artifacts/rename_symbol.graphql => OK []
+SWEEP test/fixtures/operation-artifacts/workspace_schema.graphql => OK [Query:Query.basis, Mutation:Mutation.renameSymbol]
+SWEEP test/fixtures/parser-diagnostics/mixed-type-kind.graphql => OK []
+SWEEP test/fixtures/parser-diagnostics/parser-syntax-error.graphql => ERR ParseError { message: "expected a Type", line: Some(3), column: Some(1) }
+SWEEP test/fixtures/reference/schema.graphql => OK []
+SWEEP test/fixtures/rls-schema.graphql => ERR ParseError { message: "expected an Argument", line: Some(33), column: Some(43) }
+SWEEP test/fixtures/rust-emitter/domain-empty.graphql => OK [Query:Query.contract, Mutation:Mutation.publishContract]
+SWEEP test/fixtures/typescript-emitter/le-binary-codec.graphql => OK [Query:Query.widget, Mutation:Mutation.makeWidget]
+SWEEP test/fixtures/typescript-emitter/operation-bindings.graphql => OK [Query:Query.delivery, Mutation:Mutation.schedule, Subscription:Subscription.deliveryEvents]
+ok
+test probe_root_cases ... CASE P01 implicit + extend schema rebinding mutation (known gap #1115)
+  list    : OK [Query:Query.q, Mutation:Other.b]
+  compile : mutation { a } => ERR LoweringError { message: "Schema root operation 'a' not found for Mutation", area: "operation" }
+  select  : mutation { a } => ERR input=Operation LoweringError { message: "Type 'Other' does not define selected field 'a'", area: "operation" }
+  compile : mutation { b } => OK kind=Mutation root_field=b
+  select  : mutation { b } => OK ["Other.b"]
+CASE P02 explicit + extend schema rebinding query
+  list    : OK [Query:B.b]
+  compile : { a } => ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+  select  : { a } => ERR input=Operation LoweringError { message: "Type 'B' does not define selected field 'a'", area: "operation" }
+  compile : { b } => OK kind=Query root_field=b
+  select  : { b } => OK ["B.b"]
+CASE P03 extension before definition, same kind
+  list    : OK [Query:A.a]
+  compile : { a } => OK kind=Query root_field=a
+  select  : { a } => OK ["A.a"]
+  compile : { b } => ERR LoweringError { message: "Schema root operation 'b' not found for Query", area: "operation" }
+  select  : { b } => ERR input=Operation LoweringError { message: "Type 'A' does not define selected field 'b'", area: "operation" }
+CASE P04 implicit, Mutation is an interface
+  list    : OK [Query:Query.q]
+  compile : mutation { a } => ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  : mutation { a } => ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+CASE P05 implicit, no Query type at all
+  list    : OK []
+  compile : { q } => ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  : { q } => ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile : query Q { q } => ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  : query Q { q } => ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+CASE P06 explicit root naming an undefined type
+  list    : OK []
+  compile : { ok } => ERR LoweringError { message: "Schema root operation 'ok' not found for Query", area: "operation" }
+  select  : { ok } => ERR input=Schema LoweringError { message: "Schema root operation type 'Missing' is not defined", area: "schema" }
+CASE P07 implicit + directive-only extend schema
+  list    : OK [Query:Query.q, Mutation:Mutation.a]
+  compile : { q } => OK kind=Query root_field=q
+  select  : { q } => OK ["Query.q"]
+  compile : mutation { a } => OK kind=Mutation root_field=a
+  select  : mutation { a } => OK ["Mutation.a"]
+CASE P08 explicit schema with directive, mutation omitted
+  list    : OK [Query:Query.q]
+  compile : { q } => OK kind=Query root_field=q
+  select  : { q } => OK ["Query.q"]
+  compile : mutation { a } => ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  : mutation { a } => ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+CASE P09 one type bound to two kinds
+  list    : OK [Query:Root.a, Mutation:Root.a]
+  compile : { a } => OK kind=Query root_field=a
+  select  : { a } => OK ["Root.a"]
+  compile : mutation { a } => OK kind=Mutation root_field=a
+  select  : mutation { a } => OK ["Root.a"]
+CASE P10 explicit mutation-only, shorthand query (selection path, not in PR tests)
+  list    : OK [Mutation:RootMutation.doThing]
+  compile : { ping } => ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  : { ping } => ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile : query Ping { ping } => ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  : query Ping { ping } => ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile : mutation { doThing } => OK kind=Mutation root_field=doThing
+  select  : mutation { doThing } => OK ["RootMutation.doThing"]
+CASE P11 implicit without Mutation: mutation selecting only __typename
+  list    : OK [Query:Query.q]
+  compile : mutation { __typename } => ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  : mutation { __typename } => ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile : subscription { __typename } => ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  : subscription { __typename } => ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+CASE P12 explicit query-only: mutation selecting only __typename; ordinary Mutation exists
+  list    : OK [Query:Query.q]
+  compile : mutation { __typename } => ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  : mutation { __typename } => ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+CASE P13 schema definition without root operations (grammar-invalid)
+  list    : OK []
+  compile : { q } => ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  : { q } => ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+CASE P14 schema definition with empty braces
+  list    : ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  compile : { q } => ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  select  : { q } => ERR input=Schema ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+CASE P15 two schema definitions
+  list    : OK [Query:A.a, Mutation:M.m]
+  compile : { a } => OK kind=Query root_field=a
+  select  : { a } => OK ["A.a"]
+  compile : mutation { m } => OK kind=Mutation root_field=m
+  select  : mutation { m } => OK ["M.m"]
+CASE P16 implicit: extension-only Query, nothing else
+  list    : OK [Query:Query.q]
+  compile : { q } => OK kind=Query root_field=q
+  select  : { q } => OK ["Query.q"]
+CASE P17 explicit binds a kind to an interface
+  list    : OK []
+  compile : { a } => ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+  select  : { a } => OK ["Q.a"]
+CASE P18 implicit + extend schema binds mutation to same default name
+  list    : OK [Query:Query.q, Mutation:Mutation.a]
+  compile : mutation { a } => OK kind=Mutation root_field=a
+  select  : mutation { a } => OK ["Mutation.a"]
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+exit=0
