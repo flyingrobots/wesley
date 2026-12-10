@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -188,20 +188,49 @@ function gitText(args, options = {}) {
 
 function runCommand(command) {
   console.log(`[pre-push] Running ${command.label}`);
-  const resolvedCommand = resolveCommand(command);
-  const result = spawnSync(resolvedCommand.cmd, resolvedCommand.args, {
+  const { status, logPath, error } = captureCommand(command, {
     cwd: ROOT_DIR,
-    stdio: 'inherit',
     env: buildGitDiscoveryEnv(process.env),
-    shell: false
+    logDir: defaultLogDir()
   });
-  if (result.error) {
-    console.error(formatSpawnFailure(command, result.error));
+  if (error) {
+    console.error(formatSpawnFailure(command, error));
     process.exit(1);
   }
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
+  if (status !== 0) {
+    console.error(`[pre-push] ${command.label} failed with status ${status}; output kept in ${logPath}`);
+    process.exit(status ?? 1);
   }
+}
+
+// Runs a command, echoes its output, and keeps the full output in a log file so a failure
+// on a push cannot be lost to the terminal that ran it.
+function captureCommand(command, { cwd, env, logDir }) {
+  const resolvedCommand = resolveCommand(command);
+  const result = spawnSync(resolvedCommand.cmd, resolvedCommand.args, {
+    cwd,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    shell: false
+  });
+  const stdout = result.stdout ?? '';
+  const stderr = result.stderr ?? '';
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+  mkdirSync(logDir, { recursive: true });
+  const logPath = join(logDir, `${command.key}-${Date.now()}.log`);
+  writeFileSync(logPath, `${stdout}${stderr}`);
+  return { status: result.status, logPath, error: result.error };
+}
+
+function defaultLogDir() {
+  const gitDir = spawnSync('git', ['rev-parse', '--absolute-git-dir'], {
+    cwd: ROOT_DIR,
+    encoding: 'utf8'
+  }).stdout.trim();
+  return join(gitDir || join(ROOT_DIR, '.git'), 'pre-push-logs');
 }
 
 function readStdin() {
@@ -280,4 +309,4 @@ if (isDirectInvocation()) {
   main();
 }
 
-export { buildCommands, buildGitDiscoveryEnv, formatCommand, formatSpawnFailure, resolveCommand };
+export { buildCommands, buildGitDiscoveryEnv, captureCommand, formatCommand, formatSpawnFailure, resolveCommand };
