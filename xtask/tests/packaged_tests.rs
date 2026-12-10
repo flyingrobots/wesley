@@ -3,8 +3,8 @@
 //! settings that could let it reuse an earlier build or find such a file.
 //!
 //! Size class: large. Each run of the command packages, unpacks and tests a
-//! crate with no dependencies, and most tests run it twice. Budget: 60 seconds
-//! per test.
+//! crate with no dependencies. One test runs it twice and the other two run
+//! it once. Budget: 60 seconds per test.
 use std::{
     fs,
     path::Path,
