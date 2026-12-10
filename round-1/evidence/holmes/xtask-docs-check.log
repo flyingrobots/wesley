@@ -1,0 +1,5 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/xtask docs-check`
+✅ No broken relative links found in markdown docs
+✅ No forbidden machine-local path literals found
+✅ Node retirement ledger guard passed

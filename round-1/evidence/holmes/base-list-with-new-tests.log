@@ -1,0 +1,23 @@
+   Compiling xtask v0.1.0 (round-1/evidence/holmes/wt/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running unittests src/main.rs (target/debug/build/xtask/c6694cdd4ce906ad/out/xtask-c6694cdd4ce906ad)
+
+running 2 tests
+test release_crates::tests::every_crate_is_published_after_its_dependencies ... ok
+test release_crates::tests::published_set_includes_the_standalone_cli_canon_crate ... FAILED
+
+failures:
+
+---- release_crates::tests::published_set_includes_the_standalone_cli_canon_crate stdout ----
+
+thread 'release_crates::tests::published_set_includes_the_standalone_cli_canon_crate' (7593334) panicked at xtask/src/release_crates/tests.rs:8:10:
+wesley-cli-canon is published
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    release_crates::tests::published_set_includes_the_standalone_cli_canon_crate
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p xtask --bin xtask`

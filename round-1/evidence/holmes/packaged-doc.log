@@ -1,0 +1,21 @@
+    Checking typenum v1.20.0
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.186
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+    Checking const-oid v0.10.3
+    Checking zmij v1.0.23
+    Checking cfg-if v1.0.4
+    Checking memchr v2.8.0
+    Checking itoa v1.0.19
+    Checking thiserror v1.0.69
+    Checking hex v0.4.3
+    Checking hybrid-array v0.4.15
+    Checking cpufeatures v0.3.1
+    Checking block-buffer v0.12.1
+    Checking crypto-common v0.2.2
+    Checking digest v0.11.3
+    Checking sha2 v0.11.3
+ Documenting wesley-cli-canon v0.4.0-alpha.2 (round-1/evidence/holmes/extract/wesley-cli-canon-0.4.0-alpha.2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.00s
+   Generated round-1/evidence/holmes/extract-target/doc/wesley_cli_canon/index.html

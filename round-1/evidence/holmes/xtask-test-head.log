@@ -1,0 +1,40 @@
+test release_guard::tests::a_release_tag_naming_any_other_object_is_refused ... ok
+test release_guard::tests::a_lightweight_release_tag_is_refused ... ok
+test release_history::tests::previous_tag_returns_none_for_earliest_tag_and_unknown_tag ... ok
+test release_history::tests::previous_tag_returns_tag_immediately_before_current_in_sorted_list ... ok
+test autotag::tests::autotag_refuses_a_release_branch_that_disagrees_with_the_manifest ... ok
+test autotag::tests::autotag_refuses_a_release_branch_whose_title_names_another_version ... ok
+test autotag::tests::autotag_tags_a_merged_release_prep_pull_request ... ok
+test release_issues::tests::release_guard_queries_github_issue_tracker ... ok
+test release_issues::tests::release_guard_does_not_query_release_gate_milestones ... ok
+test autotag::tests::autotag_refuses_a_lightweight_tag_even_at_the_release_commit ... ok
+test release_files::tests::changelog_release_heading_requires_exact_dated_heading ... ok
+test release_manifests::tests::shorthand_sibling_requirement_is_refused_too ... ok
+test release_manifests::tests::bare_sibling_requirement_is_refused_because_cargo_reads_it_as_caret ... ok
+test release_manifests::tests::a_dependency_that_only_shares_a_sibling_alias_is_not_a_sibling ... ok
+test release_manifests::tests::renamed_sibling_pinned_exactly_passes ... ok
+test release_manifests::tests::caret_sibling_requirement_is_refused ... ok
+test release_manifests::tests::sibling_requirement_pinned_exactly_passes ... ok
+test release_manifests::tests::renamed_sibling_requirement_is_refused ... ok
+test release_manifests::tests::target_specific_sibling_pinned_exactly_passes ... ok
+test release_version::tests::release_prep_version_does_not_require_existing_git_tag ... ok
+test release_version::tests::semver_rejects_leading_zeroes_and_empty_prereleases ... ok
+test release_issues::matches::tests::current_release_issue_text_ignores_comment_only_matches ... ok
+test release_issues::matches::tests::prior_version_issue_lanes_find_older_semver_labels_and_milestones ... ok
+test release_manifests::tests::target_specific_sibling_requirement_is_refused ... ok
+test release_manifests::tests::root_package_json_version_mismatch_blocks_release_manifest_check ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 43 filtered out; finished in 0.01s
+
+     Running tests/bench_ir.rs (target/debug/build/xtask/c6661ea105b1c9b6/out/bench_ir-c6661ea105b1c9b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/rust_file_limits.rs (target/debug/build/xtask/2e86d373a8e34018/out/rust_file_limits-2e86d373a8e34018)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
