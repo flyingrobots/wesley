@@ -6,7 +6,7 @@
   "type": "object",
   "required": ["version", "types"],
   "properties": {
-    "version": { "type": "string", "enum": ["1.0.0", "1.1.0"] },
+    "version": { "type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0"] },
     "metadata": { "$ref": "#/definitions/Metadata" },
     "types": {
       "type": "array",
@@ -31,10 +31,29 @@
     "schemaDirectives": {
       "$ref": "#/definitions/DirectiveMap",
       "description": "Directive applications on the schema definition or extensions, omitted when empty."
+    },
+    "operationRoots": {
+      "description": "In IR 1.2.0, the object type serving each operation kind. A kind without a root is absent; an empty object means the schema has no roots. IR 1.0.0 and 1.1.0 did not record roots.",
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "mutation": { "type": "string" },
+        "subscription": { "type": "string" }
+      },
+      "additionalProperties": false
     }
   },
-  "if": { "properties": { "version": { "const": "1.0.0" } } },
-  "then": { "not": { "required": ["enumValueDirectives"] } },
+  "allOf": [
+    {
+      "if": { "properties": { "version": { "const": "1.0.0" } } },
+      "then": { "not": { "required": ["enumValueDirectives"] } }
+    },
+    {
+      "if": { "properties": { "version": { "const": "1.2.0" } } },
+      "then": { "required": ["operationRoots"] },
+      "else": { "not": { "required": ["operationRoots"] } }
+    }
+  ],
   "additionalProperties": false,
   "definitions": {
     "DirectiveApplication": {

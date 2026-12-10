@@ -3,14 +3,15 @@
 use super::directive_definitions::directive_definitions_from_document;
 use super::directive_usage::check_directive_usages;
 use super::schema_directives::repeatable_directive_names_from_document;
+use super::schema_roots::resolve_root_types;
 use super::{
     ApolloLoweringAdapter, description_from, enum_values, lowering_error_value, parse_document,
     push_unique,
 };
 use crate::domain::error::WesleyError;
 use crate::domain::ir::{
-    EnumMemberDirectives, Field, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, TypeDefinition,
-    TypeKind, WesleyIR,
+    EnumMemberDirectives, Field, IR_SCHEMA_VERSION, OperationRoots, TypeDefinition, TypeKind,
+    WesleyIR,
 };
 use apollo_parser::cst;
 use indexmap::IndexMap;
@@ -208,12 +209,8 @@ impl ApolloLoweringAdapter {
         }
 
         Ok(WesleyIR {
-            version: if enum_value_directives.is_empty() {
-                IR_SCHEMA_VERSION_1_0
-            } else {
-                IR_SCHEMA_VERSION
-            }
-            .to_owned(),
+            version: IR_SCHEMA_VERSION.to_owned(),
+            operation_roots: Some(OperationRoots::from(resolve_root_types(doc)?)),
             enum_value_directives,
             schema_directives,
             metadata: None,

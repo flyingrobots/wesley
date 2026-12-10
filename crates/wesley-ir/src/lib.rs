@@ -15,6 +15,7 @@
 //! ```
 
 mod ir;
+mod operation_roots;
 mod semantic_ir;
 mod version;
 
@@ -23,8 +24,11 @@ pub use ir::{
     FieldArgument, Metadata, TypeDefinition, TypeKind, TypeListWrapper, TypeReference, UnitMeta,
     WesleyIR,
 };
+pub use operation_roots::OperationRoots;
 pub use semantic_ir::{
     InvalidSemanticProfileId, SemanticIrV1, SemanticProfileId, SemanticProfileMismatch,
     SemanticShapeError,
 };
-pub use version::{IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, UnsupportedIrVersion};
+pub use version::{
+    IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, IR_SCHEMA_VERSION_1_1, UnsupportedIrVersion,
+};

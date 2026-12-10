@@ -40,6 +40,7 @@ impl LoweringPort for BlockingLowerer {
             directive_definitions: Vec::new(),
             enum_value_directives: Default::default(),
             schema_directives: Default::default(),
+            operation_roots: None,
         })
     }
 }
