@@ -1,8 +1,13 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
   buildGitDiscoveryEnv,
+  captureCommand,
   buildCommands,
   formatCommand,
   formatSpawnFailure,
@@ -121,3 +126,24 @@ test('pre-push sanity removes hook-local Git context from child checks', () => {
 function commandByKey(commands, key) {
   return commands.find((command) => command.key === key);
 }
+
+test('pre-push keeps a failing command output in a log file', () => {
+  const logDir = mkdtempSync(join(tmpdir(), 'prepush-log-'));
+  try {
+    const result = captureCommand(
+      {
+        key: 'probe',
+        label: 'Probe',
+        cmd: process.execPath,
+        args: ['-e', "console.error('boom-on-stderr'); console.log('out-line'); process.exit(3)"]
+      },
+      { cwd: process.cwd(), env: process.env, logDir }
+    );
+    assert.equal(result.status, 3);
+    const log = readFileSync(result.logPath, 'utf8');
+    assert.match(log, /boom-on-stderr/);
+    assert.match(log, /out-line/);
+  } finally {
+    rmSync(logDir, { recursive: true, force: true });
+  }
+});
