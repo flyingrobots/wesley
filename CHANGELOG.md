@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Breaking
+
+- **The L1 IR is now version `1.2.0` and records operation roots, and every whole-schema `schema_id` changes** (#1121). Lowering writes `1.2.0` for every schema with a required `operationRoots` object: the object type serving `query`, `mutation` and `subscription` once implicit defaults, `schema` and `extend schema` are resolved. A kind without a root is absent, and `{}` means no roots. `compute_registry_hash` (`schema_id`, `wesley schema hash`'s `schemaHash`) hashes this member, so two schemas that differ only in their roots no longer share an id. Before, `type Query { a: Int } type Mutation { b: Int }` and the same schema with `schema { query: Query }` both hashed to `66ff3d56478efbab77cb84dabafdd373b27223db18529cd78e4d54bf3d2f90e9`; now they hash to `d51f9c5b47bc417c5e7ac92cd9e384686c1bed5f783d9362535539127ac5025a` and `748e93e3775a36af1dfec312ce741a641e07a68b2e98637d3ea315e44e639e91`. Because every lowered IR now carries the member and the new version, every whole-schema hash changes, even for a schema without roots. Per-type hashes from `compute_type_hashes` (`typeHashes`) do not change. This applies the rule decided in #1110: an identifier that claims semantic identity binds the schema's meaning.
+
+  **Migration.** Regenerate every stored `schema_id`, `schemaHash`, pinned registry hash, extension-generation `shapeDigest` and the digests derived from it, and the `schema.hash` in external-target requests. A reader built on `wesley-ir` `0.4.0-alpha.2` or earlier rejects IR `1.2.0` by name in `ensure_supported_version`; update it to read the new version. The new reader accepts `1.0.0` and `1.1.0` documents with no roots and never reconstructs them from type names. It refuses a `1.2.0` document without `operationRoots`, and an older one that carries it. `schemas/ir.schema.json` and `schemas/wesley-extension-generation-input-v1.schema.json` declare `operationRoots` and pair it with `1.2.0`.
+
 ### Added
 
 - `wesley-core` (`check_schema_versions`, `check_schema_sdl_versions`, `SchemaVersionCheck`, `RootVersionCheck`, `SemverVersion`, `VersionCheckError`) and `wesley schema diff` (`--check-version --version-directive <name>`) now support opt-in declared-version checking per root (`OBJECT`) type against the SemVer bump required by the diff profile (#1081).

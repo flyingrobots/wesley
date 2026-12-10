@@ -34,7 +34,7 @@ The following excerpt shows how the compiler represents the exclamation mark on 
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "types": [
     {
       "name": "Product",
