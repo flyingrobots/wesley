@@ -408,13 +408,25 @@ fn required_bump_for_delta(delta: &RootTypeDelta) -> SemverBump {
 /// of the directive stays in the structural comparison.
 fn strip_version_argument(ir: &WesleyIR, directive: &str) -> WesleyIR {
     let mut stripped = ir.clone();
-    for ty in &mut stripped.types {
-        if let Some(serde_json::Value::Object(map)) = ty.directives.get_mut(directive) {
-            if map.contains_key("version") {
-                map.remove("version");
-            } else if map.len() == 1 {
-                map.clear();
-            }
+    // Only object types carry a declared version, so only they lose it. A directive on any other
+    // kind of type is a contract argument that stays in the comparison.
+    for ty in stripped
+        .types
+        .iter_mut()
+        .filter(|ty| ty.kind == TypeKind::Object)
+    {
+        let Some(serde_json::Value::Object(map)) = ty.directives.get_mut(directive) else {
+            continue;
+        };
+        if map.contains_key("version") {
+            map.remove("version");
+        } else if map.len() == 1 {
+            map.clear();
+        }
+        // A directive left with no arguments is the same as no directive, so adopting a first
+        // version on an unversioned type is not reported as a structural change.
+        if map.is_empty() {
+            ty.directives.shift_remove(directive);
         }
     }
     stripped

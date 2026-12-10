@@ -30,6 +30,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- `wesley schema diff --profile` takes a value only when the next word does not start with `--`. `schema diff --profile --human json-wire` now reads `--human` as the flag it is, so output mode changes for that invocation. The other value-taking options are unchanged.
 - Renamed the `wesley-cli` workspace crate to `wesley-bin` (`crates/wesley-bin/`) while keeping the `wesley` executable name (#1089).
 
 - Maintained documentation was checked for the renamed repositories and the Ambyte language; every remaining old name is in a released changelog section or the generated `site/jim-web.js` bundle, so none changed; #1023 tracks the bundle (#1021).

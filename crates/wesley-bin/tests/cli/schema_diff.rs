@@ -676,3 +676,61 @@ fn schema_diff_breaking_only_json_reports_the_version_check_verdict() {
         assert_eq!(json["versionCheck"]["directive"], "contract");
     }
 }
+
+#[test]
+fn schema_diff_version_directive_with_at_prefix_passes_a_bumped_release() {
+    let old_schema = temp_file(
+        "diff-at-prefix-old.graphql",
+        "directive @contract(version: String!) on OBJECT\ntype User @contract(version: \"1.0.0\") { id: ID! }\n",
+    );
+    let new_schema = temp_file(
+        "diff-at-prefix-new.graphql",
+        "directive @contract(version: String!) on OBJECT\ntype User @contract(version: \"1.1.0\") { id: ID!, email: String }\n",
+    );
+
+    let output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "json-wire",
+            "--check-version",
+            "--version-directive",
+            "@contract",
+            "--exit-code",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "a minor bump for an added field must pass with --version-directive @contract:\n{stdout}"
+    );
+    assert!(stdout.contains("PASS"), "expected PASS:\n{stdout}");
+}
+
+#[test]
+fn schema_diff_format_value_is_not_taken_from_a_flag() {
+    let schema = temp_file("diff-format-flag.graphql", "type User { id: ID! }\n");
+
+    let output = wesley()
+        .args(["schema", "diff", "--format", "--human", "json", "--old"])
+        .arg(schema.as_os_str())
+        .arg("--new")
+        .arg(schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "--format must keep taking --human as its value, which is a usage error: stderr {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
