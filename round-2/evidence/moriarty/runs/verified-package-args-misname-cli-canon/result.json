@@ -1,0 +1,15 @@
+{
+  "name": "verified-package-args-misname-cli-canon",
+  "patch_sha256": "501d9ccc689c154e1f86ed0ec72262113df57e4c528dc8c724f1d951280f8506",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 2.9068007080059033,
+  "outcome": "FAILED"
+}

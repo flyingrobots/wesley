@@ -1,0 +1,17 @@
+{
+  "name": "cli-canon-gains-core-build-dependency",
+  "patch_sha256": "4f8e659037fb57e1fc3e04a9fff2b930519f1f763e39abd5cb1ea67224a8290f",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.6514509590051603,
+  "outcome": "FAILED"
+}

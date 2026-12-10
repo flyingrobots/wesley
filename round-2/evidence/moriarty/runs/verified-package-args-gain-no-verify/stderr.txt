@@ -1,0 +1,4 @@
+     Removed 475 files, 52.6MiB total
+   Compiling xtask v0.1.0 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.17s
+     Running unittests src/main.rs ($TMPDIR/…)

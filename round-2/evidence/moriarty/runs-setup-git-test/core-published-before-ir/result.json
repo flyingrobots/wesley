@@ -1,0 +1,17 @@
+{
+  "name": "core-published-before-ir",
+  "patch_sha256": "fee9ff8e660701348c85c1fce49a2a9762ea0dce74917c8986f68daefa3c8814",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 5.037146833987208,
+  "outcome": "FAILED"
+}

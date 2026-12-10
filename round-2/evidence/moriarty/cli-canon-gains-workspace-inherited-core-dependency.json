@@ -1,0 +1,14 @@
+{
+  "name": "cli-canon-gains-workspace-inherited-core-dependency",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/cli-canon-gains-workspace-inherited-core-dependency.patch",
+    "sha256": "527227b105b223f9963e7710d7302eb448f2957fc8e2b0fb63155d73c0f169d2"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "expected_red": "declared_dependencies_match_the_manifests or ordering test fails for wesley-cli-canon (workspace-inherited edge)"
+}

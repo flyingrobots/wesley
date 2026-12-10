@@ -1,0 +1,13 @@
+diff --git a/xtask/src/release_crates.rs b/xtask/src/release_crates.rs
+index c45a642c..29db2291 100644
+--- a/xtask/src/release_crates.rs
++++ b/xtask/src/release_crates.rs
+@@ -6,8 +6,6 @@ pub(crate) const VERIFIED_PACKAGE_ARGS: &[&str] = &[
+     "-p",
+     "wesley-ir",
+     "-p",
+-    "wesley-cli-canon",
+-    "-p",
+     "wesley-core",
+     "--allow-dirty",
+ ];

@@ -1,0 +1,12 @@
+diff --git a/xtask/src/release_crates.rs b/xtask/src/release_crates.rs
+index c45a642c..3b400c14 100644
+--- a/xtask/src/release_crates.rs
++++ b/xtask/src/release_crates.rs
+@@ -10,6 +10,7 @@ pub(crate) const VERIFIED_PACKAGE_ARGS: &[&str] = &[
+     "-p",
+     "wesley-core",
+     "--allow-dirty",
++    "--no-verify",
+ ];
+ 
+ pub(crate) struct PublishCrate {

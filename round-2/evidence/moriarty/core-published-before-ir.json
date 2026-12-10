@@ -1,0 +1,14 @@
+{
+  "name": "core-published-before-ir",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/core-published-before-ir.patch",
+    "sha256": "fee9ff8e660701348c85c1fce49a2a9762ea0dce74917c8986f68daefa3c8814"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "expected_red": "ordering test fails: wesley-core must be published after wesley-ir"
+}

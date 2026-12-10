@@ -1,0 +1,16 @@
+{
+  "name": "cli-canon-gains-undeclared-core-dependency",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/cli-canon-gains-undeclared-core-dependency.patch",
+    "sha256": "55a89ef4fd89203316b63a8d2cbd65a85a31f76648d3b68b2769779085aae20e"
+  },
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "expected_red": "declared_dependencies_match_the_manifests fails for wesley-cli-canon and ordering test reports wesley-cli-canon must be published after wesley-core"
+}

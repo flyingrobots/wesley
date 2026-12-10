@@ -1,0 +1,16 @@
+{
+  "name": "verified-package-args-misname-cli-canon",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/verified-package-args-misname-cli-canon.patch",
+    "sha256": "501d9ccc689c154e1f86ed0ec72262113df57e4c528dc8c724f1d951280f8506"
+  },
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "expected_red": "every_crate_without_dependencies_is_verified_before_any_upload fails for wesley-cli-canon"
+}

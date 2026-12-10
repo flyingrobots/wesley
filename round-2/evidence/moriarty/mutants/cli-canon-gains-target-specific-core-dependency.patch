@@ -1,0 +1,11 @@
+diff --git a/crates/wesley-cli-canon/Cargo.toml b/crates/wesley-cli-canon/Cargo.toml
+index 074c35fb..901c743f 100644
+--- a/crates/wesley-cli-canon/Cargo.toml
++++ b/crates/wesley-cli-canon/Cargo.toml
+@@ -25,3 +25,6 @@ proptest = { version = "1.9", default-features = false, features = ["std"] }
+ 
+ [lints]
+ workspace = true
++
++[target.'cfg(unix)'.dependencies]
++wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2" }

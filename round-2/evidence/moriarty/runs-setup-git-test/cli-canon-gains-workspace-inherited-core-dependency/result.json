@@ -1,0 +1,17 @@
+{
+  "name": "cli-canon-gains-workspace-inherited-core-dependency",
+  "patch_sha256": "527227b105b223f9963e7710d7302eb448f2957fc8e2b0fb63155d73c0f169d2",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 1.4542170410277322,
+  "outcome": "FAILED"
+}

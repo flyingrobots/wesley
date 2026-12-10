@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-ir/Cargo.toml b/crates/wesley-ir/Cargo.toml
+index db6bea66..c603f758 100644
+--- a/crates/wesley-ir/Cargo.toml
++++ b/crates/wesley-ir/Cargo.toml
+@@ -16,5 +16,8 @@ indexmap = { version = "2.0", default-features = false, features = ["std", "serd
+ serde = { version = "1.0", default-features = false, features = ["alloc", "derive"] }
+ serde_json = { version = "1.0", default-features = false, features = ["preserve_order"] }
+ 
++[dev-dependencies]
++wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2" }
++
+ [lints]
+ workspace = true

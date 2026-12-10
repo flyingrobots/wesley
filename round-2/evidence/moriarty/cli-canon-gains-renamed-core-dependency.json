@@ -1,0 +1,14 @@
+{
+  "name": "cli-canon-gains-renamed-core-dependency",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/cli-canon-gains-renamed-core-dependency.patch",
+    "sha256": "f47b2d8a5ff46249149d1b9fbbb8b51570816eb4b92db579008929640779a5f7"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "expected_red": "declared_dependencies_match_the_manifests or ordering test fails for wesley-cli-canon (renamed sibling edge via package =)"
+}

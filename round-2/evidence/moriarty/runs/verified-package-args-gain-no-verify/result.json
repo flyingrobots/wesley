@@ -1,0 +1,15 @@
+{
+  "name": "verified-package-args-gain-no-verify",
+  "patch_sha256": "6381b4c836f9dced8eefd7ff8456903595eae1c620df9913f8a1cbf25fee59d1",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 3.70669429100235,
+  "outcome": "PASSED"
+}

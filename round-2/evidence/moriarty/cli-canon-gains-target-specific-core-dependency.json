@@ -1,0 +1,14 @@
+{
+  "name": "cli-canon-gains-target-specific-core-dependency",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/cli-canon-gains-target-specific-core-dependency.patch",
+    "sha256": "f0d906967b750b08be0a9a76a9c9f9c6d453eb3dad73deef1dfab10744936421"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "expected_red": "declared_dependencies_match_the_manifests or ordering test fails for wesley-cli-canon (target-specific sibling edge)"
+}

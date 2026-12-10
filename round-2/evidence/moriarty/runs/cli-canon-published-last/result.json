@@ -1,0 +1,15 @@
+{
+  "name": "cli-canon-published-last",
+  "patch_sha256": "108cceae7f6ea0c724829a520f321178db7dda684d891e24e63b77eb65e7a30b",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 2.5818375410162844,
+  "outcome": "PASSED"
+}

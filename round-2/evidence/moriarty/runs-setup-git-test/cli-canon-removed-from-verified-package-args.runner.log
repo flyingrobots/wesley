@@ -1,0 +1,3 @@
+~/.agents/skills/baker-street/scripts/run_mutant.py:147: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  source.extractall(scratch, members=members)
+{"base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f", "command": ["cargo", "test", "-p", "xtask", "--offline"], "elapsed_seconds": 3.082143542007543, "exit_code": 101, "name": "cli-canon-removed-from-verified-package-args", "outcome": "FAILED", "patch_sha256": "9c8e20195133d68ffcbefc08e05c06208a39fafb89dc68b1116557384fba5dc2", "stderr": "stderr.txt", "stdout": "stdout.txt"}

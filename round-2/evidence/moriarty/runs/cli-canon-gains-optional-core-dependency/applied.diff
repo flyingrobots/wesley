@@ -1,0 +1,12 @@
+diff --git a/crates/wesley-cli-canon/Cargo.toml b/crates/wesley-cli-canon/Cargo.toml
+index 074c35fb..8f9c8ee6 100644
+--- a/crates/wesley-cli-canon/Cargo.toml
++++ b/crates/wesley-cli-canon/Cargo.toml
+@@ -13,6 +13,7 @@ keywords = ["wesley", "cli", "canon", "jcs", "schema"]
+ categories = ["compilers", "encoding"]
+ 
+ [dependencies]
++wesley-core = { path = "../wesley-core", version = "=0.4.0-alpha.2", optional = true }
+ hex = "0.4"
+ serde = { version = "1.0", features = ["derive"] }
+ serde_json = "1.0"

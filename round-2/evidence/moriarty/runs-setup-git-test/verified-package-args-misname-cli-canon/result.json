@@ -1,0 +1,17 @@
+{
+  "name": "verified-package-args-misname-cli-canon",
+  "patch_sha256": "501d9ccc689c154e1f86ed0ec72262113df57e4c528dc8c724f1d951280f8506",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 3.6826754579960834,
+  "outcome": "FAILED"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "cli-canon-removed-from-publish-set",
+  "patch_sha256": "12654661e7800e25885e10fa487c2bc7185993fe2af71d07fd5dfdd4f8381eff",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 8.321727833012119,
+  "outcome": "FAILED"
+}

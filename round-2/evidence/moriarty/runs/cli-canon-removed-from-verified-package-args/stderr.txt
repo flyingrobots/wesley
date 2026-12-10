@@ -1,0 +1,5 @@
+     Removed 475 files, 52.6MiB total
+   Compiling xtask v0.1.0 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.92s
+     Running unittests src/main.rs ($TMPDIR/…)
+error: test failed, to rerun pass `-p xtask --bin xtask`

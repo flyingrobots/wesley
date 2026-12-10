@@ -1,0 +1,15 @@
+{
+  "name": "core-published-before-ir",
+  "patch_sha256": "fee9ff8e660701348c85c1fce49a2a9762ea0dce74917c8986f68daefa3c8814",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 3.6122012499836273,
+  "outcome": "FAILED"
+}

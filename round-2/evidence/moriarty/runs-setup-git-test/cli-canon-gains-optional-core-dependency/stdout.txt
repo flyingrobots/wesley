@@ -1,0 +1,90 @@
+
+running 73 tests
+test autotag::tests::autotag_fails_loudly_when_the_tag_exists_on_another_commit ... ok
+test autotag::tests::autotag_does_not_mistake_a_longer_version_in_the_title_for_a_match ... ok
+test autotag::tests::autotag_refuses_a_lightweight_tag_even_at_the_release_commit ... ok
+test autotag::tests::autotag_refuses_a_manifest_without_package_version ... ok
+test autotag::tests::autotag_reads_package_version_from_a_whole_manifest ... ok
+test autotag::tests::autotag_refuses_a_release_branch_whose_title_names_another_version ... ok
+test autotag::tests::autotag_refuses_a_package_version_that_is_not_a_string ... ok
+test autotag::tests::autotag_refuses_a_release_branch_that_disagrees_with_the_manifest ... ok
+test autotag::tests::autotag_skips_a_push_with_no_pull_request ... ok
+test autotag::tests::autotag_refuses_a_version_with_build_metadata ... ok
+test autotag::tests::autotag_skips_a_rerun_when_the_tag_already_points_at_this_commit ... ok
+test autotag::tests::autotag_skips_an_ordinary_merge_to_main ... ok
+test autotag::tests::autotag_tags_a_merged_release_prep_pull_request ... ok
+test bench_ir::tests::bench_ir_options_parse_report_flags ... ok
+test bench_ir::tests::bench_ir_options_reject_zero_iterations ... ok
+test bench_ir::tests::bench_ir_options_use_advisory_defaults ... ok
+test bench_ir::tests::benchmark_counts_have_an_upper_bound_in_both_option_forms ... ok
+test bench_ir::tests::sample_summary_uses_true_even_sample_median ... ok
+test bench_ir::tests::ir_metric_counts_include_fields_directives_and_operations ... ok
+test built_cli::tests::build_output_that_names_no_wesley_executable_is_refused ... ok
+test built_cli::tests::the_executable_cargo_reports_is_used_even_under_a_target_triple ... ok
+test bench_ir::tests::bench_ir_fixture_corpus_covers_scale_shapes ... ok
+test cli_result::tests::conflicting_terminal_status_is_refused ... ok
+test cli_result::tests::duplicate_nested_member_is_refused ... ok
+test git_checks::tests::git_identity_guard_accepts_unset_or_collaborator_identities ... ok
+test git_checks::tests::git_identity_guard_rejects_fixture_identities_on_head_commits ... ok
+test git_checks::tests::git_identity_guard_rejects_known_fixture_identities ... ok
+test lean_core::tests::lean_core_check_matches_whole_crate_names_only ... ok
+test lean_core::tests::lean_core_check_names_each_forbidden_crate_once_in_sorted_order ... ok
+test lean_core::tests::lean_core_check_passes_a_tree_without_the_async_stack ... ok
+test node_retirement::tests::legacy_core_package_metadata_changes_do_not_count_as_authority ... ok
+test docs_check::tests::documentation_leaves_protocol_relative_urls_outside_local_checks ... ok
+test bench_ir::tests::overlapping_benchmarks_only_remove_their_own_files ... ok
+test package_readme::tests::readme_local_links_must_resolve_inside_the_published_file_set ... ok
+test publish::tests::execute_publish_skips_crates_that_are_already_indexed ... ok
+test docs_check::tests::documentation_links_beginning_with_a_slash_use_the_repository_root ... ok
+test publish::tests::official_dry_run_reports_missing_internal_dependency_as_failure ... ok
+test node_retirement::tests::node_retirement_retired_packages_must_stay_absent ... ok
+test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... ok
+test node_retirement::tests::node_retirement_package_metadata_requires_private_compatibility_warning ... ok
+test release_crates::tests::published_set_includes_the_standalone_cli_canon_crate ... ok
+test release_files::tests::changelog_release_heading_requires_exact_dated_heading ... ok
+test release_guard::tests::a_lightweight_release_tag_is_refused ... ok
+test release_guard::tests::a_release_tag_naming_any_other_object_is_refused ... ok
+test release_guard::tests::an_annotated_release_tag_is_accepted ... ok
+test release_history::tests::previous_tag_returns_none_for_earliest_tag_and_unknown_tag ... ok
+test release_history::tests::previous_tag_returns_tag_immediately_before_current_in_sorted_list ... ok
+test release_issues::matches::tests::current_release_issue_text_ignores_comment_only_matches ... ok
+test release_issues::matches::tests::prior_version_issue_lanes_find_older_semver_labels_and_milestones ... ok
+test release_issues::tests::release_guard_does_not_query_release_gate_milestones ... ok
+test release_issues::tests::release_guard_queries_github_issue_tracker ... ok
+test release_manifests::tests::a_dependency_that_only_shares_a_sibling_alias_is_not_a_sibling ... ok
+test release_manifests::tests::bare_sibling_requirement_is_refused_because_cargo_reads_it_as_caret ... ok
+test release_manifests::tests::caret_sibling_requirement_is_refused ... ok
+test release_manifests::tests::renamed_sibling_pinned_exactly_passes ... ok
+test release_manifests::tests::renamed_sibling_requirement_is_refused ... ok
+test release_manifests::tests::shorthand_sibling_requirement_is_refused_too ... ok
+test release_manifests::tests::sibling_requirement_pinned_exactly_passes ... ok
+test release_manifests::tests::target_specific_sibling_pinned_exactly_passes ... ok
+test release_manifests::tests::target_specific_sibling_requirement_is_refused ... ok
+test release_crates::tests::every_crate_is_published_after_its_manifest_dependencies ... ok
+test release_version::tests::release_prep_version_does_not_require_existing_git_tag ... ok
+test cli_result::tests::declared_optional_fields_and_forward_extensions_are_accepted ... ok
+test cli_result::tests::legal_payload_fraction_survives ... ok
+test release_crates::tests::declared_dependencies_match_the_manifests ... ok
+test cli_result::tests::protocol_integer_lexemes_are_checked_before_extracting_ir ... ok
+test release_version::tests::semver_rejects_leading_zeroes_and_empty_prereleases ... ok
+test cli_result::tests::unicode_member_names_are_compared_after_unescaping ... ok
+test rust_file_limits::tests::counts_code_in_literals_and_next_to_comments ... ok
+test rust_file_limits::tests::counts_utf8_crlf_and_escapes_within_multiline_strings ... ok
+test cli_result::tests::declared_schemas_refuse_malformed_records_before_ir_is_exposed ... ok
+test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED
+test release_manifests::tests::root_package_json_version_mismatch_blocks_release_manifest_check ... ok
+
+failures:
+
+---- node_retirement::tests::git_revision_exists_requires_commit_objects stdout ----
+
+thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (7896032) panicked at xtask/src/node_retirement/tests.rs:144:63:
+called `Result::unwrap()` on an `Err` value: CommandFailed { command: "git rev-parse HEAD^{tree}", code: 128 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    node_retirement::tests::git_revision_exists_requires_commit_objects
+
+test result: FAILED. 72 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

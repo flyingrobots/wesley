@@ -1,0 +1,15 @@
+{
+  "name": "cli-canon-gains-target-specific-core-dependency",
+  "patch_sha256": "f0d906967b750b08be0a9a76a9c9f9c6d453eb3dad73deef1dfab10744936421",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "command": [
+    "sh",
+    "-c",
+    "cargo clean -p xtask --offline && cargo test -p xtask --offline --bin xtask release"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 1.5580606659932528,
+  "outcome": "PASSED"
+}

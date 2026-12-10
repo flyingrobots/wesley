@@ -1,0 +1,16 @@
+{
+  "name": "verified-package-args-gain-no-verify",
+  "base_head": "eb3bc1bea1608368db1290c13c35f97c26ad247f",
+  "patch": {
+    "path": "mutants/verified-package-args-gain-no-verify.patch",
+    "sha256": "6381b4c836f9dced8eefd7ff8456903595eae1c620df9913f8a1cbf25fee59d1"
+  },
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--offline"
+  ],
+  "expected_red": "a test fails because the pre-upload package command no longer verifies (--no-verify)"
+}
