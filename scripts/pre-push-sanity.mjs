@@ -198,7 +198,9 @@ function runCommand(command) {
     process.exit(1);
   }
   if (status !== 0) {
-    console.error(`[pre-push] ${command.label} failed with status ${status}; output kept in ${logPath}`);
+    console.error(
+      `[pre-push] ${command.label} failed with status ${status}; output kept in ${logPath}`
+    );
     process.exit(status ?? 1);
   }
 }
@@ -309,4 +311,11 @@ if (isDirectInvocation()) {
   main();
 }
 
-export { buildCommands, buildGitDiscoveryEnv, captureCommand, formatCommand, formatSpawnFailure, resolveCommand };
+export {
+  buildCommands,
+  buildGitDiscoveryEnv,
+  captureCommand,
+  formatCommand,
+  formatSpawnFailure,
+  resolveCommand
+};
