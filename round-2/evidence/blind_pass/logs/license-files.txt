@@ -1,0 +1,21 @@
+== wesley-ir: 
+Cargo.toml README.md src tests 
+7:license = "Apache-2.0"
+== wesley-core: 
+Cargo.toml README.md src tests 
+7:license = "Apache-2.0"
+== wesley-emit-codec: 
+Cargo.toml README.md src 
+6:license = "Apache-2.0"
+== wesley-emit-rust: 
+Cargo.toml README.md src 
+7:license = "Apache-2.0"
+== wesley-emit-typescript: 
+Cargo.toml README.md src 
+7:license = "Apache-2.0"
+== wesley-bin: 
+Cargo.toml README.md schemas src tests 
+7:license = "Apache-2.0"
+== wesley-cli-canon: 
+Cargo.toml README.md src tests 
+7:license = "Apache-2.0"

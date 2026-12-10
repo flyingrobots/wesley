@@ -1,0 +1,7 @@
+xtask: cargo package --offline --allow-dirty --list -p wesley-ir
+xtask: cargo package --offline --allow-dirty --list -p wesley-cli-canon
+xtask: cargo package --offline --allow-dirty --list -p wesley-core
+xtask: cargo package --offline --allow-dirty --list -p wesley-emit-codec
+xtask: cargo package --offline --allow-dirty --list -p wesley-emit-rust
+xtask: cargo package --offline --allow-dirty --list -p wesley-emit-typescript
+xtask: cargo package --offline --allow-dirty --list -p wesley-bin

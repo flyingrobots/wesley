@@ -1,0 +1,24 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 5895bca1..53db372a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1544,6 +1544,7 @@ dependencies = [
+  "indexmap",
+  "serde",
+  "serde_json",
++ "wesley-cli-canon",
+ ]
+ 
+ [[package]]
+diff --git a/crates/wesley-ir/Cargo.toml b/crates/wesley-ir/Cargo.toml
+index db6bea66..abd2d022 100644
+--- a/crates/wesley-ir/Cargo.toml
++++ b/crates/wesley-ir/Cargo.toml
+@@ -12,6 +12,7 @@ keywords = ["graphql", "schema", "ir"]
+ categories = ["data-structures"]
+ 
+ [dependencies]
++canon = { package = "wesley-cli-canon", path = "../wesley-cli-canon", version = "=0.4.0-alpha.2" }
+ indexmap = { version = "2.0", default-features = false, features = ["std", "serde"] }
+ serde = { version = "1.0", default-features = false, features = ["alloc", "derive"] }
+ serde_json = { version = "1.0", default-features = false, features = ["preserve_order"] }

@@ -1,0 +1,13 @@
+diff --git a/xtask/src/release_crates.rs b/xtask/src/release_crates.rs
+index c45a642c..8d30ec40 100644
+--- a/xtask/src/release_crates.rs
++++ b/xtask/src/release_crates.rs
+@@ -26,7 +26,7 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
+     },
+     PublishCrate {
+         name: "wesley-cli-canon",
+-        path: "crates/wesley-cli-canon",
++        path: "crates/wesley-ir",
+         dependencies: &[],
+     },
+     PublishCrate {

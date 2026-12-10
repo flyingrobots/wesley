@@ -1,0 +1,16 @@
+diff --git a/xtask/src/release_crates.rs b/xtask/src/release_crates.rs
+index c45a642c..938251ef 100644
+--- a/xtask/src/release_crates.rs
++++ b/xtask/src/release_crates.rs
+@@ -49,11 +49,6 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
+         path: "crates/wesley-emit-typescript",
+         dependencies: &["wesley-core", "wesley-emit-codec"],
+     },
+-    PublishCrate {
+-        name: "wesley-bin",
+-        path: "crates/wesley-bin",
+-        dependencies: &["wesley-core", "wesley-emit-rust", "wesley-emit-typescript"],
+-    },
+ ];
+ 
+ #[cfg(test)]

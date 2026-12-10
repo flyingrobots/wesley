@@ -1,0 +1,14 @@
+order-core-before-ir exit=101 sha=42d0851148e657d4faa5bc0e785d0cd7c332a52c0e83ef2d35096b35e41f1d39 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+drop-bin-emit-rust-edge exit=101 sha=02f93bb20693fe1e0d707a95ef1b4753c37ec30b4457bd0f37bafe5c8608c481 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+remove-cli-canon-entry exit=101 sha=3e75c6d5250b39468c3a7ab3fc74d3c3facf0ee3270144a0746891431e34c4fc test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+canon-missing-from-verified-args exit=101 sha=9c8e20195133d68ffcbefc08e05c06208a39fafb89dc68b1116557384fba5dc2 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+ir-missing-from-verified-args exit=101 sha=81d3daaf16d4fd4e2bd812e8c862d903408c351d8472a189c414c8f25ecdd104 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+canon-wrong-path exit=101 sha=95e201c0626e921716928f7d3ad5c3ac4eda8d489fa49fd47973dc44e89134d2 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+remove-bin-entry exit=0 sha=89f1dc94f750f334821895635c3fd9c03eb98a6b6be8fe6b0abe2ccde57810e6 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+canon-moved-last exit=0 sha=1b62d0b996f876d96ad80dc509e5e6e66679723867cf68a6b915ae16926c5222 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+ir-target-dep-on-canon exit=0 sha=f113852fca652b437e9e70cb7199ee88818191199cb41cc78928e28761e9d8b3 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+ir-renamed-dep-on-canon exit=0 sha=e36eaf02e1537716d0cc6fe287f3e39827c9ecc1636a6e9b401e7081c316b47a test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+remove-bin-entry FULL exit=101 test result: FAILED. 64 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s 
+ir-target-dep-on-canon FULL exit=0 test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.34s test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s 
+ir-renamed-dep-on-canon FULL exit=0 test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s 
+ir-renamed-dep-on-canon FULL(rerun) exit=0 test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

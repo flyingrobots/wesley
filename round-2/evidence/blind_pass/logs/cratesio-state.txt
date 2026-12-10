@@ -1,0 +1,8 @@
+wesley-ir http=200 0.4.0-alpha.2 ['0.4.0-alpha.2']
+wesley-cli-canon http=404 n/a 'crate'
+wesley-core http=200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2', '0.3.0-alpha.1']
+wesley-emit-codec http=200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2', '0.3.0-alpha.1']
+wesley-emit-rust http=200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2', '0.3.0-alpha.1']
+wesley-emit-typescript http=200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2', '0.3.0-alpha.1']
+wesley-bin http=404 n/a 'crate'
+wesley-cli http=200 0.4.0-alpha.2 ['0.4.0-alpha.2', '0.3.0-alpha.4', '0.3.0-alpha.3', '0.3.0-alpha.2', '0.3.0-alpha.1']

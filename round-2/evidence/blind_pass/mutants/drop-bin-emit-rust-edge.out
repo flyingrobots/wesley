@@ -1,0 +1,23 @@
+
+running 4 tests
+test release_crates::tests::published_set_includes_the_standalone_cli_canon_crate ... ok
+test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... ok
+test release_crates::tests::every_crate_is_published_after_its_manifest_dependencies ... ok
+test release_crates::tests::declared_dependencies_match_the_manifests ... FAILED
+
+failures:
+
+---- release_crates::tests::declared_dependencies_match_the_manifests stdout ----
+
+thread 'release_crates::tests::declared_dependencies_match_the_manifests' (7915000) panicked at xtask/src/release_crates/tests.rs:44:9:
+assertion `left == right` failed: wesley-bin dependencies differ from its Cargo.toml
+  left: ["wesley-core", "wesley-emit-typescript"]
+ right: ["wesley-core", "wesley-emit-rust", "wesley-emit-typescript"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    release_crates::tests::declared_dependencies_match_the_manifests
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+

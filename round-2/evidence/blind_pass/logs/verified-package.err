@@ -1,0 +1,57 @@
+   Packaging wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Updating crates.io index
+    Packaged 16 files, 104.4KiB (24.7KiB compressed)
+   Packaging wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Updating crates.io index
+    Packaged 10 files, 31.1KiB (9.0KiB compressed)
+   Packaging wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Blocking waiting for file lock on package cache
+    Updating crates.io index
+    Blocking waiting for file lock on package cache
+    Packaged 82 files, 662.9KiB (128.3KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.186
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v1.0.69
+   Compiling thiserror v1.0.69
+   Compiling cpufeatures v0.3.1
+   Compiling sha2 v0.11.3
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.41s
+   Verifying wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.230
+   Compiling quote v1.0.45
+   Compiling hashbrown v0.17.0
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+   Compiling indexmap v2.14.2
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.18s
+   Verifying wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+   Unpacking wesley-ir v0.4.0-alpha.2 (registry `$TMPDIR/…`)
+   Compiling hashbrown v0.17.0
+   Compiling num-traits v0.2.19
+   Compiling getrandom v0.3.4
+   Compiling serde_json v1.0.157
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling indexmap v2.14.2
+   Compiling hashlink v0.12.2
+   Compiling yaml-rust2 v0.13.2
+   Compiling hdrhistogram v7.5.4
+   Compiling tower v0.5.3
+   Compiling wesley-ir v0.4.0-alpha.2
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 19.28s
