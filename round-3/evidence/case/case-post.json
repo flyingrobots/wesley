@@ -1,0 +1,8 @@
+{
+  "title": "Packaged wesley-cli-canon tests: the fix works, and no automated test holds it",
+  "opening": "The pull request moves the two `qw` fixtures into `crates/wesley-cli-canon/tests/fixtures/`, moves the one test that reads the repository's JSON Schema into a file the manifest excludes from the package, and offers a hand-run red and green of issue #1120's acceptance command as its evidence. The question put to this review: is it ready to merge into `main` as the resolution of #1120?",
+  "update": "Review 3 at `fe7807f0`. Since review 2 the pull request has added the documentation-example integration test (F-5), a Cost section (F-4) and a narrower invariant (F-6), merged `main` (#1104) and corrected a module comment. Review 3 examined the whole change again at the standard tier, with a fresh blind code pass, and verified F-4, F-5 and F-6 at this head. It found four LOW repairs, all inside the pull request's own code and docs: F-9, F-12, F-13 and F-18.",
+  "verdict": "CHANGES_REQUIRED",
+  "closing": "The gate does what #1120 and #1131 ask, and every hosted check passes at this head. Four small repairs remain, and then the body. R-1: report a failed scratch removal instead of leaving it to `Drop`. R-2: check for `tar` and `cargo` before the integration tests run. R-4: keep error sources in `packaged_tests.rs`. R-5: make `docs/ci.md` say which outside reads the gate catches. R-3 (F-15): bring the body to the repaired head. A new head needs a new examination.",
+  "plain": true
+}
