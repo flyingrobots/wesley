@@ -1,0 +1,2 @@
+preflight exit: 0 start: 1796888371 end: 1796888545 elapsed_seconds: 174
+leftover entries in TMPDIR:

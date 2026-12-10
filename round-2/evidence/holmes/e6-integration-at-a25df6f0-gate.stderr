@@ -1,0 +1,5 @@
+    Blocking waiting for file lock on package cache
+   Compiling xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.71s
+     Running tests/packaged_tests.rs (~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/debug/build/xtask/598dbf3bf9936d18/out/packaged_tests-598dbf3bf9936d18)
+error: test failed, to rerun pass `-p xtask --test packaged_tests`

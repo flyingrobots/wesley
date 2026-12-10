@@ -1,0 +1,23 @@
+
+running 6 tests
+test packaged_tests::tests::output_without_a_result_line_counts_no_tests ... ok
+test packaged_tests::tests::a_test_name_that_quotes_a_result_line_is_not_counted ... ok
+test packaged_tests::tests::passed_tests_are_summed_over_every_target_and_the_documentation_examples ... ok
+test packaged_tests::tests::a_failed_target_contributes_no_passed_tests ... ok
+test packaged_tests::tests::a_run_in_which_no_test_passed_is_refused_and_names_the_crate ... ok
+test packaged_tests::tests::a_run_with_passed_tests_reports_their_number ... FAILED
+
+failures:
+
+---- packaged_tests::tests::a_run_with_passed_tests_reports_their_number stdout ----
+
+thread 'packaged_tests::tests::a_run_with_passed_tests_reports_their_number' (10259743) panicked at xtask/src/packaged_tests.rs:261:9:
+expected 17 passed tests, got Ok(1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    packaged_tests::tests::a_run_with_passed_tests_reports_their_number
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+

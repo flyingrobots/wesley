@@ -1,0 +1,106 @@
+
+running 2 tests
+test a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file ... FAILED
+test a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run ... FAILED
+
+failures:
+
+---- a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file stdout ----
+
+thread 'a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file' (10122706) panicked at xtask/tests/packaged_tests.rs:113:5:
+expected a failure to read outside.txt from the unpacked archive
+exit status: Some(0)
+stdout:
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+xtask: tar -xzf wesley-cli-canon-0.0.0.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test passes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+xtask: packaged wesley-cli-canon-0.0.0: 1 tests passed from the unpacked archive
+
+stderr:
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Blocking waiting for file lock on package cache
+    Packaged 5 files, 1.2KiB (834B compressed)
+   Verifying wesley-cli-canon v0.0.0 ($TMPDIR/…)
+   Compiling wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.42s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/reads.rs ($TMPDIR/…)
+   Doc-tests wesley_cli_canon
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run stdout ----
+
+thread 'a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run' (10122705) panicked at xtask/tests/packaged_tests.rs:113:5:
+expected a failure to read outside.txt from the unpacked archive
+exit status: Some(0)
+stdout:
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+xtask: tar -xzf wesley-cli-canon-0.0.0.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test passes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+xtask: packaged wesley-cli-canon-0.0.0: 1 tests passed from the unpacked archive
+
+stderr:
+    Blocking waiting for file lock on package cache
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Packaged 5 files, 1.2KiB (834B compressed)
+   Verifying wesley-cli-canon v0.0.0 ($TMPDIR/…)
+   Compiling wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.12s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/reads.rs ($TMPDIR/…)
+   Doc-tests wesley_cli_canon
+
+
+
+failures:
+    a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run
+    a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.67s
+

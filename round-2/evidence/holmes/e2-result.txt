@@ -1,0 +1,5 @@
+run 1 exit: 0 elapsed_seconds: 13
+run 1 leftover entries in TMPDIR:
+run 2 exit: 0 elapsed_seconds: 27
+run 2 leftover entries in TMPDIR:
+200K	~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/package

@@ -1,0 +1,3 @@
+extra env: 
+exit: 1 elapsed_seconds: 41
+leftover entries in TMPDIR:

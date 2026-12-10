@@ -1,0 +1,3 @@
+extra env: TMPDIR=~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/docs
+exit: 2 elapsed_seconds: 5
+leftover entries in TMPDIR:

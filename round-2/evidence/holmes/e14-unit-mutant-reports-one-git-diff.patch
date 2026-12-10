@@ -1,0 +1,13 @@
+diff --git a/xtask/src/packaged_tests.rs b/xtask/src/packaged_tests.rs
+index ad763da5..f8c527b6 100644
+--- a/xtask/src/packaged_tests.rs
++++ b/xtask/src/packaged_tests.rs
+@@ -106,7 +106,7 @@ fn require_tests_ran(crate_name: &str, cargo_test_stdout: &str) -> Result<usize,
+             check: format!("packaged {crate_name} tests"),
+             failures: vec!["cargo test passed without running a test".to_string()],
+         }),
+-        passed => Ok(passed),
++        _passed => Ok(1),
+     }
+ }
+ 

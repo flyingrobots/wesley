@@ -1,0 +1,2 @@
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty

@@ -1,0 +1,89 @@
+diff --git a/xtask/src/packaged_tests.rs b/xtask/src/packaged_tests.rs
+index ad763da5..ea08efbd 100644
+--- a/xtask/src/packaged_tests.rs
++++ b/xtask/src/packaged_tests.rs
+@@ -52,42 +52,26 @@ fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Err
+         Error::Usage(format!("failed to create a scratch directory: {source}"))
+     })?;
+     require_outside_workspace(&workspace.root, scratch.path())?;
+-
+-    // The archive is unpacked as deep below an empty directory as the crate
+-    // lies below the workspace root. A path that climbs out of the crate and
+-    // stays in the workspace then ends in that empty directory, never in
+-    // whatever happens to surround the scratch directory.
+-    let unpack_into = scratch
+-        .path()
+-        .join("workspace")
+-        .join(workspace.parent_of(crate_name)?);
+-    std::fs::create_dir_all(&unpack_into).map_err(|source| {
+-        Error::Usage(format!("failed to create a scratch directory: {source}"))
+-    })?;
+     let unpack = [
+         "-xzf".as_ref(),
+         archive.as_os_str(),
+         "-C".as_ref(),
+-        unpack_into.as_os_str(),
++        scratch.path().as_os_str(),
+     ];
+     let label = format!("tar -xzf {unpacked_name}.crate -C <scratch directory>");
+     println!("xtask: {label}");
+     require_success(&label, &captured(Command::new("tar").args(unpack), &label)?)?;
+ 
+-    // The build is new on every run. Cargo gives every packaged file the same
+-    // modification time, so a reused build makes it treat changed sources as
+-    // unchanged and rerun the tests it built before. Both variables are set
+-    // because either a target or a build directory named in the environment
+-    // or in a Cargo configuration file would otherwise be shared between runs.
++    // The build directory is new on every run. Cargo gives every packaged file
++    // the same modification time, so a reused build directory makes it treat
++    // changed sources as unchanged and rerun the tests it built before.
+     let label = format!("cargo test --locked --offline (in the unpacked {unpacked_name})");
+     println!("xtask: {label}");
+-    let build = scratch.path().join("target");
+     let mut cargo_test = Command::new("cargo");
+     cargo_test
+         .args(["test", "--locked", "--offline"])
+-        .current_dir(unpack_into.join(&unpacked_name))
+-        .env("CARGO_TARGET_DIR", &build)
+-        .env("CARGO_BUILD_BUILD_DIR", &build);
++        .current_dir(scratch.path().join(&unpacked_name))
++        .env("CARGO_TARGET_DIR", scratch.path().join("target"));
+     let output = captured(&mut cargo_test, &label)?;
+     require_success(&label, &output)?;
+ 
+@@ -111,32 +95,14 @@ fn require_tests_ran(crate_name: &str, cargo_test_stdout: &str) -> Result<usize,
+ }
+ 
+ impl Workspace {
+-    fn field_of(&self, crate_name: &str, field: &str) -> Result<&str, Error> {
++    fn version_of(&self, crate_name: &str) -> Result<&str, Error> {
+         self.packages
+             .iter()
+             .find(|package| package.get("name").and_then(|name| name.as_str()) == Some(crate_name))
+-            .and_then(|package| package.get(field))
+-            .and_then(|value| value.as_str())
++            .and_then(|package| package.get("version"))
++            .and_then(|version| version.as_str())
+             .ok_or_else(|| Error::Usage(format!("`{crate_name}` is not a workspace package")))
+     }
+-
+-    fn version_of(&self, crate_name: &str) -> Result<&str, Error> {
+-        self.field_of(crate_name, "version")
+-    }
+-
+-    /// The directory that holds the crate directory, relative to the workspace
+-    /// root. It is empty for a crate directly under the root.
+-    fn parent_of(&self, crate_name: &str) -> Result<&Path, Error> {
+-        Path::new(self.field_of(crate_name, "manifest_path")?)
+-            .parent()
+-            .and_then(Path::parent)
+-            .and_then(|parent| parent.strip_prefix(&self.root).ok())
+-            .ok_or_else(|| {
+-                Error::Usage(format!(
+-                    "`{crate_name}` is not in a directory below the workspace root"
+-                ))
+-            })
+-    }
+ }
+ 
+ fn read_workspace() -> Result<Workspace, Error> {

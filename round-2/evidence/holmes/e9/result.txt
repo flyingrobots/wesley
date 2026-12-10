@@ -1,0 +1,7 @@
+list exit: 0
+package exit: 0
+c61493d42f683ab42c2da39d53521440b586cf14bde0983a513bb591d0f08e74  ~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/package/wesley-cli-canon-0.4.0-alpha.2.crate
+tar exit: 0
+cargo test exit: 0 elapsed_seconds: 34
+534M	round-2/evidence/holmes/e9/fresh-target
+86

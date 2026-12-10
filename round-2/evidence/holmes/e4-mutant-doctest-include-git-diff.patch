@@ -1,0 +1,12 @@
+diff --git a/crates/wesley-cli-canon/src/lib.rs b/crates/wesley-cli-canon/src/lib.rs
+index 6ae81b00..5593d5fd 100644
+--- a/crates/wesley-cli-canon/src/lib.rs
++++ b/crates/wesley-cli-canon/src/lib.rs
+@@ -9,6 +9,7 @@
+ //! use wesley_cli_canon::{decode_strict_json, fingerprint_v1};
+ //!
+ //! let json = include_str!("../tests/fixtures/qw.canon.json");
++//! let _outside = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+ //! let canon = decode_strict_json(json).expect("valid qw canon fixture");
+ //! let digest = fingerprint_v1(&canon).expect("fingerprint");
+ //! assert_eq!(digest.len(), 64);

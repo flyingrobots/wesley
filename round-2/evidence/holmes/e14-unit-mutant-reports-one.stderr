@@ -1,0 +1,4 @@
+   Compiling xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.91s
+     Running unittests src/main.rs (~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/debug/build/xtask/c6694cdd4ce906ad/out/xtask-c6694cdd4ce906ad)
+error: test failed, to rerun pass `-p xtask --bin xtask`

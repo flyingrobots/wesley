@@ -1,0 +1,7 @@
+
+running 2 tests
+test a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file ... ok
+test a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.28s
+

@@ -1,0 +1,4 @@
+gate exit after SIGINT: 130
+leftover entries in TMPDIR:
+.tmpD5TiLj
+ 85M	round-2/evidence/holmes/e10-tmpdir

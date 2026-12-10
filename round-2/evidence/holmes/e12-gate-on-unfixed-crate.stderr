@@ -1,0 +1,121 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running `~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/debug/xtask packaged-tests`
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/crates/wesley-cli-canon)
+    Packaged 16 files, 104.3KiB (24.7KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/package/wesley-cli-canon-0.4.0-alpha.2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.80s
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling autocfg v1.5.0
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.0
+   Compiling serde v1.0.230
+   Compiling zmij v1.0.23
+   Compiling getrandom v0.3.4
+   Compiling version_check v0.9.5
+   Compiling regex-syntax v0.8.12
+   Compiling typenum v1.20.0
+   Compiling serde_json v1.0.157
+   Compiling num-traits v0.2.19
+   Compiling zerocopy v0.8.48
+   Compiling ahash v0.8.12
+   Compiling itoa v1.0.19
+   Compiling hybrid-array v0.4.15
+   Compiling rand_core v0.10.1
+   Compiling parking_lot_core v0.9.12
+   Compiling ref-cast v1.0.25
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling aho-corasick v1.1.4
+   Compiling num-integer v0.1.46
+   Compiling scopeguard v1.2.0
+   Compiling getrandom v0.4.3
+   Compiling num-bigint v0.4.8
+   Compiling smallvec v1.15.1
+   Compiling once_cell v1.21.4
+   Compiling num-iter v0.1.45
+   Compiling lock_api v0.4.14
+   Compiling num-complex v0.4.6
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling equivalent v1.0.2
+   Compiling thiserror v1.0.69
+   Compiling bit-vec v0.8.0
+   Compiling heck v0.5.0
+   Compiling jsonschema-value v0.64.1
+   Compiling unicode-general-category v1.1.0
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling regex-automata v0.4.19
+   Compiling borrow-or-share v0.2.4
+   Compiling const-oid v0.10.3
+   Compiling hashbrown v0.17.0
+   Compiling digest v0.11.3
+   Compiling num-rational v0.4.2
+   Compiling ref-cast-impl v1.0.25
+   Compiling strum_macros v0.28.0
+   Compiling thiserror-impl v1.0.69
+   Compiling bit-set v0.8.0
+   Compiling serde_derive v1.0.230
+   Compiling num v0.4.3
+   Compiling parking_lot v0.12.5
+   Compiling cpufeatures v0.3.1
+   Compiling outref v0.5.2
+   Compiling percent-encoding v2.3.2
+   Compiling num-cmp v0.1.0
+   Compiling vsimd v0.8.0
+   Compiling micromap v0.3.0
+   Compiling bytecount v0.6.9
+   Compiling sha2 v0.11.3
+   Compiling rand v0.10.4
+   Compiling fraction v0.17.0
+   Compiling uuid-simd v0.8.0
+   Compiling jsonschema-regex v0.64.1
+   Compiling chacha20 v0.10.2
+   Compiling rand_xorshift v0.5.0
+   Compiling bitflags v2.11.1
+   Compiling hex v0.4.3
+   Compiling data-encoding v2.11.0
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling proptest v1.12.0
+   Compiling strum v0.28.0
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling fluent-uri v0.4.1
+   Compiling email_address v0.2.9
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (round-2/evidence/holmes/e12-gate-on-unfixed-crate-tmpdir/.tmpP2688a/workspace/crates/wesley-cli-canon-0.4.0-alpha.2)
+   Compiling referencing v0.64.1
+   Compiling jsonschema v0.64.0
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:15:29
+   |
+15 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.sha256`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:16:31
+   |
+16 | const QW_CANON_SHA256: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.sha256");
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../test/fixtures/cli-canon/qw.canon.json`: No such file or directory (os error 2)
+ --> tests/canon_validation.rs:9:29
+  |
+9 | const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `tests/../../../schemas/wesley-cli-canon-v1.schema.json`: No such file or directory (os error 2)
+  --> tests/canon_vectors.rs:17:33
+   |
+17 | const CANON_SCHEMA_JSON: &str = include_str!("../../../schemas/wesley-cli-canon-v1.schema.json");
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (test "canon_validation") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `wesley-cli-canon` (test "canon_vectors") due to 3 previous errors
+xtask: `cargo test --locked --offline (in the unpacked wesley-cli-canon-0.4.0-alpha.2)` failed with exit code 101

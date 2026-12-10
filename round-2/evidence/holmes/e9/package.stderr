@@ -1,0 +1,7 @@
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Updating crates.io index
+    Packaged 18 files, 108.5KiB (25.1KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/package/wesley-cli-canon-0.4.0-alpha.2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.41s

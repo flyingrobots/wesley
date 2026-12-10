@@ -1,0 +1,44 @@
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 12 tests
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 4 tests
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test qw_canon_fixture_validates_against_draft_2020_12_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 1 test
+test crates/wesley-cli-canon/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+all doctests ran in 0.64s; merged doctests compilation took 0.02s

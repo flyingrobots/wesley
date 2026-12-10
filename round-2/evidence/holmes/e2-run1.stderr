@@ -1,0 +1,111 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/debug/xtask packaged-tests`
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.5KiB (25.1KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-holmes/crates/wesley-cli-canon)
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.186
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling thiserror-impl v1.0.69
+   Compiling serde_derive v1.0.230
+   Compiling thiserror v1.0.69
+   Compiling cpufeatures v0.3.1
+   Compiling sha2 v0.11.3
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/holmes/target/package/wesley-cli-canon-0.4.0-alpha.2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.50s
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling autocfg v1.5.0
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.0
+   Compiling serde v1.0.230
+   Compiling zmij v1.0.23
+   Compiling zerocopy v0.8.48
+   Compiling getrandom v0.3.4
+   Compiling version_check v0.9.5
+   Compiling regex-syntax v0.8.12
+   Compiling num-traits v0.2.19
+   Compiling typenum v1.20.0
+   Compiling serde_json v1.0.157
+   Compiling ahash v0.8.12
+   Compiling hybrid-array v0.4.15
+   Compiling ref-cast v1.0.25
+   Compiling itoa v1.0.19
+   Compiling rand_core v0.10.1
+   Compiling parking_lot_core v0.9.12
+   Compiling aho-corasick v1.1.4
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling num-integer v0.1.46
+   Compiling num-bigint v0.4.8
+   Compiling scopeguard v1.2.0
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.4.3
+   Compiling smallvec v1.15.1
+   Compiling lock_api v0.4.14
+   Compiling regex-automata v0.4.19
+   Compiling num-iter v0.1.45
+   Compiling num-complex v0.4.6
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling borrow-or-share v0.2.4
+   Compiling num-rational v0.4.2
+   Compiling const-oid v0.10.3
+   Compiling unicode-general-category v1.1.0
+   Compiling ref-cast-impl v1.0.25
+   Compiling equivalent v1.0.2
+   Compiling serde_derive v1.0.230
+   Compiling thiserror v1.0.69
+   Compiling bit-vec v0.8.0
+   Compiling heck v0.5.0
+   Compiling jsonschema-value v0.64.1
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling strum_macros v0.28.0
+   Compiling hashbrown v0.17.0
+   Compiling digest v0.11.3
+   Compiling bit-set v0.8.0
+   Compiling num v0.4.3
+   Compiling thiserror-impl v1.0.69
+   Compiling parking_lot v0.12.5
+   Compiling cpufeatures v0.3.1
+   Compiling bytecount v0.6.9
+   Compiling outref v0.5.2
+   Compiling percent-encoding v2.3.2
+   Compiling vsimd v0.8.0
+   Compiling num-cmp v0.1.0
+   Compiling micromap v0.3.0
+   Compiling sha2 v0.11.3
+   Compiling rand v0.10.4
+   Compiling uuid-simd v0.8.0
+   Compiling fraction v0.17.0
+   Compiling chacha20 v0.10.2
+   Compiling fancy-regex v0.20.2
+   Compiling strum v0.28.0
+   Compiling regex v1.13.2
+   Compiling rand_xorshift v0.5.0
+   Compiling jsonschema-regex v0.64.1
+   Compiling unarray v0.1.4
+   Compiling bitflags v2.11.1
+   Compiling hex v0.4.3
+   Compiling data-encoding v2.11.0
+   Compiling core_detect v1.0.0
+   Compiling proptest v1.12.0
+   Compiling fluent-uri v0.4.1
+   Compiling email_address v0.2.9
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (round-2/evidence/holmes/e2-tmpdir/.tmpUbOCaL/workspace/crates/wesley-cli-canon-0.4.0-alpha.2)
+   Compiling referencing v0.64.1
+   Compiling jsonschema v0.64.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.36s
+     Running unittests src/lib.rs (round-2/evidence/holmes/e2-tmpdir/.tmpUbOCaL/target/debug/build/wesley-cli-canon/a88423b1aeb6889d/out/wesley_cli_canon-a88423b1aeb6889d)
+     Running tests/canon_validation.rs (round-2/evidence/holmes/e2-tmpdir/.tmpUbOCaL/target/debug/build/wesley-cli-canon/96032141dc58ee83/out/canon_validation-96032141dc58ee83)
+     Running tests/canon_vectors.rs (round-2/evidence/holmes/e2-tmpdir/.tmpUbOCaL/target/debug/build/wesley-cli-canon/182022e453a19327/out/canon_vectors-182022e453a19327)
+   Doc-tests wesley_cli_canon
