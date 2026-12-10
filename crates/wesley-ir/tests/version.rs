@@ -6,6 +6,7 @@ use wesley_ir::{IR_SCHEMA_VERSION, UnsupportedIrVersion, WesleyIR};
 fn a_target_admits_the_schema_version_this_crate_implements() {
     let ir: WesleyIR = serde_json::from_value(serde_json::json!({
         "version": IR_SCHEMA_VERSION,
+        "operationRoots": {},
         "types": []
     }))
     .expect("a minimal versioned IR decodes");

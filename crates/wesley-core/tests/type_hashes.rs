@@ -3,14 +3,22 @@
 use wesley_core::{compute_registry_hash, compute_type_hashes, lower_schema_sdl};
 
 #[test]
-fn single_type_closure_hash_matches_whole_schema_registry_hash() {
+fn single_type_closure_hash_matches_whole_schema_registry_hash_without_operation_roots() {
+    // Relational oracle: a type's closure IR is the whole-schema IR of a one-type
+    // schema less its operation roots, written at the version that needs no roots.
+    // Since IR 1.2.0 the whole-schema hash binds the roots, so the two differ.
     let sdl = "type User { id: ID! name: String! }";
     let ir = lower_schema_sdl(sdl).expect("schema should lower");
     let schema_hash = compute_registry_hash(&ir).expect("schema hash should compute");
     let type_hashes = compute_type_hashes(&ir).expect("type hashes should compute");
+    let mut rootless = ir;
+    rootless.version = "1.0.0".to_owned();
+    rootless.operation_roots = None;
+    let rootless_hash = compute_registry_hash(&rootless).expect("rootless hash should compute");
 
     assert_eq!(type_hashes.len(), 1);
-    assert_eq!(type_hashes.get("User"), Some(&schema_hash));
+    assert_eq!(type_hashes.get("User"), Some(&rootless_hash));
+    assert_ne!(type_hashes.get("User"), Some(&schema_hash));
 }
 
 #[test]
