@@ -196,6 +196,10 @@ fn lowering_error_value(area: &str, message: String) -> WesleyError {
 }
 
 fn parse_document(source: &str) -> Result<cst::Document, WesleyError> {
+    if let Ok(dir) = std::env::var("MORIARTY_SDL_LOG") {
+        let name = crate::domain::ir::compute_content_hash(source);
+        let _ = std::fs::write(format!("{dir}/{name}.graphql"), source);
+    }
     let tree = Parser::new(source).parse();
     if let Some(error) = tree.errors().next() {
         return Err(parse_error_from_apollo(source, error));
