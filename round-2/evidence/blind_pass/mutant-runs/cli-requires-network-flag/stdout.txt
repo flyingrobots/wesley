@@ -1,0 +1,28 @@
+
+running 6 tests
+test target::target_verify_reports_descriptor_parse_errors ... ok
+test target::target_verify_accepts_descriptor_with_omitted_capability_defaults ... FAILED
+test target::target_verify_does_not_execute_descriptor_program ... ok
+test target::target_verify_accepts_descriptor_without_execution ... ok
+test target::target_verify_rejects_windows_drive_like_paths ... ok
+test target::target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor ... ok
+
+failures:
+
+---- target::target_verify_accepts_descriptor_with_omitted_capability_defaults stdout ----
+
+thread 'target::target_verify_accepts_descriptor_with_omitted_capability_defaults' (7814521) panicked at crates/wesley-bin/tests/cli.rs:306:9:
+expected success, got Some(2)
+stdout:
+
+stderr:
+failed to parse target descriptor `target-descriptor.json`: missing field `requiresNetwork` at line 17 column 3
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    target::target_verify_accepts_descriptor_with_omitted_capability_defaults
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 75 filtered out; finished in 0.36s
+

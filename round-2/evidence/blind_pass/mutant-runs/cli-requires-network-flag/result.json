@@ -1,0 +1,15 @@
+{
+  "name": "cli-requires-network-flag",
+  "patch_sha256": "329887b2c462f3771189e7772e009dd4705980e0b1d362cba84c8a0d5450c66f",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-bin/tests/cli/target.rs && cargo test --locked -p wesley-bin --test cli target_verify"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 1.336933415994281,
+  "outcome": "FAILED"
+}

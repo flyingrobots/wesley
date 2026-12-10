@@ -1,0 +1,25 @@
+=== omitted
+Target descriptor valid: hello-wesley-target
+exit=0
+=== both-true
+target.capability.network_denied: target verify does not grant network capability
+target.capability.ambient_filesystem_denied: target verify does not grant ambient filesystem capability
+The command reported a failing check.
+exit=2
+=== net-true
+target.capability.network_denied: target verify does not grant network capability
+The command reported a failing check.
+exit=2
+=== fs-true
+target.capability.ambient_filesystem_denied: target verify does not grant ambient filesystem capability
+The command reported a failing check.
+exit=2
+=== net-null
+failed to parse target descriptor `net-null.json`: invalid type: null, expected a boolean at line 21 column 27
+exit=2
+=== net-zero
+failed to parse target descriptor `net-zero.json`: invalid type: integer `0`, expected a boolean at line 21 column 24
+exit=2
+=== net-string
+failed to parse target descriptor `net-string.json`: invalid type: string "false", expected a boolean at line 21 column 30
+exit=2

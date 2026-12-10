@@ -1,0 +1,132 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-2/evidence/blind_pass/tree-head/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running tests/blind_probe_schema_differential.rs (round-2/evidence/blind_pass/target/debug/build/wesley-core/4285e0c51979bc65/out/blind_probe_schema_differential-4285e0c51979bc65)
+
+running 1 test
+net=None fs=None base=false head=true
+net=None fs=Some(Bool(false)) base=false head=true
+net=None fs=Some(Bool(true)) base=false head=false
+net=None fs=Some(Number(0)) base=false head=false
+net=None fs=Some(Number(1)) base=false head=false
+net=None fs=Some(Number(0.0)) base=false head=false
+net=None fs=Some(Null) base=false head=false
+net=None fs=Some(String("false")) base=false head=false
+net=None fs=Some(Array []) base=false head=false
+net=None fs=Some(Object {}) base=false head=false
+net=None fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Bool(false)) fs=None base=false head=true
+net=Some(Bool(false)) fs=Some(Bool(false)) base=true head=true
+net=Some(Bool(false)) fs=Some(Bool(true)) base=false head=false
+net=Some(Bool(false)) fs=Some(Number(0)) base=false head=false
+net=Some(Bool(false)) fs=Some(Number(1)) base=false head=false
+net=Some(Bool(false)) fs=Some(Number(0.0)) base=false head=false
+net=Some(Bool(false)) fs=Some(Null) base=false head=false
+net=Some(Bool(false)) fs=Some(String("false")) base=false head=false
+net=Some(Bool(false)) fs=Some(Array []) base=false head=false
+net=Some(Bool(false)) fs=Some(Object {}) base=false head=false
+net=Some(Bool(false)) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Bool(true)) fs=None base=false head=false
+net=Some(Bool(true)) fs=Some(Bool(false)) base=false head=false
+net=Some(Bool(true)) fs=Some(Bool(true)) base=false head=false
+net=Some(Bool(true)) fs=Some(Number(0)) base=false head=false
+net=Some(Bool(true)) fs=Some(Number(1)) base=false head=false
+net=Some(Bool(true)) fs=Some(Number(0.0)) base=false head=false
+net=Some(Bool(true)) fs=Some(Null) base=false head=false
+net=Some(Bool(true)) fs=Some(String("false")) base=false head=false
+net=Some(Bool(true)) fs=Some(Array []) base=false head=false
+net=Some(Bool(true)) fs=Some(Object {}) base=false head=false
+net=Some(Bool(true)) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Number(0)) fs=None base=false head=false
+net=Some(Number(0)) fs=Some(Bool(false)) base=false head=false
+net=Some(Number(0)) fs=Some(Bool(true)) base=false head=false
+net=Some(Number(0)) fs=Some(Number(0)) base=false head=false
+net=Some(Number(0)) fs=Some(Number(1)) base=false head=false
+net=Some(Number(0)) fs=Some(Number(0.0)) base=false head=false
+net=Some(Number(0)) fs=Some(Null) base=false head=false
+net=Some(Number(0)) fs=Some(String("false")) base=false head=false
+net=Some(Number(0)) fs=Some(Array []) base=false head=false
+net=Some(Number(0)) fs=Some(Object {}) base=false head=false
+net=Some(Number(0)) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Number(1)) fs=None base=false head=false
+net=Some(Number(1)) fs=Some(Bool(false)) base=false head=false
+net=Some(Number(1)) fs=Some(Bool(true)) base=false head=false
+net=Some(Number(1)) fs=Some(Number(0)) base=false head=false
+net=Some(Number(1)) fs=Some(Number(1)) base=false head=false
+net=Some(Number(1)) fs=Some(Number(0.0)) base=false head=false
+net=Some(Number(1)) fs=Some(Null) base=false head=false
+net=Some(Number(1)) fs=Some(String("false")) base=false head=false
+net=Some(Number(1)) fs=Some(Array []) base=false head=false
+net=Some(Number(1)) fs=Some(Object {}) base=false head=false
+net=Some(Number(1)) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Number(0.0)) fs=None base=false head=false
+net=Some(Number(0.0)) fs=Some(Bool(false)) base=false head=false
+net=Some(Number(0.0)) fs=Some(Bool(true)) base=false head=false
+net=Some(Number(0.0)) fs=Some(Number(0)) base=false head=false
+net=Some(Number(0.0)) fs=Some(Number(1)) base=false head=false
+net=Some(Number(0.0)) fs=Some(Number(0.0)) base=false head=false
+net=Some(Number(0.0)) fs=Some(Null) base=false head=false
+net=Some(Number(0.0)) fs=Some(String("false")) base=false head=false
+net=Some(Number(0.0)) fs=Some(Array []) base=false head=false
+net=Some(Number(0.0)) fs=Some(Object {}) base=false head=false
+net=Some(Number(0.0)) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Null) fs=None base=false head=false
+net=Some(Null) fs=Some(Bool(false)) base=false head=false
+net=Some(Null) fs=Some(Bool(true)) base=false head=false
+net=Some(Null) fs=Some(Number(0)) base=false head=false
+net=Some(Null) fs=Some(Number(1)) base=false head=false
+net=Some(Null) fs=Some(Number(0.0)) base=false head=false
+net=Some(Null) fs=Some(Null) base=false head=false
+net=Some(Null) fs=Some(String("false")) base=false head=false
+net=Some(Null) fs=Some(Array []) base=false head=false
+net=Some(Null) fs=Some(Object {}) base=false head=false
+net=Some(Null) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(String("false")) fs=None base=false head=false
+net=Some(String("false")) fs=Some(Bool(false)) base=false head=false
+net=Some(String("false")) fs=Some(Bool(true)) base=false head=false
+net=Some(String("false")) fs=Some(Number(0)) base=false head=false
+net=Some(String("false")) fs=Some(Number(1)) base=false head=false
+net=Some(String("false")) fs=Some(Number(0.0)) base=false head=false
+net=Some(String("false")) fs=Some(Null) base=false head=false
+net=Some(String("false")) fs=Some(String("false")) base=false head=false
+net=Some(String("false")) fs=Some(Array []) base=false head=false
+net=Some(String("false")) fs=Some(Object {}) base=false head=false
+net=Some(String("false")) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Array []) fs=None base=false head=false
+net=Some(Array []) fs=Some(Bool(false)) base=false head=false
+net=Some(Array []) fs=Some(Bool(true)) base=false head=false
+net=Some(Array []) fs=Some(Number(0)) base=false head=false
+net=Some(Array []) fs=Some(Number(1)) base=false head=false
+net=Some(Array []) fs=Some(Number(0.0)) base=false head=false
+net=Some(Array []) fs=Some(Null) base=false head=false
+net=Some(Array []) fs=Some(String("false")) base=false head=false
+net=Some(Array []) fs=Some(Array []) base=false head=false
+net=Some(Array []) fs=Some(Object {}) base=false head=false
+net=Some(Array []) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Object {}) fs=None base=false head=false
+net=Some(Object {}) fs=Some(Bool(false)) base=false head=false
+net=Some(Object {}) fs=Some(Bool(true)) base=false head=false
+net=Some(Object {}) fs=Some(Number(0)) base=false head=false
+net=Some(Object {}) fs=Some(Number(1)) base=false head=false
+net=Some(Object {}) fs=Some(Number(0.0)) base=false head=false
+net=Some(Object {}) fs=Some(Null) base=false head=false
+net=Some(Object {}) fs=Some(String("false")) base=false head=false
+net=Some(Object {}) fs=Some(Array []) base=false head=false
+net=Some(Object {}) fs=Some(Object {}) base=false head=false
+net=Some(Object {}) fs=Some(Array [Bool(false)]) base=false head=false
+net=Some(Array [Bool(false)]) fs=None base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Bool(false)) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Bool(true)) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Number(0)) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Number(1)) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Number(0.0)) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Null) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(String("false")) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Array []) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Object {}) base=false head=false
+net=Some(Array [Bool(false)]) fs=Some(Array [Bool(false)]) base=false head=false
+rows=121 widened=[(None, None), (None, Some(Bool(false))), (Some(Bool(false)), None)]
+test probe_base_vs_head_capability_flag_acceptance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+exit 0

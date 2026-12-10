@@ -1,0 +1,14 @@
+{
+  "name": "cli-requires-network-flag",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "patch": {
+    "path": "cli-requires-network-flag.patch",
+    "sha256": "329887b2c462f3771189e7772e009dd4705980e0b1d362cba84c8a0d5450c66f"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-bin/tests/cli/target.rs && cargo test --locked -p wesley-bin --test cli target_verify"
+  ],
+  "expected_red": "target_verify_accepts_descriptor_with_omitted_capability_defaults fails because the CLI refuses a descriptor omitting requiresNetwork"
+}

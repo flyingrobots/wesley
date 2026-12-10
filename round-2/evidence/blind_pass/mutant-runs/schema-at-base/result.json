@@ -1,0 +1,15 @@
+{
+  "name": "schema-at-base",
+  "patch_sha256": "d882cab7efecbd00b799b178717b08a06e5806ac869155a9c4b3c1e0b0defa42",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && cargo test --locked -p wesley-core --test generated_json_artifacts target_descriptor_schema"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.8663599170104135,
+  "outcome": "FAILED"
+}

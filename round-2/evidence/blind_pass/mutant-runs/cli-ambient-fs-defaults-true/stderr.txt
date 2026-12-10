@@ -1,0 +1,4 @@
+   Compiling wesley-bin v0.4.0-alpha.2 (round-2/evidence/blind_pass/mutant-runs/cli-ambient-fs-defaults-true/scratch/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running tests/cli.rs (round-2/evidence/blind_pass/target/debug/build/wesley-bin/ecda33f35a35bbd2/out/cli-ecda33f35a35bbd2)
+error: test failed, to rerun pass `-p wesley-bin --test cli`

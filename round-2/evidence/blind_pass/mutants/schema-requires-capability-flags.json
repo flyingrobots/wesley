@@ -1,0 +1,14 @@
+{
+  "name": "schema-requires-capability-flags",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "patch": {
+    "path": "schema-requires-capability-flags.patch",
+    "sha256": "ad9f49525304445d054b8ef828f26fec6f273e556e26132220df3b4b8a1e1aa8"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && cargo test --locked -p wesley-core --test generated_json_artifacts target_descriptor_schema"
+  ],
+  "expected_red": "target_descriptor_schema_accepts_omitted_capability_flags fails naming the required capability properties"
+}

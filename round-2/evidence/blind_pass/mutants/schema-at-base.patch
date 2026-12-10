@@ -1,0 +1,32 @@
+diff --git a/schemas/wesley-target-descriptor-v1.schema.json b/schemas/wesley-target-descriptor-v1.schema.json
+index 68bc5d80..5aa2a7ca 100644
+--- a/schemas/wesley-target-descriptor-v1.schema.json
++++ b/schemas/wesley-target-descriptor-v1.schema.json
+@@ -44,7 +44,7 @@
+     },
+     "capabilities": {
+       "type": "object",
+-      "required": ["inputs", "outputs"],
++      "required": ["inputs", "outputs", "requiresNetwork", "requiresAmbientFilesystem"],
+       "properties": {
+         "inputs": {
+           "type": "array",
+@@ -56,16 +56,8 @@
+           "items": { "$ref": "#/definitions/noNulString" },
+           "contains": { "const": "wesley.target-artifact-manifest/v1" }
+         },
+-        "requiresNetwork": {
+-          "type": "boolean",
+-          "const": false,
+-          "default": false
+-        },
+-        "requiresAmbientFilesystem": {
+-          "type": "boolean",
+-          "const": false,
+-          "default": false
+-        }
++        "requiresNetwork": { "const": false },
++        "requiresAmbientFilesystem": { "const": false }
+       },
+       "additionalProperties": false
+     },

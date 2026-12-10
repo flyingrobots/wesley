@@ -1,0 +1,14 @@
+{
+  "name": "schema-network-allows-true",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "patch": {
+    "path": "schema-network-allows-true.patch",
+    "sha256": "01e08a81a8778f418ce1ae3595e91203f70a600b3e76ea5c632b4e58b03c4d92"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && cargo test --locked -p wesley-core --test generated_json_artifacts target_descriptor_schema"
+  ],
+  "expected_red": "target_descriptor_schema_refuses_requested_capabilities fails: network-enabled descriptor unexpectedly satisfied the schema"
+}

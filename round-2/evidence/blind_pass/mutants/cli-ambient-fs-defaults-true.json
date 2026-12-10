@@ -1,0 +1,14 @@
+{
+  "name": "cli-ambient-fs-defaults-true",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "patch": {
+    "path": "cli-ambient-fs-defaults-true.patch",
+    "sha256": "1384de54cd1e554a24f276f321be57fe8f01f98b44bd925a8b6e8f5d482cd1c4"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-bin/tests/cli/target.rs && cargo test --locked -p wesley-bin --test cli target_verify"
+  ],
+  "expected_red": "target_verify_accepts_descriptor_with_omitted_capability_defaults fails because omission now yields target.capability.ambient_filesystem_denied"
+}

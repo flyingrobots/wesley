@@ -1,0 +1,21 @@
+diff --git a/crates/wesley-bin/src/target.rs b/crates/wesley-bin/src/target.rs
+index 6d04cfa..1cb41c1 100644
+--- a/crates/wesley-bin/src/target.rs
++++ b/crates/wesley-bin/src/target.rs
+@@ -367,7 +367,7 @@ struct ExternalTargetCapabilities {
+     outputs: Vec<String>,
+     #[serde(default)]
+     requires_network: bool,
+-    #[serde(default)]
++    #[serde(default = "default_true")]
+     requires_ambient_filesystem: bool,
+ }
+ 
+@@ -403,3 +403,7 @@ struct TargetVerifyDiagnostic {
+     #[serde(skip_serializing_if = "Option::is_none")]
+     subject: Option<String>,
+ }
++
++const fn default_true() -> bool {
++    true
++}

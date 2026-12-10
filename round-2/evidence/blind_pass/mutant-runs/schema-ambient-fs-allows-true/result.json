@@ -1,0 +1,15 @@
+{
+  "name": "schema-ambient-fs-allows-true",
+  "patch_sha256": "4d2fe0a235449fd32c28c82037e6b253153ace8a399732c126facc104d928aa5",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && cargo test --locked -p wesley-core --test generated_json_artifacts target_descriptor_schema"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.8455224590143189,
+  "outcome": "FAILED"
+}

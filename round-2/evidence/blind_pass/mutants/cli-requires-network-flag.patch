@@ -1,0 +1,12 @@
+diff --git a/crates/wesley-bin/src/target.rs b/crates/wesley-bin/src/target.rs
+index 6d04cfa..35720f7 100644
+--- a/crates/wesley-bin/src/target.rs
++++ b/crates/wesley-bin/src/target.rs
+@@ -365,7 +365,6 @@ struct ExternalTargetCapabilities {
+     inputs: Vec<String>,
+     #[serde(default)]
+     outputs: Vec<String>,
+-    #[serde(default)]
+     requires_network: bool,
+     #[serde(default)]
+     requires_ambient_filesystem: bool,
