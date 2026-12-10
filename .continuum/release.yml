@@ -105,8 +105,8 @@ publish:
   registries:
     - name: crates.io
       packages:
-        - wesley-cli-canon
         - wesley-ir
+        - wesley-cli-canon
         - wesley-core
         - wesley-emit-codec
         - wesley-emit-rust

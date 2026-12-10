@@ -65,7 +65,7 @@ _Listing 3.1. Dispatch publication for an existing release tag._
 
 It runs `release-guard` again, creates a draft GitHub Release from the changelog section, publishes the seven crates, and then finalizes the Release. It refuses to run from anything but a tag.
 
-The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. The first run that publishes `wesley-ir` needs a token authorized to create `wesley-ir` and update the other crates. Subsequent releases need update permission for all seven crates. If crates.io rejects an upload, correct the credential and re-run the failed job. The tag stays fixed, and the job skips versions already visible on crates.io.
+The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. A crate's first publication creates it on crates.io, so that run needs a token allowed to publish new crates. The next release creates `wesley-cli-canon` and `wesley-bin`, which are not on crates.io yet, and updates the other five, so its token needs both permissions. Once every crate exists, a release needs update permission only. If crates.io rejects an upload, correct the credential and re-run the failed job. The tag stays fixed, and the job skips versions already visible on crates.io.
 
 ```bash
 gh secret set CARGO_REGISTRY_TOKEN --repo flyingrobots/wesley
