@@ -4,18 +4,18 @@ use crate::config::schema_path_or_manifest_default;
 use crate::error::{CliError, at_input_path};
 use crate::help::print_schema_help;
 use crate::parley::Output;
+use crate::schema_diff_format::{DiffFormatOptions, print_schema_delta};
 use crate::schema_sdl_input::{SchemaSdlInput, read_schema_input};
 use crate::{
-    EXIT_FAILURE, EXIT_OK, OutputFormat, ParsedOptions, command_and_args, parse_options, read_file,
-    wants_help,
+    EXIT_FAILURE, EXIT_OK, ParsedOptions, command_and_args, parse_options, read_file, wants_help,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 use wesley_core::{
-    DiffProfile, RootTypeDelta, SchemaDelta, SemverBump, TypeModification, compute_content_hash,
-    compute_registry_hash, compute_type_hashes, diff_schema_ir_with_profile,
-    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
+    WesleyError, check_schema_versions, compute_content_hash, compute_registry_hash,
+    compute_type_hashes, diff_schema_ir_with_profile, list_schema_operations_sdl, lower_schema_sdl,
+    normalize_schema_sdl,
 };
 
 pub(super) fn run_normalize_sdl_command(
@@ -102,22 +102,38 @@ fn diff(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "schema diff")?;
     let profile = options.diff_profile()?;
     let output_format = options.output_format()?;
+    let version_directive = options.version_check_directive()?;
     let (old_input, new_input) = read_schema_diff_inputs(output, &options)?;
     let old_ir =
         lower_schema_sdl(&old_input.sdl).map_err(|error| at_input_path(&old_input.path, error))?;
     let new_ir =
         lower_schema_sdl(&new_input.sdl).map_err(|error| at_input_path(&new_input.path, error))?;
     let delta = diff_schema_ir_with_profile(&old_ir, &new_ir, profile);
+    let version_check = version_directive
+        .as_deref()
+        .map(|directive| {
+            check_schema_versions(&old_ir, &new_ir, profile, directive).map_err(|error| {
+                CliError::Core(WesleyError::LoweringError {
+                    message: error.to_string(),
+                    area: "version-check".to_string(),
+                })
+            })
+        })
+        .transpose()?;
 
     print_schema_delta(
         output,
         &delta,
-        output_format,
-        profile,
-        options.breaking_only,
+        version_check.as_ref(),
+        DiffFormatOptions {
+            output_format,
+            profile,
+            breaking_only: options.breaking_only,
+        },
     )?;
 
-    if options.exit_code && delta.has_breaking_changes() {
+    let version_failed = version_check.as_ref().is_some_and(|check| !check.passed);
+    if version_failed || (options.exit_code && delta.has_breaking_changes()) {
         Ok(EXIT_FAILURE)
     } else {
         Ok(EXIT_OK)
@@ -261,235 +277,4 @@ fn git_stdout<const N: usize>(working_dir: &Path, args: [&str; N]) -> Result<Str
 
     String::from_utf8(output.stdout)
         .map_err(|source| CliError::Git(format!("git output was not UTF-8: {source}")))
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FlatChange {
-    breaking: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    semver_bump: Option<SemverBump>,
-    description: String,
-}
-
-fn print_schema_delta(
-    output: &mut Output,
-    delta: &SchemaDelta,
-    output_format: OutputFormat,
-    profile: DiffProfile,
-    breaking_only: bool,
-) -> Result<(), CliError> {
-    let changes = flattened_delta_changes(
-        &delta.added_types,
-        &delta.removed_types,
-        &delta.modified_types,
-        breaking_only,
-    );
-
-    match output_format {
-        OutputFormat::Text if !output.machine => {
-            output.text(format_delta_text(delta, &changes, profile, breaking_only));
-        }
-        OutputFormat::Text | OutputFormat::Json if breaking_only => {
-            output.json(&serde_json::json!({ "changes": changes }))?;
-        }
-        OutputFormat::Text | OutputFormat::Json => {
-            output.json(delta)?;
-        }
-        OutputFormat::Summary => output.text(format_delta_summary(&changes, profile)),
-    }
-
-    Ok(())
-}
-
-fn flattened_delta_changes(
-    added_types: &[wesley_core::TypeDelta],
-    removed_types: &[wesley_core::TypeDelta],
-    modified_types: &[TypeModification],
-    breaking_only: bool,
-) -> Vec<FlatChange> {
-    let mut changes = Vec::new();
-
-    for change in removed_types {
-        changes.push(flat_change(
-            change.breaking,
-            change.semver_bump,
-            &change.description,
-        ));
-    }
-
-    for modification in modified_types {
-        if let Some(description_change) = &modification.description_change {
-            changes.push(flat_change(
-                description_change.breaking,
-                description_change.semver_bump,
-                &description_change.description,
-            ));
-        }
-        if let Some(kind_change) = &modification.kind_change {
-            changes.push(flat_change(
-                kind_change.breaking,
-                kind_change.semver_bump,
-                &kind_change.description,
-            ));
-        }
-
-        for list in [
-            &modification.field_changes,
-            &modification.enum_value_changes,
-            &modification.union_member_changes,
-            &modification.implements_changes,
-            &modification.directive_changes,
-        ] {
-            for change in list {
-                changes.push(flat_change(
-                    change.breaking,
-                    change.semver_bump,
-                    &change.description,
-                ));
-            }
-        }
-    }
-
-    for change in added_types {
-        changes.push(flat_change(
-            change.breaking,
-            change.semver_bump,
-            &change.description,
-        ));
-    }
-
-    if breaking_only {
-        changes.retain(|change| change.breaking);
-    }
-
-    changes
-}
-
-fn flat_change(breaking: bool, semver_bump: Option<SemverBump>, description: &str) -> FlatChange {
-    FlatChange {
-        breaking,
-        semver_bump,
-        description: description.to_string(),
-    }
-}
-
-fn format_delta_text(
-    delta: &SchemaDelta,
-    flat_changes: &[FlatChange],
-    profile: DiffProfile,
-    breaking_only: bool,
-) -> String {
-    if delta.root_types.is_empty() {
-        return format_flat_text(flat_changes, profile);
-    }
-
-    let mut sections = Vec::new();
-    for root in &delta.root_types {
-        let root_changes = flattened_delta_changes(
-            &root.added_types,
-            &root.removed_types,
-            &root.modified_types,
-            breaking_only,
-        );
-        if root_changes.is_empty() {
-            continue;
-        }
-        sections.push(format_root_section(root, &root_changes, profile));
-    }
-
-    if sections.is_empty() {
-        return "No changes detected.".to_string();
-    }
-
-    sections.join("\n\n")
-}
-
-fn format_root_section(
-    root: &RootTypeDelta,
-    changes: &[FlatChange],
-    profile: DiffProfile,
-) -> String {
-    let header = match (profile, root.semver_bump) {
-        (DiffProfile::JsonWire, Some(bump)) => format!("{} ({}):", root.name, bump.as_str()),
-        _ => format!("{}:", root.name),
-    };
-    let mut lines = vec![header];
-    for change in changes {
-        lines.push(format!("  {}", format_change_line(change, profile)));
-    }
-    lines.join("\n")
-}
-
-fn format_flat_text(changes: &[FlatChange], profile: DiffProfile) -> String {
-    if changes.is_empty() {
-        return "No changes detected.".to_string();
-    }
-
-    changes
-        .iter()
-        .map(|change| format_change_line(change, profile))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn format_change_line(change: &FlatChange, profile: DiffProfile) -> String {
-    let tag = match (profile, change.semver_bump) {
-        (DiffProfile::JsonWire, Some(SemverBump::Major)) => "major   ",
-        (DiffProfile::JsonWire, Some(SemverBump::Minor)) => "minor   ",
-        (DiffProfile::JsonWire, Some(SemverBump::Patch)) => "patch   ",
-        (DiffProfile::JsonWire, Some(SemverBump::None)) => "none    ",
-        _ if change.breaking => "BREAKING",
-        _ => "safe    ",
-    };
-    format!("{tag}  {}", change.description)
-}
-
-fn format_delta_summary(changes: &[FlatChange], profile: DiffProfile) -> String {
-    if changes.is_empty() {
-        return "No changes detected.".to_string();
-    }
-
-    if profile == DiffProfile::JsonWire {
-        let major = changes
-            .iter()
-            .filter(|change| change.semver_bump == Some(SemverBump::Major))
-            .count();
-        let minor = changes
-            .iter()
-            .filter(|change| change.semver_bump == Some(SemverBump::Minor))
-            .count();
-        let patch = changes
-            .iter()
-            .filter(|change| change.semver_bump == Some(SemverBump::Patch))
-            .count();
-        let mut parts = Vec::new();
-        if major > 0 {
-            parts.push(format!("{major} major"));
-        }
-        if minor > 0 {
-            parts.push(format!("{minor} minor"));
-        }
-        if patch > 0 {
-            parts.push(format!("{patch} patch"));
-        }
-        return if parts.is_empty() {
-            "No changes detected.".to_string()
-        } else {
-            parts.join(", ")
-        };
-    }
-
-    let breaking = changes.iter().filter(|change| change.breaking).count();
-    let safe = changes.len() - breaking;
-    let mut parts = Vec::new();
-
-    if breaking > 0 {
-        parts.push(format!("{breaking} breaking"));
-    }
-    if safe > 0 {
-        parts.push(format!("{safe} safe"));
-    }
-
-    parts.join(", ")
 }
