@@ -1,0 +1,27 @@
+E5: hosted "Rust product preflight" job at the head, read with gh (read-only) on 2026-12-10.
+
+Command 1: gh pr checks 1130 --repo flyingrobots/wesley
+  All nine checks pass, including "Rust product preflight  pass  6m43s  .../actions/runs/48504181016/job/149005875438".
+
+Command 2: gh run view 48504181016 --repo flyingrobots/wesley --json headSha,status,conclusion,event,workflowName
+  {"conclusion":"success","event":"pull_request","headSha":"fe7807f09dfb15ae34a480688380563884142876","status":"completed","workflowName":"Rust Product - Native CLI"}
+
+Command 3: gh run view 48504181016 --repo flyingrobots/wesley --job 149005875438 --log | grep -E "xtask: (packaged|tar|cargo test --locked --offline|cargo package|cargo run)|ignoring test"
+  2026-12-10T08:27:07.9040678Z xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+  2026-12-10T08:27:07.9503220Z warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+  2026-12-10T08:27:12.6223854Z xtask: tar -xzf wesley-cli-canon-0.4.0-alpha.2.crate -C <scratch directory>
+  2026-12-10T08:27:12.6268236Z xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.4.0-alpha.2)
+  2026-12-10T08:27:38.9041374Z xtask: packaged wesley-cli-canon-0.4.0-alpha.2: 17 tests passed from the unpacked archive
+  2026-12-10T08:27:38.9830671Z xtask: cargo run --bin wesley -- --help
+
+  Gate step, from its first line to the next step's first line: 08:27:07.904 -> 08:27:38.983 = 31.1 s.
+
+Command 4: same log, grep for the packaged_tests integration tests
+  08:25:32.48 xtask: cargo test --workspace
+  08:26:26.49 Running tests/packaged_tests.rs (debug)
+  08:26:26.93 a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file ... ok
+  08:26:27.04 a_documentation_example_that_reads_outside_the_crate_fails_the_run_after_other_tests_passed ... ok
+  08:26:27.19 a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run ... ok
+  The same three pass again in the step "Test the release profile including documentation examples" (08:30:38).
+
+Basis: REPORTED (hosted execution read from its log); not executed in this case.

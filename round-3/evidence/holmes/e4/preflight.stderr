@@ -1,0 +1,587 @@
+   Compiling unicode-ident v1.0.24
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling libc v0.2.186
+   Compiling autocfg v1.5.0
+   Compiling memchr v2.8.0
+   Compiling serde_core v1.0.230
+   Compiling cfg-if v1.0.4
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.48
+   Compiling once_cell v1.21.4
+   Compiling pin-project-lite v0.2.19
+   Compiling serde v1.0.230
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling num-traits v0.2.19
+   Compiling version_check v0.9.5
+   Compiling equivalent v1.0.2
+   Compiling zmij v1.0.23
+   Compiling ahash v0.8.12
+   Compiling hashbrown v0.17.0
+   Compiling futures-channel v0.3.34
+   Compiling serde_json v1.0.157
+   Compiling futures-task v0.3.34
+   Compiling ref-cast v1.0.25
+   Compiling slab v0.4.12
+   Compiling futures-io v0.3.34
+   Compiling regex-syntax v0.8.12
+   Compiling parking_lot_core v0.9.12
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling num-integer v0.1.46
+   Compiling num-bigint v0.4.8
+   Compiling aho-corasick v1.1.4
+   Compiling scopeguard v1.2.0
+   Compiling itoa v1.0.19
+   Compiling smallvec v1.15.1
+   Compiling lock_api v0.4.14
+   Compiling num-iter v0.1.45
+   Compiling num-complex v0.4.6
+   Compiling rand_core v0.9.5
+   Compiling tracing-core v0.1.36
+   Compiling jsonschema-value v0.64.1
+   Compiling bit-vec v0.8.0
+   Compiling unicode-general-category v1.1.0
+   Compiling borrow-or-share v0.2.4
+   Compiling getrandom v0.4.3
+   Compiling bitflags v2.11.1
+   Compiling bytes v1.11.1
+   Compiling byteorder v1.5.0
+   Compiling heck v0.5.0
+   Compiling regex-automata v0.4.19
+   Compiling rustix v1.1.6
+   Compiling num-rational v0.4.2
+   Compiling hdrhistogram v7.5.4
+   Compiling num v0.4.3
+   Compiling bit-set v0.8.0
+   Compiling parking_lot v0.12.5
+   Compiling errno v0.3.14
+   Compiling indexmap v2.14.2
+   Compiling percent-encoding v2.3.2
+   Compiling num-cmp v0.1.0
+   Compiling serde_derive v1.0.230
+   Compiling futures-macro v0.3.34
+   Compiling tokio-macros v2.7.2
+   Compiling tower-service v0.3.3
+   Compiling vsimd v0.8.0
+   Compiling sync_wrapper v1.0.2
+   Compiling winnow v1.0.5
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling pulldown-cmark v0.13.6
+   Compiling tower-layer v0.3.3
+   Compiling outref v0.5.2
+   Compiling bytecount v0.6.9
+   Compiling micromap v0.3.0
+   Compiling uuid-simd v0.8.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling ref-cast-impl v1.0.25
+   Compiling tracing-attributes v0.1.31
+   Compiling rand_chacha v0.9.0
+   Compiling strum_macros v0.28.0
+   Compiling rand v0.9.5
+   Compiling async-trait v0.1.92
+   Compiling tracing v0.1.44
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling fraction v0.17.0
+   Compiling jsonschema-regex v0.64.1
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling data-encoding v2.11.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling strum v0.28.0
+   Compiling fastrand v2.5.0
+   Compiling unicase v2.10.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling semver v1.0.28
+   Compiling tempfile v3.27.0
+   Compiling tokio-util v0.7.18
+   Compiling fluent-uri v0.4.1
+   Compiling email_address v0.2.9
+   Compiling referencing v0.64.1
+   Compiling futures-executor v0.3.34
+   Compiling tower v0.5.3
+   Compiling futures v0.3.34
+   Compiling jsonschema v0.64.0
+   Compiling ninelives v0.2.1
+   Compiling xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/xtask)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.52s
+     Running `~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/xtask preflight`
+xtask: checked 189 Rust source files
+    Blocking waiting for file lock on package cache
+   Compiling unicode-ident v1.0.24
+    Checking cfg-if v1.0.4
+    Checking memchr v2.8.0
+    Checking allocator-api2 v0.2.21
+    Checking equivalent v1.0.2
+   Compiling proc-macro2 v1.0.107
+    Checking foldhash v0.2.0
+    Checking libc v0.2.186
+    Checking serde_core v1.0.230
+    Checking num-traits v0.2.19
+    Checking scopeguard v1.2.0
+    Checking once_cell v1.21.4
+   Compiling serde_json v1.0.157
+    Checking zerocopy v0.8.48
+    Checking zmij v1.0.23
+    Checking smallvec v1.15.1
+    Checking itoa v1.0.19
+    Checking hashbrown v0.17.0
+    Checking lock_api v0.4.14
+    Checking pin-project-lite v0.2.19
+    Checking futures-sink v0.3.34
+    Checking futures-core v0.3.34
+    Checking futures-task v0.3.34
+    Checking futures-channel v0.3.34
+    Checking slab v0.4.12
+    Checking futures-io v0.3.34
+    Checking typenum v1.20.0
+    Checking bytes v1.11.1
+   Compiling quote v1.0.45
+    Checking tracing-core v0.1.36
+    Checking byteorder v1.5.0
+    Checking getrandom v0.3.4
+    Checking parking_lot_core v0.9.12
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+    Checking parking_lot v0.12.5
+    Checking errno v0.3.14
+    Checking signal-hook-registry v1.4.8
+    Checking socket2 v0.6.3
+    Checking mio v1.2.0
+    Checking rand_core v0.9.5
+    Checking hdrhistogram v7.5.4
+    Checking tower-service v0.3.3
+    Checking tower-layer v0.3.3
+    Checking sync_wrapper v1.0.2
+    Checking const-oid v0.10.3
+   Compiling thiserror v1.0.69
+    Checking cpufeatures v0.3.1
+    Checking rand_core v0.10.1
+    Checking bitflags v2.11.1
+    Checking num-integer v0.1.46
+    Checking regex-syntax v0.8.12
+    Checking hex v0.4.3
+   Compiling getrandom v0.4.3
+    Checking aho-corasick v1.1.4
+    Checking num-bigint v0.4.8
+   Compiling thiserror v2.0.18
+    Checking hybrid-array v0.4.15
+    Checking num-iter v0.1.45
+    Checking num-complex v0.4.6
+    Checking text-size v1.1.1
+    Checking rustc-hash v1.1.0
+    Checking borrow-or-share v0.2.4
+    Checking hashbrown v0.14.5
+    Checking bit-vec v0.8.0
+    Checking countme v3.0.1
+    Checking block-buffer v0.12.1
+    Checking crypto-common v0.2.2
+    Checking bit-set v0.8.0
+    Checking hashlink v0.12.2
+    Checking vsimd v0.8.0
+    Checking num-rational v0.4.2
+    Checking num-cmp v0.1.0
+    Checking rowan v0.16.1
+    Checking indexmap v2.14.2
+    Checking outref v0.5.2
+    Checking arraydeque v0.5.1
+    Checking micromap v0.3.0
+    Checking num v0.4.3
+    Checking bytecount v0.6.9
+    Checking percent-encoding v2.3.2
+    Checking yaml-rust2 v0.13.2
+    Checking fraction v0.17.0
+    Checking uuid-simd v0.8.0
+    Checking digest v0.11.3
+    Checking unicode-general-category v1.1.0
+    Checking regex-automata v0.4.19
+    Checking jsonschema-regex v0.64.1
+    Checking sha2 v0.11.3
+    Checking data-encoding v2.11.0
+    Checking rand v0.10.4
+    Checking chacha20 v0.10.2
+    Checking rand_xorshift v0.5.0
+    Checking unarray v0.1.4
+    Checking core_detect v1.0.0
+    Checking yansi v1.0.1
+    Checking diff v0.1.13
+    Checking rustix v1.1.6
+    Checking fastrand v2.5.0
+   Compiling exacl v0.13.0
+    Checking pretty_assertions v1.4.1
+    Checking log v0.4.35
+    Checking uuid v1.23.1
+    Checking proptest v1.12.0
+    Checking winnow v1.0.5
+    Checking toml_parser v1.1.7+spec-1.1.0
+    Checking toml_datetime v1.1.3+spec-1.1.0
+    Checking serde_spanned v1.1.3
+    Checking unicase v2.10.0
+    Checking ppv-lite86 v0.2.21
+    Checking toml_writer v1.2.0+spec-1.1.0
+    Checking pulldown-cmark v0.13.6
+   Compiling serde_derive v1.0.230
+   Compiling futures-macro v0.3.34
+   Compiling tokio-macros v2.7.2
+    Checking rand_chacha v0.9.0
+   Compiling async-trait v0.1.92
+    Checking rand v0.9.5
+    Checking tokio v1.54.1
+    Checking futures-util v0.3.34
+    Checking tempfile v3.27.0
+    Checking xattr v1.7.0
+    Checking toml v1.2.3+spec-1.1.0
+    Checking semver v1.0.28
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v1.0.69
+   Compiling ref-cast-impl v1.0.25
+    Checking ref-cast v1.0.25
+   Compiling thiserror-impl v2.0.18
+   Compiling strum_macros v0.28.0
+    Checking regex v1.13.2
+    Checking fancy-regex v0.20.2
+    Checking tracing v0.1.44
+    Checking apollo-parser v0.8.7
+    Checking serde v1.0.230
+    Checking strum v0.28.0
+    Checking futures-executor v0.3.34
+    Checking futures v0.3.34
+    Checking tokio-util v0.7.18
+    Checking tower v0.5.3
+    Checking ninelives v0.2.1
+    Checking ahash v0.8.12
+    Checking wesley-ir v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-ir)
+    Checking fluent-uri v0.4.1
+    Checking email_address v0.2.9
+    Checking wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-cli-canon)
+    Checking jsonschema-value v0.64.1
+    Checking referencing v0.64.1
+    Checking jsonschema v0.64.0
+    Checking wesley-core v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-core)
+    Checking wesley-emit-codec v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-emit-codec)
+    Checking wesley-wasm v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-wasm)
+    Checking wesley-emit-rust v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-emit-rust)
+    Checking wesley-emit-typescript v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-emit-typescript)
+    Checking xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/xtask)
+    Checking wesley-bin v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-bin)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 41.79s
+   Compiling indexmap v2.14.2
+   Compiling scopeguard v1.2.0
+   Compiling errno v0.3.14
+   Compiling typenum v1.20.0
+   Compiling mio v1.2.0
+   Compiling socket2 v0.6.3
+   Compiling const-oid v0.10.3
+   Compiling thiserror-impl v1.0.69
+   Compiling cpufeatures v0.3.1
+   Compiling hex v0.4.3
+   Compiling lock_api v0.4.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling rand_core v0.10.1
+   Compiling thiserror-impl v2.0.18
+   Compiling countme v3.0.1
+   Compiling parking_lot v0.12.5
+   Compiling text-size v1.1.1
+   Compiling rustc-hash v1.1.0
+   Compiling hashbrown v0.14.5
+   Compiling hashlink v0.12.2
+   Compiling arraydeque v0.5.1
+   Compiling getrandom v0.4.3
+   Compiling chacha20 v0.10.2
+   Compiling rand v0.10.4
+   Compiling tokio v1.54.1
+   Compiling yaml-rust2 v0.13.2
+   Compiling rand_xorshift v0.5.0
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling yansi v1.0.1
+   Compiling diff v0.1.13
+   Compiling rustix v1.1.6
+   Compiling pretty_assertions v1.4.1
+   Compiling rowan v0.16.1
+   Compiling log v0.4.35
+   Compiling serde_json v1.0.157
+   Compiling thiserror v1.0.69
+   Compiling uuid v1.23.1
+   Compiling proptest v1.12.0
+   Compiling thiserror v2.0.18
+   Compiling proc-macro2 v1.0.107
+   Compiling hybrid-array v0.4.15
+   Compiling exacl v0.13.0
+   Compiling quote v1.0.45
+   Compiling apollo-parser v0.8.7
+   Compiling syn v3.0.10
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling tempfile v3.27.0
+   Compiling xattr v1.7.0
+   Compiling wesley-ir v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-ir)
+   Compiling referencing v0.64.1
+   Compiling jsonschema-value v0.64.1
+   Compiling digest v0.11.3
+   Compiling sha2 v0.11.3
+   Compiling jsonschema v0.64.0
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-cli-canon)
+   Compiling tokio-util v0.7.18
+   Compiling tower v0.5.3
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-core)
+   Compiling wesley-emit-codec v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-emit-codec)
+   Compiling wesley-emit-typescript v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-emit-typescript)
+   Compiling wesley-emit-rust v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-emit-rust)
+   Compiling wesley-wasm v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-wasm)
+   Compiling wesley-bin v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-bin)
+   Compiling xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.40s
+     Running unittests src/main.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/07c4fc3ee9fec28e/out/wesley-07c4fc3ee9fec28e)
+     Running tests/artifact_unix.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/238758794888854d/out/artifact_unix-238758794888854d)
+     Running tests/artifact_windows.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/223f7ab8076aa7a3/out/artifact_windows-223f7ab8076aa7a3)
+     Running tests/cli.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/a42ce9898aa3b136/out/cli-a42ce9898aa3b136)
+     Running tests/compiled_rust_fixture.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/d2f211d3afe1caf7/out/compiled_rust_fixture-d2f211d3afe1caf7)
+     Running tests/le_binary_defaulted_args.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/2af08d613ebe6b48/out/le_binary_defaulted_args-2af08d613ebe6b48)
+     Running tests/manifest_discovery.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/fba85de33763c949/out/manifest_discovery-fba85de33763c949)
+     Running tests/parley.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/55f3c28a13e20870/out/parley-55f3c28a13e20870)
+     Running tests/parley_commands.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/fa45375c5cb3f3e7/out/parley_commands-fa45375c5cb3f3e7)
+     Running tests/parley_paths.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/0e7f19e7bb8fc857/out/parley_paths-0e7f19e7bb8fc857)
+     Running tests/schema_parse_location.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-bin/57a7b0c3dad229b5/out/schema_parse_location-57a7b0c3dad229b5)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-cli-canon/c9131f18d4602cbd/out/wesley_cli_canon-c9131f18d4602cbd)
+     Running tests/canon_validation.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-cli-canon/06308d117c9c7cd5/out/canon_validation-06308d117c9c7cd5)
+     Running tests/canon_vectors.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-cli-canon/73ed0e97e8f1d24b/out/canon_vectors-73ed0e97e8f1d24b)
+     Running tests/repository_schema.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-cli-canon/50b076a550720a72/out/repository_schema-50b076a550720a72)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/08cdbd2198b6738f/out/wesley_core-08cdbd2198b6738f)
+     Running tests/directive_definitions.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/e8b824d6a0bcfd7c/out/directive_definitions-e8b824d6a0bcfd7c)
+     Running tests/enum_directives.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/129eee026849c6ca/out/enum_directives-129eee026849c6ca)
+     Running tests/explicit_schema_roots.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/763d6e6e61b19ef9/out/explicit_schema_roots-763d6e6e61b19ef9)
+     Running tests/extension_generation.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/a1f4cb9b74013ba2/out/extension_generation-a1f4cb9b74013ba2)
+     Running tests/generated_contracts.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/4a82fb9e4184aa31/out/generated_contracts-4a82fb9e4184aa31)
+     Running tests/generated_json_artifacts.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/b3d6c47faf8269b6/out/generated_json_artifacts-b3d6c47faf8269b6)
+     Running tests/ir_json_contract.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/1069f23b7aab19a2/out/ir_json_contract-1069f23b7aab19a2)
+     Running tests/lean_core.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/7ef4cb49b0915d2c/out/lean_core-7ef4cb49b0915d2c)
+     Running tests/lowering_validation.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/7abcdb79e307a92f/out/lowering_validation-7abcdb79e307a92f)
+     Running tests/module_capability_registry.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/d87abbdc06d5266c/out/module_capability_registry-d87abbdc06d5266c)
+     Running tests/normalized_schema_description.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/96eb8a8b5071acb8/out/normalized_schema_description-96eb8a8b5071acb8)
+     Running tests/normalized_schema_directive_arguments.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/945bdaa881d5649d/out/normalized_schema_directive_arguments-945bdaa881d5649d)
+     Running tests/normalized_schema_roots.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/440d6f0035c8d70d/out/normalized_schema_roots-440d6f0035c8d70d)
+     Running tests/operation_analysis.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/44b2e36b9d2c2cc9/out/operation_analysis-44b2e36b9d2c2cc9)
+     Running tests/operation_artifact.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/2fdf48e6d0255032/out/operation_artifact-2fdf48e6d0255032)
+     Running tests/parse_location.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/cf836929381a2c17/out/parse_location-cf836929381a2c17)
+     Running tests/parser_corpus.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/c369a7b7449804ef/out/parser_corpus-c369a7b7449804ef)
+     Running tests/project_manifest.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/5610b2eaed2b4448/out/project_manifest-5610b2eaed2b4448)
+     Running tests/resilience_policy.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/91d08a26b1e0a1dd/out/resilience_policy-91d08a26b1e0a1dd)
+     Running tests/schema_delta.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/a2e5dead7abd7048/out/schema_delta-a2e5dead7abd7048)
+     Running tests/schema_delta_profiles.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/057ed3f07c6657b6/out/schema_delta_profiles-057ed3f07c6657b6)
+     Running tests/schema_version_check.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/d364e3f0c00c5c71/out/schema_version_check-d364e3f0c00c5c71)
+     Running tests/selection_error_input.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/c30f5f2c926aef7b/out/selection_error_input-c30f5f2c926aef7b)
+     Running tests/semantic_profile.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/a2fd95ea50ab9e69/out/semantic_profile-a2fd95ea50ab9e69)
+     Running tests/semantic_schema_directives.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/0b99e50b45778b03/out/semantic_schema_directives-0b99e50b45778b03)
+     Running tests/type_hashes.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/95e919bedd8245f0/out/type_hashes-95e919bedd8245f0)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-emit-codec/182a66a56509eb54/out/wesley_emit_codec-182a66a56509eb54)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-emit-rust/5d3ce5105616a135/out/wesley_emit_rust-5d3ce5105616a135)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-emit-typescript/1bc6176d81ab14f2/out/wesley_emit_typescript-1bc6176d81ab14f2)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-ir/5796de5ed7912398/out/wesley_ir-5796de5ed7912398)
+     Running tests/version.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-ir/4feab6aa5743796c/out/version-4feab6aa5743796c)
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-wasm/c2424c6cfa9683df/out/wesley_wasm-c2424c6cfa9683df)
+     Running unittests src/main.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/xtask/3936eeb88cbd2f61/out/xtask-3936eeb88cbd2f61)
+     Running tests/bench_ir.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/xtask/1991eaafb2c1aca3/out/bench_ir-1991eaafb2c1aca3)
+     Running tests/packaged_tests.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/xtask/97d6fedc6379dd50/out/packaged_tests-97d6fedc6379dd50)
+     Running tests/rust_file_limits.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/xtask/794467bb6f52c882/out/rust_file_limits-794467bb6f52c882)
+   Doc-tests wesley_cli_canon
+   Doc-tests wesley_core
+   Doc-tests wesley_emit_codec
+   Doc-tests wesley_emit_rust
+   Doc-tests wesley_emit_typescript
+   Doc-tests wesley_ir
+   Doc-tests wesley_wasm
+   Compiling getrandom v0.3.4
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+    Checking scopeguard v1.2.0
+    Checking once_cell v1.21.4
+    Checking bitflags v2.11.1
+    Checking lock_api v0.4.14
+    Checking proptest v1.12.0
+    Checking parking_lot v0.12.5
+   Compiling ref-cast-impl v1.0.25
+   Compiling thiserror-impl v2.0.18
+   Compiling strum_macros v0.28.0
+   Compiling thiserror-impl v1.0.69
+    Checking ref-cast v1.0.25
+    Checking thiserror v1.0.69
+    Checking thiserror v2.0.18
+    Checking apollo-parser v0.8.7
+   Compiling serde_derive v1.0.230
+   Compiling tokio-macros v2.7.2
+    Checking strum v0.28.0
+    Checking tokio v1.54.1
+    Checking serde v1.0.230
+    Checking ahash v0.8.12
+    Checking fluent-uri v0.4.1
+    Checking email_address v0.2.9
+    Checking wesley-ir v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-ir)
+    Checking jsonschema-value v0.64.1
+    Checking referencing v0.64.1
+    Checking wesley-core v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-core)
+    Checking jsonschema v0.64.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.32s
+   Compiling serde v1.0.230
+   Compiling getrandom v0.3.4
+   Compiling once_cell v1.21.4
+   Compiling ref-cast v1.0.25
+   Compiling thiserror v2.0.18
+   Compiling thiserror v1.0.69
+   Compiling strum v0.28.0
+   Compiling bitflags v2.11.1
+   Compiling tokio v1.54.1
+   Compiling apollo-parser v0.8.7
+   Compiling proptest v1.12.0
+   Compiling ahash v0.8.12
+   Compiling fluent-uri v0.4.1
+   Compiling wesley-ir v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-ir)
+   Compiling email_address v0.2.9
+   Compiling jsonschema-value v0.64.1
+   Compiling referencing v0.64.1
+   Compiling wesley-core v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-core)
+   Compiling jsonschema v0.64.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.06s
+     Running unittests src/lib.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/0f69cda2207a70db/out/wesley_core-0f69cda2207a70db)
+     Running tests/directive_definitions.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/c600ec74e9070aae/out/directive_definitions-c600ec74e9070aae)
+     Running tests/enum_directives.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/97ceceb74d882d0e/out/enum_directives-97ceceb74d882d0e)
+     Running tests/explicit_schema_roots.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/af293841246e6150/out/explicit_schema_roots-af293841246e6150)
+     Running tests/extension_generation.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/ca99866ec39e93c8/out/extension_generation-ca99866ec39e93c8)
+     Running tests/generated_contracts.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/530b3c361cd3ddab/out/generated_contracts-530b3c361cd3ddab)
+     Running tests/generated_json_artifacts.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/3b376e3822e3f84a/out/generated_json_artifacts-3b376e3822e3f84a)
+     Running tests/ir_json_contract.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/11eabc75d7b5fa1b/out/ir_json_contract-11eabc75d7b5fa1b)
+     Running tests/lean_core.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/a7ae56ee5fb7be5a/out/lean_core-a7ae56ee5fb7be5a)
+     Running tests/module_capability_registry.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/b9a36e53c0d93ec7/out/module_capability_registry-b9a36e53c0d93ec7)
+     Running tests/normalized_schema_description.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/f3369ba907849747/out/normalized_schema_description-f3369ba907849747)
+     Running tests/normalized_schema_directive_arguments.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/c60404a25a830f1c/out/normalized_schema_directive_arguments-c60404a25a830f1c)
+     Running tests/normalized_schema_roots.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/c8b6f2cb942fd2ca/out/normalized_schema_roots-c8b6f2cb942fd2ca)
+     Running tests/operation_analysis.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/12cbaf9668dceee3/out/operation_analysis-12cbaf9668dceee3)
+     Running tests/operation_artifact.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/a719526d7949087a/out/operation_artifact-a719526d7949087a)
+     Running tests/parse_location.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/f8d3c4898fca7b77/out/parse_location-f8d3c4898fca7b77)
+     Running tests/parser_corpus.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/429015d0a11ed221/out/parser_corpus-429015d0a11ed221)
+     Running tests/project_manifest.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/06e625ff8dc59d9b/out/project_manifest-06e625ff8dc59d9b)
+     Running tests/schema_delta.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/223e1715d3d842e5/out/schema_delta-223e1715d3d842e5)
+     Running tests/schema_delta_profiles.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/b28432c3bc57ba8d/out/schema_delta_profiles-b28432c3bc57ba8d)
+     Running tests/schema_version_check.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/7f8edfc756334d75/out/schema_version_check-7f8edfc756334d75)
+     Running tests/selection_error_input.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/d45930775c04d948/out/selection_error_input-d45930775c04d948)
+     Running tests/semantic_profile.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/d3e65558d26b3c26/out/semantic_profile-d3e65558d26b3c26)
+     Running tests/semantic_schema_directives.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/9064a520e9adb1ed/out/semantic_schema_directives-9064a520e9adb1ed)
+     Running tests/type_hashes.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/build/wesley-core/c2061c3ec7e7a3b9/out/type_hashes-c2061c3ec7e7a3b9)
+   Doc-tests wesley_core
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.5KiB (25.1KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-holmes/crates/wesley-cli-canon)
+   Compiling libc v0.2.186
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling cpufeatures v0.3.1
+   Compiling sha2 v0.11.3
+   Compiling serde_derive v1.0.230
+   Compiling serde v1.0.230
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/package/wesley-cli-canon-0.4.0-alpha.2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.63s
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling autocfg v1.5.0
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.0
+   Compiling serde v1.0.230
+   Compiling zmij v1.0.23
+   Compiling getrandom v0.3.4
+   Compiling typenum v1.20.0
+   Compiling zerocopy v0.8.48
+   Compiling regex-syntax v0.8.12
+   Compiling num-traits v0.2.19
+   Compiling version_check v0.9.5
+   Compiling serde_json v1.0.157
+   Compiling ahash v0.8.12
+   Compiling itoa v1.0.19
+   Compiling parking_lot_core v0.9.12
+   Compiling ref-cast v1.0.25
+   Compiling rand_core v0.10.1
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling hybrid-array v0.4.15
+   Compiling aho-corasick v1.1.4
+   Compiling scopeguard v1.2.0
+   Compiling getrandom v0.4.3
+   Compiling smallvec v1.15.1
+   Compiling once_cell v1.21.4
+   Compiling lock_api v0.4.14
+   Compiling num-integer v0.1.46
+   Compiling num-complex v0.4.6
+   Compiling borrow-or-share v0.2.4
+   Compiling equivalent v1.0.2
+   Compiling num-bigint v0.4.8
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling num-iter v0.1.45
+   Compiling thiserror v1.0.69
+   Compiling heck v0.5.0
+   Compiling bit-vec v0.8.0
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling jsonschema-value v0.64.1
+   Compiling const-oid v0.10.3
+   Compiling unicode-general-category v1.1.0
+   Compiling regex-automata v0.4.19
+   Compiling digest v0.11.3
+   Compiling hashbrown v0.17.0
+   Compiling bit-set v0.8.0
+   Compiling parking_lot v0.12.5
+   Compiling ref-cast-impl v1.0.25
+   Compiling num-rational v0.4.2
+   Compiling serde_derive v1.0.230
+   Compiling strum_macros v0.28.0
+   Compiling thiserror-impl v1.0.69
+   Compiling cpufeatures v0.3.1
+   Compiling bytecount v0.6.9
+   Compiling outref v0.5.2
+   Compiling micromap v0.3.0
+   Compiling num v0.4.3
+   Compiling percent-encoding v2.3.2
+   Compiling num-cmp v0.1.0
+   Compiling vsimd v0.8.0
+   Compiling fraction v0.17.0
+   Compiling sha2 v0.11.3
+   Compiling rand v0.10.4
+   Compiling uuid-simd v0.8.0
+   Compiling jsonschema-regex v0.64.1
+   Compiling chacha20 v0.10.2
+   Compiling rand_xorshift v0.5.0
+   Compiling bitflags v2.11.1
+   Compiling data-encoding v2.11.0
+   Compiling hex v0.4.3
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling proptest v1.12.0
+   Compiling strum v0.28.0
+   Compiling fancy-regex v0.20.2
+   Compiling regex v1.13.2
+   Compiling fluent-uri v0.4.1
+   Compiling email_address v0.2.9
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling referencing v0.64.1
+   Compiling jsonschema v0.64.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.18s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/canon_validation.rs ($TMPDIR/…)
+     Running tests/canon_vectors.rs ($TMPDIR/…)
+   Doc-tests wesley_cli_canon
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running `~/.local/state/baker-street/cases/wesley-pr1130-r6/holmes/target-e4/debug/wesley --help`
+real 337.12
+user 356.34
+sys 64.02

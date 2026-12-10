@@ -1,0 +1,20 @@
+{
+  "name": "packaged-tests-ignores-cargo-test-exit-status",
+  "patch_sha256": "2db96ab7fce2c3624581a387e52fa617a043cd7fe18b02911cd96c2895c61244",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "xtask",
+    "--locked",
+    "--offline",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 6.624007957987487,
+  "outcome": "FAILED"
+}

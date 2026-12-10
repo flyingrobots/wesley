@@ -1,0 +1,10 @@
+{
+  "name": "canon-vectors-reads-repository-schema",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {
+    "path": "prior/round-2/evidence/moriarty/canon-vectors-reads-repository-schema.patch",
+    "sha256": "7c96f1fb4e9627d7905cf3b452c6476108b1c6bb438abfd372dec8b299a2cf09"
+  },
+  "command": ["cargo", "xtask", "packaged-tests"],
+  "expected_red": "#1131 Acceptance 2: the gate exits nonzero with Cargo's couldn't read error for schemas/wesley-cli-canon-v1.schema.json from the unpacked archive"
+}

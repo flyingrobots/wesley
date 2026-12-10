@@ -1,0 +1,46 @@
+E6: package contents, renames, and the #1114 merge claim, at the head fe7807f09dfb15ae34a480688380563884142876.
+
+E6a. cd tree-holmes && cargo package --list -p wesley-cli-canon --offline --locked   (exit 0)
+.cargo_vcs_info.json
+Cargo.lock
+Cargo.toml
+Cargo.toml.orig
+README.md
+src/canon.rs
+src/command_fields.rs
+src/decoder.rs
+src/error.rs
+src/identifiers.rs
+src/jcs.rs
+src/lib.rs
+src/type_graph.rs
+src/validator.rs
+tests/canon_validation.rs
+tests/canon_vectors.rs
+tests/fixtures/qw.canon.json
+tests/fixtures/qw.canon.sha256
+
+E6b. git ls-tree -r --name-only origin/main crates/wesley-cli-canon  (origin/main = 4a5d81b4fd49a9199438485771264d830443542e)
+Cargo.toml README.md src/{canon,command_fields,decoder,error,identifiers,jcs,lib,type_graph,validator}.rs
+tests/canon_validation.rs tests/canon_vectors.rs
+=> Every tracked crate file on main is in the head's package; the head adds tests/fixtures/qw.canon.json and
+   tests/fixtures/qw.canon.sha256. tests/repository_schema.rs (new) is excluded.
+
+E6c. git diff -M --summary origin/main...HEAD
+ rename {test/fixtures/cli-canon => crates/wesley-cli-canon/tests/fixtures}/qw.canon.json (100%)
+ rename {test/fixtures/cli-canon => crates/wesley-cli-canon/tests/fixtures}/qw.canon.sha256 (100%)
+ create mode 100644 crates/wesley-cli-canon/tests/repository_schema.rs
+ create mode 100644 xtask/src/packaged_tests.rs
+ create mode 100644 xtask/tests/packaged_tests.rs
+
+E6d. git grep "fixtures/cli-canon" at the head: only CHANGELOG.md:75 and :84 and crates/wesley-bin/tests/cli/cli_canon.rs:51,247
+     (both qw.graphql, which stays). git grep for qw.canon.json/qw.canon.sha256: only crate-local references.
+
+E6e. #1114 (gh pr view 1114, read-only): head 16c26867a032aa818b51ebda9988d26258ad2c03, draft, OPEN, author flyingrobots.
+     Files: .continuum/release.yml, .github/workflows/release-crates.yml, CHANGELOG.md, RELEASE.md,
+     crates/wesley-cli-canon/Cargo.toml, docs/README.md, docs/architecture.md, xtask/src/release_crates.rs,
+     xtask/src/release_crates/tests.rs. Overlap with this PR's range: CHANGELOG.md and crates/wesley-cli-canon/Cargo.toml only.
+     git merge-base fe7807f0 16c26867 = 4a9b8a91c79142d504bec45305dccf5e326c4072
+     git merge-tree 4a9b8a91 fe7807f0 16c26867 (legacy read-only mode): every path "merged" or "changed in both"
+     with no conflict markers; CHANGELOG.md and crates/wesley-cli-canon/Cargo.toml merge cleanly at the head.
+     Tests of #1114 on the merged tree were not run.

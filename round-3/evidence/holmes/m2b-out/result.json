@@ -1,0 +1,15 @@
+{
+  "name": "canon-vectors-reads-repository-schema",
+  "patch_sha256": "7c96f1fb4e9627d7905cf3b452c6476108b1c6bb438abfd372dec8b299a2cf09",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "cargo",
+    "xtask",
+    "packaged-tests"
+  ],
+  "exit_code": 1,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 109.66077745897928,
+  "outcome": "FAILED"
+}

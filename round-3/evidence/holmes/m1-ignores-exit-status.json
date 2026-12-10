@@ -1,0 +1,10 @@
+{
+  "name": "packaged-tests-ignores-cargo-test-exit-status",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "patch": {
+    "path": "prior/round-2/evidence/moriarty/packaged-tests-ignores-cargo-test-exit-status.patch",
+    "sha256": "2db96ab7fce2c3624581a387e52fa617a043cd7fe18b02911cd96c2895c61244"
+  },
+  "command": ["cargo", "test", "-p", "xtask", "--locked", "--offline", "--test", "packaged_tests"],
+  "expected_red": "a_documentation_example_that_reads_outside_the_crate_fails_the_run_after_other_tests_passed fails: the gate exits Some(0) with '1 tests passed from the unpacked archive' after rustdoc's couldn't read outside.txt; the other two integration tests pass"
+}
