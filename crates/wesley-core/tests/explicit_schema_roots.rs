@@ -387,3 +387,51 @@ fn schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default
         vec!["Query.ping".to_string()]
     );
 }
+
+#[test]
+fn implicit_root_schema_counts_extension_only_mutation_type_as_root() {
+    // Oracle: Wesley's documented root rule (crates/wesley-core/README.md and
+    // the #1040 CHANGELOG entry): without a schema definition, the roots are
+    // the object types named Query, Mutation and Subscription that the document
+    // defines or extends. graphql-js would reject extending an undefined type,
+    // so this pins Wesley's rule, not GraphQL's.
+    let schema = r#"
+        type Query {
+          ping: String!
+        }
+
+        extend type Mutation {
+          createThing: String!
+        }
+    "#;
+    let operation = "mutation CreateThing { createThing }";
+
+    let operations = list_schema_operations_sdl(schema).expect("schema operations should list");
+    let listed: Vec<(OperationType, &str, &str)> = operations
+        .iter()
+        .map(|operation| {
+            (
+                operation.operation_type,
+                operation.root_type_name.as_str(),
+                operation.field_name.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        listed,
+        vec![
+            (OperationType::Query, "Query", "ping"),
+            (OperationType::Mutation, "Mutation", "createThing"),
+        ]
+    );
+
+    let artifact = compile_operation_artifact(schema, operation, Some("CreateThing"))
+        .expect("extension-only mutation root should compile");
+    assert_eq!(artifact.operation.kind, OperationKind::Mutation);
+
+    assert_eq!(
+        resolve_operation_selections_with_schema_input(schema, operation)
+            .expect("extension-only mutation selection should resolve"),
+        vec!["Mutation.createThing".to_string()]
+    );
+}
