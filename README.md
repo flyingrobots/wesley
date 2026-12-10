@@ -5,4 +5,4 @@ branch shares no history with the default branch and is never merged. Written by
 
 | Round | Reports |
 | --- | --- |
-| 1 | [holmes](round-1/holmes.md), [watson-first](round-1/watson-first.md) |
+| 1 | [holmes](round-1/holmes.md), [watson-first](round-1/watson-first.md), [watson-repairs](round-1/watson-repairs.md) |
