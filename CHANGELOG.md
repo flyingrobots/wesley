@@ -64,6 +64,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `normalize_schema_sdl` in `wesley-core` and `wesley normalize-sdl` preserve explicit GraphQL operation root bindings (`query`, `mutation`, `subscription`) from `schema` definitions and `extend schema` extensions as a canonical `schema { ... }` block, while omitting it for implicit-root schemas so their normalized SDL and content hashes remain unchanged (#1035).
+
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
 - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).

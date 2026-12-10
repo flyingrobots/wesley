@@ -8,6 +8,7 @@ use super::{
     operation_error_value, parse_document,
 };
 use crate::domain::error::WesleyError;
+use crate::domain::normalized_sdl::SchemaRoots;
 use crate::domain::operation::{OperationArgument, OperationType, SchemaOperation};
 use apollo_parser::cst;
 use indexmap::IndexMap;
@@ -121,6 +122,36 @@ impl RootTypes {
             operation_error("Unknown GraphQL operation type".to_string())
         }
     }
+}
+
+pub(super) fn extract_schema_roots_from_document(
+    doc: &cst::Document,
+) -> Result<SchemaRoots, WesleyError> {
+    let mut schema_roots = SchemaRoots::default();
+    for def in doc.definitions() {
+        let root_defs = match def {
+            cst::Definition::SchemaDefinition(schema) => schema.root_operation_type_definitions(),
+            cst::Definition::SchemaExtension(schema) => schema.root_operation_type_definitions(),
+            _ => continue,
+        };
+        for root_def in root_defs {
+            let operation_type = root_def.operation_type().ok_or_else(|| {
+                operation_error_value("Schema root operation missing operation type".to_string())
+            })?;
+            let named_type = named_type_name(
+                root_def.named_type(),
+                "Schema root operation missing named type",
+            )?;
+            if operation_type.query_token().is_some() {
+                schema_roots.query = Some(named_type);
+            } else if operation_type.mutation_token().is_some() {
+                schema_roots.mutation = Some(named_type);
+            } else if operation_type.subscription_token().is_some() {
+                schema_roots.subscription = Some(named_type);
+            }
+        }
+    }
+    Ok(schema_roots)
 }
 
 pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyError> {

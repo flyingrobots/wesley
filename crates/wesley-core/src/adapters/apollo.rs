@@ -57,7 +57,7 @@ use operation_document::{
 use schema_directives::directive_value_to_json;
 use schema_fields::{argument_parts_from_input_value, type_reference_from_type};
 use schema_index::SchemaIndex;
-use schema_roots::extract_root_types;
+use schema_roots::{extract_root_types, extract_schema_roots_from_document};
 use schema_types::TypeBuildAccumulator;
 use selection_validation::{
     reject_operation_artifact_unsupported_schema_features,
@@ -112,7 +112,9 @@ pub(crate) fn lower_schema_and_directives(
 /// Propagates the parse and lowering errors from [`lower_schema_sdl`]. Rendering begins
 /// only after the schema has lowered successfully.
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
-    let ir = lower_schema_sdl(sdl)?;
+    let document = parse_document(sdl)?;
+    let ir = ApolloLoweringAdapter::new(0).lower_document(&document)?;
+    let schema_roots = extract_schema_roots_from_document(&document)?;
     let directive_argument_types = ir
         .directive_definitions
         .iter()
@@ -126,7 +128,11 @@ pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
         })
         .collect::<DirectiveArgumentTypes>();
 
-    Ok(render_normalized_sdl(&ir, &directive_argument_types))
+    Ok(render_normalized_sdl(
+        &ir,
+        &directive_argument_types,
+        &schema_roots,
+    ))
 }
 
 /// Computes the structural L1 delta between two GraphQL SDL documents.

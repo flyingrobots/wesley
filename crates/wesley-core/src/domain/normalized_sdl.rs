@@ -7,9 +7,23 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) type DirectiveArgumentTypes = BTreeMap<String, BTreeMap<String, TypeReference>>;
 
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct SchemaRoots {
+    pub(crate) query: Option<String>,
+    pub(crate) mutation: Option<String>,
+    pub(crate) subscription: Option<String>,
+}
+
+impl SchemaRoots {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.query.is_none() && self.mutation.is_none() && self.subscription.is_none()
+    }
+}
+
 pub(crate) fn render_normalized_sdl(
     ir: &WesleyIR,
     directive_argument_types: &DirectiveArgumentTypes,
+    schema_roots: &SchemaRoots,
 ) -> String {
     let mut directive_definitions = ir.directive_definitions.iter().collect::<Vec<_>>();
     directive_definitions.sort_by(|left, right| left.name.cmp(&right.name));
@@ -23,11 +37,13 @@ pub(crate) fn render_normalized_sdl(
         .map(|definition| definition.name.clone())
         .collect::<BTreeSet<_>>();
 
-    directive_definitions
+    let schema_block = render_schema_roots(schema_roots);
+
+    schema_block
         .into_iter()
-        .map(|definition| {
+        .chain(directive_definitions.into_iter().map(|definition| {
             render_directive_definition(definition, directive_argument_types, &enum_type_names)
-        })
+        }))
         .chain(types.into_iter().map(|definition| {
             render_type_definition(
                 definition,
@@ -38,6 +54,26 @@ pub(crate) fn render_normalized_sdl(
         }))
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+fn render_schema_roots(roots: &SchemaRoots) -> Option<String> {
+    if roots.is_empty() {
+        return None;
+    }
+
+    let mut lines = Vec::with_capacity(5);
+    lines.push("schema {".to_string());
+    if let Some(query) = roots.query.as_deref() {
+        lines.push(format!("  query: {query}"));
+    }
+    if let Some(mutation) = roots.mutation.as_deref() {
+        lines.push(format!("  mutation: {mutation}"));
+    }
+    if let Some(subscription) = roots.subscription.as_deref() {
+        lines.push(format!("  subscription: {subscription}"));
+    }
+    lines.push("}".to_string());
+    Some(lines.join("\n"))
 }
 
 fn render_directive_definition(
