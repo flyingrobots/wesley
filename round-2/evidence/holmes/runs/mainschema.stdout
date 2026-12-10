@@ -1,0 +1,12 @@
+
+running 2 tests
+test target_descriptor_schema_accepts_omitted_capability_flags ... FAILED
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+
+failures:
+
+failures:
+    target_descriptor_schema_accepts_omitted_capability_flags
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.03s
+

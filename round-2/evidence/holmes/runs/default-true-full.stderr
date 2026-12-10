@@ -1,0 +1,3 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-2/evidence/holmes/tree-default-true-network/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
+     Running tests/generated_json_artifacts.rs (round-2/evidence/holmes/target/debug/build/wesley-core/0328c50e7d175318/out/generated_json_artifacts-0328c50e7d175318)

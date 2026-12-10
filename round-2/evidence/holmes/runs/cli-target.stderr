@@ -1,0 +1,26 @@
+   Compiling tokio v1.54.1
+   Compiling scopeguard v1.2.0
+   Compiling bitflags v2.11.1
+   Compiling rustix v1.1.6
+   Compiling errno v0.3.14
+   Compiling getrandom v0.4.3
+   Compiling exacl v0.13.0
+   Compiling fastrand v2.5.0
+   Compiling uuid v1.23.1
+   Compiling log v0.4.35
+   Compiling lock_api v0.4.14
+   Compiling parking_lot v0.12.5
+   Compiling referencing v0.64.1
+   Compiling jsonschema v0.64.0
+   Compiling tokio-util v0.7.18
+   Compiling tempfile v3.27.0
+   Compiling xattr v1.7.0
+   Compiling tower v0.5.3
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 (round-2/evidence/holmes/tree-head/crates/wesley-core)
+   Compiling wesley-emit-codec v0.4.0-alpha.2 (round-2/evidence/holmes/tree-head/crates/wesley-emit-codec)
+   Compiling wesley-emit-typescript v0.4.0-alpha.2 (round-2/evidence/holmes/tree-head/crates/wesley-emit-typescript)
+   Compiling wesley-emit-rust v0.4.0-alpha.2 (round-2/evidence/holmes/tree-head/crates/wesley-emit-rust)
+   Compiling wesley-bin v0.4.0-alpha.2 (round-2/evidence/holmes/tree-head/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.25s
+     Running tests/cli.rs (round-2/evidence/holmes/target/debug/build/wesley-bin/ecda33f35a35bbd2/out/cli-ecda33f35a35bbd2)

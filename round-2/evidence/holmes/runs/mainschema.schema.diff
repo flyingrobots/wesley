@@ -1,0 +1,30 @@
+--- $TMPDIR/…	2026-12-09 19:05:09
++++ round-2/evidence/holmes/tree-mainschema/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 19:09:14
+@@ -44,7 +44,7 @@
+     },
+     "capabilities": {
+       "type": "object",
+-      "required": ["inputs", "outputs"],
++      "required": ["inputs", "outputs", "requiresNetwork", "requiresAmbientFilesystem"],
+       "properties": {
+         "inputs": {
+           "type": "array",
+@@ -56,16 +56,8 @@
+           "items": { "$ref": "#/definitions/noNulString" },
+           "contains": { "const": "wesley.target-artifact-manifest/v1" }
+         },
+-        "requiresNetwork": {
+-          "type": "boolean",
+-          "const": false,
+-          "default": false
+-        },
+-        "requiresAmbientFilesystem": {
+-          "type": "boolean",
+-          "const": false,
+-          "default": false
+-        }
++        "requiresNetwork": { "const": false },
++        "requiresAmbientFilesystem": { "const": false }
+       },
+       "additionalProperties": false
+     },

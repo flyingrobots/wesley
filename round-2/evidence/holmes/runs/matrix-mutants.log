@@ -1,0 +1,28 @@
+== mainschema exit=101 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... FAILED
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.03s
+== req-network exit=101 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... FAILED
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+== req-ambient exit=101 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... FAILED
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.03s
+== noconst-network exit=101 compiling_line_names_tree=1
+test target_descriptor_schema_refuses_requested_capabilities ... FAILED
+test target_descriptor_schema_accepts_omitted_capability_flags ... ok
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+== noconst-ambient exit=101 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... ok
+test target_descriptor_schema_refuses_requested_capabilities ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+== default-true-network exit=0 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... ok
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+== nodefault exit=0 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... ok
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s

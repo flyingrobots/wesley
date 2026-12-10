@@ -1,0 +1,18 @@
+--- $TMPDIR/…	2026-12-09 19:05:09
++++ round-2/evidence/holmes/tree-nodefault/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 19:09:37
+@@ -58,13 +58,11 @@
+         },
+         "requiresNetwork": {
+           "type": "boolean",
+-          "const": false,
+-          "default": false
++          "const": false
+         },
+         "requiresAmbientFilesystem": {
+           "type": "boolean",
+-          "const": false,
+-          "default": false
++          "const": false
+         }
+       },
+       "additionalProperties": false

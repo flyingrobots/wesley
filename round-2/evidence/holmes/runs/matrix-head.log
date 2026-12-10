@@ -1,0 +1,4 @@
+== head exit=0 compiling_line_names_tree=1
+test target_descriptor_schema_accepts_omitted_capability_flags ... ok
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s

@@ -1,0 +1,2 @@
+{} valid=true capabilities={"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"]}
+{"useDefaults":true} valid=false capabilities={"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"],"requiresNetwork":true,"requiresAmbientFilesystem":false}

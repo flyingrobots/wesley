@@ -1,0 +1,11 @@
+--- $TMPDIR/…	2026-12-09 19:05:09
++++ round-2/evidence/holmes/tree-req-network/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 19:09:17
+@@ -44,7 +44,7 @@
+     },
+     "capabilities": {
+       "type": "object",
+-      "required": ["inputs", "outputs"],
++      "required": ["inputs", "outputs", "requiresNetwork"],
+       "properties": {
+         "inputs": {
+           "type": "array",
