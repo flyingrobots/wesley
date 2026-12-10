@@ -118,7 +118,9 @@ pub(crate) fn lower_schema_and_directives(
 /// schema has no description, so a schema that binds its roots explicitly to
 /// the defaults and one that leaves them implicit normalize to the same text.
 /// Any other set of roots, or a description, is written as one `schema`
-/// definition that lists every root the schema has. The description is spelled
+/// definition that lists every root the schema has. Schema-level directives go
+/// on that definition, or on one `extend schema` line when the roots are implicit
+/// and there is no description. The description is spelled
 /// so that it reads back with the same value. The arguments of schema-level
 /// directives are written from the source literals, so an enum name, a string
 /// and an integer keep their kind; float literals take their binary64 value.
