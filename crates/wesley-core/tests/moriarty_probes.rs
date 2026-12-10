@@ -16,7 +16,11 @@ fn show(label: &str, sdl: &str) {
                 rest = s.get(end..).unwrap_or("");
             }
             let h = compute_registry_hash(&ir).unwrap();
-            println!("PROBE|{label}|OK|{}|{}", defaults.join(" ; "), h.get(..16).unwrap_or(h.as_str()));
+            println!(
+                "PROBE|{label}|OK|{}|{}",
+                defaults.join(" ; "),
+                h.get(..16).unwrap_or(h.as_str())
+            );
         }
         Err(WesleyError::LoweringError { message, area }) => {
             println!("PROBE|{label}|ERR lowering area={area}|{message}|");
