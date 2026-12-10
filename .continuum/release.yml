@@ -112,7 +112,7 @@ publish:
         - wesley-emit-rust
         - wesley-emit-typescript
         - wesley-bin
-      verify: cargo info {package}@{version}
+      verify: cargo info {package}@{version} --registry crates-io
 
 issue_model:
   live_tracker: github
