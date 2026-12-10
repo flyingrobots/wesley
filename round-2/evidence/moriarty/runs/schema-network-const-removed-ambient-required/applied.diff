@@ -1,0 +1,21 @@
+diff --git a/schemas/wesley-target-descriptor-v1.schema.json b/schemas/wesley-target-descriptor-v1.schema.json
+index 68bc5d8..68c303f 100644
+--- a/schemas/wesley-target-descriptor-v1.schema.json
++++ b/schemas/wesley-target-descriptor-v1.schema.json
+@@ -44,7 +44,7 @@
+     },
+     "capabilities": {
+       "type": "object",
+-      "required": ["inputs", "outputs"],
++      "required": ["inputs", "outputs", "requiresAmbientFilesystem"],
+       "properties": {
+         "inputs": {
+           "type": "array",
+@@ -58,7 +58,6 @@
+         },
+         "requiresNetwork": {
+           "type": "boolean",
+-          "const": false,
+           "default": false
+         },
+         "requiresAmbientFilesystem": {

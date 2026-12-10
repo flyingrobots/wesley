@@ -1,0 +1,21 @@
+   Compiling wesley-ir v0.4.0-alpha.2 (round-2/evidence/moriarty/tree-probe/crates/wesley-ir)
+   Compiling wesley-core v0.4.0-alpha.2 (round-2/evidence/moriarty/tree-probe/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.17s
+     Running tests/moriarty_r2_probe.rs (round-2/evidence/moriarty/target/debug/build/wesley-core/03bbf593d11b1132/out/moriarty_r2_probe-03bbf593d11b1132)
+
+running 1 test
+base	both-omitted	invalid	["\"requiresNetwork\" is a required property", "\"requiresAmbientFilesystem\" is a required property"]
+base	network-omitted	invalid	["\"requiresNetwork\" is a required property"]
+base	ambient-omitted	invalid	["\"requiresAmbientFilesystem\" is a required property"]
+base	both-false	valid	[]
+base	ambient-true	invalid	["false was expected"]
+head	both-omitted	valid	[]
+head	network-omitted	valid	[]
+head	ambient-omitted	valid	[]
+head	both-false	valid	[]
+head	ambient-true	invalid	["false was expected"]
+after-validate requiresNetwork present: false
+test changelog_compatibility_matrix ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

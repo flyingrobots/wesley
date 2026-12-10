@@ -1,0 +1,30 @@
+
+running 10 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test target_descriptor_schema_accepts_omitted_capability_flags ... FAILED
+test target_descriptor_schema_refuses_requested_capabilities ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+failures:
+
+---- target_descriptor_schema_accepts_omitted_capability_flags stdout ----
+
+thread 'target_descriptor_schema_accepts_omitted_capability_flags' (7808496) panicked at crates/wesley-core/tests/generated_json_artifacts.rs:157:5:
+omitted-capability target descriptor fixture failed schemas/wesley-target-descriptor-v1.schema.json: [
+    "\"requiresNetwork\" is a required property",
+    "\"requiresAmbientFilesystem\" is a required property",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    target_descriptor_schema_accepts_omitted_capability_flags
+
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+

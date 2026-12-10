@@ -1,0 +1,14 @@
+{
+  "name": "schema-base-restored",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "patch": {
+    "path": "evidence/moriarty/mutants/schema-base-restored.patch",
+    "sha256": "727196c7af56c110b4c1ed39d4180b2fea93e957b619bc045b4a06c9a0a90d5f"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && env CARGO_TARGET_DIR=round-2/evidence/moriarty/target CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"
+  ],
+  "expected_red": "accepts test fails with both \"is a required property\" errors; refuses test passes (PR body: passes on main schema)"
+}

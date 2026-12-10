@@ -1,0 +1,6 @@
+head-descriptor.schema.json	useDefaults=false	valid	after:{"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"]}	
+head-descriptor.schema.json	useDefaults=true	valid	after:{"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"],"requiresNetwork":false,"requiresAmbientFilesystem":false}	
+base-descriptor.schema.json	useDefaults=false	invalid	after:{"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"]}	["/capabilities must have required property 'requiresNetwork'","/capabilities must have required property 'requiresAmbientFilesystem'"]
+base-descriptor.schema.json	useDefaults=true	invalid	after:{"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"]}	["/capabilities must have required property 'requiresNetwork'","/capabilities must have required property 'requiresAmbientFilesystem'"]
+flipped-default-descriptor.schema.json	useDefaults=false	valid	after:{"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"]}	
+flipped-default-descriptor.schema.json	useDefaults=true	invalid	after:{"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"],"requiresNetwork":true,"requiresAmbientFilesystem":false}	["/capabilities/requiresNetwork must be equal to constant"]

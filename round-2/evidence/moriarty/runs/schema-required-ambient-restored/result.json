@@ -1,0 +1,15 @@
+{
+  "name": "schema-required-ambient-restored",
+  "patch_sha256": "eb42c9ccc084c9b26d10f63465952d53011a9d4e0f6a16258a7c4164e5d52080",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && env CARGO_TARGET_DIR=round-2/evidence/moriarty/target CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.8401925420039333,
+  "outcome": "FAILED"
+}

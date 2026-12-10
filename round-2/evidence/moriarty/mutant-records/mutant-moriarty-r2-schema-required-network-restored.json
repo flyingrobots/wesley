@@ -1,0 +1,14 @@
+{
+  "name": "schema-required-network-restored",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "patch": {
+    "path": "evidence/moriarty/mutants/schema-required-network-restored.patch",
+    "sha256": "19317f711c287baa7991f347d4dbf52f306a252eef6299b826b434806e4fd033"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && env CARGO_TARGET_DIR=round-2/evidence/moriarty/target CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"
+  ],
+  "expected_red": "target_descriptor_schema_accepts_omitted_capability_flags fails with \"\\\"requiresNetwork\\\" is a required property\"; target_descriptor_schema_refuses_requested_capabilities passes"
+}

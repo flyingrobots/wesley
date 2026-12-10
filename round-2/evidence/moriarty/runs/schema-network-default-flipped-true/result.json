@@ -1,0 +1,15 @@
+{
+  "name": "schema-network-default-flipped-true",
+  "patch_sha256": "7e176d7ef0e97877c403bb77d0595021d8417bce93fcfd7c6bbb974e8aadb327",
+  "base_head": "cc534ef055ec2943859daf76975267b370be873e",
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && env CARGO_TARGET_DIR=round-2/evidence/moriarty/target CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 1.0495348329714034,
+  "outcome": "PASSED"
+}

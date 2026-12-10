@@ -1,0 +1,12 @@
+diff --git a/schemas/wesley-target-descriptor-v1.schema.json b/schemas/wesley-target-descriptor-v1.schema.json
+index 68bc5d8..d3020aa 100644
+--- a/schemas/wesley-target-descriptor-v1.schema.json
++++ b/schemas/wesley-target-descriptor-v1.schema.json
+@@ -63,7 +63,6 @@
+         },
+         "requiresAmbientFilesystem": {
+           "type": "boolean",
+-          "const": false,
+           "default": false
+         }
+       },
