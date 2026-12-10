@@ -6,7 +6,7 @@
 //! for a list argument was written as a string, which Wesley then refused.
 
 use std::collections::BTreeSet;
-use wesley_core::{lower_schema_sdl, normalize_schema_sdl};
+use wesley_core::{WesleyError, lower_schema_sdl, normalize_schema_sdl};
 
 /// Declared argument types, from a bare enum to lists of input objects, and a
 /// custom scalar, which accepts every literal kind.
@@ -208,4 +208,111 @@ fn enum_name_on_an_undeclared_schema_directive_is_not_written_as_a_string() {
         "extend schema @wes_cfg(mode: STRICT)\n\ntype Query {\n  health: String!\n}"
     );
     assert_eq!(normalize_schema_sdl(&rendered), Ok(rendered));
+}
+
+#[test]
+fn repeated_argument_on_an_undeclared_schema_directive_is_refused() {
+    // Oracle: GraphQL October 2021 section 5.4.2, argument uniqueness. Lowering
+    // refuses the repeat on a declared directive; on an undeclared one it keeps
+    // the last value, and a normal form that did the same would be the normal
+    // form of a different document.
+    let sdl = "extend schema @wes_cfg(mode: A, mode: B)\ntype Query { health: String! }\n";
+
+    let result = normalize_schema_sdl(sdl);
+
+    assert_eq!(
+        result,
+        Err(WesleyError::LoweringError {
+            message: "schema directive '@wes_cfg' repeats argument 'mode'".to_owned(),
+            area: "directive".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn repeated_field_in_an_object_argument_of_an_undeclared_schema_directive_is_refused() {
+    // Oracle: GraphQL October 2021 section 5.6.3, input object field uniqueness.
+    let sdl =
+        "extend schema @wes_cfg(limits: { max: A, max: B })\ntype Query { health: String! }\n";
+
+    let result = normalize_schema_sdl(sdl);
+
+    assert_eq!(
+        result,
+        Err(WesleyError::LoweringError {
+            message: "schema directive '@wes_cfg' argument 'limits' repeats input field 'max'"
+                .to_owned(),
+            area: "directive".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn schema_directives_and_their_arguments_are_written_in_name_order() {
+    // Oracle: GraphQL October 2021 sections 2.6 and 2.9.8: arguments and input
+    // object fields are unordered sets. Directive order by name is the rule
+    // normalized SDL applies at every other site (flyingrobots/wesley#1129
+    // asks the owner whether that order is identity). Baker Street round 3:
+    // two faults that kept source order passed every test.
+    let scrambled = "extend schema @wes_b(z: Z, a: { y: Y, x: X }) @wes_a\n\
+                     type Query { health: String! }\n";
+    let ordered = "extend schema @wes_a @wes_b(a: { x: X, y: Y }, z: Z)\n\
+                   type Query { health: String! }\n";
+
+    let rendered = normalize_schema_sdl(scrambled)
+        .unwrap_or_else(|error| panic!("SDL should normalize, got {error:?}"));
+
+    assert_eq!(
+        rendered,
+        "extend schema @wes_a @wes_b(a: { x: X, y: Y }, z: Z)\n\n\
+         type Query {\n  health: String!\n}"
+    );
+    assert_eq!(normalize_schema_sdl(ordered), Ok(rendered));
+}
+
+/// The two ways a literal nests: a list, and an object with one field.
+const WRAPPERS: [(&str, &str); 2] = [("[", "]"), ("{ a: ", " }")];
+
+/// A schema whose directive argument is `PAID` inside `depth` levels of
+/// nesting, lists and objects in turn, so both kinds count towards the depth.
+fn schema_with_nested_literal(depth: usize) -> String {
+    let literal = WRAPPERS
+        .iter()
+        .cycle()
+        .take(depth)
+        .fold("PAID".to_owned(), |inner, (open, close)| {
+            format!("{open}{inner}{close}")
+        });
+    format!("extend schema @wes_cfg(value: {literal})\ntype Query {{ health: String! }}\n")
+}
+
+#[test]
+fn schema_directive_argument_nested_to_the_limit_normalizes() {
+    // Oracle: the limit this change sets, 64 levels of list or object around a
+    // value (docs/rust-standard.md 10.4: every structure built from input has
+    // an explicit bound).
+    let sdl = schema_with_nested_literal(64);
+
+    let rendered = normalize_schema_sdl(&sdl)
+        .unwrap_or_else(|error| panic!("64 levels should normalize, got {error:?}"));
+
+    assert_eq!(normalize_schema_sdl(&rendered), Ok(rendered));
+}
+
+#[test]
+fn schema_directive_argument_nested_past_the_limit_is_refused() {
+    // Oracle: the same limit. Baker Street round 3 (H-F-1): with no bound of
+    // its own, the literal writer overflowed the stack on 460 nested lists in
+    // a debug build, where lowering returned normally.
+    let result = normalize_schema_sdl(&schema_with_nested_literal(65));
+
+    assert_eq!(
+        result,
+        Err(WesleyError::LoweringError {
+            message: "schema directive '@wes_cfg' argument 'value' nests a literal more than \
+                      64 levels deep"
+                .to_owned(),
+            area: "directive".to_owned(),
+        })
+    );
 }
