@@ -1,0 +1,157 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index b4658e41..db8735bf 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -67,6 +67,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
+ 
+ ### Fixed
+ 
++- `schemas/wesley-target-descriptor-v1.schema.json` aligns `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` with `wesley target verify` by making both optional with `"default": false` while preserving `"const": false` and explicit refusal when set to `true` (#1052).
++
+ - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
+ 
+ - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
+diff --git a/crates/wesley-bin/tests/cli/target.rs b/crates/wesley-bin/tests/cli/target.rs
+index 267b80d0..266452db 100644
+--- a/crates/wesley-bin/tests/cli/target.rs
++++ b/crates/wesley-bin/tests/cli/target.rs
+@@ -1,6 +1,8 @@
+ use super::{assert_success, temp_dir, wesley};
+ 
+ const VALID_TARGET_DESCRIPTOR: &str = include_str!("../fixtures/valid_target_descriptor.json");
++const OMITTED_CAPABILITIES_TARGET_DESCRIPTOR: &str =
++    include_str!("../fixtures/omitted_capabilities_target_descriptor.json");
+ 
+ #[test]
+ fn target_verify_accepts_descriptor_without_execution() {
+@@ -203,3 +205,23 @@ fn target_verify_reports_descriptor_parse_errors() {
+     assert!(stderr.contains("target-descriptor.json"));
+     assert!(!stderr.contains("failed to serialize JSON output"));
+ }
++
++#[test]
++fn target_verify_accepts_descriptor_with_omitted_capability_defaults() {
++    let dir = temp_dir("target-verify-omitted-defaults");
++    let descriptor = dir.path().join("target-descriptor.json");
++    std::fs::write(&descriptor, OMITTED_CAPABILITIES_TARGET_DESCRIPTOR)
++        .expect("descriptor should write");
++
++    let output = wesley()
++        .current_dir(&dir)
++        .args(["target", "verify", "target-descriptor.json", "--json"])
++        .output()
++        .expect("wesley should run");
++
++    assert_success(&output);
++    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
++    let report: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
++    assert_eq!(report["valid"], true);
++    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 0);
++}
+diff --git a/crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json b/crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json
+new file mode 100644
+index 00000000..29449d8f
+--- /dev/null
++++ b/crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json
+@@ -0,0 +1,21 @@
++{
++  "apiVersion": "wesley.target-descriptor/v1",
++  "name": "hello-wesley-target",
++  "protocol": {
++    "kind": "external-process",
++    "version": "wesley.target-process/v1"
++  },
++  "command": {
++    "program": "./bin/hello-wesley-target"
++  },
++  "execution": {
++    "timeoutMs": 30000
++  },
++  "capabilities": {
++    "inputs": ["wesley.l1-ir/v1"],
++    "outputs": ["wesley.target-artifact-manifest/v1"]
++  },
++  "outputs": {
++    "defaultOutDir": "generated/hello"
++  }
++}
+diff --git a/crates/wesley-core/tests/generated_json_artifacts.rs b/crates/wesley-core/tests/generated_json_artifacts.rs
+index 848da73e..52616fae 100644
+--- a/crates/wesley-core/tests/generated_json_artifacts.rs
++++ b/crates/wesley-core/tests/generated_json_artifacts.rs
+@@ -755,3 +755,30 @@ fn hello_external_target_fixture_satisfies_protocol_schemas() {
+     assert_eq!(response.pointer("/diagnostics/0"), Some(&diagnostic));
+     assert_eq!(response.pointer("/artifacts"), Some(&artifact_manifest));
+ }
++
++#[test]
++fn target_descriptor_omitted_capability_flags_default_to_false_in_schema() {
++    let omitted_fixture =
++        read_json("crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json");
++    assert_schema_valid(
++        "schemas/wesley-target-descriptor-v1.schema.json",
++        "omitted-capability target descriptor fixture",
++        &omitted_fixture,
++    );
++
++    let mut network_enabled = omitted_fixture.clone();
++    network_enabled["capabilities"]["requiresNetwork"] = json!(true);
++    assert_schema_invalid(
++        "schemas/wesley-target-descriptor-v1.schema.json",
++        "target descriptor requesting network capability",
++        &network_enabled,
++    );
++
++    let mut ambient_fs_enabled = omitted_fixture;
++    ambient_fs_enabled["capabilities"]["requiresAmbientFilesystem"] = json!(true);
++    assert_schema_invalid(
++        "schemas/wesley-target-descriptor-v1.schema.json",
++        "target descriptor requesting ambient filesystem capability",
++        &ambient_fs_enabled,
++    );
++}
+diff --git a/schemas/wesley-target-descriptor-v1.schema.json b/schemas/wesley-target-descriptor-v1.schema.json
+index 5aa2a7ca..68bc5d80 100644
+--- a/schemas/wesley-target-descriptor-v1.schema.json
++++ b/schemas/wesley-target-descriptor-v1.schema.json
+@@ -44,7 +44,7 @@
+     },
+     "capabilities": {
+       "type": "object",
+-      "required": ["inputs", "outputs", "requiresNetwork", "requiresAmbientFilesystem"],
++      "required": ["inputs", "outputs"],
+       "properties": {
+         "inputs": {
+           "type": "array",
+@@ -56,8 +56,16 @@
+           "items": { "$ref": "#/definitions/noNulString" },
+           "contains": { "const": "wesley.target-artifact-manifest/v1" }
+         },
+-        "requiresNetwork": { "const": false },
+-        "requiresAmbientFilesystem": { "const": false }
++        "requiresNetwork": {
++          "type": "boolean",
++          "const": false,
++          "default": false
++        },
++        "requiresAmbientFilesystem": {
++          "type": "boolean",
++          "const": false,
++          "default": false
++        }
+       },
+       "additionalProperties": false
+     },
+diff --git a/test/fixtures/external-targets/hello-wesley-target/README.md b/test/fixtures/external-targets/hello-wesley-target/README.md
+index 7e45789c..399d5325 100644
+--- a/test/fixtures/external-targets/hello-wesley-target/README.md
++++ b/test/fixtures/external-targets/hello-wesley-target/README.md
+@@ -2,6 +2,8 @@
+ 
+ Use this example to inspect the files an external target exchanges with Wesley. From the repository root, run `wesley --human target verify test/fixtures/external-targets/hello-wesley-target/target-descriptor.json` to validate the [descriptor](target-descriptor.json). This command reads the metadata without running the program named in it.
+ 
++The descriptor's `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` flags are optional and default to `false`, in both the [descriptor schema](../../../../schemas/wesley-target-descriptor-v1.schema.json) and `target verify`. Wesley grants neither capability: the schema rejects either flag set to `true`, and `target verify` reports `target.capability.network_denied` or `target.capability.ambient_filesystem_denied` and exits with status 2.
++
+ The [request](request.json) contains the intermediate representation of the [source schema](schema.graphql) and its root operations. To prepare that representation from another schema, follow the [raw IR extraction instructions](../../../../crates/wesley-bin/README.md#raw-ir-for-external-targets).
+ 
+ The [response](response.json) includes a diagnostic and an artifact manifest. Compare them with the [standalone diagnostic](diagnostic.json) and [manifest](artifact-manifest.json). The manifest identifies the [output file](artifacts/generated/hello/model.txt) by its relative path and SHA-256 digest. The [fixture conformance tests](../../../../crates/wesley-core/tests/generated_json_artifacts.rs) check the recorded example.

@@ -1,0 +1,52 @@
+{
+  "case_id": "bs-wesley-1107-r1",
+  "timestamp": "2026-12-10T02:43:05Z",
+  "target": "flyingrobots/wesley pull request #1107, 'fix(target): align target capability defaults between schema and CLI', commit range base..head (5 commits including one merge of main)",
+  "requested_decision": "Merge gate: is the change at the sealed head ready to merge against its acceptance criteria?",
+  "audience": [
+    "maintainer deciding merge",
+    "consumers of schemas/wesley-target-descriptor-v1.schema.json",
+    "external target authors"
+  ],
+  "acceptance_criteria": [
+    "flyingrobots/wesley#1052 Acceptance: (1) match descriptor schema, target verifier and documented defaults; (2) preserve explicit refusal of unsupported capabilities and add a consistent omitted-field fixture",
+    "Schema and CLI agree on defaults for capabilities.requiresNetwork and capabilities.requiresAmbientFilesystem",
+    "No previously valid descriptor becomes invalid under the published schema",
+    "Tests demonstrate the contract (author's RED/GREEN evidence is in the PR comments and body; treat as REPORTED)",
+    "Docs and CHANGELOG match the behavior",
+    "Repository rules in AGENTS.md hold, notably: a test executes something and checks what happened; no tests that search documentation, workflows or source for strings; docs claims taken from code or real command output; binding standards docs/rust-standard.md and docs/testing-standard.md"
+  ],
+  "sealed_basis": {
+    "repository": "github.com/flyingrobots/wesley",
+    "head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+    "base": "4a9b8a91c79142d504bec45305dccf5e326c4072",
+    "merge_base": "4a9b8a91c79142d504bec45305dccf5e326c4072",
+    "working_tree": "Not reviewed. The shared checkout is on main at the base commit, clean; it is read-only for this case."
+  },
+  "scope": "All changes in git diff base..head (CHANGELOG.md, crates/wesley-bin/tests/cli/target.rs, crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json, crates/wesley-core/tests/generated_json_artifacts.rs, schemas/wesley-target-descriptor-v1.schema.json, test/fixtures/external-targets/hello-wesley-target/README.md), plus the unchanged code and docs whose contracts they touch (e.g. crates/wesley-bin/src/target.rs, other descriptor docs, other schema consumers). Exclusions: unrelated features; CI configuration beyond what the change relies on.",
+  "tier": "standard",
+  "tier_reason": "Changes a published JSON Schema's acceptance rules: a compatibility question.",
+  "budget": "One review round; focused cargo test runs only (no full workspace preflight unless needed); stop when the merge decision is supported.",
+  "authorized_actions": "Investigators: inspect, run bounded probes in a scratch copy, write reports to their write directory. No edits to the repository checkout, no commits, no pushes, no GitHub writes.",
+  "authorized_tools": "Read, Bash (git read-only commands against the repository checkout; cargo/python in scratch copies), no network writes.",
+  "execution": "Host macOS, no sandbox beyond scratch directories. Use a private copy for any mutation: copy the case export (cp -R CASE/copy CASE/evidence/<role>/tree-<name>) and run there. Shared cargo target CARGO_TARGET_DIR=CASE/target with CARGO_INCREMENTAL=0 (cargo serializes on its lock). cargo test --locked. Network: crates are expected to be in the local registry cache; no other network use is needed. Never rm -rf a path built from a shell variable.",
+  "write_directory": "CASE/evidence/<role>/ (one per role; reports to CASE/<ROLE>.md)",
+  "evidence_locations": {
+    "CASE": "$TMPDIR/…",
+    "repository_checkout_readonly": "~/git/wesley (git objects for base and head are fetched; use git show/diff with the commit IDs)",
+    "head_export": "CASE/copy (git archive of head)",
+    "base_export": "CASE/base-copy (git archive of base)",
+    "diff": "CASE/evidence/front_office/pr.diff",
+    "pr_snapshot": "CASE/evidence/front_office/pr-1107-snapshot.json (title, body, base/head IDs)",
+    "issue": "CASE/evidence/front_office/issue-1052.json",
+    "pilot_tests": "CASE/evidence/front_office/pilot-head-tests.log (front office ran the two new tests at head to warm the build cache)"
+  },
+  "capabilities": "Fresh subagent contexts: available (Agent tool). Continuation of a same agent: available via SendMessage. Separate copies: git archive exports. Bounded execution: cargo with timeouts. GitHub CLI authenticated (front office only).",
+  "separation": "Each investigator runs in a fresh subagent context and is told not to read the other roles' evidence directories or reports.",
+  "author_overlap": "The front office did not author the target. The PR author account is the filing account.",
+  "phase": "initial inquiry",
+  "review_series": "github:flyingrobots/wesley/pull/1107",
+  "round": 1,
+  "prior_case": "NONE",
+  "plain": true
+}
