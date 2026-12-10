@@ -12,6 +12,7 @@ mod lean_core;
 mod node_retirement;
 mod package_archives;
 mod package_readme;
+mod packaged_tests;
 mod preflight;
 mod publish;
 mod release_ci;
@@ -78,6 +79,7 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "docs-check" => run_docs_check(),
         "rust-file-limits" => rust_file_limits::run(),
         "lean-core-check" => lean_core::run(),
+        "packaged-tests" => packaged_tests::run(),
         "built-cli" => built_cli::print_path(),
         "docs-replay" => docs_replay::run(),
         "release-autotag-plan" => autotag::run_release_autotag_plan(),
@@ -185,6 +187,7 @@ Commands:
   docs-check        Run Rust-native documentation hygiene checks
   rust-file-limits   Check Rust source line limits and forbidden file names
   lean-core-check   Lint and test wesley-core without default features and check its dependencies
+  packaged-tests    Run the wesley-cli-canon tests from its packaged crate, outside the workspace
   built-cli         Build the wesley binary and print the path Cargo gave it
   docs-replay       Replay the documented CLI sessions and check the generated CLI reference
   preflight         Run the strict pre-PR/release quality gate
