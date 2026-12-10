@@ -64,7 +64,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
-- `wesley-core` (`list_schema_operations_sdl`, `compile_operation_artifact`, and `resolve_operation_selections_with_schema_input`) honors omitted operation kinds in explicit `schema { ... }` definitions instead of falling back to implicit `Query`/`Mutation`/`Subscription` names, while still applying implicit defaults when no `schema` definition is present and honoring `extend schema { ... }` bindings without populating unextended slots (#1040).
+- `wesley-core` (`list_schema_operations_sdl`, `compile_operation_artifact`, and `resolve_operation_selections_with_schema_input`) honors omitted operation kinds in explicit `schema { ... }` definitions instead of falling back to implicit `Query`/`Mutation`/`Subscription` names. Implicit defaults apply only when no `schema` definition is present, and only to object types of those names that the schema defines, so a mutation or subscription against a schema without that root now fails with `Schema does not define a <kind> root operation type`. `extend schema { ... }` bindings fill an omitted slot without populating other omitted slots, and on an implicit-root schema they add to the default roots (#1040).
 
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 

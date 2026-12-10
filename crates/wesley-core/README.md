@@ -43,11 +43,13 @@ Start with the SDL-based functions when your input is GraphQL text. Pass the res
 | `lower_schema_sdl`                                                 | the L1 IR for a schema                   |
 | `normalize_schema_sdl`                                             | a canonical SDL rendering                |
 | `compute_registry_hash`, `compute_content_hash`                    | SHA-256 hashes of an IR or of text       |
-| `list_schema_operations_sdl`                                       | the Query, Mutation, Subscription fields |
+| `list_schema_operations_sdl`                                       | the fields of the root operation types   |
 | `diff_schema_sdl`                                                  | added, removed, and modified types       |
 | `resolve_operation_selections`, `extract_operation_directive_args` | facts about a GraphQL operation          |
 
 _Table 1. Public entry points for working with schema and operation text._
+
+Root operation types follow GraphQL's rules. A `schema` definition, together with any `extend schema` bindings, names the roots, and an operation kind it leaves out has no root, even when a type named `Mutation` or `Subscription` exists. Without a `schema` definition, the object types named `Query`, `Mutation` and `Subscription` are the roots, and `extend schema` bindings add to or replace them.
 
 Use `compile_operation_artifact` to compile one selected operation against a schema. It returns an artifact containing the compiled operation, requirements, and registration evidence.
 

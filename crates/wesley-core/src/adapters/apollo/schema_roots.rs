@@ -22,7 +22,7 @@ use std::collections::BTreeSet;
 pub fn list_schema_operations_sdl(schema_sdl: &str) -> Result<Vec<SchemaOperation>, WesleyError> {
     let doc = parse_document(schema_sdl)?;
     let repeatable_directives = repeatable_directive_names_from_document(&doc)?;
-    let root_types = extract_root_types_from_doc(&doc)?;
+    let root_types = resolve_root_types(&doc)?;
 
     let mut operations = Vec::new();
     for def in doc.definitions() {
@@ -52,6 +52,10 @@ pub fn list_schema_operations_sdl(schema_sdl: &str) -> Result<Vec<SchemaOperatio
     Ok(operations)
 }
 
+/// The effective root operation types of one schema document.
+///
+/// Built by [`resolve_root_types`]. Each slot names the object type that serves
+/// that operation kind, or is `None` when the schema has no root of that kind.
 pub(super) struct RootTypes {
     query: Option<String>,
     mutation: Option<String>,
@@ -61,21 +65,13 @@ pub(super) struct RootTypes {
 }
 
 impl RootTypes {
-    fn implicit() -> Self {
-        Self {
-            query: Some("Query".to_string()),
-            mutation: Some("Mutation".to_string()),
-            subscription: Some("Subscription".to_string()),
-            declared: BTreeSet::new(),
-        }
-    }
-
-    fn explicit() -> Self {
-        Self {
-            query: None,
-            mutation: None,
-            subscription: None,
-            declared: BTreeSet::new(),
+    /// Returns the name of the object type bound to `operation_type`, or `None`
+    /// when the schema has no root of that kind.
+    pub(super) fn root_type_name(&self, operation_type: OperationType) -> Option<&str> {
+        match operation_type {
+            OperationType::Query => self.query.as_deref(),
+            OperationType::Mutation => self.mutation.as_deref(),
+            OperationType::Subscription => self.subscription.as_deref(),
         }
     }
 
@@ -84,66 +80,73 @@ impl RootTypes {
     }
 
     fn operation_types_for_type(&self, type_name: &str) -> Vec<OperationType> {
-        let mut operation_types = Vec::new();
-
-        if self.query.as_deref() == Some(type_name) {
-            operation_types.push(OperationType::Query);
-        }
-        if self.mutation.as_deref() == Some(type_name) {
-            operation_types.push(OperationType::Mutation);
-        }
-        if self.subscription.as_deref() == Some(type_name) {
-            operation_types.push(OperationType::Subscription);
-        }
-
-        operation_types
+        [
+            OperationType::Query,
+            OperationType::Mutation,
+            OperationType::Subscription,
+        ]
+        .into_iter()
+        .filter(|operation_type| self.root_type_name(*operation_type) == Some(type_name))
+        .collect()
     }
 
     pub(super) fn root_for_operation(
         &self,
         op: &cst::OperationDefinition,
     ) -> Result<&str, WesleyError> {
-        let Some(operation_type) = op.operation_type() else {
-            return self.query.as_deref().ok_or_else(|| {
-                operation_error_value("Schema does not define a query root operation type".into())
-            });
+        let operation_type = match op.operation_type() {
+            None => OperationType::Query,
+            Some(token) if token.query_token().is_some() => OperationType::Query,
+            Some(token) if token.mutation_token().is_some() => OperationType::Mutation,
+            Some(token) if token.subscription_token().is_some() => OperationType::Subscription,
+            Some(_) => return operation_error("Unknown GraphQL operation type".to_string()),
         };
 
-        if operation_type.query_token().is_some() {
-            self.query.as_deref().ok_or_else(|| {
-                operation_error_value("Schema does not define a query root operation type".into())
-            })
-        } else if operation_type.mutation_token().is_some() {
-            self.mutation.as_deref().ok_or_else(|| {
-                operation_error_value(
-                    "Schema does not define a mutation root operation type".into(),
-                )
-            })
-        } else if operation_type.subscription_token().is_some() {
-            self.subscription.as_deref().ok_or_else(|| {
-                operation_error_value(
-                    "Schema does not define a subscription root operation type".into(),
-                )
-            })
-        } else {
-            operation_error("Unknown GraphQL operation type".to_string())
-        }
+        self.root_type_name(operation_type).ok_or_else(|| {
+            let kind = match operation_type {
+                OperationType::Query => "query",
+                OperationType::Mutation => "mutation",
+                OperationType::Subscription => "subscription",
+            };
+            operation_error_value(format!(
+                "Schema does not define a {kind} root operation type"
+            ))
+        })
     }
 }
 
 pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyError> {
     let doc = parse_document(schema_sdl)?;
-    extract_root_types_from_doc(&doc)
+    resolve_root_types(&doc)
 }
 
-fn extract_root_types_from_doc(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
+/// Resolves the effective root operation types of a parsed schema document.
+///
+/// With a `schema { ... }` definition, only the kinds it binds, plus any bound by
+/// `extend schema { ... }`, have a root: an omitted kind stays absent even when an
+/// object type of the default name exists. Without a schema definition, each kind
+/// defaults to the object type named `Query`, `Mutation` or `Subscription` when
+/// that type is defined or extended in the document, and `extend schema` bindings
+/// replace or add to those defaults (GraphQL specification, October 2021, sections
+/// 3.3.1 and 3.3.2).
+///
+/// # Errors
+///
+/// Returns an operation lowering error when a root operation binding lacks its
+/// operation type or named type.
+pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
     let has_schema_definition = doc
         .definitions()
         .any(|def| matches!(def, cst::Definition::SchemaDefinition(_)));
     let mut root_types = if has_schema_definition {
-        RootTypes::explicit()
+        RootTypes {
+            query: None,
+            mutation: None,
+            subscription: None,
+            declared: BTreeSet::new(),
+        }
     } else {
-        RootTypes::implicit()
+        implicit_root_types(doc)?
     };
 
     for def in doc.definitions() {
@@ -159,6 +162,28 @@ fn extract_root_types_from_doc(doc: &cst::Document) -> Result<RootTypes, WesleyE
     }
 
     Ok(root_types)
+}
+
+/// Default root types for a document without a schema definition: each default
+/// name that names an object type defined or extended in the document.
+fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
+    let mut object_type_names = BTreeSet::new();
+    for def in doc.definitions() {
+        let name = match def {
+            cst::Definition::ObjectTypeDefinition(node) => node.name(),
+            cst::Definition::ObjectTypeExtension(node) => node.name(),
+            _ => continue,
+        };
+        object_type_names.insert(type_node_name(name, "Object type missing name")?);
+    }
+    let default_root = |name: &str| object_type_names.contains(name).then(|| name.to_string());
+
+    Ok(RootTypes {
+        query: default_root("Query"),
+        mutation: default_root("Mutation"),
+        subscription: default_root("Subscription"),
+        declared: BTreeSet::new(),
+    })
 }
 
 fn collect_schema_operations_from_object(
