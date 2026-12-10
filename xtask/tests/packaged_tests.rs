@@ -1,6 +1,6 @@
-//! Run `cargo xtask packaged-tests` on a stand-in workspace under ambient
-//! settings that could let it reuse an earlier build or read a file that is
-//! not in the archive.
+//! Run `cargo xtask packaged-tests` on a stand-in workspace whose packaged
+//! targets read a file that is not in the archive, including under ambient
+//! settings that could let it reuse an earlier build or find such a file.
 //!
 //! Size class: large. Each run of the command packages, unpacks and tests a
 //! crate with no dependencies, and most tests run it twice. Budget: 60 seconds
@@ -62,6 +62,16 @@ fn workspace() -> TempDir {
     put(p, "outside.txt", "in the workspace, not in the crate\n");
     root
 }
+
+/// A documentation example whose `include_str!` path is relative to
+/// `src/lib.rs` and ends at the workspace's `outside.txt`.
+const DOCUMENTATION_EXAMPLE_THAT_READS_OUTSIDE_THE_CRATE: &str = "\
+//! Stand-in.
+//!
+//! ```
+//! const _OUTSIDE: &str = include_str!(\"../../../outside.txt\");
+//! ```
+";
 
 fn read_outside_the_crate(workspace: &Path) {
     put(
@@ -161,4 +171,30 @@ fn a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file() 
     read_outside_the_crate(workspace.path());
 
     assert_refused_for_the_file_outside_the_crate(&packaged_tests(workspace.path(), &ambient));
+}
+
+// The integration test passes before the documentation example is compiled,
+// so the count of passed tests is not zero and only the exit status of
+// `cargo test` can refuse this run. Rustdoc reports the compile error on
+// stdout.
+#[test]
+fn a_documentation_example_that_reads_outside_the_crate_fails_the_run_after_other_tests_passed() {
+    let workspace = workspace();
+    put(
+        workspace.path(),
+        &format!("{CRATE_DIRECTORY}/src/lib.rs"),
+        DOCUMENTATION_EXAMPLE_THAT_READS_OUTSIDE_THE_CRATE,
+    );
+
+    let output = packaged_tests(workspace.path(), &[]);
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        !output.status.success()
+            && stdout.contains("couldn't read")
+            && stdout.contains("outside.txt")
+            && !stdout.contains("tests passed from the unpacked archive"),
+        "expected the documentation example's failure to read outside.txt to fail the run\n{}",
+        transcript(&output)
+    );
 }
