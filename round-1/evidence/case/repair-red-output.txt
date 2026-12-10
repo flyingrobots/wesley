@@ -1,0 +1,124 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+     Running tests/normalized_schema_description.rs (target/debug/build/wesley-core/b4878017341d3b13/out/normalized_schema_description-b4878017341d3b13)
+
+running 6 tests
+test description_a_block_string_holds_as_written_stays_a_block_string ... ok
+test description_ending_in_a_quote_is_written_as_a_quoted_string ... FAILED
+test description_with_indented_later_lines_is_written_as_a_quoted_string ... FAILED
+test block_and_quoted_spellings_of_one_description_share_a_normal_form ... ok
+test distinct_schema_descriptions_have_distinct_normal_forms ... FAILED
+test normalized_sdl_with_any_schema_description_is_a_fixed_point ... FAILED
+
+failures:
+
+---- description_ending_in_a_quote_is_written_as_a_quoted_string stdout ----
+
+thread 'description_ending_in_a_quote_is_written_as_a_quoted_string' (8901515) panicked at crates/wesley-core/tests/normalized_schema_description.rs:129:5:
+assertion `left == right` failed
+  left: "\"\"\"The API we call \"storefront\"\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"The API we call \\\"storefront\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+
+---- description_with_indented_later_lines_is_written_as_a_quoted_string stdout ----
+
+thread 'description_with_indented_later_lines_is_written_as_a_quoted_string' (8901516) panicked at crates/wesley-core/tests/normalized_schema_description.rs:142:5:
+assertion `left == right` failed
+  left: "\"\"\"first\n  second\n  third\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"first\\n  second\\n  third\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- distinct_schema_descriptions_have_distinct_normal_forms stdout ----
+
+thread 'distinct_schema_descriptions_have_distinct_normal_forms' (8901517) panicked at crates/wesley-core/tests/normalized_schema_description.rs:91:5:
+assertion `left == right` failed: two of the 30 descriptions share a normal form
+  left: 29
+ right: 30
+
+---- normalized_sdl_with_any_schema_description_is_a_fixed_point stdout ----
+
+thread 'normalized_sdl_with_any_schema_description_is_a_fixed_point' (8901518) panicked at crates/wesley-core/tests/normalized_schema_description.rs:72:5:
+checked 30 descriptions; normalizing these twice changed or broke the text: [
+    "The API we call \"storefront\"",
+    "\"",
+    "path C:\\",
+    "Storefront API\n  - products\n  - checkout",
+    "first\n  every later line indented\n  second",
+    "first\n\tindented with a tab",
+    "\nleading blank line",
+    "trailing line feed\n",
+    "   ",
+    "\n",
+    "carriage\rreturn",
+    "windows\r\nline ending",
+    "ends with an escaped triple quote \\\"\"\"",
+    "  \n\n  ",
+    "text\n ",
+    " \ntext",
+    "first\n\n  indented after a blank line",
+]
+
+
+failures:
+    description_ending_in_a_quote_is_written_as_a_quoted_string
+    description_with_indented_later_lines_is_written_as_a_quoted_string
+    distinct_schema_descriptions_have_distinct_normal_forms
+    normalized_sdl_with_any_schema_description_is_a_fixed_point
+
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p wesley-core --test normalized_schema_description`
+     Running tests/normalized_schema_roots.rs (target/debug/build/wesley-core/682207d429cda271/out/normalized_schema_roots-682207d429cda271)
+
+running 15 tests
+test implicit_root_schema_normalizes_without_a_schema_definition ... ok
+test schema_definition_without_root_operations_is_refused ... ok
+test explicit_query_binding_without_other_default_types_normalizes_to_the_implicit_bytes ... ok
+test different_root_bindings_have_different_digests ... ok
+test explicit_bindings_equal_to_the_defaults_normalize_to_the_implicit_bytes ... ok
+test root_omitted_beside_a_default_named_type_stays_omitted_after_normalizing ... ok
+test schema_description_survives_normalizing ... ok
+test enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum ... FAILED
+test reordered_root_declarations_have_one_normal_form ... ok
+test schema_directives_and_custom_roots_share_one_schema_definition ... ok
+test second_schema_definition_is_refused ... ok
+test schema_directives_separate_a_schema_from_its_undirected_twin ... ok
+test normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and_is_idempotent ... ok
+test schema_directives_on_an_implicit_root_schema_survive_as_a_schema_extension ... ok
+test operations_compile_the_same_against_normalized_custom_roots ... ok
+
+failures:
+
+---- enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum stdout ----
+
+thread 'enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum' (8901522) panicked at crates/wesley-core/tests/normalized_schema_roots.rs:337:5:
+nested enum values must be written as enum names:
+extend schema @plan(plan: { allowed: ["FREE", "PAID"], fallback: { tier: "FREE" }, tier: "PAID" })
+
+directive @plan(plan: Plan) on SCHEMA
+
+input Plan {
+  allowed: [Tier!]
+  fallback: Plan
+  tier: Tier
+}
+
+type Query {
+  health: String!
+}
+
+enum Tier {
+  FREE
+  PAID
+}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum
+
+test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wesley-core --test normalized_schema_roots`
+error: 2 targets failed:
+    `-p wesley-core --test normalized_schema_description`
+    `-p wesley-core --test normalized_schema_roots`

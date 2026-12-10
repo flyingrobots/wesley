@@ -1,0 +1,164 @@
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.17s
+     Running tests/generated_contracts.rs ($TMPDIR/…)
+
+running 9 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test normalizing_a_described_schema_twice_preserves_its_normal_form ... FAILED
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... ok
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... ok
+test described_schemas_share_a_normal_form_only_when_their_descriptions_are_equal ... ok
+
+failures:
+
+---- normalizing_a_described_schema_twice_preserves_its_normal_form stdout ----
+
+thread 'normalizing_a_described_schema_twice_preserves_its_normal_form' (8937068) panicked at crates/wesley-core/tests/generated_contracts.rs:24:37:
+initial case seed 4095; Test failed: assertion failed: `(left == right)` 
+  left: `Some("\"\\\"\\\\\\\"\\\\\\\"\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}")`, 
+ right: `Some("\"\\\"\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}")`: seed 0: "" schema { query: Query }
+type Query { health: String! } at crates/wesley-core/tests/generated_contracts.rs:354.
+minimal failing input: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    normalizing_a_described_schema_twice_preserves_its_normal_form
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+error: test failed, to rerun pass `-p wesley-core --test generated_contracts`
+     Running tests/normalized_schema_description.rs ($TMPDIR/…)
+
+running 6 tests
+test description_a_block_string_holds_as_written_stays_a_block_string ... FAILED
+test description_ending_in_a_quote_is_written_as_a_quoted_string ... FAILED
+test description_with_indented_later_lines_is_written_as_a_quoted_string ... FAILED
+test block_and_quoted_spellings_of_one_description_share_a_normal_form ... FAILED
+test distinct_schema_descriptions_have_distinct_normal_forms ... ok
+test normalized_sdl_with_any_schema_description_is_a_fixed_point ... FAILED
+
+failures:
+
+---- description_a_block_string_holds_as_written_stays_a_block_string stdout ----
+
+thread 'description_a_block_string_holds_as_written_stays_a_block_string' (8937147) panicked at crates/wesley-core/tests/normalized_schema_description.rs:116:5:
+assertion `left == right` failed
+  left: "\"\\\"line one\\\\nline two\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"\"\"line one\nline two\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- description_ending_in_a_quote_is_written_as_a_quoted_string stdout ----
+
+thread 'description_ending_in_a_quote_is_written_as_a_quoted_string' (8937148) panicked at crates/wesley-core/tests/normalized_schema_description.rs:129:5:
+assertion `left == right` failed
+  left: "\"\\\"The API we call \\\\\\\"storefront\\\\\\\"\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"The API we call \\\"storefront\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+
+---- description_with_indented_later_lines_is_written_as_a_quoted_string stdout ----
+
+thread 'description_with_indented_later_lines_is_written_as_a_quoted_string' (8937149) panicked at crates/wesley-core/tests/normalized_schema_description.rs:142:5:
+assertion `left == right` failed
+  left: "\"\\\"first\\\\n  second\\\\n  third\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"first\\n  second\\n  third\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+
+---- block_and_quoted_spellings_of_one_description_share_a_normal_form stdout ----
+
+thread 'block_and_quoted_spellings_of_one_description_share_a_normal_form' (8937146) panicked at crates/wesley-core/tests/normalized_schema_description.rs:107:5:
+assertion `left == right` failed
+  left: "\"\\\"\\\"\\\"\\n  Storefront API\\n    - products\\n    - checkout\\n  \\\"\\\"\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"\\\"Storefront API\\\\n  - products\\\\n  - checkout\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+
+---- normalized_sdl_with_any_schema_description_is_a_fixed_point stdout ----
+
+thread 'normalized_sdl_with_any_schema_description_is_a_fixed_point' (8937151) panicked at crates/wesley-core/tests/normalized_schema_description.rs:72:5:
+checked 30 descriptions; normalizing these twice changed or broke the text: [
+    "Storefront API",
+    "",
+    "  two leading spaces",
+    "two trailing spaces  ",
+    "The API we call \"storefront\"",
+    "\"",
+    "path C:\\",
+    "line one\nline two",
+    "Storefront API\n  - products\n  - checkout",
+    "first\n  every later line indented\n  second",
+    "first\n\tindented with a tab",
+    "\nleading blank line",
+    "trailing line feed\n",
+    "   ",
+    "\n",
+    "carriage\rreturn",
+    "windows\r\nline ending",
+    "holds \"\"\" inside",
+    "holds \\\"\\\"\\\" inside",
+    "ends with an escaped triple quote \\\"\"\"",
+    "tab\tinside",
+    "bell \u{7} inside",
+    "accents é, a check ✓ and an emoji 🎉",
+    "blank\n\nline in the middle",
+    "  \n\n  ",
+    "text\n ",
+    " \ntext",
+    "first\n\n  indented after a blank line",
+    "# looks like a comment",
+    "\\n is two characters here",
+]
+
+
+failures:
+    block_and_quoted_spellings_of_one_description_share_a_normal_form
+    description_a_block_string_holds_as_written_stays_a_block_string
+    description_ending_in_a_quote_is_written_as_a_quoted_string
+    description_with_indented_later_lines_is_written_as_a_quoted_string
+    normalized_sdl_with_any_schema_description_is_a_fixed_point
+
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p wesley-core --test normalized_schema_description`
+     Running tests/normalized_schema_roots.rs ($TMPDIR/…)
+
+running 15 tests
+test explicit_query_binding_without_other_default_types_normalizes_to_the_implicit_bytes ... ok
+test implicit_root_schema_normalizes_without_a_schema_definition ... ok
+test explicit_bindings_equal_to_the_defaults_normalize_to_the_implicit_bytes ... ok
+test schema_definition_without_root_operations_is_refused ... ok
+test different_root_bindings_have_different_digests ... ok
+test root_omitted_beside_a_default_named_type_stays_omitted_after_normalizing ... ok
+test schema_description_survives_normalizing ... FAILED
+test reordered_root_declarations_have_one_normal_form ... ok
+test schema_directives_and_custom_roots_share_one_schema_definition ... ok
+test normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and_is_idempotent ... ok
+test second_schema_definition_is_refused ... ok
+test schema_directives_separate_a_schema_from_its_undirected_twin ... ok
+test enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum ... ok
+test schema_directives_on_an_implicit_root_schema_survive_as_a_schema_extension ... ok
+test operations_compile_the_same_against_normalized_custom_roots ... ok
+
+failures:
+
+---- schema_description_survives_normalizing stdout ----
+
+thread 'schema_description_survives_normalizing' (8937171) panicked at crates/wesley-core/tests/normalized_schema_roots.rs:275:5:
+assertion `left == right` failed
+  left: "\"\\\"\\\"\\\"Storefront API\\\"\\\"\\\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"\"\"Storefront API\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    schema_description_survives_normalizing
+
+test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wesley-core --test normalized_schema_roots`
+error: 3 targets failed:
+    `-p wesley-core --test generated_contracts`
+    `-p wesley-core --test normalized_schema_description`
+    `-p wesley-core --test normalized_schema_roots`
+exit=101

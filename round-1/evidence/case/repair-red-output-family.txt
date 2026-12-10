@@ -1,0 +1,36 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s
+     Running tests/generated_contracts.rs (target/debug/build/wesley-core/0eddefbd358f6fe4/out/generated_contracts-0eddefbd358f6fe4)
+
+running 9 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test normalizing_a_described_schema_twice_preserves_its_normal_form ... FAILED
+test ignored_comments_preserve_lowered_fields ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... ok
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... ok
+test described_schemas_share_a_normal_form_only_when_their_descriptions_are_equal ... ok
+
+failures:
+
+---- normalizing_a_described_schema_twice_preserves_its_normal_form stdout ----
+
+thread 'normalizing_a_described_schema_twice_preserves_its_normal_form' (8910180) panicked at crates/wesley-core/tests/generated_contracts.rs:24:37:
+initial case seed 4095; Test failed: assertion failed: `(left == right)` 
+  left: `Some("\"\"\"\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}")`, 
+ right: `Some("\"\"\" \"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}")`: seed 2: " " schema { query: Query }
+type Query { health: String! } at crates/wesley-core/tests/generated_contracts.rs:354.
+minimal failing input: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    normalizing_a_described_schema_twice_preserves_its_normal_form
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+error: test failed, to rerun pass `-p wesley-core --test generated_contracts`
+error: 1 target failed:
+    `-p wesley-core --test generated_contracts`

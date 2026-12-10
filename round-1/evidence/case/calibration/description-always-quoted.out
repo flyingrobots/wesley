@@ -1,0 +1,85 @@
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.60s
+     Running tests/generated_contracts.rs ($TMPDIR/…)
+
+running 9 tests
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test generated_operations_retain_each_response_path ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+test rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same ... ok
+test normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form ... ok
+test described_schemas_share_a_normal_form_only_when_their_descriptions_are_equal ... ok
+test normalizing_a_described_schema_twice_preserves_its_normal_form ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+
+     Running tests/normalized_schema_description.rs ($TMPDIR/…)
+
+running 6 tests
+test description_ending_in_a_quote_is_written_as_a_quoted_string ... ok
+test description_with_indented_later_lines_is_written_as_a_quoted_string ... ok
+test description_a_block_string_holds_as_written_stays_a_block_string ... FAILED
+test block_and_quoted_spellings_of_one_description_share_a_normal_form ... ok
+test distinct_schema_descriptions_have_distinct_normal_forms ... ok
+test normalized_sdl_with_any_schema_description_is_a_fixed_point ... ok
+
+failures:
+
+---- description_a_block_string_holds_as_written_stays_a_block_string stdout ----
+
+thread 'description_a_block_string_holds_as_written_stays_a_block_string' (8932958) panicked at crates/wesley-core/tests/normalized_schema_description.rs:116:5:
+assertion `left == right` failed
+  left: "\"line one\\nline two\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"\"\"line one\nline two\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    description_a_block_string_holds_as_written_stays_a_block_string
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p wesley-core --test normalized_schema_description`
+     Running tests/normalized_schema_roots.rs ($TMPDIR/…)
+
+running 15 tests
+test implicit_root_schema_normalizes_without_a_schema_definition ... ok
+test schema_definition_without_root_operations_is_refused ... ok
+test schema_description_survives_normalizing ... FAILED
+test explicit_bindings_equal_to_the_defaults_normalize_to_the_implicit_bytes ... ok
+test different_root_bindings_have_different_digests ... ok
+test explicit_query_binding_without_other_default_types_normalizes_to_the_implicit_bytes ... ok
+test root_omitted_beside_a_default_named_type_stays_omitted_after_normalizing ... ok
+test reordered_root_declarations_have_one_normal_form ... ok
+test schema_directives_separate_a_schema_from_its_undirected_twin ... ok
+test second_schema_definition_is_refused ... ok
+test schema_directives_and_custom_roots_share_one_schema_definition ... ok
+test enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum ... ok
+test normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and_is_idempotent ... ok
+test schema_directives_on_an_implicit_root_schema_survive_as_a_schema_extension ... ok
+test operations_compile_the_same_against_normalized_custom_roots ... ok
+
+failures:
+
+---- schema_description_survives_normalizing stdout ----
+
+thread 'schema_description_survives_normalizing' (8933021) panicked at crates/wesley-core/tests/normalized_schema_roots.rs:275:5:
+assertion `left == right` failed
+  left: "\"Storefront API\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+ right: "\"\"\"Storefront API\"\"\"\nschema {\n  query: Query\n}\n\ntype Query {\n  health: String!\n}"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    schema_description_survives_normalizing
+
+test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wesley-core --test normalized_schema_roots`
+error: 2 targets failed:
+    `-p wesley-core --test normalized_schema_description`
+    `-p wesley-core --test normalized_schema_roots`
+exit=101

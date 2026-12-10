@@ -1,0 +1,149 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index 24c3f47c..9b9a891f 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -168,7 +168,7 @@ pub(super) fn schema_definition_form(
+         ));
+     }
+ 
+-    let description = definition.and_then(|schema| description_from(schema.description()));
++    let description = definition.and_then(|schema| description_from(schema.description()).and(schema.description())).map(|node| apollo_parser::cst::CstNode::source_string(&node));
+     if description.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
+         return Ok(SchemaDefinitionForm::ImplicitRoots);
+     }
+diff --git a/crates/wesley-core/src/domain/normalized_schema_definition.rs b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+index 3e177609..c89b962c 100644
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -2,8 +2,6 @@
+ //! normalized SDL: its description, its schema-level directives and its
+ //! operation root bindings.
+ 
+-use super::normalized_sdl::push_description;
+-
+ /// The effective operation roots of a schema: for each operation kind, the
+ /// name of the type that serves it, or `None` when the schema has no such root.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+@@ -51,8 +49,10 @@ pub(crate) fn render_schema_definition(
+         SchemaDefinitionForm::ImplicitRoots if directives.is_empty() => None,
+         SchemaDefinitionForm::ImplicitRoots => Some(format!("extend schema{directives}")),
+         SchemaDefinitionForm::Definition { description, roots } => {
+-            let mut lines = Vec::new();
+-            push_description(&mut lines, "", description.as_deref());
++            let mut lines = description
++                .iter()
++                .map(|text| render_description(text))
++                .collect::<Vec<_>>();
+             lines.push(format!("schema{directives} {{"));
+             let bindings = [
+                 ("query", &roots.query),
+@@ -69,3 +69,54 @@ pub(crate) fn render_schema_definition(
+         }
+     }
+ }
++
++/// Writes a description as a GraphQL string that reads back as exactly `text`.
++///
++/// A block string is used when it holds the value as written, which is the
++/// spelling type descriptions have. Any other value is written as a quoted
++/// string with escapes, on one line.
++fn render_description(text: &str) -> String {
++    if block_string_holds(text) {
++        format!("\"\"\"{text}\"\"\"")
++    } else {
++        serde_json::Value::from(text).to_string()
++    }
++}
++
++/// Whether `"""text"""` reads back as `text` (GraphQL October 2021, section
++/// 2.9.4). Reading a block string drops the indentation its later lines share
++/// and its blank first and last lines, turns a carriage return into a line
++/// feed, and ends at the first `"""`; a closing quote or backslash would run
++/// into the delimiter.
++fn block_string_holds(text: &str) -> bool {
++    if text.is_empty() {
++        return true;
++    }
++    if text.contains("\"\"\"") || text.ends_with(['"', '\\']) {
++        return false;
++    }
++    if text
++        .chars()
++        .any(|character| character.is_control() && !matches!(character, '\n' | '\t'))
++    {
++        return false;
++    }
++
++    let is_blank = |line: &str| {
++        line.chars()
++            .all(|character| matches!(character, ' ' | '\t'))
++    };
++    let mut lines = text.split('\n');
++    let first = lines.next().unwrap_or_default();
++    let later = lines.collect::<Vec<_>>();
++    let last = later.last().copied().unwrap_or(first);
++    if is_blank(first) || is_blank(last) {
++        return false;
++    }
++    // The shared indentation is zero when some later line with text starts at
++    // the margin. The last line has text, so such a line can exist.
++    later.is_empty()
++        || later
++            .iter()
++            .any(|line| !is_blank(line) && !line.starts_with([' ', '\t']))
++}
+diff --git a/crates/wesley-core/src/domain/normalized_sdl.rs b/crates/wesley-core/src/domain/normalized_sdl.rs
+index e4833d9c..4ad61e7f 100644
+--- a/crates/wesley-core/src/domain/normalized_sdl.rs
++++ b/crates/wesley-core/src/domain/normalized_sdl.rs
+@@ -28,11 +28,27 @@ pub(crate) fn render_normalized_sdl(
+         .map(|definition| definition.name.clone())
+         .collect::<BTreeSet<_>>();
+ 
++    // Schema-level directives are new in normalized SDL, so their arguments are
++    // written with input object field types from the start. The other sites
++    // keep the untyped spelling until its digests are decided.
++    let input_object_field_types = ir
++        .types
++        .iter()
++        .filter(|definition| definition.kind == TypeKind::InputObject)
++        .map(|definition| {
++            let fields = definition
++                .fields
++                .iter()
++                .map(|field| (field.name.clone(), field.r#type.clone()))
++                .collect();
++            (definition.name.clone(), fields)
++        })
++        .collect::<InputObjectFieldTypes>();
+     let schema_directives = render_directives(
+         &ir.schema_directives,
+         directive_argument_types,
+         &enum_type_names,
+-        &UNTYPED_INPUT_OBJECTS,
++        &input_object_field_types,
+     );
+ 
+     render_schema_definition(schema_definition, &schema_directives)
+@@ -398,7 +414,7 @@ fn render_applied_directive(
+     format!("@{name}({rendered})")
+ }
+ 
+-pub(super) fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&str>) {
++fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&str>) {
+     if let Some(description) = description {
+         let escaped = description.replace("\"\"\"", "\\\"\\\"\\\"");
+         lines.push(format!("{indent}\"\"\"{escaped}\"\"\""));
+diff --git a/crates/wesley-core/tests/normalized_schema_roots.rs b/crates/wesley-core/tests/normalized_schema_roots.rs
+index e3a7e073..758ff47f 100644
+--- a/crates/wesley-core/tests/normalized_schema_roots.rs
++++ b/crates/wesley-core/tests/normalized_schema_roots.rs
+@@ -325,7 +325,7 @@ fn enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum() {
+     // round 1 on pull request 1104, finding F-2: the nested enum was written
+     // as a string, and Wesley refused its own normalized text.
+     let sdl = "enum Tier { FREE PAID }\n\
+-               input Plan { tier: Tier, fallback: Plan, allowed: [Tier!] }\n\
++               input Plan { allowed: [Tier!], fallback: Plan, tier: Tier }\n\
+                directive @plan(plan: Plan) on SCHEMA\n\
+                extend schema @plan(plan: { tier: PAID, fallback: { tier: FREE }, allowed: [FREE, PAID] })\n\
+                type Query { health: String! }\n";
