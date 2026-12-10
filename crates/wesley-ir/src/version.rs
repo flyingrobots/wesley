@@ -4,9 +4,13 @@ use std::fmt;
 
 use crate::WesleyIR;
 
-/// Version of the JSON IR that this crate implements, independent of its package version.
-pub const IR_SCHEMA_VERSION: &str = "1.1.0";
-/// Original wire version, sufficient for documents without enum-value directives.
+/// Version of the JSON IR that this crate writes, independent of its package version.
+///
+/// IR 1.2.0 records the schema's operation roots in `operationRoots`.
+pub const IR_SCHEMA_VERSION: &str = "1.2.0";
+/// Wire version that added enum-value directives. It does not record operation roots.
+pub const IR_SCHEMA_VERSION_1_1: &str = "1.1.0";
+/// Original wire version. It records neither enum-value directives nor operation roots.
 pub const IR_SCHEMA_VERSION_1_0: &str = "1.0.0";
 
 /// A target received IR whose version it does not support.
@@ -20,7 +24,7 @@ impl fmt::Display for UnsupportedIrVersion<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "unsupported IR version {:?}, expected {IR_SCHEMA_VERSION_1_0} or {IR_SCHEMA_VERSION}",
+            "unsupported IR version {:?}, expected {IR_SCHEMA_VERSION_1_0}, {IR_SCHEMA_VERSION_1_1} or {IR_SCHEMA_VERSION}",
             self.received
         )
     }
@@ -37,7 +41,7 @@ impl WesleyIR {
     pub fn ensure_supported_version(&self) -> Result<(), UnsupportedIrVersion<'_>> {
         if matches!(
             self.version.as_str(),
-            IR_SCHEMA_VERSION_1_0 | IR_SCHEMA_VERSION
+            IR_SCHEMA_VERSION_1_0 | IR_SCHEMA_VERSION_1_1 | IR_SCHEMA_VERSION
         ) {
             Ok(())
         } else {

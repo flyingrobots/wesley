@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 _Listing 2. Read an empty schema and check its version before using its list of types._
 
-Run `cargo run`. The reader accepts wire versions `1.0.0` and `1.1.0`. Version `1.1.0` records directive applications on enum members in `enumValueDirectives`. Cargo package versions follow a separate release sequence. The [JSON Schema](https://github.com/flyingrobots/wesley/blob/main/schemas/ir.schema.json) describes the wire contract for targets in other languages.
+Run `cargo run`. The reader accepts wire versions `1.0.0`, `1.1.0` and `1.2.0`. Version `1.1.0` records directive applications on enum members in `enumValueDirectives`. Version `1.2.0` requires `operationRoots`, the root type of each operation kind; the reader refuses a `1.2.0` document without it and an older document with it, and reads an older document with no roots. Cargo package versions follow a separate release sequence. The [JSON Schema](https://github.com/flyingrobots/wesley/blob/main/schemas/ir.schema.json) describes the wire contract for targets in other languages.
 
 ## Read profiled semantics
 

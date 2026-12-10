@@ -3,6 +3,9 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
+use crate::OperationRoots;
+use crate::operation_roots::UncheckedWesleyIR;
+
 /// Directive applications in source order, keyed by enum member name.
 pub type EnumMemberDirectives = IndexMap<String, Vec<DirectiveApplication>>;
 
@@ -16,7 +19,11 @@ pub struct DirectiveApplication {
 }
 
 /// The root Wesley IR structure.
+///
+/// Reading refuses IR 1.2.0 without `operationRoots`, and IR 1.0.0 or 1.1.0
+/// with it.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(try_from = "UncheckedWesleyIR")]
 pub struct WesleyIR {
     /// IR Schema version (e.g. "1.0.0").
     pub version: String,
@@ -56,6 +63,18 @@ pub struct WesleyIR {
         skip_serializing_if = "IndexMap::is_empty"
     )]
     pub schema_directives: IndexMap<String, serde_json::Value>,
+    /// The effective operation roots, recorded from IR 1.2.0.
+    ///
+    /// `None` only in IR 1.0.0 and 1.1.0, which did not record roots: such a
+    /// document says nothing about them, and a reader must not reconstruct them
+    /// from type names. IR 1.2.0 always carries the member, and the registry
+    /// hash covers it.
+    #[serde(
+        rename = "operationRoots",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub operation_roots: Option<OperationRoots>,
 }
 
 /// A directive definition: the declaration that says which arguments a

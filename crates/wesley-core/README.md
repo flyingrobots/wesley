@@ -84,7 +84,7 @@ type Storefront {
 
 _Listing 4. What `normalize_schema_sdl` returns for Listing 3. Both bindings are in one `schema` definition, so reading this text back gives the same roots._
 
-The L1 IR does not record root bindings yet, so two schemas that differ only in their roots share a registry hash; flyingrobots/wesley#1121 tracks that.
+The L1 IR records the effective roots in `operationRoots` (IR `1.2.0`), so two schemas that differ only in their roots have different registry hashes.
 
 Use `compile_operation_artifact` to compile one selected operation against a schema. It returns an artifact containing the compiled operation, requirements, and registration evidence.
 

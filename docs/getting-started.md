@@ -64,7 +64,7 @@ wesley schema hash --schema shop.graphql --human
 _Listing 3.1. Compute a hash from the lowered schema._
 
 ```text
-c876e111112a5efc81126f5f7ac1ace60b033c111a42f2b5bb9b997a4c789ebc
+accc5a891908340807588dc75ec8695d7d40da3ae7158e2d5a8c6b747b01691a
 ```
 
 _Listing 3.2. This digest identifies the example with its original field order._
@@ -85,7 +85,7 @@ _Listing 4.1. Lower the SDL into a versioned JSON document._
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "types": [
     {
       "name": "Product",
