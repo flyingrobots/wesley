@@ -1,0 +1,17 @@
+
+running 4 tests
+test c1_extension_before_default_named_type ... C1 list: [(Query, "Query", "ping"), (Mutation, "Other", "otherThing")]
+C1 compile doThing: ERR LoweringError { message: "Schema root operation 'doThing' not found for Mutation", area: "operation" }
+C1 compile otherThing: Ok schema_id=e8038a3d98c5652c32cb4369b49a006966e706edae99e31085f50e0151ba4590
+ok
+test c2_extension_only_mutation_type ... C2 list: [(Query, "Query", "ping"), (Mutation, "Mutation", "createThing")]
+C2 compile: Ok schema_id=b11d43e649dfd81d598bffb68ae656fec1538b3e9cc9dfe7de3789e2d61be403
+ok
+test c3_shorthand_query_without_query_binding ... C3 list: [(Mutation, "M", "doThing")]
+C3 compile shorthand: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+ok
+test c4_explicit_rebinding_order ... C4 list: [(Query, "A", "a")]
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
