@@ -257,3 +257,235 @@ fn schema_diff_summary_reports_semver_counts_in_json_wire_profile() {
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     assert_eq!(stdout.trim(), "1 major, 1 minor, 1 patch");
 }
+
+#[test]
+fn schema_diff_version_check_fails_when_shape_changes_without_required_bump() {
+    let old_schema = temp_file(
+        "diff-ver-fail-old.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+        }
+        "#,
+    );
+    let unbumped_schema = temp_file(
+        "diff-ver-fail-none.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+          email: String!
+        }
+        "#,
+    );
+    let underbumped_schema = temp_file(
+        "diff-ver-fail-minor.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.1.0") {
+          id: ID!
+          email: String!
+        }
+        "#,
+    );
+
+    for (new_schema, expected_declared) in
+        [(&unbumped_schema, "none"), (&underbumped_schema, "minor")]
+    {
+        let output = wesley()
+            .args([
+                "schema",
+                "diff",
+                "--profile",
+                "json-wire",
+                "--check-version",
+                "--version-directive",
+                "contract",
+                "--json",
+                "--old",
+            ])
+            .arg(old_schema.as_os_str())
+            .arg("--new")
+            .arg(new_schema.as_os_str())
+            .output()
+            .expect("wesley should run");
+
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "expected exit code 1, stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+        let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+        assert_eq!(json["versionCheck"]["passed"], false);
+        assert_eq!(json["versionCheck"]["directive"], "contract");
+        assert_eq!(json["versionCheck"]["rootTypes"][0]["name"], "User");
+        assert_eq!(
+            json["versionCheck"]["rootTypes"][0]["requiredBump"],
+            "major"
+        );
+        assert_eq!(
+            json["versionCheck"]["rootTypes"][0]["declaredBump"],
+            expected_declared
+        );
+        assert_eq!(json["versionCheck"]["rootTypes"][0]["passed"], false);
+    }
+}
+
+#[test]
+fn schema_diff_version_check_passes_when_declared_bump_satisfies_required_level() {
+    let old_schema = temp_file(
+        "diff-ver-pass-old.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+        }
+        "#,
+    );
+    let minor_schema = temp_file(
+        "diff-ver-pass-minor.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "1.1.0") {
+          id: ID!
+          note: String
+        }
+        "#,
+    );
+    let major_schema = temp_file(
+        "diff-ver-pass-major.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type User @contract(version: "2.0.0") {
+          id: ID!
+          email: String!
+        }
+        "#,
+    );
+
+    for (new_schema, expected_required, expected_declared) in [
+        (&minor_schema, "minor", "minor"),
+        (&major_schema, "major", "major"),
+    ] {
+        let output = wesley()
+            .args([
+                "schema",
+                "diff",
+                "--profile",
+                "json-wire",
+                "--check-version",
+                "--version-directive",
+                "@contract",
+                "--json",
+                "--old",
+            ])
+            .arg(old_schema.as_os_str())
+            .arg("--new")
+            .arg(new_schema.as_os_str())
+            .output()
+            .expect("wesley should run");
+
+        assert_success(&output);
+        let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+        let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+        assert_eq!(json["versionCheck"]["passed"], true);
+        assert_eq!(
+            json["versionCheck"]["rootTypes"][0]["requiredBump"],
+            expected_required
+        );
+        assert_eq!(
+            json["versionCheck"]["rootTypes"][0]["declaredBump"],
+            expected_declared
+        );
+        assert_eq!(json["versionCheck"]["rootTypes"][0]["passed"], true);
+    }
+}
+
+#[test]
+fn schema_diff_version_check_detects_transitive_closure_change_on_unannotated_helper() {
+    let old_schema = temp_file(
+        "diff-ver-trans-old.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type Address {
+          street: String!
+        }
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+          address: Address!
+        }
+        "#,
+    );
+    let new_schema = temp_file(
+        "diff-ver-trans-new.graphql",
+        r#"
+        directive @contract(version: String!) on OBJECT
+
+        type Address {
+          street: String!
+          zip: String!
+        }
+
+        type User @contract(version: "1.0.0") {
+          id: ID!
+          address: Address!
+        }
+        "#,
+    );
+
+    let output = wesley()
+        .args([
+            "schema",
+            "diff",
+            "--profile",
+            "json-wire",
+            "--check-version",
+            "--version-directive",
+            "contract",
+            "--old",
+        ])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    assert!(
+        stdout.contains("FAIL") && stdout.contains("User"),
+        "expected User version-check failure in output:\n{stdout}"
+    );
+}
+
+#[test]
+fn schema_diff_version_check_requires_version_directive_flag() {
+    let old_schema = temp_file("diff-ver-req-old.graphql", "type User { id: ID! }\n");
+    let new_schema = temp_file("diff-ver-req-new.graphql", "type User { id: ID! }\n");
+
+    let output = wesley()
+        .args(["schema", "diff", "--check-version", "--old"])
+        .arg(old_schema.as_os_str())
+        .arg("--new")
+        .arg(new_schema.as_os_str())
+        .output()
+        .expect("wesley should run");
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).expect("stderr should be utf8");
+    assert!(
+        stderr.contains("--version-directive"),
+        "expected missing --version-directive error in stderr:\n{stderr}"
+    );
+}
