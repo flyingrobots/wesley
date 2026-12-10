@@ -164,9 +164,21 @@ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, Wesle
     Ok(root_types)
 }
 
-/// Default root types for a document without a schema definition: each default
-/// name that names an object type defined or extended in the document.
-fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
+/// The roots a document would have under the implicit form: for each kind, the
+/// default name (`Query`, `Mutation` or `Subscription`) when the document defines
+/// or extends an object type of that name, and `None` otherwise. Schema and
+/// `extend schema` bindings are ignored.
+///
+/// [`resolve_root_types`] starts from this map when the document has no schema
+/// definition. Comparing the two maps slot by slot with
+/// [`RootTypes::root_type_name`] tells whether a document's root bindings mean
+/// the same as the implicit form.
+///
+/// # Errors
+///
+/// Returns a type lowering error when an object type definition or extension
+/// has no name.
+pub(super) fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
     let mut object_type_names = BTreeSet::new();
     for def in doc.definitions() {
         let name = match def {
