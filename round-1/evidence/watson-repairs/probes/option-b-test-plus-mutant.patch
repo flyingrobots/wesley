@@ -1,0 +1,82 @@
+--- a/crates/wesley-core/tests/directive_definitions.rs
++++ b/crates/wesley-core/tests/directive_definitions.rs
+@@ -647,4 +647,65 @@
+         matches!(result, Err(WesleyError::LoweringError { .. })),
+         "expected LoweringError for non-finite Float default, got: {result:?}"
+     );
++}
++
++const IN_RANGE_INTEGER_FORM: &str = r#"
++    directive @d(x: Float = 1, z: Float = 0, l: [Float] = [1, 2]) on FIELD_DEFINITION
++    input I { f: Float = 1 }
++    type Query { q(a: Float = 1, i: I): Boolean }
++"#;
++
++fn directive_default(ir: &WesleyIR, argument: &str) -> Option<serde_json::Value> {
++    ir.directive_definitions[0]
++        .arguments
++        .iter()
++        .find(|candidate| candidate.name == argument)
++        .and_then(|candidate| candidate.default_value.clone())
++}
++
++fn query_argument_default(ir: &WesleyIR) -> Option<serde_json::Value> {
++    ir.types
++        .iter()
++        .find(|ty| ty.name == "Query")
++        .and_then(|ty| ty.fields.iter().find(|field| field.name == "q"))
++        .and_then(|field| field.arguments.iter().find(|arg| arg.name == "a"))
++        .and_then(|arg| arg.default_value.clone())
+ }
++
++fn input_field_default(ir: &WesleyIR) -> Option<serde_json::Value> {
++    ir.types
++        .iter()
++        .find(|ty| ty.name == "I")
++        .and_then(|ty| ty.fields.iter().find(|field| field.name == "f"))
++        .and_then(|field| field.default_value.clone())
++}
++
++#[test]
++fn float_defaults_in_integer_form_inside_i64_lower_as_floats_like_their_decimal_form() {
++    // Oracle: GraphQL specification section 3.5.2 (an integer literal supplied for
++    // a Float is a Float value) and the decision recorded in #1031: a Float default
++    // lowers to a floating-point JSON number whatever its spelling.
++    let decimal_form = r#"
++        directive @d(x: Float = 1.0, z: Float = 0.0, l: [Float] = [1.0, 2.0]) on FIELD_DEFINITION
++        input I { f: Float = 1.0 }
++        type Query { q(a: Float = 1.0, i: I): Boolean }
++    "#;
++
++    let integer_ir = lower(IN_RANGE_INTEGER_FORM);
++    let decimal_ir = lower(decimal_form);
++
++    assert_eq!(directive_default(&integer_ir, "x"), Some(json!(1.0_f64)));
++    assert_eq!(directive_default(&integer_ir, "z"), Some(json!(0.0_f64)));
++    assert_eq!(directive_default(&integer_ir, "l"), Some(json!([1.0_f64, 2.0_f64])));
++    assert_eq!(query_argument_default(&integer_ir), Some(json!(1.0_f64)));
++    assert_eq!(input_field_default(&integer_ir), Some(json!(1.0_f64)));
++    assert_eq!(integer_ir, decimal_ir);
++    assert_eq!(
++        compute_registry_hash(&integer_ir).ok(),
++        compute_registry_hash(&decimal_ir).ok()
++    );
++    assert_eq!(
++        normalize_schema_sdl(IN_RANGE_INTEGER_FORM).ok(),
++        normalize_schema_sdl(decimal_form).ok()
++    );
++}
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_directives.rs b/crates/wesley-core/src/adapters/apollo/schema_directives.rs
+index 365f0c11..773432c2 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_directives.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_directives.rs
+@@ -115,6 +115,9 @@ fn float_or_list_value_to_json(value: cst::Value) -> Result<serde_json::Value, W
+                 .int_token()
+                 .map(|token| token.text().to_string())
+                 .unwrap_or_default();
++            if let Ok(parsed) = raw.parse::<i64>() {
++                return Ok(serde_json::Value::Number(parsed.into()));
++            }
+             float_literal_to_json(&raw)
+         }
+         cst::Value::ListValue(list) => {

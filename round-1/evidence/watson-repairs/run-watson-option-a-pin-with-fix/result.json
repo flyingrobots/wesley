@@ -1,0 +1,22 @@
+{
+  "name": "watson-option-a-pin-with-fix",
+  "patch_sha256": "7864808395bd11ee308c956e9e3e46f4b7a89686f6614e2bebb3da908bed17eb",
+  "base_head": "3e3f045c3696381b9cc5737bdbb8ece9386dbcbd",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=round-1/evidence/watson-repairs/target",
+    "cargo",
+    "test",
+    "-p",
+    "wesley-core",
+    "--test",
+    "directive_definitions",
+    "--",
+    "float_defaults_in_integer_form_inside_i64"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 3.1192232920147944,
+  "outcome": "PASSED"
+}

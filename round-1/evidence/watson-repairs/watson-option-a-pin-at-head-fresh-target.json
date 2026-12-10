@@ -1,0 +1,3 @@
+{"name":"watson-option-a-pin-at-head-fresh-target","base_head":"3e3f045c3696381b9cc5737bdbb8ece9386dbcbd","patch":{"path":"probes/option-a-test.patch","sha256":"d4c455fab40038a08046a13cf44bfcaa689de30b337d244983884e9e3db21b34"},
+"command":["env","CARGO_TARGET_DIR=round-1/evidence/watson-repairs/target-fresh-a","cargo","test","-p","wesley-core","--test","directive_definitions","--","float_defaults_in_integer_form_inside_i64"],
+"expected_red":"Option (a) preservation test must FAIL at head: head lowers Float = 1 as 1.0, not the integer 1 that base produced."}

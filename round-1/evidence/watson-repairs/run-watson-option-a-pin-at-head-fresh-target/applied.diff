@@ -1,0 +1,60 @@
+--- a/crates/wesley-core/tests/directive_definitions.rs
++++ b/crates/wesley-core/tests/directive_definitions.rs
+@@ -646,5 +646,57 @@
+     assert!(
+         matches!(result, Err(WesleyError::LoweringError { .. })),
+         "expected LoweringError for non-finite Float default, got: {result:?}"
++    );
++}
++
++const IN_RANGE_INTEGER_FORM: &str = r#"
++    directive @d(x: Float = 1, z: Float = 0, l: [Float] = [1, 2]) on FIELD_DEFINITION
++    input I { f: Float = 1 }
++    type Query { q(a: Float = 1, i: I): Boolean }
++"#;
++
++fn directive_default(ir: &WesleyIR, argument: &str) -> Option<serde_json::Value> {
++    ir.directive_definitions[0]
++        .arguments
++        .iter()
++        .find(|candidate| candidate.name == argument)
++        .and_then(|candidate| candidate.default_value.clone())
++}
++
++fn query_argument_default(ir: &WesleyIR) -> Option<serde_json::Value> {
++    ir.types
++        .iter()
++        .find(|ty| ty.name == "Query")
++        .and_then(|ty| ty.fields.iter().find(|field| field.name == "q"))
++        .and_then(|field| field.arguments.iter().find(|arg| arg.name == "a"))
++        .and_then(|arg| arg.default_value.clone())
++}
++
++fn input_field_default(ir: &WesleyIR) -> Option<serde_json::Value> {
++    ir.types
++        .iter()
++        .find(|ty| ty.name == "I")
++        .and_then(|ty| ty.fields.iter().find(|field| field.name == "f"))
++        .and_then(|field| field.default_value.clone())
++}
++
++#[test]
++fn float_defaults_in_integer_form_inside_i64_keep_their_integer_json_numbers() {
++    // Oracle: issue #1031, "Safe intermediate state": ordinary behavior elsewhere
++    // is preserved. Integer-form Float defaults that fit i64 lowered to integer
++    // JSON numbers before #1031, and their IR and registry hashes must not move.
++    let integer_ir = lower(IN_RANGE_INTEGER_FORM);
++
++    assert_eq!(directive_default(&integer_ir, "x"), Some(json!(1)));
++    assert_eq!(directive_default(&integer_ir, "z"), Some(json!(0)));
++    assert_eq!(directive_default(&integer_ir, "l"), Some(json!([1, 2])));
++    assert_eq!(query_argument_default(&integer_ir), Some(json!(1)));
++    assert_eq!(input_field_default(&integer_ir), Some(json!(1)));
++
++    let above_2_pow_53 =
++        "directive @d(x: Float = 9007199254740993) on FIELD_DEFINITION type Query { ok: Boolean }";
++    assert_eq!(
++        directive_default(&lower(above_2_pow_53), "x"),
++        Some(json!(9_007_199_254_740_993_i64))
+     );
+ }

@@ -1,0 +1,3 @@
+{"name":"watson-option-b-pin-kills-mutant","base_head":"3e3f045c3696381b9cc5737bdbb8ece9386dbcbd","patch":{"path":"probes/option-b-test-plus-mutant.patch","sha256":"75317041d2b8c7ee4897d72b91c3dafa1abb6b35c6acbb3edb0578c11a4236db"},
+"command":["env","CARGO_TARGET_DIR=round-1/evidence/watson-repairs/target","cargo","test","-p","wesley-core","--test","directive_definitions","--","float_defaults_in_integer_form_inside_i64"],
+"expected_red":"Option (b) pinning test must FAIL when float-in-range-keeps-i64 is applied: in-range integer-form Float default lowers to 1 instead of 1.0."}

@@ -1,0 +1,30 @@
+
+#[test]
+fn float_defaults_in_integer_form_inside_i64_lower_as_floats_like_their_decimal_form() {
+    // Oracle: GraphQL specification section 3.5.2 (an integer literal supplied for
+    // a Float is a Float value) and the decision recorded in #1031: a Float default
+    // lowers to a floating-point JSON number whatever its spelling.
+    let decimal_form = r#"
+        directive @d(x: Float = 1.0, z: Float = 0.0, l: [Float] = [1.0, 2.0]) on FIELD_DEFINITION
+        input I { f: Float = 1.0 }
+        type Query { q(a: Float = 1.0, i: I): Boolean }
+    "#;
+
+    let integer_ir = lower(IN_RANGE_INTEGER_FORM);
+    let decimal_ir = lower(decimal_form);
+
+    assert_eq!(directive_default(&integer_ir, "x"), Some(json!(1.0_f64)));
+    assert_eq!(directive_default(&integer_ir, "z"), Some(json!(0.0_f64)));
+    assert_eq!(directive_default(&integer_ir, "l"), Some(json!([1.0_f64, 2.0_f64])));
+    assert_eq!(query_argument_default(&integer_ir), Some(json!(1.0_f64)));
+    assert_eq!(input_field_default(&integer_ir), Some(json!(1.0_f64)));
+    assert_eq!(integer_ir, decimal_ir);
+    assert_eq!(
+        compute_registry_hash(&integer_ir).ok(),
+        compute_registry_hash(&decimal_ir).ok()
+    );
+    assert_eq!(
+        normalize_schema_sdl(IN_RANGE_INTEGER_FORM).ok(),
+        normalize_schema_sdl(decimal_form).ok()
+    );
+}

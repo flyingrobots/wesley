@@ -1,0 +1,4 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/watson-repairs/run-watson-option-b-pin-kills-mutant/scratch/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.03s
+     Running tests/directive_definitions.rs (round-1/evidence/watson-repairs/target/debug/build/wesley-core/513b2289dfaf6071/out/directive_definitions-513b2289dfaf6071)
+error: test failed, to rerun pass `-p wesley-core --test directive_definitions`

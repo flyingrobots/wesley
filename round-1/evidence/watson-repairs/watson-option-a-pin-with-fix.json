@@ -1,0 +1,3 @@
+{"name":"watson-option-a-pin-with-fix","base_head":"3e3f045c3696381b9cc5737bdbb8ece9386dbcbd","patch":{"path":"probes/option-a-test-plus-mutant.patch","sha256":"7864808395bd11ee308c956e9e3e46f4b7a89686f6614e2bebb3da908bed17eb"},
+"command":["env","CARGO_TARGET_DIR=round-1/evidence/watson-repairs/target","cargo","test","-p","wesley-core","--test","directive_definitions","--","float_defaults_in_integer_form_inside_i64"],
+"expected_red":"Control: option (a) preservation test should PASS when the i64-first branch (float-in-range-keeps-i64 patch) is applied."}

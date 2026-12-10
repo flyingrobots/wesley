@@ -1,0 +1,21 @@
+
+#[test]
+fn float_defaults_in_integer_form_inside_i64_keep_their_integer_json_numbers() {
+    // Oracle: issue #1031, "Safe intermediate state": ordinary behavior elsewhere
+    // is preserved. Integer-form Float defaults that fit i64 lowered to integer
+    // JSON numbers before #1031, and their IR and registry hashes must not move.
+    let integer_ir = lower(IN_RANGE_INTEGER_FORM);
+
+    assert_eq!(directive_default(&integer_ir, "x"), Some(json!(1)));
+    assert_eq!(directive_default(&integer_ir, "z"), Some(json!(0)));
+    assert_eq!(directive_default(&integer_ir, "l"), Some(json!([1, 2])));
+    assert_eq!(query_argument_default(&integer_ir), Some(json!(1)));
+    assert_eq!(input_field_default(&integer_ir), Some(json!(1)));
+
+    let above_2_pow_53 =
+        "directive @d(x: Float = 9007199254740993) on FIELD_DEFINITION type Query { ok: Boolean }";
+    assert_eq!(
+        directive_default(&lower(above_2_pow_53), "x"),
+        Some(json!(9_007_199_254_740_993_i64))
+    );
+}

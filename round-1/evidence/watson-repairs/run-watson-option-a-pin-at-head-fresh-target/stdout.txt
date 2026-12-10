@@ -1,0 +1,20 @@
+
+running 1 test
+test float_defaults_in_integer_form_inside_i64_keep_their_integer_json_numbers ... FAILED
+
+failures:
+
+---- float_defaults_in_integer_form_inside_i64_keep_their_integer_json_numbers stdout ----
+
+thread 'float_defaults_in_integer_form_inside_i64_keep_their_integer_json_numbers' (7632944) panicked at crates/wesley-core/tests/directive_definitions.rs:690:5:
+assertion `left == right` failed
+  left: Some(Number(1.0))
+ right: Some(Number(1))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    float_defaults_in_integer_form_inside_i64_keep_their_integer_json_numbers
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+
