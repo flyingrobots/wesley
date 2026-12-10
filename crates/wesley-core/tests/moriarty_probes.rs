@@ -1,6 +1,6 @@
 //! Moriarty round-2 observation probes. Prints one line per case; makes no assertions.
 #![allow(missing_docs, clippy::all, reason = "probe")]
-use wesley_core::{compute_registry_hash, lower_schema_sdl, to_canonical_json, WesleyError};
+use wesley_core::{WesleyError, compute_registry_hash, lower_schema_sdl, to_canonical_json};
 
 fn show(label: &str, sdl: &str) {
     match lower_schema_sdl(sdl) {
@@ -120,7 +120,9 @@ fn moriarty_probes() {
         show(&format!("input {ty} = {lit}"), &inp(ty, lit));
         show(
             &format!("directive {ty} = {lit}"),
-            &format!("directive @f(x: {ty} = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"),
+            &format!(
+                "directive @f(x: {ty} = {lit}) on FIELD_DEFINITION type Query {{ ok: Boolean }}"
+            ),
         );
     }
     // Type-directed only: other declared types.
@@ -168,8 +170,20 @@ fn moriarty_probes() {
         "input I { x: Float } type Query { f(i: I = {x: 1}): Boolean }",
     );
     // Interface field args and extension paths.
-    show("interface fieldarg Float = 1", "interface N { f(x: Float = 1): Boolean } type Query { ok: Boolean }");
-    show("extend input Float = 1", "input I { a: Int } extend input I { x: Float = 1 } type Query { f(i: I): Boolean }");
-    show("extend type fieldarg Float = 1", "type Query { ok: Boolean } extend type Query { f(x: Float = 1): Boolean }");
-    show("extend type fieldarg Float = 2^53+1", "type Query { ok: Boolean } extend type Query { f(x: Float = 9007199254740993): Boolean }");
+    show(
+        "interface fieldarg Float = 1",
+        "interface N { f(x: Float = 1): Boolean } type Query { ok: Boolean }",
+    );
+    show(
+        "extend input Float = 1",
+        "input I { a: Int } extend input I { x: Float = 1 } type Query { f(i: I): Boolean }",
+    );
+    show(
+        "extend type fieldarg Float = 1",
+        "type Query { ok: Boolean } extend type Query { f(x: Float = 1): Boolean }",
+    );
+    show(
+        "extend type fieldarg Float = 2^53+1",
+        "type Query { ok: Boolean } extend type Query { f(x: Float = 9007199254740993): Boolean }",
+    );
 }
