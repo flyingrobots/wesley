@@ -8,6 +8,7 @@ license = "Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/flyingrobots/wesley"
 homepage = "https://github.com/flyingrobots/wesley#readme"
+documentation = "https://docs.rs/wesley-cli-canon"
 keywords = ["wesley", "cli", "canon", "jcs", "schema"]
 categories = ["compilers", "encoding"]
 

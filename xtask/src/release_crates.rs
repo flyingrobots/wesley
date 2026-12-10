@@ -1,10 +1,12 @@
 //! Published crates in dependency order.
 
-/// Cargo verifies these two archives together before the dependent packages publish.
+/// Cargo verifies these archives together before the dependent packages publish.
 pub(crate) const VERIFIED_PACKAGE_ARGS: &[&str] = &[
     "package",
     "-p",
     "wesley-ir",
+    "-p",
+    "wesley-cli-canon",
     "-p",
     "wesley-core",
     "--allow-dirty",
@@ -20,6 +22,11 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
     PublishCrate {
         name: "wesley-ir",
         path: "crates/wesley-ir",
+        dependencies: &[],
+    },
+    PublishCrate {
+        name: "wesley-cli-canon",
+        path: "crates/wesley-cli-canon",
         dependencies: &[],
     },
     PublishCrate {
@@ -48,3 +55,6 @@ pub(crate) const PUBLISH_CRATES: &[PublishCrate] = &[
         dependencies: &["wesley-core", "wesley-emit-rust", "wesley-emit-typescript"],
     },
 ];
+
+#[cfg(test)]
+mod tests;
