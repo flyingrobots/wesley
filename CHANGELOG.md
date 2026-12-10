@@ -30,6 +30,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- `wesley schema diff --profile` takes a value only when the next word does not start with `--`. `schema diff --profile --human json-wire` now reads `--human` as the flag it is, so output mode changes for that invocation. The other value-taking options are unchanged.
 - Renamed the `wesley-cli` workspace crate to `wesley-bin` (`crates/wesley-bin/`) while keeping the `wesley` executable name (#1089).
 - The README and the `wesley-bin` README now say that `wesley-bin` is the compiler and that the `wesley-cli` crate name will move, with the extension's first crates.io release, to the separate [Wesley CLI](https://github.com/flyingrobots/wesley-cli) extension (#1108).
 
@@ -67,6 +68,11 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `wesley schema diff --check-version` now judges a kind change (an object that becomes an interface or an input) and the deletion of a versioned root type as breaking, requiring `major`. Previously both passed with "required: none" (#1111).
+- Under the `graphql` profile, a change that only edits field descriptions requires `patch`, as it already did under `json-wire` (#1111).
+- Under `--check-version`, the printed diff leaves out the version argument, so a version bump no longer prints as breaking or fails `--exit-code` on a passing release (#1111).
+- Other arguments of the version directive now take part in the version check, so changing a wire name requires a bump (#1111).
+- `--profile` no longer consumes a following flag as its value, so `schema diff --profile --human json-wire` again exits 0 when nothing changed (#1111).
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
 - `wesley --human doctor` honors `--json` over `--format text` regardless of argument order while still validating `--format` values (#1054).
