@@ -6,13 +6,179 @@
 //! see that, so this check packages the crate, unpacks the archive into a
 //! scratch directory and runs `cargo test` there.
 
+use crate::{EXIT_FAILURE, Error, command_label, run_command};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// Crates whose packaged tests must build and pass.
+const PACKAGED_TEST_CRATES: &[&str] = &["wesley-cli-canon"];
+
+/// What `cargo metadata` says about the workspace this check runs in.
+struct Workspace {
+    root: PathBuf,
+    target_directory: PathBuf,
+    packages: Vec<serde_json::Value>,
+}
+
+/// Packages each listed crate and runs its tests from the unpacked archive.
+pub(crate) fn run() -> Result<(), Error> {
+    let workspace = read_workspace()?;
+    for crate_name in PACKAGED_TEST_CRATES {
+        run_packaged_tests(&workspace, crate_name)?;
+    }
+    Ok(())
+}
+
+fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Error> {
+    let version = workspace.version_of(crate_name)?;
+    let unpacked_name = format!("{crate_name}-{version}");
+    run_command(
+        "cargo",
+        &[
+            "package",
+            "-p",
+            crate_name,
+            "--locked",
+            "--offline",
+            "--allow-dirty",
+        ],
+    )?;
+    let archive = workspace
+        .target_directory
+        .join("package")
+        .join(format!("{unpacked_name}.crate"));
+
+    let scratch = tempfile::tempdir().map_err(|source| {
+        Error::Usage(format!("failed to create a scratch directory: {source}"))
+    })?;
+    require_outside_workspace(&workspace.root, scratch.path())?;
+    let unpack = [
+        "-xzf".as_ref(),
+        archive.as_os_str(),
+        "-C".as_ref(),
+        scratch.path().as_os_str(),
+    ];
+    let label = format!("tar -xzf {unpacked_name}.crate -C <scratch directory>");
+    println!("xtask: {label}");
+    require_success(&label, &captured(Command::new("tar").args(unpack), &label)?)?;
+
+    // The build directory is new on every run. Cargo gives every packaged file
+    // the same modification time, so a reused build directory makes it treat
+    // changed sources as unchanged and rerun the tests it built before.
+    let label = format!("cargo test --locked --offline (in the unpacked {unpacked_name})");
+    println!("xtask: {label}");
+    let mut cargo_test = Command::new("cargo");
+    cargo_test
+        .args(["test", "--locked", "--offline"])
+        .current_dir(scratch.path().join(&unpacked_name))
+        .env("CARGO_TARGET_DIR", scratch.path().join("target"));
+    let output = captured(&mut cargo_test, &label)?;
+    require_success(&label, &output)?;
+
+    let passed = passed_test_count(&String::from_utf8_lossy(&output.stdout));
+    if passed == 0 {
+        return Err(Error::CheckFailed {
+            check: format!("packaged {crate_name} tests"),
+            failures: vec!["cargo test passed without running a test".to_string()],
+        });
+    }
+    println!("xtask: packaged {unpacked_name}: {passed} tests passed from the unpacked archive");
+    Ok(())
+}
+
+impl Workspace {
+    fn version_of(&self, crate_name: &str) -> Result<&str, Error> {
+        self.packages
+            .iter()
+            .find(|package| package.get("name").and_then(|name| name.as_str()) == Some(crate_name))
+            .and_then(|package| package.get("version"))
+            .and_then(|version| version.as_str())
+            .ok_or_else(|| Error::Usage(format!("`{crate_name}` is not a workspace package")))
+    }
+}
+
+fn read_workspace() -> Result<Workspace, Error> {
+    let args = ["metadata", "--format-version", "1", "--no-deps", "--locked"];
+    let label = command_label("cargo", &args);
+    println!("xtask: {label}");
+    let output = captured(Command::new("cargo").args(args), &label)?;
+    if !output.status.success() {
+        return Err(command_failed(label, &output));
+    }
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|source| Error::Usage(format!("`{label}` did not print JSON: {source}")))?;
+    let path = |key: &str| {
+        metadata
+            .get(key)
+            .and_then(|value| value.as_str())
+            .map(PathBuf::from)
+            .ok_or_else(|| Error::Usage(format!("`{label}` printed no `{key}`")))
+    };
+    Ok(Workspace {
+        root: path("workspace_root")?,
+        target_directory: path("target_directory")?,
+        packages: metadata
+            .get("packages")
+            .and_then(|packages| packages.as_array())
+            .cloned()
+            .unwrap_or_default(),
+    })
+}
+
+/// Refuses a scratch directory inside the workspace, where Cargo would treat
+/// the unpacked crate as a workspace member and the run would prove nothing
+/// about the archive.
+fn require_outside_workspace(workspace_root: &Path, scratch: &Path) -> Result<(), Error> {
+    let resolve = |path: &Path| {
+        path.canonicalize().map_err(|source| {
+            Error::Usage(format!("failed to resolve {}: {source}", path.display()))
+        })
+    };
+    if resolve(scratch)?.starts_with(resolve(workspace_root)?) {
+        return Err(Error::Usage(format!(
+            "the scratch directory {} is inside the workspace; set TMPDIR to a directory outside it",
+            scratch.display()
+        )));
+    }
+    Ok(())
+}
+
+fn captured(command: &mut Command, label: &str) -> Result<Output, Error> {
+    command
+        .output()
+        .map_err(|source| Error::Usage(format!("failed to spawn `{label}`: {source}")))
+}
+
+/// Replays what the command printed, then fails if it did.
+fn require_success(label: &str, output: &Output) -> Result<(), Error> {
+    print!("{}", String::from_utf8_lossy(&output.stdout));
+    eprint!("{}", String::from_utf8_lossy(&output.stderr));
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(command_failed(label.to_string(), output))
+    }
+}
+
+fn command_failed(command: String, output: &Output) -> Error {
+    Error::CommandFailed {
+        command,
+        code: output.status.code().unwrap_or(i32::from(EXIT_FAILURE)),
+    }
+}
+
 /// Counts the tests that `cargo test` reported as passed.
 ///
 /// Sums the `N passed` figure of every `test result: ok.` line, one line per
 /// test target and one for the documentation examples. A target that failed
 /// contributes nothing.
-fn passed_test_count(_cargo_test_stdout: &str) -> usize {
-    0
+fn passed_test_count(cargo_test_stdout: &str) -> usize {
+    cargo_test_stdout
+        .lines()
+        .filter_map(|line| line.strip_prefix("test result: ok. "))
+        .filter_map(|counts| counts.split_whitespace().next())
+        .filter_map(|passed| passed.parse::<usize>().ok())
+        .sum()
 }
 
 #[cfg(test)]

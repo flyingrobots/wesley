@@ -20,6 +20,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - `WesleyIR`, `schemas/ir.schema.json`, and `wesley schema lower --json` preserve `schema`-level directive applications in the optional `schemaDirectives` map (omitted when empty) (#1079).
 - Linux CI runs coverage-guided smoke tests for the public GraphQL SDL, operation-selection and manifest parsers, seeded from the checked-in replay corpus. CI retains crash inputs when the smoke fails (#916).
 
+- `cargo xtask packaged-tests`, which `cargo xtask preflight` now runs, packages `wesley-cli-canon` and runs its tests and documentation example from the unpacked archive, outside the workspace (#1131).
+
 - The CLI integration suite compiles a representative emitted Rust model with the workspace’s locked dependencies (#878).
 
 - Windows CI runs the existing standalone SDL IR contract and parser corpus suites (#916).
