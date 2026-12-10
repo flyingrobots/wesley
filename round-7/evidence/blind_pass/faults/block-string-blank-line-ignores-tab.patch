@@ -1,0 +1,8 @@
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -147,4 +147,4 @@
+     let is_blank = |line: &str| {
+         line.chars()
+-            .all(|character| matches!(character, ' ' | '\t'))
++            .all(|character| matches!(character, ' '))
+     };

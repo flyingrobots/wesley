@@ -1,0 +1,9 @@
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -244,6 +244,5 @@
+     for def in doc.definitions() {
+         let name = match def {
+             cst::Definition::ObjectTypeDefinition(node) => node.name(),
+-            cst::Definition::ObjectTypeExtension(node) => node.name(),
+             _ => continue,
+         };

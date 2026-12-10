@@ -1,0 +1,9 @@
+--- a/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
+@@ -36,5 +36,5 @@
+         depth
+             .checked_add(1)
+-            .filter(|inner| *inner <= MAX_LITERAL_DEPTH)
++            .filter(|inner| *inner < MAX_LITERAL_DEPTH)
+             .ok_or_else(|| {
+                 self.refusal(&format!(
