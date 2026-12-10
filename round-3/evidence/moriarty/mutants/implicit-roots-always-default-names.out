@@ -1,0 +1,30 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.58s
+     Running tests/explicit_schema_roots.rs (target/debug/build/wesley-core/b2656a843d153d42/out/explicit_schema_roots-b2656a843d153d42)
+
+running 9 tests
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... FAILED
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test implicit_root_schema_counts_extension_only_mutation_type_as_root ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+
+failures:
+
+---- implicit_root_schema_without_mutation_type_has_no_mutation_root stdout ----
+
+thread 'implicit_root_schema_without_mutation_type_has_no_mutation_root' (8730594) panicked at crates/wesley-core/tests/explicit_schema_roots.rs:308:5:
+unexpected compile error: LoweringError { message: "Schema root operation 'createThing' not found for Mutation", area: "operation" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    implicit_root_schema_without_mutation_type_has_no_mutation_root
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wesley-core --test explicit_schema_roots`

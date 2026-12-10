@@ -1,0 +1,284 @@
+70,73c70,73
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+77,80c77,80
+<   compile `{ a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+<   select  `{ a }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Query'", area: "operation" }
+<   compile `query { a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+<   select  `query { a }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Query'", area: "operation" }
+---
+>   compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+83,84c83,84
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+87c87
+<   list: OK [Query:Query.a Mutation:Mutation.m Subscription:Subscription.s ]
+---
+>   list: OK [Query:Query.a ]
+92,95c92,95
+<   compile `mutation { m }`: OK kind=Mutation
+<   select  `mutation { m }`: OK ["Mutation.m"]
+<   compile `subscription { s }`: OK kind=Subscription
+<   select  `subscription { s }`: OK ["Subscription.s"]
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+98,102c98,102
+<   list: OK [Query:Query.a Mutation:Mutation.m ]
+<   compile `{ a }`: OK kind=Query
+<   select  `{ a }`: OK ["Query.a"]
+<   compile `query { a }`: OK kind=Query
+<   select  `query { a }`: OK ["Query.a"]
+---
+>   list: OK [Mutation:Mutation.m ]
+>   compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+105,106c105,106
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+116,117c116,117
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+125,128c125,128
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+138,139c138,139
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+149,150c149,150
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+158,161c158,161
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+169,172c169,172
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+176,183c176,183
+<   compile `{ a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+<   select  `{ a }`: OK ["Query.a"]
+<   compile `query { a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+<   select  `query { a }`: OK ["Query.a"]
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+191,194c191,194
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: OK ["Mutation.m"]
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+202,205c202,205
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Type 'Mutation' does not define selected field 'm'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Type 'Subscription' does not define selected field 's'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+213,216c213,216
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+226,227c226,227
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+230c230
+<   list: OK [Query:Query.a Mutation:Mutation.m ]
+---
+>   list: OK [Query:Query.a ]
+235,238c235,238
+<   compile `mutation { m }`: OK kind=Mutation
+<   select  `mutation { m }`: OK ["Mutation.m"]
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+248,249c248,249
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+257,260c257,260
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+270,271c270,271
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+279,282c279,282
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+296,304c296,304
+<   list: OK [Query:Query.a ]
+<   compile `{ a }`: OK kind=Query
+<   select  `{ a }`: OK ["Query.a"]
+<   compile `query { a }`: OK kind=Query
+<   select  `query { a }`: OK ["Query.a"]
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   list: OK []
+>   compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+314,315c314,315
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+318c318
+<   list: OK [Query:Mutation.a Mutation:Mutation.a Query:Mutation.m Mutation:Mutation.m ]
+---
+>   list: OK [Query:Mutation.a Query:Mutation.m ]
+323,326c323,326
+<   compile `mutation { m }`: OK kind=Mutation
+<   select  `mutation { m }`: OK ["Mutation.m"]
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+336,337c336,337
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+347c347
+<   list: OK [Query:Q.a Subscription:S.s Mutation:Mutation.m ]
+---
+>   list: OK [Query:Q.a Subscription:S.s ]
+352,353c352,353
+<   compile `mutation { m }`: OK kind=Mutation
+<   select  `mutation { m }`: OK ["Mutation.m"]
+---
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+370,377c370,377
+<   compile `{ a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+<   select  `{ a }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Query'", area: "operation" }
+<   compile `query { a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+<   select  `query { a }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Query'", area: "operation" }
+<   compile `mutation { m }`: ERR LoweringError { message: "Schema root operation 'm' not found for Mutation", area: "operation" }
+<   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Mutation'", area: "operation" }
+<   compile `subscription { s }`: ERR LoweringError { message: "Schema root operation 's' not found for Subscription", area: "operation" }
+<   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Unknown selection parent type 'Subscription'", area: "operation" }
+---
+>   compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+>   compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+>   compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+>   select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+380c380
+< test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+---
+> test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s

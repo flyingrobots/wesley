@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..4ff07f68 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -183,7 +183,7 @@ pub(super) fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, Wesl
+     for def in doc.definitions() {
+         let name = match def {
+             cst::Definition::ObjectTypeDefinition(node) => node.name(),
+-            cst::Definition::ObjectTypeExtension(node) => node.name(),
++            cst::Definition::ObjectTypeExtension(_) => continue,
+             _ => continue,
+         };
+         object_type_names.insert(type_node_name(name, "Object type missing name")?);

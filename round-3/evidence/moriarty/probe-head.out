@@ -1,0 +1,384 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s
+     Running tests/moriarty_probe_roots.rs (target/debug/build/wesley-core/7509f96c4fc557ea/out/moriarty_probe_roots-7509f96c4fc557ea)
+
+running 2 tests
+test moriarty_probe_repository_fixture_listing ... FIXTURES 47
+FILE crates/wesley-core/tests/fixtures/nested_response_operation.graphql => OK []
+FILE example/ops/all_products.graphql => OK []
+FILE example/ops/orders_by_user.graphql => OK []
+FILE schemas/directives.graphql => OK []
+FILE test/fixtures/blade/schema-v1.graphql => OK []
+FILE test/fixtures/blade/schema-v2.graphql => OK []
+FILE test/fixtures/cli-canon/qw.graphql => OK [Query:Query._cli ]
+FILE test/fixtures/composition/collision.graphql => OK []
+FILE test/fixtures/composition/core-dup.graphql => OK []
+FILE test/fixtures/composition/core-ext.graphql => OK []
+FILE test/fixtures/composition/core.graphql => OK []
+FILE test/fixtures/composition/game.graphql => OK []
+FILE test/fixtures/composition/protocol.graphql => OK []
+FILE test/fixtures/consumer-models/catalog-service.graphql => OK [Mutation:Mutation.createItem Mutation:Mutation.renameItem Query:Query.itemPage ]
+FILE test/fixtures/consumer-models/collection-models.graphql => OK []
+FILE test/fixtures/consumer-models/collections.graphql => OK [Mutation:Mutation.createCollection Mutation:Mutation.addItem Mutation:Mutation.removeItem Query:Query.itemPage Query:Query.collectionCount ]
+FILE test/fixtures/examples/ecommerce.graphql => OK []
+FILE test/fixtures/examples/multi-tenant.graphql => ERR ParseError { message: "expected a Name", line: Some(28), column: Some(4) }
+FILE test/fixtures/examples/rpc-example.graphql => OK []
+FILE test/fixtures/examples/schema-v2.graphql => OK []
+FILE test/fixtures/examples/schema-with-rls.graphql => ERR ParseError { message: "expected an Argument", line: Some(36), column: Some(43) }
+FILE test/fixtures/examples/schema.graphql => OK []
+FILE test/fixtures/extension-generation/catalog.graphql => OK [Query:Query.entry Mutation:Mutation.addEntry ]
+FILE test/fixtures/extension-generation/schema.graphql => OK [Query:Query.projection ]
+FILE test/fixtures/external-targets/hello-wesley-target/schema.graphql => OK [Query:Query.hello ]
+FILE test/fixtures/freaky-rls-schema.graphql => OK [Query:Query.hello ]
+FILE test/fixtures/freaky-rpc-schema.graphql => ERR ParseError { message: "unexpected line terminator", line: Some(18), column: Some(46) }
+FILE test/fixtures/ir-parity/directive-heavy-schema.graphql => OK []
+FILE test/fixtures/ir-parity/large-schema.graphql => OK []
+FILE test/fixtures/ir-parity/medium-schema.graphql => OK []
+FILE test/fixtures/ir-parity/nested-list-schema.graphql => OK []
+FILE test/fixtures/ir-parity/schema-extensions-schema.graphql => OK []
+FILE test/fixtures/ir-parity/small-schema.graphql => OK []
+FILE test/fixtures/ir-parity-invalid/parser-syntax-error.graphql => ERR ParseError { message: "expected R_CURLY, got EOF", line: Some(3), column: Some(1) }
+FILE test/fixtures/normalized-sdl/directives-and-defaults.graphql => OK []
+FILE test/fixtures/normalized-sdl/directives-and-defaults.normalized.graphql => OK []
+FILE test/fixtures/normalized-sdl/extension-folded.graphql => OK [Query:Query.search Query:Query.viewer ]
+FILE test/fixtures/normalized-sdl/extension-folded.normalized.graphql => OK [Query:Query.search Query:Query.viewer ]
+FILE test/fixtures/operation-artifacts/rename_symbol.graphql => OK []
+FILE test/fixtures/operation-artifacts/workspace_schema.graphql => OK [Query:Query.basis Mutation:Mutation.renameSymbol ]
+FILE test/fixtures/parser-diagnostics/mixed-type-kind.graphql => OK []
+FILE test/fixtures/parser-diagnostics/parser-syntax-error.graphql => ERR ParseError { message: "expected a Type", line: Some(3), column: Some(1) }
+FILE test/fixtures/reference/schema.graphql => OK []
+FILE test/fixtures/rls-schema.graphql => ERR ParseError { message: "expected an Argument", line: Some(33), column: Some(43) }
+FILE test/fixtures/rust-emitter/domain-empty.graphql => OK [Query:Query.contract Mutation:Mutation.publishContract ]
+FILE test/fixtures/typescript-emitter/le-binary-codec.graphql => OK [Query:Query.widget Mutation:Mutation.makeWidget ]
+FILE test/fixtures/typescript-emitter/operation-bindings.graphql => OK [Query:Query.delivery Mutation:Mutation.schedule Subscription:Subscription.deliveryEvents ]
+ok
+test moriarty_probe_root_cases ... === 01 implicit, all three
+  lower: OK types=["Mutation:Object", "Query:Object", "Subscription:Object"]
+  list: OK [Query:Query.a Mutation:Mutation.m Subscription:Subscription.s ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Mutation.m"]
+  compile `subscription { s }`: OK kind=Subscription
+  select  `subscription { s }`: OK ["Subscription.s"]
+=== 02 implicit, query only
+  lower: OK types=["Query:Object"]
+  list: OK [Query:Query.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 03 implicit, no Query type at all
+  lower: OK types=["Mutation:Object", "Thing:Object"]
+  list: OK [Mutation:Mutation.m ]
+  compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Mutation.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 04 explicit query only + ordinary Mutation/Subscription
+  lower: OK types=["Mutation:Object", "Query:Object", "Subscription:Object"]
+  list: OK [Query:Query.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 05 explicit mutation only (no query root) + type Query
+  lower: OK types=["Mutation:Object", "Query:Object"]
+  list: OK [Mutation:Mutation.m ]
+  compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Mutation.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 06 two schema definitions
+  lower: OK types=["A:Object", "B:Object", "Query:Object"]
+  list: OK [Query:A.a Mutation:B.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["A.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["A.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["B.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 07 two schema definitions binding the same kind
+  lower: OK types=["A:Object", "B:Object"]
+  list: OK [Query:B.a Query:B.b ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["B.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["B.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 08 one type bound to two kinds (explicit)
+  lower: OK types=["Root:Object"]
+  list: OK [Query:Root.a Mutation:Root.a Query:Root.m Mutation:Root.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Root.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Root.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Root.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 09 implicit + extend schema binds mutation to Query
+  lower: OK types=["Query:Object"]
+  list: OK [Query:Query.a Mutation:Query.a Query:Query.m Mutation:Query.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Query.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 10 explicit root bound to interface
+  lower: OK types=["Impl:Object", "Node:Interface"]
+  list: OK []
+  compile `{ a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+  select  `{ a }`: OK ["Node.a"]
+  compile `query { a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+  select  `query { a }`: OK ["Node.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 11 explicit root bound to undefined type
+  lower: OK types=["Other:Object"]
+  list: OK []
+  compile `{ a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+  select  `{ a }`: ERR input=Schema LoweringError { message: "Schema root operation type 'Missing' is not defined", area: "schema" }
+  compile `query { a }`: ERR LoweringError { message: "Schema root operation 'a' not found for Query", area: "operation" }
+  select  `query { a }`: ERR input=Schema LoweringError { message: "Schema root operation type 'Missing' is not defined", area: "schema" }
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 12 implicit: Query is an interface, not an object
+  lower: OK types=["Impl:Object", "Query:Interface"]
+  list: OK []
+  compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 13 implicit: Mutation is an input object
+  lower: OK types=["Mutation:InputObject", "Query:Object"]
+  list: OK [Query:Query.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 14 implicit: Mutation is a scalar/enum/union
+  lower: OK types=["Mutation:Enum", "Query:Object", "Subscription:Union"]
+  list: OK [Query:Query.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 15 extension-only Query (no definition anywhere)
+  lower: OK types=["Query:Object"]
+  list: OK [Query:Query.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 16 extend schema with directives only, implicit roots
+  lower: OK types=["Mutation:Object", "Query:Object"]
+  list: OK [Query:Query.a Mutation:Mutation.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Mutation.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 17 schema definition with directive + query only, type Mutation present
+  lower: OK types=["Mutation:Object", "Query:Object"]
+  list: OK [Query:Query.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 18 extension before definition
+  lower: OK types=["M:Object", "Q:Object"]
+  list: OK [Query:Q.a Mutation:M.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Q.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Q.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["M.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 19 extension before definition, same kind (definition last)
+  lower: OK types=["E:Object", "Q:Object"]
+  list: OK [Query:Q.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Q.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Q.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 20 implicit + extend schema rebinding mutation away from type Mutation
+  lower: OK types=["Mutation:Object", "Other:Object", "Query:Object"]
+  list: OK [Query:Query.a Mutation:Other.m Mutation:Other.o ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Other.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 21 implicit + extend schema rebinding query away from type Query
+  lower: OK types=["Other:Object", "Query:Object"]
+  list: OK [Query:Other.a Query:Other.o ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Other.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Other.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 22 schema definition with empty braces
+  lower: ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  list: ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  compile `{ a }`: ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  select  `{ a }`: ERR input=Schema ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  compile `query { a }`: ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  select  `query { a }`: ERR input=Schema ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  compile `mutation { m }`: ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  select  `mutation { m }`: ERR input=Schema ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  compile `subscription { s }`: ERR ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+  select  `subscription { s }`: ERR input=Schema ParseError { message: "expected Root Operation Type Definition", line: Some(1), column: Some(10) }
+=== 23 schema definition with directives and no root block
+  lower: OK types=["Query:Object"]
+  list: OK []
+  compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 24 implicit root type defined with no fields, fields in extension
+  lower: OK types=["Mutation:Object", "Query:Object"]
+  list: OK [Query:Query.a Mutation:Mutation.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Query.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Query.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Mutation.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 25 explicit query root named Mutation
+  lower: OK types=["Mutation:Object"]
+  list: OK [Query:Mutation.a Query:Mutation.m ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Mutation.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Mutation.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 26 explicit roots swapped onto default names
+  lower: OK types=["Mutation:Object", "Query:Object"]
+  list: OK [Mutation:Query.m Query:Mutation.a ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Mutation.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Mutation.a"]
+  compile `mutation { m }`: OK kind=Mutation
+  select  `mutation { m }`: OK ["Query.m"]
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+=== 27 implicit, anonymous op with no selection set / multiple ops
+  lower: OK types=["Query:Object"]
+  list: OK [Query:Query.a ]
+  compile `query A { a } mutation B { m }`: ERR LoweringError { message: "Expected exactly one GraphQL operation, found 2", area: "operation" }
+  select  `query A { a } mutation B { m }`: ERR input=Operation LoweringError { message: "Expected exactly one GraphQL operation, found 2", area: "operation" }
+  compile `fragment F on Query { a }`: ERR LoweringError { message: "No GraphQL operation found", area: "operation" }
+  select  `fragment F on Query { a }`: ERR input=Operation LoweringError { message: "No GraphQL operation found", area: "operation" }
+=== 28 explicit, extend schema with subscription
+  lower: OK types=["Mutation:Object", "Q:Object", "S:Object"]
+  list: OK [Query:Q.a Subscription:S.s ]
+  compile `{ a }`: OK kind=Query
+  select  `{ a }`: OK ["Q.a"]
+  compile `query { a }`: OK kind=Query
+  select  `query { a }`: OK ["Q.a"]
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: OK kind=Subscription
+  select  `subscription { s }`: OK ["S.s"]
+=== 29 interface named Query plus object extension named Query
+  lower: ERR LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  list: OK [Query:Query.a ]
+  compile `{ a }`: ERR LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  select  `{ a }`: ERR input=Schema LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  compile `query { a }`: ERR LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  select  `query { a }`: ERR input=Schema LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  compile `mutation { m }`: ERR LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  select  `mutation { m }`: ERR input=Schema LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  compile `subscription { s }`: ERR LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+  select  `subscription { s }`: ERR input=Schema LoweringError { message: "Type 'Query' is declared as both Interface and Object", area: "type" }
+=== 30 implicit root via lowercase / near names
+  lower: OK types=["Queries:Object", "query:Object"]
+  list: OK []
+  compile `{ a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `{ a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `query { a }`: ERR LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  select  `query { a }`: ERR input=Operation LoweringError { message: "Schema does not define a query root operation type", area: "operation" }
+  compile `mutation { m }`: ERR LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  select  `mutation { m }`: ERR input=Operation LoweringError { message: "Schema does not define a mutation root operation type", area: "operation" }
+  compile `subscription { s }`: ERR LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+  select  `subscription { s }`: ERR input=Operation LoweringError { message: "Schema does not define a subscription root operation type", area: "operation" }
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+

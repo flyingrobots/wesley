@@ -1,0 +1,382 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.71s
+     Running unittests src/lib.rs (target/debug/build/wesley-core/35075c045631de13/out/wesley_core-35075c045631de13)
+
+running 3 tests
+test domain::error::tests::parse_error_display_includes_line_and_column ... ok
+test domain::error::tests::parse_error_display_without_location_keeps_prefix ... ok
+test domain::operation::tests::operation_directives_json_matches_the_ordered_serde_encoding ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/directive_definitions.rs (target/debug/build/wesley-core/bedd60cd6e4442c8/out/directive_definitions-bedd60cd6e4442c8)
+
+running 19 tests
+test lowering_holds_built_in_directives_to_their_specified_locations ... ok
+test a_directive_definition_and_its_usages_keep_the_name_as_written ... ok
+test lowering_accepts_directive_argument_literals_the_specification_coerces ... ok
+test an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_definition ... ok
+test a_non_repeatable_directive_used_twice_on_an_enum_value_is_rejected ... ok
+test a_declared_wes_table_follows_its_definition_on_repetition ... ok
+test lowering_accepts_undeclared_directives_from_the_wesley_directive_pack ... ok
+test a_repeatable_directive_may_be_used_twice_at_one_site ... ok
+test lowering_rejects_a_directive_used_at_a_location_its_definition_does_not_list ... ok
+test lowering_rejects_a_usage_that_omits_a_required_argument ... ok
+test lowering_holds_directives_on_type_extensions_to_their_definitions ... ok
+test lowering_rejects_an_argument_the_definition_does_not_declare ... ok
+test directive_definitions_are_serialized_as_directive_definitions_and_hashed ... ok
+test directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order ... ok
+test lowering_rejects_an_undeclared_directive_outside_the_wesley_namespace ... ok
+test lowering_rejects_an_undeclared_bare_database_alias_as_unknown ... ok
+test normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent ... ok
+test lowering_rejects_directive_argument_literals_that_do_not_fit_the_declared_type ... ok
+test schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/enum_directives.rs (target/debug/build/wesley-core/f285ca1004974926/out/enum_directives-f285ca1004974926)
+
+running 8 tests
+test normalization_renders_the_directives_of_the_correct_enum_value ... ok
+test an_unannotated_enum_keeps_its_original_registry_hash ... ok
+test moving_a_directive_across_a_repeat_is_a_member_change ... ok
+test diff_reports_an_enum_member_whose_directive_changed ... ok
+test moving_a_directive_across_a_repeat_changes_the_hash ... ok
+test a_changed_enum_value_argument_changes_the_registry_hash ... ok
+test lower_preserves_each_members_opaque_applications ... ok
+test legacy_type_extensions_remain_opaque_when_the_root_adds_a_new_field ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/explicit_schema_roots.rs (target/debug/build/wesley-core/b2656a843d153d42/out/explicit_schema_roots-b2656a843d153d42)
+
+running 9 tests
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test implicit_root_schema_counts_extension_only_mutation_type_as_root ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/extension_generation.rs (target/debug/build/wesley-core/bfd92b2ff684b28a/out/extension_generation-bfd92b2ff684b28a)
+
+running 14 tests
+test generation_review_deserialization_rejects_authority_claims ... ok
+test generation_input_classifies_invalid_projection_roles_as_tokens ... ok
+test generation_input_rejects_malformed_operation_coordinates ... ok
+test conflicting_digests_for_one_coordinate_are_rejected_structurally ... ok
+test generation_input_has_no_law_member ... ok
+test settings_digest_requires_a_lowercase_sha256_hex_suffix ... ok
+test published_input_schema_accepts_documented_shape_arguments ... ok
+test canonical_generation_input_ignores_ambient_metadata_and_set_order ... ok
+test published_input_schema_rejects_malformed_nested_contracts ... ok
+test every_generation_input_class_moves_the_generation_digest ... ok
+test review_json_is_deterministic_and_explicitly_non_authoritative ... ok
+test provenance_recomputes_generator_source_and_output_digests ... ok
+test published_generation_schemas_reject_malformed_tokens ... ok
+test checked_generation_fixtures_match_public_api_and_published_schemas ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/generated_contracts.rs (target/debug/build/wesley-core/946e774d8e87ec29/out/generated_contracts-946e774d8e87ec29)
+
+running 5 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/generated_json_artifacts.rs (target/debug/build/wesley-core/0328c50e7d175318/out/generated_json_artifacts-0328c50e7d175318)
+
+running 8 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/ir_json_contract.rs (target/debug/build/wesley-core/8256eb5150940595/out/ir_json_contract-8256eb5150940595)
+
+running 5 tests
+test rust_targets_preserve_explicit_null_defaults_in_lowered_ir ... ok
+test rust_targets_admit_schema_valid_metadata_from_older_documents ... ok
+test the_producer_contract_rejects_an_undeclared_nested_field_member ... ok
+test schema_directives_edge_cases_omit_empty_and_preserve_multiple_applications ... ok
+test every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/lean_core.rs (target/debug/build/wesley-core/46ff5f51ca2aad4f/out/lean_core-46ff5f51ca2aad4f)
+
+running 3 tests
+test the_synchronous_kernel_lowers_sdl_without_the_async_port ... ok
+test schema_diffing_works_without_the_async_port ... ok
+test the_registry_hash_is_stable_without_the_async_port ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lowering_validation.rs (target/debug/build/wesley-core/65f62c687e6d81ab/out/lowering_validation-65f62c687e6d81ab)
+
+running 23 tests
+test diagnostic_fixture_rejects_mixed_type_kind_consolidation ... ok
+test parse_errors_expose_stable_diagnostics_with_spans ... ok
+test allows_extending_an_existing_type_definition ... ok
+test preserves_repeated_custom_directives_as_ordered_values ... ok
+test rejects_duplicate_field_across_input_definition_and_extension ... ok
+test normalize_sdl_preserves_enum_literals_without_rewriting_strings ... ok
+test preserves_repeatable_custom_directives_across_extensions ... ok
+test rejects_duplicate_field_across_interface_definition_and_extension ... ok
+test preserves_nested_list_type_references ... ok
+test rejects_duplicate_field_across_object_definition_and_extension ... ok
+test rejects_duplicate_field_across_two_input_extensions ... ok
+test rejects_duplicate_field_across_two_interface_extensions ... ok
+test rejects_duplicate_field_across_two_object_extensions ... ok
+test rejects_duplicate_field_within_object_definition ... ok
+test rejects_duplicate_non_repeatable_custom_directives_across_base_and_extension ... ok
+test rejects_duplicate_non_repeatable_custom_directives_across_extensions ... ok
+test rejects_duplicate_plain_type_definitions ... ok
+test rejects_duplicate_non_repeatable_custom_directives_on_same_location ... ok
+test lowers_graphql_type_families_into_l1_ir ... ok
+test rejects_duplicate_undefined_custom_directives ... ok
+test rejects_mixed_type_kind_consolidation ... ok
+test valid_extension_with_distinct_fields_preserves_ir_and_hash ... ok
+test every_parity_schema_matches_its_reviewed_hash_and_ir ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/module_capability_registry.rs (target/debug/build/wesley-core/43d58c752345b0bb/out/module_capability_registry-43d58c752345b0bb)
+
+running 9 tests
+test registry_reports_no_module_default_target_as_an_error ... ok
+test hermetic_cross_host_fixtures_reject_host_specific_outputs ... ok
+test registry_resolves_default_and_explicit_targets ... ok
+test hermetic_cross_host_fixtures_accept_identical_outputs ... ok
+test registry_reports_requested_granted_and_denied_targets ... ok
+test host_contract_reports_incompatible_capability_abi_before_execution ... ok
+test registry_rejects_duplicate_target_names ... ok
+test pure_wasm_host_policy_denies_ambient_imports_before_execution ... ok
+test stateless_runtime_policy_rejects_future_resource_handles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/operation_analysis.rs (target/debug/build/wesley-core/dc6cd898c56774d1/out/operation_analysis-dc6cd898c56774d1)
+
+running 16 tests
+test rejects_invalid_operation_syntax ... ok
+test missing_directive_returns_empty_directive_args ... ok
+test records_schema_field_names_instead_of_aliases ... ok
+test rejects_cyclic_fragment_spreads ... ok
+test expands_fragments_and_inline_fragments ... ok
+test extracts_non_echo_directive_args ... ok
+test rejects_multiple_operations ... ok
+test lists_schema_operations_with_arguments_results_and_directives ... ok
+test extracts_wes_footprint_directive_args_as_generic_directive_data ... ok
+test rejects_unknown_fragment_spreads ... ok
+test resolves_nested_response_path_selections ... ok
+test rejects_schema_coordinate_for_unknown_selected_field ... ok
+test uses_schema_declared_root_operation_types ... ok
+test resolves_schema_coordinate_selections ... ok
+test lists_collection_fixture_schema_operations ... ok
+test lists_catalog_service_fixture_artifact_shape ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/operation_artifact.rs (target/debug/build/wesley-core/655c029e3f7a70b3/out/operation_artifact-655c029e3f7a70b3)
+
+running 29 tests
+test argument_validation::operation_artifact_rejects_flat_literals_for_nested_list_arguments ... ok
+test directives::operation_artifact_preserves_operation_nested_and_fragment_directives ... ok
+test argument_validation::operation_artifact_rejects_nullable_leaf_nested_list_variables ... ok
+test argument_validation::operation_artifact_rejects_duplicate_directive_arguments ... ok
+test directives::operation_artifact_preserves_variable_backed_executable_directives ... ok
+test payload::payload_shape_preserves_duplicate_schema_fields_with_distinct_aliases ... ok
+test identity::selection_field_arguments_affect_operation_identity ... ok
+test identity::root_argument_bindings_are_preserved_and_affect_operation_identity ... ok
+test argument_validation::operation_artifact_rejects_invalid_root_argument_bindings ... ok
+test payload::nested_payload_requiredness_respects_nullable_ancestors ... ok
+test registration::operation_artifact_wire_shapes_serialize_with_stable_field_names ... ok
+test registration::registry_insert_normalizes_embedded_registration_descriptor ... ok
+test registration::resolves_artifact_by_registration_descriptor_and_rejects_tampering ... ok
+test directives::wes_footprint_is_an_uninterpreted_directive ... ok
+test payload::payload_shape_uses_response_aliases ... ok
+test argument_validation::operation_artifact_rejects_invalid_input_object_literals ... ok
+test requirements::canonical_requirements_bytes_are_deterministic ... ok
+test compiles_runtime_operation_into_domain_empty_operation_artifact ... ok
+test requirements::canonical_requirements_codec_is_explicit ... ok
+test requirements::canonical_requirements_digest_matches_bytes ... ok
+test requirements::canonical_requirements_json_keys_are_ordered_if_json_codec_is_used ... ok
+test requirements::operation_artifact_exposes_requirements_artifact ... ok
+test selection_validation::operation_artifact_rejects_conflicting_response_names ... ok
+test requirements::canonical_requirements_bytes_are_stable_across_repeated_compile ... ok
+test selection_validation::operation_artifact_rejects_impossible_fragment_type_conditions ... ok
+test selection_validation::operation_artifact_rejects_unsupported_executable_features ... ok
+test selection_validation::operation_artifact_rejects_invalid_subselection_shapes ... ok
+test identity::artifact_hashes_are_stable_and_sensitive_to_shape_and_directives ... ok
+test registration::runtime_optic_public_aliases_preserve_v0_1_api ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/parse_location.rs (target/debug/build/wesley-core/b3c7abe2270106d7/out/parse_location-b3c7abe2270106d7)
+
+running 4 tests
+test parse_error_line_advances_past_blank_lines ... ok
+test parse_error_column_counts_utf8_characters_not_bytes ... ok
+test missing_field_colon_parse_error_keeps_line_and_column ... ok
+test selection_resolution_reports_which_input_failed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/parser_corpus.rs (target/debug/build/wesley-core/652706258a7e494c/out/parser_corpus-652706258a7e494c)
+
+running 3 tests
+test operation_parser_replays_the_recorded_selection_paths ... ok
+test manifest_parser_replays_the_recorded_project_paths ... ok
+test schema_parser_replays_the_recorded_acceptance_cases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/project_manifest.rs (target/debug/build/wesley-core/b66ac8d7d3cbe53c/out/project_manifest-b66ac8d7d3cbe53c)
+
+running 11 tests
+test project_manifest_rejects_dot_only_schema_ids ... ok
+test project_manifest_rejects_mutually_exclusive_targets ... ok
+test project_manifest_loads_json_and_normalizes_defaults ... ok
+test project_manifest_rejects_schema_ids_that_are_not_path_safe ... ok
+test changed_schema_selection_uses_schema_and_global_globs ... ok
+test project_manifest_rejects_multi_document_yaml ... ok
+test changed_schema_selection_accepts_both_separator_styles ... ok
+test glob_wildcards_preserve_byte_matching_and_star_backtracking ... ok
+test project_manifest_rejects_unknown_schema_path_fields ... ok
+test changed_schema_selection_preserves_current_and_absolute_bundle_dirs ... ok
+test project_manifest_loads_yaml ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resilience_policy.rs (target/debug/build/wesley-core/ea6bd33484c0d2d2/out/resilience_policy-ea6bd33484c0d2d2)
+
+running 4 tests
+test resilient_lowering_port_maps_timeout_to_resilience_error ... ok
+test resilient_lowering_port_does_not_preempt_synchronous_poll_work ... ok
+test resilient_lowering_port_preserves_compiler_parse_errors ... ok
+test resilient_lowering_port_disabled_policy_forwards_success ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/schema_delta.rs (target/debug/build/wesley-core/e8a2e82f5687a4f9/out/schema_delta-e8a2e82f5687a4f9)
+
+running 7 tests
+test rejects_invalid_schema_syntax ... ok
+test detects_type_kind_changes ... ok
+test detects_field_argument_changes ... ok
+test classifies_field_changes_from_l1_shape ... ok
+test detects_added_and_removed_types ... ok
+test identical_schemas_produce_empty_delta ... ok
+test detects_enum_union_implements_and_directive_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/schema_delta_profiles.rs (target/debug/build/wesley-core/0ae5ac4e9fa22dc6/out/schema_delta_profiles-0ae5ac4e9fa22dc6)
+
+running 8 tests
+test json_wire_field_removed_is_major_and_breaking ... ok
+test json_wire_optional_field_added_is_minor_and_non_breaking ... ok
+test json_wire_required_field_added_is_major_and_breaking ... ok
+test json_wire_field_retyped_is_major_and_breaking ... ok
+test description_only_changes_on_type_field_and_argument_report_description_kind_and_patch ... ok
+test json_wire_constraint_narrowed_is_major_and_breaking ... ok
+test per_root_type_grouping_propagates_reachable_changes_only_to_referencing_roots ... ok
+test graphql_profile_preserves_required_object_field_addition_as_non_breaking ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/schema_version_check.rs (target/debug/build/wesley-core/05c6f18e9f8cc5c8/out/schema_version_check-05c6f18e9f8cc5c8)
+
+running 7 tests
+test unchanged_versioned_type_passes_with_none_bump ... ok
+test single_string_argument_directive_is_accepted_regardless_of_arg_name ... ok
+test invalid_semver_and_missing_directive_return_typed_errors ... ok
+test transitive_closure_change_propagates_to_versioned_root_type ... ok
+test version_downgrade_and_directive_removal_fail_version_check ... ok
+test unbumped_or_underbumped_major_change_fails_version_check ... ok
+test matching_or_higher_declared_bump_satisfies_required_level ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/selection_error_input.rs (target/debug/build/wesley-core/dcf6dd6deb532e53/out/selection_error_input-dcf6dd6deb532e53)
+
+running 4 tests
+test unknown_field_belongs_to_operation ... ok
+test unknown_fragment_belongs_to_operation ... ok
+test unknown_return_type_belongs_to_schema ... ok
+test subfields_of_builtin_scalar_belong_to_operation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/semantic_profile.rs (target/debug/build/wesley-core/9893f8339e9a8411/out/semantic_profile-9893f8339e9a8411)
+
+running 16 tests
+test invalid_graphql_never_reaches_the_profile ... ok
+test enum_pattern_literal_cannot_masquerade_as_a_profile_string ... ok
+test declared_pattern_with_the_wrong_profile_type_is_not_ignored ... ok
+test refuses_an_unsupported_shape_version_at_envelope_construction ... ok
+test names_the_field_of_an_unsupported_annotation ... ok
+test names_the_field_of_an_invalid_pattern ... ok
+test declared_arguments_outside_the_profile_contract_are_not_ignored ... ok
+test resolves_presence_independently_of_nullability_once ... ok
+test missing_model_is_refused_even_when_the_model_type_is_nullable ... ok
+test a_declared_string_pattern_default_is_not_silently_dropped ... ok
+test publishes_one_versioned_model_consumable_from_json ... ok
+test embedded_enum_directives_require_shape_version_one_one ... ok
+test unresolved_field_type_never_reaches_the_profile ... ok
+test refuses_unreadable_envelope_versions_and_profile_identities ... ok
+test wraps_the_same_plain_shape_and_registry_hash ... ok
+test preserves_unanchored_search_as_distinct_from_whole_string_matching ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/semantic_schema_directives.rs (target/debug/build/wesley-core/d009fd97b41c875b/out/semantic_schema_directives-d009fd97b41c875b)
+
+running 8 tests
+test a_profile_receives_no_applications_for_an_unannotated_schema ... ok
+test records_schema_applications_and_arguments_in_source_order ... ok
+test a_legacy_profile_can_normalize_a_schema_with_a_large_custom_scalar_argument ... ok
+test a_profile_receives_the_exact_custom_scalar_literal ... ok
+test a_profile_can_refuse_an_annotation_with_a_large_custom_scalar_argument ... ok
+test a_profile_can_refuse_a_declared_directive_on_the_schema_definition ... ok
+test a_profile_can_refuse_an_unsupported_annotation_on_a_schema_extension ... ok
+test schema_annotations_preserve_existing_types_and_match_profile_shape ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/type_hashes.rs (target/debug/build/wesley-core/5235de9decb3e3d8/out/type_hashes-5235de9decb3e3d8)
+
+running 5 tests
+test single_type_closure_hash_matches_whole_schema_registry_hash ... ok
+test adding_directive_to_unrelated_enum_value_does_not_change_other_type_hashes ... ok
+test field_argument_input_type_changes_propagate_to_owning_object ... ok
+test interface_and_union_reachability_propagates_to_referencing_types ... ok
+test directive_definition_and_enum_value_directive_changes_affect_only_using_types ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests wesley_core
+
+running 1 test
+test crates/wesley-core/src/adapters/apollo/operation_document.rs - adapters::apollo::operation_document::resolve_operation_selections (line 22) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.35s; merged doctests compilation took 0.14s

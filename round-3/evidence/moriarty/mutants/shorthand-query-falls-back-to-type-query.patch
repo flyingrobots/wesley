@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..60b86696 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -95,7 +95,7 @@ impl RootTypes {
+         op: &cst::OperationDefinition,
+     ) -> Result<&str, WesleyError> {
+         let operation_type = match op.operation_type() {
+-            None => OperationType::Query,
++            None => return Ok(self.query.as_deref().unwrap_or("Query")),
+             Some(token) if token.query_token().is_some() => OperationType::Query,
+             Some(token) if token.mutation_token().is_some() => OperationType::Mutation,
+             Some(token) if token.subscription_token().is_some() => OperationType::Subscription,

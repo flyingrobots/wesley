@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..ce373706 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -188,7 +188,7 @@ pub(super) fn implicit_root_types(doc: &cst::Document) -> Result<RootTypes, Wesl
+         };
+         object_type_names.insert(type_node_name(name, "Object type missing name")?);
+     }
+-    let default_root = |name: &str| object_type_names.contains(name).then(|| name.to_string());
++    let default_root = |name: &str| { let _ = object_type_names.contains(name); Some(name.to_string()) };
+ 
+     Ok(RootTypes {
+         query: default_root("Query"),

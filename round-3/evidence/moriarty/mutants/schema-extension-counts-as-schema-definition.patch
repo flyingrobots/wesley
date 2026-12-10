@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..36c10f32 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -137,7 +137,7 @@ pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyEr
+ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
+     let has_schema_definition = doc
+         .definitions()
+-        .any(|def| matches!(def, cst::Definition::SchemaDefinition(_)));
++        .any(|def| matches!(def, cst::Definition::SchemaDefinition(_) | cst::Definition::SchemaExtension(_)));
+     let mut root_types = if has_schema_definition {
+         RootTypes {
+             query: None,

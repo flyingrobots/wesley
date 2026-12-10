@@ -1,0 +1,13 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_roots.rs b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+index d0b2b0d0..d79dd078 100644
+--- a/crates/wesley-core/src/adapters/apollo/schema_roots.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_roots.rs
+@@ -321,7 +321,7 @@ fn update_root_types(
+         if operation_type.query_token().is_some() {
+             root_types.query = Some(named_type);
+         } else if operation_type.mutation_token().is_some() {
+-            root_types.mutation = Some(named_type);
++            root_types.mutation.get_or_insert(named_type);
+         } else if operation_type.subscription_token().is_some() {
+             root_types.subscription = Some(named_type);
+         }
