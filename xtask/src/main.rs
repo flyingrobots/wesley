@@ -12,6 +12,7 @@ mod lean_core;
 mod node_retirement;
 mod package_archives;
 mod package_readme;
+mod packaged_tests;
 mod preflight;
 mod publish;
 mod release_ci;
