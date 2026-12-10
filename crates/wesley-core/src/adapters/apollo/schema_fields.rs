@@ -112,7 +112,7 @@ impl ApolloLoweringAdapter {
         let default_value = field_def
             .default_value()
             .and_then(|default_value| default_value.value())
-            .map(|value| directive_value_to_json_for_type(value, &r#type))
+            .map(|value| directive_value_to_json_for_type(value, &r#type, "field"))
             .transpose()?;
 
         Ok(Field {
@@ -299,7 +299,7 @@ where
     let default_value = input_value
         .default_value()
         .and_then(|default_value| default_value.value())
-        .map(|value| directive_value_to_json_for_type(value, &r#type))
+        .map(|value| directive_value_to_json_for_type(value, &r#type, error_area))
         .transpose()?;
 
     let mut directives = IndexMap::new();

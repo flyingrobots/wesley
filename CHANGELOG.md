@@ -67,7 +67,13 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
-- GraphQL SDL lowering in `wesley-core` lowers `Float` (and `[Float]`) default values on directive arguments, field arguments, and input-object fields using the declared `Float` type so finite integer-form literals outside `i64` lower identically to their decimal-form equivalents while `Int` retains its 32-bit range check (#1031).
+- **Breaking: registry hashes change for schemas with integer-form `Float` defaults (#1031).** GraphQL SDL lowering in `wesley-core` now coerces a default value by its declared type, for directive arguments, field arguments and input-object fields. A default declared `Float` (or `[Float]`) now lowers to one f64 JSON number whatever its spelling, so `1`, `1.0` and `1e0` give identical canonical bytes (`1.0`) and the same registry hash. Previously an integer-form literal such as `1` lowered to the integer `1`, or, outside `i64`, to a string or a `u64`.
+  - Affected schemas: any schema with a `Float` default written in integer form (for example `x: Float = 1`). Their lowered IR and registry hash change. Schemas whose `Float` defaults are all written in decimal or exponent form, and schemas with no `Float` defaults, are unchanged.
+  - New rejections: an integer-form `Float` default that is not exactly representable as an f64 (for example `9007199254740993`) is refused with a lowering error instead of being rounded, and so is a `Float` default that overflows to infinity (for example an integer of 400 digits). Exactly representable integers beyond `i64`, such as `18446744073709551616`, are accepted. The error names the position (field argument, input field or directive argument).
+  - Signed zero is preserved: `-0`, `-0.0` and `-0e0` declared `Float` lower to `-0.0`, and `0` lowers to `0.0`, so they have different hashes.
+  - `Int` and custom scalar defaults are unchanged. The `Int` 32-bit range check applies to directive-definition defaults only, as before.
+  - Regenerate stored hashes with `wesley schema hash --schema <path> [--json]` (or `wesley schema hash [--config <path>]`), and regenerate stored lowered IR with `wesley schema lower --schema <path> --json`.
+  - Out of scope, tracked in flyingrobots/wesley#1119: `Float` values inside object literals and directive applications.
 
 - GraphQL SDL lowering in `wesley-core` rejects repeated field definitions across base types and extensions for `Object`, `Interface`, and `InputObject` types with a `WesleyError::LoweringError` naming the owning type and field (#1051).
 
