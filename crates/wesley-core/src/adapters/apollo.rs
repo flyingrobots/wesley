@@ -5,6 +5,7 @@ use crate::domain::ir::{
     TypeReference, WesleyIR, compute_content_hash, compute_content_hash_bytes,
     compute_registry_hash, to_canonical_json,
 };
+use crate::domain::normalized_schema_definition::SchemaDefinition;
 use crate::domain::normalized_sdl::{DirectiveArgumentTypes, render_normalized_sdl};
 use crate::domain::operation_artifact::{
     CompiledOperation, IdentityRequirement, OPERATION_REQUIREMENTS_ARTIFACT_CODEC,
@@ -30,6 +31,7 @@ mod directive_usage;
 mod enum_values;
 mod executable_value;
 mod operation_document;
+mod schema_directive_spelling;
 mod schema_directives;
 mod schema_fields;
 mod schema_index;
@@ -54,10 +56,11 @@ use operation_document::{
     operation_kind, parse_operation_document, schema_operation_for_selected_field,
     selected_root_field,
 };
+use schema_directive_spelling::schema_directive_spellings;
 use schema_directives::directive_value_to_json;
 use schema_fields::{argument_parts_from_input_value, type_reference_from_type};
 use schema_index::SchemaIndex;
-use schema_roots::extract_root_types;
+use schema_roots::{extract_root_types, schema_definition_form};
 use schema_types::TypeBuildAccumulator;
 use selection_validation::{
     reject_operation_artifact_unsupported_schema_features,
@@ -107,12 +110,38 @@ pub(crate) fn lower_schema_and_directives(
 
 /// Renders GraphQL SDL as a deterministic Rust-core semantic view.
 ///
+/// The schema's own definition is part of that view. Its description, its
+/// schema-level directives and its operation root bindings are kept, whether
+/// they were written on `schema` or on `extend schema`. Root bindings that
+/// equal the implicit defaults (`Query`, `Mutation` and `Subscription`, for the
+/// object types of those names the document declares) are not written when the
+/// schema has no description, so a schema that binds its roots explicitly to
+/// the defaults and one that leaves them implicit normalize to the same text.
+/// Any other set of roots, or a description, is written as one `schema`
+/// definition that lists every root the schema has. Schema-level directives go
+/// on that definition, or on one `extend schema` line when the roots are implicit
+/// and there is no description. The description is spelled
+/// so that it reads back with the same value. The arguments of schema-level
+/// directives are written from the source literals, so an enum name, a string
+/// and an integer keep their kind; float literals take their binary64 value.
+///
 /// # Errors
 ///
 /// Propagates the parse and lowering errors from [`lower_schema_sdl`]. Rendering begins
-/// only after the schema has lowered successfully.
+/// only after the schema has lowered successfully. Also returns a lowering error in the
+/// `schema` area for a document with more than one `schema` definition, or with a `schema`
+/// definition and no root operation binding: neither has a normal form.
+/// [`lower_schema_sdl`] itself accepts both. Returns a lowering error in the `directive`
+/// area when a schema-level directive repeats an argument name, when an object literal in
+/// one of its arguments repeats a field name, or when such an argument nests lists and
+/// objects more than 64 levels deep.
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
-    let ir = lower_schema_sdl(sdl)?;
+    let document = parse_document(sdl)?;
+    let ir = ApolloLoweringAdapter::new(0).lower_document(&document)?;
+    let schema_definition = SchemaDefinition {
+        form: schema_definition_form(&document)?,
+        directives: schema_directive_spellings(&document)?,
+    };
     let directive_argument_types = ir
         .directive_definitions
         .iter()
@@ -126,7 +155,11 @@ pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
         })
         .collect::<DirectiveArgumentTypes>();
 
-    Ok(render_normalized_sdl(&ir, &directive_argument_types))
+    Ok(render_normalized_sdl(
+        &ir,
+        &directive_argument_types,
+        &schema_definition,
+    ))
 }
 
 /// Computes the structural L1 delta between two GraphQL SDL documents.

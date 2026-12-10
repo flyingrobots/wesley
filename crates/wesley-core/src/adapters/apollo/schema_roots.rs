@@ -4,10 +4,11 @@ use super::schema_directives::repeatable_directive_names_from_document;
 use super::schema_fields::{argument_parts_from_input_value, type_reference_from_type};
 use super::schema_types::type_node_name;
 use super::{
-    ApolloLoweringAdapter, lowering_error_value, named_type_name, operation_error,
-    operation_error_value, parse_document,
+    ApolloLoweringAdapter, description_from, lowering_error_value, named_type_name,
+    operation_error, operation_error_value, parse_document,
 };
 use crate::domain::error::WesleyError;
+use crate::domain::normalized_schema_definition::{RootBindings, SchemaDefinitionForm};
 use crate::domain::operation::{OperationArgument, OperationType, SchemaOperation};
 use apollo_parser::cst;
 use indexmap::IndexMap;
@@ -115,6 +116,67 @@ impl RootTypes {
     }
 }
 
+impl From<RootTypes> for RootBindings {
+    fn from(root_types: RootTypes) -> Self {
+        Self {
+            query: root_types.query,
+            mutation: root_types.mutation,
+            subscription: root_types.subscription,
+        }
+    }
+}
+
+/// Chooses how normalized SDL writes the schema's own definition.
+///
+/// The choice depends on what the document means, not on how it spells it. When
+/// the effective roots from [`resolve_root_types`] equal the implicit defaults
+/// from [`implicit_root_types`] and the schema has no description, no binding
+/// is written. Otherwise a `schema` definition lists every effective root, so a
+/// kind it leaves out stays absent when the text is read again.
+///
+/// # Errors
+///
+/// Returns a lowering error in the `schema` area when the document has more
+/// than one `schema` definition, or has one and no root operation binding.
+/// GraphQL allows neither (October 2021, section 3.3), and neither has a normal
+/// form: the first could carry two descriptions, and the second has no root to
+/// list. Also propagates the errors of root resolution.
+pub(super) fn schema_definition_form(
+    doc: &cst::Document,
+) -> Result<SchemaDefinitionForm, WesleyError> {
+    let mut definitions = doc.definitions().filter_map(|def| match def {
+        cst::Definition::SchemaDefinition(schema) => Some(schema),
+        _ => None,
+    });
+    let definition = definitions.next();
+    let further_definitions = definitions.count();
+    if further_definitions > 0 {
+        return Err(lowering_error_value(
+            "schema",
+            format!(
+                "document has {} schema definitions, expected at most one",
+                further_definitions.saturating_add(1)
+            ),
+        ));
+    }
+
+    let roots = RootBindings::from(resolve_root_types(doc)?);
+    if definition.is_some() && roots.is_empty() {
+        return Err(lowering_error_value(
+            "schema",
+            "schema definition binds no root operation type".to_string(),
+        ));
+    }
+
+    let description = definition.and_then(|schema| description_from(schema.description()));
+    if description.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
+        return Ok(SchemaDefinitionForm::ImplicitRoots);
+    }
+    // The roots are not empty here: a description needs a definition, which was
+    // just checked, and without one the roots only add to the implicit defaults.
+    Ok(SchemaDefinitionForm::Definition { description, roots })
+}
+
 pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyError> {
     let doc = parse_document(schema_sdl)?;
     resolve_root_types(&doc)
@@ -170,9 +232,8 @@ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, Wesle
 /// `extend schema` bindings are ignored.
 ///
 /// [`resolve_root_types`] starts from this map when the document has no schema
-/// definition. Comparing the two maps slot by slot with
-/// [`RootTypes::root_type_name`] tells whether a document's root bindings mean
-/// the same as the implicit form.
+/// definition. [`schema_definition_form`] compares the two maps slot by slot to
+/// tell whether a document's root bindings mean the same as the implicit form.
 ///
 /// # Errors
 ///
