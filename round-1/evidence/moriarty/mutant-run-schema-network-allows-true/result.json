@@ -1,0 +1,22 @@
+{
+  "name": "schema-network-allows-true",
+  "patch_sha256": "9b6ff502b984df13d0a93b364b8db9e598ef84d425234903c2da93b6b2e7eb6b",
+  "base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=$TMPDIR/…",
+    "CARGO_INCREMENTAL=0",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "wesley-core",
+    "--test",
+    "generated_json_artifacts"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.4102235829923302,
+  "outcome": "PASSED"
+}

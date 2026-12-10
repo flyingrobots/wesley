@@ -1,0 +1,28 @@
+~/.claude/skills/baker-street/scripts/run_mutant.py:147: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  source.extractall(scratch, members=members)
+{"base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3", "command": ["sh", "-c", "touch crates/wesley-core/tests/generated_json_artifacts.rs && exec env CARGO_TARGET_DIR=$TMPDIR/… CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"], "elapsed_seconds": 2.918341791984858, "exit_code": 0, "name": "schema-network-default-true", "outcome": "PASSED", "patch_sha256": "5825da203f985972ff1968d1cb41fc4c9a9b335e9cbcbedb5ca1386da1a45203", "stderr": "stderr.txt", "stdout": "stdout.txt"}
+== schema-network-default-true runner_exit=0
+PASSED 0 2.918341791984858
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/mutant-rerun-schema-network-default-true/scratch/crates/wesley-core)
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+~/.claude/skills/baker-street/scripts/run_mutant.py:147: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  source.extractall(scratch, members=members)
+{"base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3", "command": ["sh", "-c", "touch crates/wesley-core/tests/generated_json_artifacts.rs && exec env CARGO_TARGET_DIR=$TMPDIR/… CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"], "elapsed_seconds": 2.4081736670050304, "exit_code": 101, "name": "schema-requires-ambient-again", "outcome": "FAILED", "patch_sha256": "876fa868a4ae877761056645e66be0741478e436afd9c4fe567cae80d3ba89d9", "stderr": "stderr.txt", "stdout": "stdout.txt"}
+== schema-requires-ambient-again runner_exit=0
+FAILED 101 2.4081736670050304
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/mutant-rerun-schema-requires-ambient-again/scratch/crates/wesley-core)
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+test target_descriptor_omitted_capability_flags_default_to_false_in_schema ... FAILED
+    "\"requiresAmbientFilesystem\" is a required property",
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+~/.claude/skills/baker-street/scripts/run_mutant.py:147: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  source.extractall(scratch, members=members)
+{"base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3", "command": ["sh", "-c", "touch crates/wesley-core/tests/generated_json_artifacts.rs && exec env CARGO_TARGET_DIR=$TMPDIR/… CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"], "elapsed_seconds": 1.7539547079941258, "exit_code": 101, "name": "schema-network-allows-true", "outcome": "FAILED", "patch_sha256": "9b6ff502b984df13d0a93b364b8db9e598ef84d425234903c2da93b6b2e7eb6b", "stderr": "stderr.txt", "stdout": "stdout.txt"}
+== schema-network-allows-true runner_exit=0
+FAILED 101 1.7539547079941258
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/mutant-rerun-schema-network-allows-true/scratch/crates/wesley-core)
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+test target_descriptor_omitted_capability_flags_default_to_false_in_schema ... FAILED
+target descriptor requesting network capability unexpectedly satisfied schemas/wesley-target-descriptor-v1.schema.json
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

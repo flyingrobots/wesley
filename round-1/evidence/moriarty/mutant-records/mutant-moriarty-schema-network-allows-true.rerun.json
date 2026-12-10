@@ -1,0 +1,14 @@
+{
+  "name": "schema-network-allows-true",
+  "base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+  "patch": {
+    "path": "evidence/moriarty/mutants/schema-network-allows-true.patch",
+    "sha256": "9b6ff502b984df13d0a93b364b8db9e598ef84d425234903c2da93b6b2e7eb6b"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && exec env CARGO_TARGET_DIR=$TMPDIR/… CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"
+  ],
+  "expected_red": "target_descriptor_omitted_capability_flags_default_to_false_in_schema must fail: a descriptor with requiresNetwork true unexpectedly satisfies the schema."
+}

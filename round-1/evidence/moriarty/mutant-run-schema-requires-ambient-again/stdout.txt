@@ -1,0 +1,14 @@
+
+running 9 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test target_descriptor_omitted_capability_flags_default_to_false_in_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

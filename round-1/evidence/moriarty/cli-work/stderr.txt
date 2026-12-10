@@ -1,0 +1,1 @@
+{"code":"input.invalid_json","problem":"failed to parse target descriptor `target-descriptor.json`: duplicate field `requiresNetwork` at line 22 column 21","event":"error","run":"01M9EXFG2WNE3SMCA32B4PY72P","seq":3,"t":1796870750303,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}

@@ -1,0 +1,23 @@
+{
+  "name": "cli-ambient-serde-default-removed",
+  "patch_sha256": "126f430f7487ef6698f15fe60069c010e76fa210985d76539d819399f9ac5b07",
+  "base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=$TMPDIR/…",
+    "CARGO_INCREMENTAL=0",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "wesley-bin",
+    "--test",
+    "cli",
+    "target_verify"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 1.4496487920114305,
+  "outcome": "FAILED"
+}

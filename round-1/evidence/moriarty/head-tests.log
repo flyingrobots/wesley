@@ -1,0 +1,33 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/tree-diff/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)
+
+running 9 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test target_descriptor_omitted_capability_flags_default_to_false_in_schema ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+exit=0
+   Compiling wesley-bin v0.4.0-alpha.2 (round-1/evidence/moriarty/tree-diff/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.71s
+     Running tests/cli.rs ($TMPDIR/…)
+
+running 6 tests
+test target::target_verify_accepts_descriptor_with_omitted_capability_defaults ... ok
+test target::target_verify_accepts_descriptor_without_execution ... ok
+test target::target_verify_rejects_windows_drive_like_paths ... ok
+test target::target_verify_does_not_execute_descriptor_program ... ok
+test target::target_verify_reports_descriptor_parse_errors ... ok
+test target::target_verify_reports_deterministic_diagnostics_for_unsafe_descriptor ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 0.56s
+
+exit=0

@@ -1,0 +1,11 @@
+--- a/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 18:46:12
++++ b/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 18:46:12
+@@ -59,7 +59,7 @@
+         "requiresNetwork": {
+           "type": "boolean",
+           "const": false,
+-          "default": false
++          "default": true
+         },
+         "requiresAmbientFilesystem": {
+           "type": "boolean",

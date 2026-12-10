@@ -1,0 +1,18 @@
+01-omit-both.json	json_exit=0	valid=True codes=[]	human_exit=0	Target descriptor valid: hello-wesley-target 
+02-omit-network.json	json_exit=0	valid=True codes=[]	human_exit=0	Target descriptor valid: hello-wesley-target 
+03-omit-ambient.json	json_exit=0	valid=True codes=[]	human_exit=0	Target descriptor valid: hello-wesley-target 
+04-both-false.json	json_exit=0	valid=True codes=[]	human_exit=0	Target descriptor valid: hello-wesley-target 
+05-network-true.json	json_exit=2	valid=False codes=['target.capability.network_denied']	human_exit=2	target.capability.network_denied: target verify does not grant network capability The command reported a failing check. 
+06-ambient-true.json	json_exit=2	valid=False codes=['target.capability.ambient_filesystem_denied']	human_exit=2	target.capability.ambient_filesystem_denied: target verify does not grant ambient filesystem capability The command reported a failing check. 
+07-network-null.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: null, expected a boolean at line 21 column 27 
+08-network-zero.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: integer `0`, expected a boolean at line 21 column 24 
+09-network-string-false.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: string "false", expected a boolean at line 21 column 30 
+10-network-false-ambient-true.json	json_exit=2	valid=False codes=['target.capability.ambient_filesystem_denied']	human_exit=2	target.capability.ambient_filesystem_denied: target verify does not grant ambient filesystem capability The command reported a failing check. 
+11-ambient-null.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: null, expected a boolean at line 21 column 37 
+12-network-empty-object.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: map, expected a boolean at line 21 column 23 
+13-network-array-false.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: sequence, expected a boolean at line 21 column 23 
+14-omit-inputs.json	json_exit=2	valid=False codes=['target.capability.input_missing']	human_exit=2	target.capability.input_missing: target descriptor must request the Wesley L1 IR input capability (wesley.l1-ir/v1) The command reported a failing check. 
+15-empty-capabilities.json	json_exit=2	valid=False codes=['target.capability.input_missing', 'target.capability.output_missing']	human_exit=2	target.capability.input_missing: target descriptor must request the Wesley L1 IR input capability (wesley.l1-ir/v1) target.capability.output_missing: target descriptor must declare the artifact manifest output capability
+16-timeout-float.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: invalid type: floating point `30000.0`, expected u64 at line 12 column 24 
+17-duplicate-network-true-then-false.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: duplicate field `requiresNetwork` at line 22 column 21 
+18-duplicate-network-false-then-true.json	json_exit=2		human_exit=2	failed to parse target descriptor `target-descriptor.json`: duplicate field `requiresNetwork` at line 22 column 21 

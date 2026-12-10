@@ -1,0 +1,17 @@
+   Compiling wesley-ir v0.4.0-alpha.2 (round-1/evidence/moriarty/tree-diff/crates/wesley-ir)
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/tree-diff/crates/wesley-core)
+error: missing documentation for the crate
+  --> crates/wesley-core/tests/moriarty_probe.rs:2:1
+   |
+ 2 | / use std::fs;
+ 3 | |
+ 4 | | fn validator(path: &str) -> jsonschema::Validator {
+ 5 | |     let schema: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+...  |
+33 | |     fs::write(std::env::var("MORIARTY_OUT").expect("out"), lines.join("\n") + "\n").unwrap();
+34 | | }
+   | |_^
+   |
+   = note: requested on the command line with `-D missing-docs`
+
+error: could not compile `wesley-core` (test "moriarty_probe") due to 1 previous error

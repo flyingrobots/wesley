@@ -1,0 +1,10 @@
+--- a/crates/wesley-bin/src/target.rs	2026-12-09 18:46:12
++++ b/crates/wesley-bin/src/target.rs	2026-12-09 18:46:12
+@@ -367,7 +367,6 @@
+     outputs: Vec<String>,
+     #[serde(default)]
+     requires_network: bool,
+-    #[serde(default)]
+     requires_ambient_filesystem: bool,
+ }
+ 

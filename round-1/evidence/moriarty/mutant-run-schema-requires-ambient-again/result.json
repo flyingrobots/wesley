@@ -1,0 +1,22 @@
+{
+  "name": "schema-requires-ambient-again",
+  "patch_sha256": "876fa868a4ae877761056645e66be0741478e436afd9c4fe567cae80d3ba89d9",
+  "base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=$TMPDIR/…",
+    "CARGO_INCREMENTAL=0",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "wesley-core",
+    "--test",
+    "generated_json_artifacts"
+  ],
+  "exit_code": 0,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 0.3233075000171084,
+  "outcome": "PASSED"
+}

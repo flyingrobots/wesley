@@ -1,0 +1,3 @@
+   Compiling wesley-core v0.4.0-alpha.2 (round-1/evidence/moriarty/mutant-rerun-schema-network-default-true/scratch/crates/wesley-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.07s
+     Running tests/generated_json_artifacts.rs ($TMPDIR/…)

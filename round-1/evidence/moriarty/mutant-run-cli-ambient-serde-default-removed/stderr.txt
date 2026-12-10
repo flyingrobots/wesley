@@ -1,0 +1,4 @@
+   Compiling wesley-bin v0.4.0-alpha.2 (round-1/evidence/moriarty/mutant-run-cli-ambient-serde-default-removed/scratch/crates/wesley-bin)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s
+     Running tests/cli.rs ($TMPDIR/…)
+error: test failed, to rerun pass `-p wesley-bin --test cli`

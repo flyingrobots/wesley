@@ -1,0 +1,14 @@
+{
+  "name": "schema-requires-ambient-again",
+  "base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+  "patch": {
+    "path": "evidence/moriarty/mutants/schema-requires-ambient-again.patch",
+    "sha256": "876fa868a4ae877761056645e66be0741478e436afd9c4fe567cae80d3ba89d9"
+  },
+  "command": [
+    "sh",
+    "-c",
+    "touch crates/wesley-core/tests/generated_json_artifacts.rs && exec env CARGO_TARGET_DIR=$TMPDIR/… CARGO_INCREMENTAL=0 cargo test --locked -p wesley-core --test generated_json_artifacts"
+  ],
+  "expected_red": "target_descriptor_omitted_capability_flags_default_to_false_in_schema must fail: the omitted-capability fixture is rejected because requiresAmbientFilesystem is required."
+}

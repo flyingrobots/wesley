@@ -1,0 +1,2 @@
+c16-timeout-float-flags-present.json	base=valid	head=valid	base_errors=[]	head_errors=[]	parsed_caps={"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"],"requiresNetwork":false,"requiresAmbientFilesystem":false}
+c17-duplicate-network-flags-present.json	base=valid	head=valid	base_errors=[]	head_errors=[]	parsed_caps={"inputs":["wesley.l1-ir/v1"],"outputs":["wesley.target-artifact-manifest/v1"],"requiresNetwork":false,"requiresAmbientFilesystem":false}

@@ -1,0 +1,11 @@
+--- a/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 18:46:12
++++ b/schemas/wesley-target-descriptor-v1.schema.json	2026-12-09 18:46:12
+@@ -44,7 +44,7 @@
+     },
+     "capabilities": {
+       "type": "object",
+-      "required": ["inputs", "outputs"],
++      "required": ["inputs", "outputs", "requiresAmbientFilesystem"],
+       "properties": {
+         "inputs": {
+           "type": "array",

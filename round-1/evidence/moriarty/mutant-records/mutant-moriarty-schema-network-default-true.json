@@ -1,0 +1,21 @@
+{
+  "name": "schema-network-default-true",
+  "base_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+  "patch": {
+    "path": "evidence/moriarty/mutants/schema-network-default-true.patch",
+    "sha256": "5825da203f985972ff1968d1cb41fc4c9a9b335e9cbcbedb5ca1386da1a45203"
+  },
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=$TMPDIR/…",
+    "CARGO_INCREMENTAL=0",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "wesley-core",
+    "--test",
+    "generated_json_artifacts"
+  ],
+  "expected_red": "A test must fail because the schema declares requiresNetwork default true, contradicting the documented default of false."
+}
