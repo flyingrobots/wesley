@@ -1,0 +1,26 @@
+Holmes r7, execution record 1 and 2 (subject worktree, sealed head 05f574c0e53d8d68bc42e6d016e943fa1cce66b7, read-only use: cargo test only)
+
+Run 1
+cwd: ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes
+command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-core --test normalized_schema_roots --test normalized_schema_description --test normalized_schema_directive_arguments --test generated_contracts
+exit: 0
+summary:
+  generated_contracts: ok. 9 passed; 0 failed
+  normalized_schema_description: ok. 7 passed; 0 failed
+  normalized_schema_directive_arguments: ok. 12 passed; 0 failed
+  normalized_schema_roots: ok. 15 passed; 0 failed
+
+Run 2
+cwd: same
+command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked --workspace
+exit: 0
+57 "test result: ok" lines, 0 FAILED, 0 ignored. Selected lines:
+  wesley-bin tests/cli.rs: ok. 82 passed
+  wesley-core tests/explicit_schema_roots.rs (#1106): ok. 9 passed
+  wesley-core tests/generated_contracts.rs: ok. 9 passed
+  wesley-core tests/normalized_schema_description.rs: ok. 7 passed
+  wesley-core tests/normalized_schema_directive_arguments.rs: ok. 12 passed
+  wesley-core tests/normalized_schema_roots.rs: ok. 15 passed
+  xtask unittests: ok. 69 passed
+Not run: cargo xtask preflight (clippy, fmt, docs-check, deny) - see HOLMES.md limits.
+Environment: macOS Darwin 25.6.0; no network policy enforced by host; no sandbox beyond separate directories.

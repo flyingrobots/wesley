@@ -1,0 +1,11 @@
+--- a/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
+@@ -35,7 +35,7 @@ impl ArgumentSite<'_> {
+     fn nested(&self, depth: usize) -> Result<usize, WesleyError> {
+         depth
+             .checked_add(1)
+-            .filter(|inner| *inner <= MAX_LITERAL_DEPTH)
++            .filter(|inner| *inner < MAX_LITERAL_DEPTH)
+             .ok_or_else(|| {
+                 self.refusal(&format!(
+                     "nests a literal more than {MAX_LITERAL_DEPTH} levels deep"

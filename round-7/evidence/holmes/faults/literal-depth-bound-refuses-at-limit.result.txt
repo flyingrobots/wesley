@@ -1,0 +1,19 @@
+Fault: literal-depth-bound-refuses-at-limit
+Patch: faults/literal-depth-bound-refuses-at-limit.patch (sha256 in HOLMES.md manifest)
+Mutation: ArgumentSite::nested filter `*inner <= MAX_LITERAL_DEPTH` -> `*inner < MAX_LITERAL_DEPTH` (refuses exactly 64 levels)
+Base: fault tree at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7, tracked files clean before apply
+Expected RED: a literal nested exactly 64 levels (the documented limit) is refused
+cwd: ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes-faults
+command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-core --test normalized_schema_directive_arguments
+exit: 101
+
+Output (verbatim excerpt):
+test schema_directive_argument_nested_past_the_limit_is_refused ... ok
+test schema_directive_argument_nested_to_the_limit_normalizes ... FAILED
+(other 10 tests ok)
+thread 'schema_directive_argument_nested_to_the_limit_normalizes' panicked at crates/wesley-core/tests/normalized_schema_directive_arguments.rs:297:33:
+64 levels should normalize, got LoweringError { message: "schema directive '@wes_cfg' argument 'value' nests a literal more than 64 levels deep", area: "directive" }
+test result: FAILED. 11 passed; 1 failed
+
+Verdict: KILLED. This is the first fault calibration of the at-limit test, which the PR body says was never calibrated against a fault of its own.
+Undo: apply -R exit 0; git status --short then showed only "?? crates/wesley-core/tests/holmes_r7_probe.rs".

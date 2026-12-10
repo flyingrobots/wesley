@@ -1,0 +1,11 @@
+--- a/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
+@@ -132,7 +132,7 @@ fn canonical_literal(
+                 .collect::<Result<Vec<_>, _>>()?;
+             Ok(format!("[{}]", items.join(", ")))
+         }
+-        cst::Value::ObjectValue(object) => canonical_object(&object, site, site.nested(depth)?),
++        cst::Value::ObjectValue(object) => canonical_object(&object, site, depth),
+         value @ (cst::Value::EnumValue(_) | cst::Value::IntValue(_)) => {
+             match directive_value_to_json(value)? {
+                 serde_json::Value::String(text) => Ok(text),

@@ -1,0 +1,39 @@
+Probe: holmes_r7_probe (untracked file crates/wesley-core/tests/holmes_r7_probe.rs in the fault tree; source copy at probes/holmes_r7_probe.rs.txt)
+Probe source sha256 (in fault tree): 85cca69f2846e4c1091026501edf335bada1c9bf5d8f7f353cc93496e7338cf6
+Tree: ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes-faults at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7, no tracked change
+command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-core --test holmes_r7_probe -- --nocapture
+exit: 0; "PROBLEMS: []"; test result: ok. 1 passed
+Oracle per case: normal form is a fixed point; lower_schema_sdl(source) == lower_schema_sdl(normal form); list_schema_operations_sdl lists the same root operations; for descriptions, 10 values plus "no description" give 11 distinct normal forms.
+
+Condensed transcription of stdout (normal forms quoted exactly):
+A. numbers (observe only, ruling i)
+  1e2   -> extend schema @wes_cfg(n: 100.0)
+  -0    -> extend schema @wes_cfg(n: 0)
+  1.0   -> 1.0 ; 0.1 -> 0.1 ; -99999999999999999999 -> -99999999999999999999
+  1.5e400 -> normalize error: LoweringError { message: "Invalid finite float directive argument '1.5e400'", area: "directive" }
+B. descriptions: "a\u{85}b" -> quoted "a<U+0085>b"; "a\u{7f}b" -> quoted (raw DEL); "a\u{2028}b" -> """..."""; "a\u{feff}b" and "\u{feff}" -> """..."""; "a\u{0}b" -> "a\u0000b"; "\t" -> "\t"; "a\u{1F600}" -> """a<emoji>"""; "x\n\ty\n z" -> "x\n\ty\n z"; "\\\"\"\"" -> "\\\"\"\""
+  all fixed points; distinct forms: 11 of 11
+C. extend-type-only roots (r6 F-8):
+  "extend type Query { a: Int }\nextend type Mutation { m: Int }" -> no schema block; ops [Mutation Mutation.m, Query Query.a] before and after
+  "schema { query: Query }\n extend type Query/Mutation" -> "schema {\n  query: Query\n}" kept; ops [Query Query.a] before and after
+D. literal kinds (r6 F-10): true, false, "a\"b\\cé" -> "a\"b\\cé", """block \""" x""" -> "block \"\"\" x", "", {}, [[]], { a: null, b: [true, "x"] }: all fixed points, same IR
+  string "X" -> @wes_cfg(v: "X"); enum X -> @wes_cfg(v: X); block """X""" -> @wes_cfg(v: "X")
+E. brace-less schema @wes_a + extend schema { query: Query } (r6 F-4):
+  with only type Query -> "extend schema @wes_a"; with type Mutation too -> "schema @wes_a {\n  query: Query\n}"; with description "d" -> "\"\"\"d\"\"\"\nschema @wes_a {\n  query: Query\n}"; ops equal before and after in all three
+F. repeatable @c on extension placed before definition -> "schema @c(t: \"x\") @c(t: \"y\") {\n  query: Root\n}" (document order)
+G. implicit Query/Mutation + extend schema { subscription: S } -> schema { query: Query mutation: Mutation subscription: S }; ops equal
+
+CLI checks (fresh binary built from the subject worktree with cargo build --locked -p wesley-bin; run from evidence/holmes with --human first):
+  normalize-sdl --hash --schema test/fixtures/composition/game.graphql     -> exit 2: "Lowering error: duplicate non-repeatable directive '@wes_import' at SCHEMA 'schema' in directive"
+  normalize-sdl --hash --schema test/fixtures/composition/protocol.graphql -> exit 2: same message
+  normalize-sdl --schema test/fixtures/composition/collision.graphql -> first line "extend schema @wes_import(from: \"core.graphql\") @wes_package(name: \"test.collision\")"
+  normalize-sdl --schema test/fixtures/cli-canon/qw.graphql -> starts "\"\"\"CLI contract, not a GraphQL execution service.\"\"\"\nschema @cliTool(intent: \"Manage WARPSpace\", name: \"qw\", version: \"1.0.0\") {\n  query: Query\n}"
+
+Counts printed by the subject tree's own tests:
+  command: CARGO_TARGET_DIR=... cargo test --locked -p wesley-core --test generated_contracts share_a_normal_form -- --nocapture (cwd tree-holmes), exit 0
+  "checked 343 rooted schemas: 118 meanings, 118 normal forms"
+  "checked 2801 distinct descriptions from 4096 seeds: 2801 normal forms"
+
+Static gates run in the subject tree:
+  cargo fmt --all --check -> exit 0, no output
+  CARGO_TARGET_DIR=... cargo clippy --locked --workspace --all-targets -- -D warnings -> exit 0

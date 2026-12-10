@@ -1,0 +1,160 @@
+//! Holmes round 7 probe (Baker Street, PR 1104). Untracked; not a product test.
+//! Each case prints its normal form and checks, against the #1110 contract:
+//! the normal form is a fixed point, lowers to the same IR as the source, and
+//! lists the same root operations. Distinctness checks compare against controls.
+
+use wesley_core::{list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl};
+
+fn ops(sdl: &str) -> Result<Vec<String>, String> {
+    let mut v = list_schema_operations_sdl(sdl)
+        .map_err(|e| format!("{e:?}"))?
+        .into_iter()
+        .map(|o| format!("{:?} {}.{}", o.operation_type, o.root_type_name, o.field_name))
+        .collect::<Vec<_>>();
+    v.sort();
+    Ok(v)
+}
+
+fn check(label: &str, sdl: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    eprintln!("=== {label}\n--- source\n{sdl}");
+    let first = match normalize_schema_sdl(sdl) {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!("--- normalize error: {error:?}");
+            return problems;
+        }
+    };
+    eprintln!("--- normal form\n{first}");
+    match normalize_schema_sdl(&first) {
+        Ok(second) if second == first => {}
+        Ok(second) => problems.push(format!("{label}: not a fixed point; second:\n{second}")),
+        Err(error) => problems.push(format!("{label}: normal form does not normalize: {error:?}")),
+    }
+    let ir_source = lower_schema_sdl(sdl).map_err(|e| format!("{e:?}"));
+    let ir_normal = lower_schema_sdl(&first).map_err(|e| format!("{e:?}"));
+    if ir_source != ir_normal {
+        problems.push(format!("{label}: IR differs after normalizing"));
+    }
+    let ops_source = ops(sdl);
+    let ops_normal = ops(&first);
+    eprintln!("--- ops source {ops_source:?}\n--- ops normal {ops_normal:?}");
+    if ops_source != ops_normal {
+        problems.push(format!("{label}: root operations differ"));
+    }
+    problems
+}
+
+fn described(description: &str) -> String {
+    let literal = serde_json::Value::from(description).to_string();
+    format!("{literal} schema {{ query: Query }}\ntype Query {{ health: String! }}\n")
+}
+
+#[test]
+fn holmes_r7_probe() {
+    let mut problems = Vec::new();
+
+    // A. Numbers in schema directive arguments (observe only; scope ruling i).
+    for literal in ["1e2", "-0", "1.0", "0.1", "-99999999999999999999", "1.5e400"] {
+        problems.extend(check(
+            &format!("number {literal}"),
+            &format!("extend schema @wes_cfg(n: {literal})\ntype Query {{ a: Int }}\n"),
+        ));
+    }
+
+    // B. Descriptions with characters outside the tested sets.
+    let descriptions = [
+        "a\u{85}b",
+        "a\u{7f}b",
+        "a\u{2028}b",
+        "a\u{feff}b",
+        "\u{feff}",
+        "a\u{0}b",
+        "\t",
+        "a\u{1F600}",
+        "x\n\ty\n z",
+        "\\\"\"\"",
+    ];
+    let mut forms = std::collections::BTreeSet::new();
+    for d in descriptions {
+        let sdl = described(d);
+        problems.extend(check(&format!("description {d:?}"), &sdl));
+        if let Ok(form) = normalize_schema_sdl(&sdl) {
+            forms.insert(form);
+        }
+    }
+    if let Ok(absent) = normalize_schema_sdl("schema { query: Query }\ntype Query { health: String! }\n") {
+        forms.insert(absent);
+    }
+    eprintln!("distinct forms: {} of {}", forms.len(), descriptions.len() + 1);
+    if forms.len() != descriptions.len() + 1 {
+        problems.push("description forms collide".to_string());
+    }
+
+    // C. Root types that exist only through `extend type` (F-8).
+    problems.extend(check(
+        "extend-type-only implicit Query",
+        "extend type Query { a: Int }\nextend type Mutation { m: Int }\n",
+    ));
+    problems.extend(check(
+        "extend-type-only with schema omitting mutation",
+        "schema { query: Query }\nextend type Query { a: Int }\nextend type Mutation { m: Int }\n",
+    ));
+
+    // D. Literal kinds in schema directive arguments (F-10).
+    for literal in [
+        "true",
+        "false",
+        "\"a\\\"b\\\\c\\u00e9\"",
+        "\"\"\"block \\\"\"\" x\"\"\"",
+        "\"\"",
+        "{}",
+        "[[]]",
+        "{ a: null, b: [true, \"x\"] }",
+    ] {
+        problems.extend(check(
+            &format!("literal {literal}"),
+            &format!("extend schema @wes_cfg(v: {literal})\ntype Query {{ a: Int }}\n"),
+        ));
+    }
+    // A string and an enum and a block string of one spelling stay distinct.
+    let s = normalize_schema_sdl("extend schema @wes_cfg(v: \"X\")\ntype Query { a: Int }\n");
+    let e = normalize_schema_sdl("extend schema @wes_cfg(v: X)\ntype Query { a: Int }\n");
+    let b = normalize_schema_sdl("extend schema @wes_cfg(v: \"\"\"X\"\"\")\ntype Query { a: Int }\n");
+    eprintln!("string {s:?}\nenum {e:?}\nblock {b:?}");
+    if s == e {
+        problems.push("string and enum share a form".into());
+    }
+    if s != b {
+        problems.push("block and quoted string of one value differ".into());
+    }
+
+    // E. Brace-less `schema @d` bound only through `extend schema` (F-4).
+    problems.extend(check(
+        "braceless with extension binding, implicit-equal",
+        "schema @wes_a\nextend schema { query: Query }\ntype Query { a: Int }\n",
+    ));
+    problems.extend(check(
+        "braceless with extension binding, Mutation type present",
+        "schema @wes_a\nextend schema { query: Query }\ntype Query { a: Int }\ntype Mutation { m: Int }\n",
+    ));
+    problems.extend(check(
+        "described braceless with extension binding",
+        "\"d\" schema @wes_a\nextend schema { query: Query }\ntype Query { a: Int }\n",
+    ));
+
+    // F. Repeated same-name directive across extension placed before the definition.
+    problems.extend(check(
+        "extension before definition, repeatable directive",
+        "directive @c(t: String!) repeatable on SCHEMA\nextend schema @c(t: \"x\")\nschema @c(t: \"y\") { query: Root }\ntype Root { a: Int }\n",
+    ));
+
+    // G. Implicit roots plus an extension adding a subscription of another name.
+    problems.extend(check(
+        "implicit plus extension subscription",
+        "type Query { a: Int }\ntype Mutation { m: Int }\ntype S { s: Int }\nextend schema { subscription: S }\n",
+    ));
+
+    eprintln!("PROBLEMS: {problems:#?}");
+    assert!(problems.is_empty(), "{problems:#?}");
+}

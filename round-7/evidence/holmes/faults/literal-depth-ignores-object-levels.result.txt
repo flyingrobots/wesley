@@ -1,0 +1,20 @@
+Fault: literal-depth-ignores-object-levels
+Patch: faults/literal-depth-ignores-object-levels.patch (sha256 in HOLMES.md manifest)
+Mutation: canonical_literal passes `depth` (not site.nested(depth)?) for an object literal, so object levels do not count toward the 64-level bound.
+Base: fault tree at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7, tracked files clean before apply
+Expected RED: a literal of 65 alternating list/object levels is not refused
+cwd: ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes-faults
+command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-core --test normalized_schema_directive_arguments
+exit: 101
+
+Output (verbatim excerpt):
+test schema_directive_argument_nested_past_the_limit_is_refused ... FAILED
+(other 11 tests ok)
+panicked at crates/wesley-core/tests/normalized_schema_directive_arguments.rs:309:5:
+assertion `left == right` failed
+  left: Ok("extend schema @wes_cfg(value: [{ a: [{ a: ... [PAID] }] ... }])\n\ntype Query {\n  health: String!\n}")
+ right: Err(LoweringError { message: "schema directive '@wes_cfg' argument 'value' nests a literal more than 64 levels deep", area: "directive" })
+test result: FAILED. 11 passed; 1 failed
+
+Verdict: KILLED, by the past-the-limit test, because its literal alternates lists and objects.
+Undo: apply -R exit 0; git status --short then showed only "?? crates/wesley-core/tests/holmes_r7_probe.rs".

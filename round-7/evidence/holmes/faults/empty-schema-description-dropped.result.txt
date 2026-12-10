@@ -1,0 +1,28 @@
+Fault: empty-schema-description-dropped
+Patch: faults/empty-schema-description-dropped.patch, sha256 f4d204b0c93489766ee59352ce68d8a3fcabbfacc09cd9d0fadc02aa1e748079
+  (byte-identical to round 6 ~/.local/state/baker-street/cases/wesley-pr1104-r6/evidence/holmes/faults/empty-schema-description-dropped.patch, same sha256)
+Base: fault tree detached at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7, clean before apply
+Apply: git -C ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes-faults apply <patch>  (exit 0), then touch schema_roots.rs
+Expected RED: the empty description "" and no description share a normal form (#1110: never erase a distinction)
+cwd: ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes-faults
+command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-core --test normalized_schema_description --test normalized_schema_roots --test generated_contracts
+exit: 101
+
+Output (verbatim excerpt):
+generated_contracts: test result: ok. 9 passed; 0 failed   (family tests do not detect this fault)
+normalized_schema_description:
+test empty_schema_description_and_no_description_each_read_back_as_themselves ... FAILED
+(the other 6 tests in the file: ok)
+---- empty_schema_description_and_no_description_each_read_back_as_themselves stdout ----
+thread '...' panicked at crates/wesley-core/tests/normalized_schema_description.rs:111:5:
+assertion `left != right` failed: an empty schema description and no description share the normal form:
+type Query {
+  health: String!
+}
+  left: "type Query {\n  health: String!\n}"
+ right: "type Query {\n  health: String!\n}"
+test result: FAILED. 6 passed; 1 failed
+(normalized_schema_roots did not run: cargo stops after the first failing test binary)
+
+Verdict: KILLED. The failure is the assert_ne at line 111, the contract violation named in expected RED, not a setup error.
+Undo: git -C <fault tree> apply -R <patch>; git status --short then printed only the untracked probe (see HOLMES.md).

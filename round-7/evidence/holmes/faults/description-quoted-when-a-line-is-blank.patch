@@ -1,0 +1,11 @@
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -152,7 +152,7 @@ fn block_string_holds(text: &str) -> bool {
+     let first = lines.next().unwrap_or_default();
+     let later = lines.collect::<Vec<_>>();
+     let last = later.last().copied().unwrap_or(first);
+-    if is_blank(first) || is_blank(last) {
++    if is_blank(first) || is_blank(last) || later.iter().any(|line| is_blank(line)) {
+         return false;
+     }
+     // The shared indentation is zero when some later line with text starts at

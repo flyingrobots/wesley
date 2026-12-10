@@ -1,0 +1,24 @@
+Fault: description-quoted-when-a-line-is-blank
+Patch: faults/description-quoted-when-a-line-is-blank.patch (sha256 in HOLMES.md manifest)
+Mutation: block_string_holds also returns false when any later line is blank (spaces/tabs only or empty).
+  Meaning-preserving: the quoted form still reads back. It changes only which spelling is chosen,
+  so it changes the normalized bytes and digest of a schema whose description has an inner blank line,
+  and makes the documented rule ("block string when a block string holds the value as written",
+  CHANGELOG.md, docs/architecture.md, PR body) false for those values.
+Base: fault tree at 05f574c0e53d8d68bc42e6d016e943fa1cce66b7, tracked files clean before apply
+Expected RED (if the spelling rule were pinned): a test pinning the block form for a value such as
+  "blank\n\nline in the middle" (in DESCRIPTIONS) or a generated value with an inner blank line.
+
+cwd: ~/.local/state/baker-street/cases/wesley-pr1104-r7/tree-holmes-faults
+command 1: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-core --test normalized_schema_description --test normalized_schema_roots --test generated_contracts --test normalized_schema_directive_arguments
+exit: 0
+  generated_contracts: ok. 9 passed; 0 failed
+  normalized_schema_description: ok. 7 passed; 0 failed
+  normalized_schema_directive_arguments: ok. 12 passed; 0 failed
+  normalized_schema_roots: ok. 15 passed; 0 failed
+command 2: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1104-r7/target-holmes cargo test --locked -p wesley-bin --test cli normalize_sdl
+exit: 0
+  ok. 5 passed; 0 failed; 77 filtered out (includes normalize_sdl_keeps_the_schema_description_directives_and_root_bindings)
+
+Verdict: SURVIVED (PASSED). Every test that runs the schema-description path passes with the mutation.
+Undo: apply -R exit 0; git status --short then showed only "?? crates/wesley-core/tests/holmes_r7_probe.rs".
