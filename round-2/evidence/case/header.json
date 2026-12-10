@@ -1,0 +1,64 @@
+{
+  "case_id": "bs-wesley-1107-r2",
+  "timestamp": "2026-12-10T03:07:18Z",
+  "target": "flyingrobots/wesley pull request #1107, round 2: delta 7d7e6ad3..cc534ef0 (2 commits: 76f339c1 splits the schema capability test; cc534ef0 adds CHANGELOG compatibility notes) plus a PR body edit",
+  "requested_decision": "Merge gate: is the change at the sealed head ready to merge against its acceptance criteria?",
+  "audience": [
+    "maintainer deciding merge",
+    "consumers of schemas/wesley-target-descriptor-v1.schema.json",
+    "external target authors"
+  ],
+  "acceptance_criteria": [
+    "flyingrobots/wesley#1052 Acceptance: (1) match descriptor schema, target verifier and documented defaults; (2) preserve explicit refusal of unsupported capabilities and add a consistent omitted-field fixture",
+    "Schema and CLI agree on defaults for capabilities.requiresNetwork and capabilities.requiresAmbientFilesystem",
+    "No previously valid descriptor becomes invalid under the published schema",
+    "Tests demonstrate the contract (author's RED/GREEN evidence is in the PR comments and body; treat as REPORTED)",
+    "Docs and CHANGELOG match the behavior",
+    "Repository rules in AGENTS.md hold, notably: a test executes something and checks what happened; no tests that search documentation, workflows or source for strings; docs claims taken from code or real command output; binding standards docs/rust-standard.md and docs/testing-standard.md"
+  ],
+  "sealed_basis": {
+    "repository": "github.com/flyingrobots/wesley",
+    "head": "cc534ef055ec2943859daf76975267b370be873e",
+    "base": "4a9b8a91c79142d504bec45305dccf5e326c4072",
+    "merge_base": "4a9b8a91c79142d504bec45305dccf5e326c4072",
+    "prior_reviewed_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+    "working_tree": "Not reviewed; the shared checkout is read-only."
+  },
+  "scope": "Changed hunks in git diff 7d7e6ad3..cc534ef0 (CHANGELOG.md, crates/wesley-core/tests/generated_json_artifacts.rs), the PR body change, the contracts, callers and tests they touch, and every prior finding re-checked at the candidate. The round-1 case at CASE/prior-case is the prior record. Follow-ups R-3, R-4 (F-5) and R-6 (F-4) are tracked in issues flyingrobots/wesley#1117 and #1116. Not re-examined: unchanged files whose round-1 conclusions are not touched by the delta (schema, target.rs, CLI tests, fixture, README), beyond confirming they are byte-identical.",
+  "tier": "standard",
+  "budget": "One round; focused cargo test runs; each role uses its own CARGO_TARGET_DIR.",
+  "authorized_actions": "Investigators: inspect, run bounded probes in a scratch copy, write reports to their write directory. No edits to the repository checkout, no commits, no pushes, no GitHub writes.",
+  "authorized_tools": "Read, Bash (git read-only commands against the repository checkout; cargo/python in scratch copies), no network writes.",
+  "execution": "Host macOS, no sandbox beyond scratch directories. For any run, copy CASE/copy to CASE/evidence/<role>/tree-<name> and use a PRIVATE CARGO_TARGET_DIR=CASE/evidence/<role>/target (round 1 recorded a stale shared-binary hazard: never share a target directory; touch the test file and confirm the Compiling line names your tree). CARGO_INCREMENTAL=0, cargo test --locked. Never rm -rf a path built from a shell variable.",
+  "write_directory": "CASE/evidence/<role>/ (one per role; reports to CASE/<ROLE>.md)",
+  "evidence_locations": {
+    "CASE": "$TMPDIR/…",
+    "repository_checkout_readonly": "~/git/wesley (fetched; use git show/diff with commit IDs)",
+    "head_export": "CASE/copy (cc534ef0)",
+    "prior_head_export": "CASE/prior-copy (7d7e6ad3)",
+    "delta_diff": "CASE/evidence/front_office/delta.diff",
+    "full_diff": "CASE/evidence/front_office/full.diff (base..head)",
+    "pr_snapshot": "CASE/evidence/front_office/pr-1107-snapshot.json",
+    "pr_body_change": "CASE/evidence/front_office/pr-body.r1-to-r2.diff",
+    "author_response": "CASE/evidence/front_office/author-r1-response.json (REPORTED RED/mutation table)",
+    "issues": "CASE/evidence/front_office/issue-1052.json, issue-1116.json, issue-1117.json",
+    "prior_case": "CASE/prior-case (round-1 case papers and testimony)"
+  },
+  "capabilities": "Fresh subagent contexts: available (Agent tool). Continuation of a same agent: available via SendMessage. Separate copies: git archive exports. Bounded execution: cargo with timeouts. GitHub CLI authenticated (front office only).",
+  "separation": "Each investigator runs in a fresh subagent context and is told not to read the other roles' evidence directories or reports.",
+  "author_overlap": "The front office did not author the target. The PR author account is the filing account.",
+  "phase": "initial inquiry (round 2, delta)",
+  "review_series": "github:flyingrobots/wesley/pull/1107",
+  "round": 2,
+  "prior_case": {
+    "case_id": "bs-wesley-1107-r1",
+    "reviewed_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3"
+  },
+  "plain": true,
+  "review_basis": {
+    "method": "DELTA_ANCESTOR",
+    "from_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+    "to_head": "cc534ef055ec2943859daf76975267b370be873e"
+  },
+  "tier_reason": "Round 2 of a published-schema compatibility change; standard per the skill's delta rule."
+}

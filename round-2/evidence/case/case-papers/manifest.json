@@ -1,0 +1,14 @@
+{
+  "current": "f3bb5729af12272659b519b550368e24e0dc19e65c4c82b728b85c01839fe55e",
+  "files": {
+    "CASE_FILE.md": "6e18c94a8d0cd0a80fbdc3cfb1cf3b70214b69effb8203b0cf1ca7496bc718da",
+    "ERRATA.md": "93c206123c120c11db7e6ccd04e6b738765103e4fc4c7fc920d032378de1c69b",
+    "FINDINGS_PROVISIONAL.md": "b98fbf9d6cb3a52a6704b29fe7ce179f8cf6f4e6e6bbaf3f7c2de3f48e02745e"
+  },
+  "versions": [
+    "43d24c6aefe4de0ba00a312ce07647c5283486b6e791e346e3f5f1a6a5090fd0",
+    "e587e8754fc3cb01970da368a6376820a47cdf738dbdcb888ca4eac1c33857a4",
+    "e0fb8521df51891a76945c9f6b573c1aed185b1f8b2b993fa2329801fcbb0fa7",
+    "f3bb5729af12272659b519b550368e24e0dc19e65c4c82b728b85c01839fe55e"
+  ]
+}

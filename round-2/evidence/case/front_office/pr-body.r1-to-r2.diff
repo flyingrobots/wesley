@@ -1,0 +1,22 @@
+20c20
+< A target descriptor is accepted by the published schema if and only if `target verify` reports no capability diagnostics for it. Both treat an omitted capability flag as `false`, and both refuse either flag set to `true`.
+---
+> For `capabilities.requiresNetwork` and `capabilities.requiresAmbientFilesystem` only: the published schema and `target verify` agree. Both treat an omitted flag as `false`, accept an explicit `false`, and refuse `true`. This PR makes no claim about other fields; the schema and the verifier can still disagree elsewhere (for example on `timeoutMs`).
+38,42c38,46
+< - `target_descriptor_omitted_capability_flags_default_to_false_in_schema` (`crates/wesley-core/tests/generated_json_artifacts.rs`). It validates the new fixture `crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json` against the schema, then checks that copies with `requiresNetwork: true` or `requiresAmbientFilesystem: true` are rejected.
+<   - Author-time: red at `e010b423` (tests committed before the fix), green at `c306d9b5`.
+<   - Replayed after merging `main`, with the schema restored from `origin/main`: red with `"requiresNetwork" is a required property`, `"requiresAmbientFilesystem" is a required property`.
+<   - Mutation: removing `"const": false` from `requiresNetwork` turns it red with `target descriptor requesting network capability unexpectedly satisfied ...`. The same mutation on `requiresAmbientFilesystem` turns it red with `target descriptor requesting ambient filesystem capability unexpectedly satisfied ...`.
+< - `target_verify_accepts_descriptor_with_omitted_capability_defaults` (`crates/wesley-bin/tests/cli/target.rs`). It runs `wesley target verify --json` on the same fixture and expects `valid: true` and no diagnostics. This is a positive control for behavior the CLI already had, so it was not red on the unfixed code. Mutation: removing `#[serde(default)]` from `requires_network` turns it red with `expected success, got Some(2)` and `missing field 'requiresNetwork'`.
+---
+> All schema runs below were made in a scratch export of the branch with its own `CARGO_TARGET_DIR`, outside the repository. Before each run the test file was touched, and each run printed a `Compiling wesley-core` line naming that scratch tree, so no stale test binary was reused.
+> 
+> - `target_descriptor_schema_accepts_omitted_capability_flags` (`crates/wesley-core/tests/generated_json_artifacts.rs`): the bug-fix test. The fixture `crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json`, which omits both flags, is valid against the schema.
+>   - Red against the schema from `main` (`76f339c1` with main's schema copied into the scratch tree): `"requiresNetwork" is a required property`, `"requiresAmbientFilesystem" is a required property`.
+>   - Green with this branch's schema.
+>   - Mutation: putting either flag back in `capabilities.required` turns it red with that flag's "is a required property" error.
+> - `target_descriptor_schema_refuses_requested_capabilities` (same file): a preservation control. Copies of the fixture with `requiresNetwork: true`, and with `requiresAmbientFilesystem: true`, are each invalid. It passes on `main`'s schema as well, so it was not red first.
+>   - Mutation: removing `"const": false` from `requiresNetwork` turns it red with `target descriptor requesting network capability unexpectedly satisfied ...`; removing it from `requiresAmbientFilesystem` turns it red with `target descriptor requesting ambient filesystem capability unexpectedly satisfied ...`. With the schema restored, both tests pass.
+> - `target_verify_accepts_descriptor_with_omitted_capability_defaults` (`crates/wesley-bin/tests/cli/target.rs`): runs `wesley target verify --json` on the same fixture and expects `valid: true` and no diagnostics. It covers behavior the CLI already had, so it was not red on the unfixed code. Mutation (round 0, in the worktree): removing `#[serde(default)]` from `requires_network` turns it red with `expected success, got Some(2)` and a missing `requiresNetwork` field.
+43a48
+> - No test reads the value of `"default": false`. Removing it, or changing it to `true`, leaves every test green. The keyword is an annotation that the repository's validator ignores.

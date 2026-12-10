@@ -1,0 +1,47 @@
+{
+  "case_id": "bs-wesley-1107-r2-blind",
+  "timestamp": "2026-12-10T03:07:18Z",
+  "target": "flyingrobots/wesley pull request #1107 at head cc534ef055ec2943859daf76975267b370be873e, full change base 4a9b8a91..head",
+  "requested_decision": "Merge gate: is the change at the sealed head ready to merge against its acceptance criteria?",
+  "audience": [
+    "maintainer deciding merge",
+    "consumers of schemas/wesley-target-descriptor-v1.schema.json",
+    "external target authors"
+  ],
+  "acceptance_criteria": [
+    "flyingrobots/wesley#1052 Acceptance: (1) match descriptor schema, target verifier and documented defaults; (2) preserve explicit refusal of unsupported capabilities and add a consistent omitted-field fixture",
+    "Schema and CLI agree on defaults for capabilities.requiresNetwork and capabilities.requiresAmbientFilesystem",
+    "No previously valid descriptor becomes invalid under the published schema",
+    "Tests demonstrate the contract (author's RED/GREEN evidence is in the PR comments and body; treat as REPORTED)",
+    "Docs and CHANGELOG match the behavior",
+    "Repository rules in AGENTS.md hold, notably: a test executes something and checks what happened; no tests that search documentation, workflows or source for strings; docs claims taken from code or real command output; binding standards docs/rust-standard.md and docs/testing-standard.md"
+  ],
+  "sealed_basis": {
+    "repository": "github.com/flyingrobots/wesley",
+    "head": "cc534ef055ec2943859daf76975267b370be873e",
+    "base": "4a9b8a91c79142d504bec45305dccf5e326c4072",
+    "merge_base": "4a9b8a91c79142d504bec45305dccf5e326c4072",
+    "prior_reviewed_head": "7d7e6ad36c3dda8dc49eabfae3a5340c3c59a2c3",
+    "working_tree": "Not reviewed; the shared checkout is read-only."
+  },
+  "scope": "All changes in git diff 4a9b8a91c79142d504bec45305dccf5e326c4072..cc534ef055ec2943859daf76975267b370be873e and the unchanged code and docs whose contracts they touch.",
+  "tier": "standard",
+  "budget": "One round; focused cargo test runs; each role uses its own CARGO_TARGET_DIR.",
+  "authorized_actions": "Investigators: inspect, run bounded probes in a scratch copy, write reports to their write directory. No edits to the repository checkout, no commits, no pushes, no GitHub writes.",
+  "authorized_tools": "Read, Bash (git read-only commands against the repository checkout; cargo/python in scratch copies), no network writes.",
+  "execution": "Host macOS, no sandbox beyond scratch directories. For any run, copy CASE/blind-copy to CASE/evidence/blind_pass/tree-<name> and use a PRIVATE CARGO_TARGET_DIR=CASE/evidence/blind_pass/target (round 1 recorded a stale shared-binary hazard: never share a target directory; touch the test file and confirm the Compiling line names your tree). CARGO_INCREMENTAL=0, cargo test --locked. Never rm -rf a path built from a shell variable.",
+  "write_directory": "CASE/evidence/<role>/ (one per role; reports to CASE/<ROLE>.md)",
+  "evidence_locations": {
+    "CASE": "$TMPDIR/…",
+    "repository_checkout_readonly": "~/git/wesley (use git show/diff with commit IDs base 4a9b8a91c79142d504bec45305dccf5e326c4072 and head cc534ef055ec2943859daf76975267b370be873e only)",
+    "head_export": "CASE/blind-copy",
+    "intended_behavior": "CASE/evidence/blind_pass/intended-behavior.md",
+    "full_diff": "CASE/evidence/blind_pass/full.diff"
+  },
+  "capabilities": "Fresh subagent contexts: available (Agent tool). Continuation of a same agent: available via SendMessage. Separate copies: git archive exports. Bounded execution: cargo with timeouts. GitHub CLI authenticated (front office only).",
+  "separation": "Fresh subagent context. Must not read any other file under CASE except the blind_pass directory, CASE/blind-copy and this packet; no prior findings, repair menus, review comments, PR comments or bot output.",
+  "author_overlap": "The front office did not author the target. The PR author account is the filing account.",
+  "phase": "fresh blind code pass (combined Holmes and Moriarty)",
+  "plain": true,
+  "tier_reason": "Round 2 of a published-schema compatibility change; standard per the skill's delta rule."
+}
