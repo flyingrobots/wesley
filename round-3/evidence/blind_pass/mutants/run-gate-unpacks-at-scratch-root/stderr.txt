@@ -1,0 +1,16 @@
+   Compiling xtask v0.1.0 (round-3/evidence/blind_pass/mutants/run-gate-unpacks-at-scratch-root/scratch/xtask)
+warning: method `parent_of` is never used
+   --> xtask/src/packaged_tests.rs:126:8
+    |
+110 | impl Workspace {
+    | -------------- method in this implementation
+...
+126 |     fn parent_of(&self, crate_name: &str) -> Result<&Path, Error> {
+    |        ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `xtask` (bin "xtask") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.34s
+     Running tests/packaged_tests.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target/debug/build/xtask/598dbf3bf9936d18/out/packaged_tests-598dbf3bf9936d18)
+error: test failed, to rerun pass `-p xtask --test packaged_tests`

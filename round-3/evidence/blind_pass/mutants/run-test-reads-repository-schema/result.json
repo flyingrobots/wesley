@@ -1,0 +1,17 @@
+{
+  "name": "test-reads-repository-schema",
+  "patch_sha256": "2076f46514640e0d264b555361ccc82e5286f0169bc7322124f53f5c21a8f476",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target",
+    "cargo",
+    "xtask",
+    "packaged-tests"
+  ],
+  "exit_code": 1,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 43.187070040992694,
+  "outcome": "FAILED"
+}

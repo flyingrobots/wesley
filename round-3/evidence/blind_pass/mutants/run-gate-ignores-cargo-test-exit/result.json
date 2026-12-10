@@ -1,0 +1,21 @@
+{
+  "name": "gate-ignores-cargo-test-exit",
+  "patch_sha256": "d7bdd826b52953715271b49fd358ec7d01a0457cb9d3de2b043d3b238f99f31b",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 10.302570125000784,
+  "outcome": "FAILED"
+}

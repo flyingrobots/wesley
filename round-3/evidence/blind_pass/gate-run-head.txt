@@ -1,0 +1,41 @@
+Gate run at head fe7807f09dfb15ae34a480688380563884142876 (blind pass, EXECUTED)
+Working directory: ~/.local/state/baker-street/cases/wesley-pr1130-r6/tree-blind
+Command: CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target /usr/bin/time -p cargo xtask packaged-tests
+Toolchain: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew), aarch64-apple-darwin, macOS 26.6.0; no rustup
+Exit: 0 (time printed; no error)
+Note: transcribed from the tool result (the shell rules forbid redirection); compile lines elided.
+
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (.../tree-blind/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.5KiB (25.1KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (...)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.05s
+xtask: tar -xzf wesley-cli-canon-0.4.0-alpha.2.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.4.0-alpha.2)
+test result: ok. 0 passed; ... (unit tests)
+test result: ok. 12 passed; ... (canon_validation)
+test result: ok. 4 passed; ... (canon_vectors)
+test result: ok. 1 passed; ... (doc-tests, src/lib.rs - (line 8))
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
+xtask: packaged wesley-cli-canon-0.4.0-alpha.2: 17 tests passed from the unpacked archive
+real 115.36
+user 80.27
+sys 11.81
+
+Breakdown of real time: xtask binary build 37.14s (cold shared target; preflight builds xtask anyway),
+package verify 10.05s, unpacked dependency build + tests 63s + ~1s test run. Added time to an
+already-built preflight on this machine: roughly 75 s.
+
+Package listing (cargo package -p wesley-cli-canon --list --offline --locked):
+.cargo_vcs_info.json Cargo.lock Cargo.toml Cargo.toml.orig README.md src/canon.rs src/command_fields.rs
+src/decoder.rs src/error.rs src/identifiers.rs src/jcs.rs src/lib.rs src/type_graph.rs src/validator.rs
+tests/canon_validation.rs tests/canon_vectors.rs tests/fixtures/qw.canon.json tests/fixtures/qw.canon.sha256
+
+xtask integration tests: CARGO_TARGET_DIR=.../blind_pass/target /usr/bin/time -p cargo test --locked -p xtask --test packaged_tests
+ -> 3 passed, finished in 3.52s; real 4.43
+
+Build-dir probe: CARGO_BUILD_BUILD_DIR=.../blind_pass/build-dir-probe cargo package ... --no-verify
+ -> the .crate was written to <target-dir>/package (mtime updated), the build dir got only package/ scratch.

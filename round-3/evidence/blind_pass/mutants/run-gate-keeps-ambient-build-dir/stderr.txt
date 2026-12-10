@@ -1,0 +1,4 @@
+   Compiling xtask v0.1.0 (round-3/evidence/blind_pass/mutants/run-gate-keeps-ambient-build-dir/scratch/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.08s
+     Running tests/packaged_tests.rs (~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target/debug/build/xtask/598dbf3bf9936d18/out/packaged_tests-598dbf3bf9936d18)
+error: test failed, to rerun pass `-p xtask --test packaged_tests`

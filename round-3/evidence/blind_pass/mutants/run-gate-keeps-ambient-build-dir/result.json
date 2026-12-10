@@ -1,0 +1,21 @@
+{
+  "name": "gate-keeps-ambient-build-dir",
+  "patch_sha256": "1dc3954b08789e8892feb2e67cfbcc63c78ced4413b92048450d8c2b4b6424dd",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 9.42408387499745,
+  "outcome": "FAILED"
+}

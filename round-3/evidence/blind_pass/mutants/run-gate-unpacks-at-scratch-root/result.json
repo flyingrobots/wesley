@@ -1,0 +1,21 @@
+{
+  "name": "gate-unpacks-at-scratch-root",
+  "patch_sha256": "8ed50ac57097799bbd02aaa04b36a65456dea16cc10ffb50dcb517992e45b14e",
+  "base_head": "fe7807f09dfb15ae34a480688380563884142876",
+  "command": [
+    "env",
+    "CARGO_TARGET_DIR=~/.local/state/baker-street/cases/wesley-pr1130-r6/blind_pass/target",
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "xtask",
+    "--test",
+    "packaged_tests"
+  ],
+  "exit_code": 101,
+  "stdout": "stdout.txt",
+  "stderr": "stderr.txt",
+  "elapsed_seconds": 20.13852949999273,
+  "outcome": "FAILED"
+}

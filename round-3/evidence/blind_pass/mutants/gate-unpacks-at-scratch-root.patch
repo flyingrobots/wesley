@@ -1,0 +1,15 @@
+diff --git a/xtask/src/packaged_tests.rs b/xtask/src/packaged_tests.rs
+--- a/xtask/src/packaged_tests.rs
++++ b/xtask/src/packaged_tests.rs
+@@ -57,10 +57,7 @@ fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Err
+     // lies below the workspace root. A path that climbs out of the crate and
+     // stays in the workspace then ends in that empty directory, never in
+     // whatever happens to surround the scratch directory.
+-    let unpack_into = scratch
+-        .path()
+-        .join("workspace")
+-        .join(workspace.parent_of(crate_name)?);
++    let unpack_into = scratch.path().to_path_buf();
+     std::fs::create_dir_all(&unpack_into).map_err(|source| {
+         Error::Usage(format!("failed to create a scratch directory: {source}"))
+     })?;
