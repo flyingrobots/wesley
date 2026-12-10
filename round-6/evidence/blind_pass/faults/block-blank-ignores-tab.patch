@@ -1,0 +1,12 @@
+diff --git a/crates/wesley-core/src/domain/normalized_schema_definition.rs b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -146,7 +146,7 @@ fn block_string_holds(text: &str) -> bool {
+
+     let is_blank = |line: &str| {
+         line.chars()
+-            .all(|character| matches!(character, ' ' | '\t'))
++            .all(|character| matches!(character, ' '))
+     };
+     let mut lines = text.split('\n');
+     let first = lines.next().unwrap_or_default();

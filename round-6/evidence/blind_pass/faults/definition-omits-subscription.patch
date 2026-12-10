@@ -1,0 +1,11 @@
+diff --git a/crates/wesley-core/src/domain/normalized_schema_definition.rs b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+--- a/crates/wesley-core/src/domain/normalized_schema_definition.rs
++++ b/crates/wesley-core/src/domain/normalized_schema_definition.rs
+@@ -76,7 +76,6 @@ pub(crate) fn render_schema_definition(definition: &SchemaDefinition) -> Option<
+             let bindings = [
+                 ("query", &roots.query),
+                 ("mutation", &roots.mutation),
+-                ("subscription", &roots.subscription),
+             ];
+             for (kind, root) in bindings {
+                 if let Some(type_name) = root {

@@ -1,0 +1,11 @@
+diff --git a/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs b/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
+--- a/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
++++ b/crates/wesley-core/src/adapters/apollo/schema_directive_spelling.rs
+@@ -139,6 +139,7 @@ fn canonical_literal(
+                 number => Ok(number.to_string()),
+             }
+         }
++        cst::Value::StringValue(text) => Ok(format!("\"{}\"", String::from(text))),
+         value => Ok(directive_value_to_json(value)?.to_string()),
+     }
+ }
