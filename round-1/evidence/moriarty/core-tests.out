@@ -1,0 +1,369 @@
+
+running 3 tests
+test domain::error::tests::parse_error_display_includes_line_and_column ... ok
+test domain::error::tests::parse_error_display_without_location_keeps_prefix ... ok
+test domain::operation::tests::operation_directives_json_matches_the_ordered_serde_encoding ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 19 tests
+test lowering_holds_built_in_directives_to_their_specified_locations ... ok
+test an_omitted_argument_with_a_default_is_accepted_and_the_default_lives_on_the_definition ... ok
+test lowering_accepts_directive_argument_literals_the_specification_coerces ... ok
+test a_directive_definition_and_its_usages_keep_the_name_as_written ... ok
+test a_declared_wes_table_follows_its_definition_on_repetition ... ok
+test lowering_accepts_undeclared_directives_from_the_wesley_directive_pack ... ok
+test a_repeatable_directive_may_be_used_twice_at_one_site ... ok
+test a_non_repeatable_directive_used_twice_on_an_enum_value_is_rejected ... ok
+test lowering_rejects_a_directive_used_at_a_location_its_definition_does_not_list ... ok
+test lowering_rejects_an_argument_the_definition_does_not_declare ... ok
+test lowering_rejects_an_undeclared_bare_database_alias_as_unknown ... ok
+test lowering_holds_directives_on_type_extensions_to_their_definitions ... ok
+test directive_definitions_are_serialized_as_directive_definitions_and_hashed ... ok
+test lowering_rejects_a_usage_that_omits_a_required_argument ... ok
+test directive_definitions_are_recorded_in_canonical_order_whatever_the_source_order ... ok
+test lowering_rejects_an_undeclared_directive_outside_the_wesley_namespace ... ok
+test normalization_preserves_custom_and_repeatable_directive_declarations_and_is_idempotent ... ok
+test lowering_rejects_directive_argument_literals_that_do_not_fit_the_declared_type ... ok
+test schemas_without_directive_definitions_lower_to_the_committed_l1_fixtures ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+
+running 8 tests
+test normalization_renders_the_directives_of_the_correct_enum_value ... ok
+test diff_reports_an_enum_member_whose_directive_changed ... ok
+test moving_a_directive_across_a_repeat_is_a_member_change ... ok
+test a_changed_enum_value_argument_changes_the_registry_hash ... ok
+test an_unannotated_enum_keeps_its_original_registry_hash ... ok
+test moving_a_directive_across_a_repeat_changes_the_hash ... ok
+test legacy_type_extensions_remain_opaque_when_the_root_adds_a_new_field ... ok
+test lower_preserves_each_members_opaque_applications ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 8 tests
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 14 tests
+test generation_review_deserialization_rejects_authority_claims ... ok
+test generation_input_rejects_malformed_operation_coordinates ... ok
+test generation_input_classifies_invalid_projection_roles_as_tokens ... ok
+test conflicting_digests_for_one_coordinate_are_rejected_structurally ... ok
+test generation_input_has_no_law_member ... ok
+test published_input_schema_rejects_malformed_nested_contracts ... ok
+test canonical_generation_input_ignores_ambient_metadata_and_set_order ... ok
+test published_input_schema_accepts_documented_shape_arguments ... ok
+test every_generation_input_class_moves_the_generation_digest ... ok
+test review_json_is_deterministic_and_explicitly_non_authoritative ... ok
+test published_generation_schemas_reject_malformed_tokens ... ok
+test settings_digest_requires_a_lowercase_sha256_hex_suffix ... ok
+test checked_generation_fixtures_match_public_api_and_published_schemas ... ok
+test provenance_recomputes_generator_source_and_output_digests ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 5 tests
+test generated_operations_retain_each_response_path ... ok
+test equivalent_json_and_yaml_manifests_select_the_supplied_schema ... ok
+test normalizing_a_generated_schema_twice_preserves_its_normal_form ... ok
+test ignored_comments_preserve_lowered_fields ... ok
+test registry_hash_preserves_trivia_and_distinguishes_a_renamed_field ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 8 tests
+test references_in_definitions_sibling_to_a_reference_are_checked ... ok
+test schema_references_follow_only_subschemas_of_the_declared_draft ... ok
+test l1_ir_with_directive_definitions_satisfies_declared_schema ... ok
+test schema_family_declares_supported_draft_boundary ... ok
+test holmes_and_shipme_artifacts_satisfy_declared_schemas ... ok
+test hello_external_target_fixture_satisfies_protocol_schemas ... ok
+test l1_ir_fixtures_satisfy_declared_schema ... ok
+test external_target_protocol_artifacts_satisfy_declared_schemas ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 5 tests
+test rust_targets_preserve_explicit_null_defaults_in_lowered_ir ... ok
+test rust_targets_admit_schema_valid_metadata_from_older_documents ... ok
+test the_producer_contract_rejects_an_undeclared_nested_field_member ... ok
+test schema_directives_edge_cases_omit_empty_and_preserve_multiple_applications ... ok
+test every_standalone_sdl_fixture_lowers_to_the_declared_ir_schema ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 3 tests
+test the_synchronous_kernel_lowers_sdl_without_the_async_port ... ok
+test schema_diffing_works_without_the_async_port ... ok
+test the_registry_hash_is_stable_without_the_async_port ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 23 tests
+test parse_errors_expose_stable_diagnostics_with_spans ... ok
+test diagnostic_fixture_rejects_mixed_type_kind_consolidation ... ok
+test rejects_duplicate_field_across_input_definition_and_extension ... ok
+test rejects_duplicate_field_across_interface_definition_and_extension ... ok
+test rejects_duplicate_field_across_object_definition_and_extension ... ok
+test rejects_duplicate_field_across_two_input_extensions ... ok
+test allows_extending_an_existing_type_definition ... ok
+test preserves_repeated_custom_directives_as_ordered_values ... ok
+test preserves_repeatable_custom_directives_across_extensions ... ok
+test rejects_duplicate_field_across_two_interface_extensions ... ok
+test rejects_duplicate_field_across_two_object_extensions ... ok
+test preserves_nested_list_type_references ... ok
+test rejects_duplicate_field_within_object_definition ... ok
+test rejects_duplicate_non_repeatable_custom_directives_on_same_location ... ok
+test rejects_duplicate_non_repeatable_custom_directives_across_extensions ... ok
+test rejects_mixed_type_kind_consolidation ... ok
+test rejects_duplicate_plain_type_definitions ... ok
+test rejects_duplicate_non_repeatable_custom_directives_across_base_and_extension ... ok
+test rejects_duplicate_undefined_custom_directives ... ok
+test normalize_sdl_preserves_enum_literals_without_rewriting_strings ... ok
+test lowers_graphql_type_families_into_l1_ir ... ok
+test valid_extension_with_distinct_fields_preserves_ir_and_hash ... ok
+test every_parity_schema_matches_its_reviewed_hash_and_ir ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 9 tests
+test host_contract_reports_incompatible_capability_abi_before_execution ... ok
+test registry_reports_no_module_default_target_as_an_error ... ok
+test registry_rejects_duplicate_target_names ... ok
+test registry_resolves_default_and_explicit_targets ... ok
+test registry_reports_requested_granted_and_denied_targets ... ok
+test hermetic_cross_host_fixtures_accept_identical_outputs ... ok
+test hermetic_cross_host_fixtures_reject_host_specific_outputs ... ok
+test pure_wasm_host_policy_denies_ambient_imports_before_execution ... ok
+test stateless_runtime_policy_rejects_future_resource_handles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 10 tests
+test p9_extension_rebinds_query_on_implicit ... ok
+test p7_same_type_two_kinds ... ok
+test p6_two_schema_definitions ... ok
+test p2_extension_before_definition ... ok
+test p4_normalize_round_trip_changes_roots ... ok
+test p8_non_object_default_names ... ok
+test p5_missing_selection_set_against_missing_root ... ok
+test p1_extension_only_root_objects ... ok
+test p10_shorthand_query_on_mutation_only ... ok
+test p3_schema_id_does_not_see_roots ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 16 tests
+test missing_directive_returns_empty_directive_args ... ok
+test rejects_invalid_operation_syntax ... ok
+test records_schema_field_names_instead_of_aliases ... ok
+test rejects_cyclic_fragment_spreads ... ok
+test expands_fragments_and_inline_fragments ... ok
+test rejects_multiple_operations ... ok
+test extracts_wes_footprint_directive_args_as_generic_directive_data ... ok
+test extracts_non_echo_directive_args ... ok
+test lists_schema_operations_with_arguments_results_and_directives ... ok
+test rejects_unknown_fragment_spreads ... ok
+test resolves_nested_response_path_selections ... ok
+test rejects_schema_coordinate_for_unknown_selected_field ... ok
+test resolves_schema_coordinate_selections ... ok
+test uses_schema_declared_root_operation_types ... ok
+test lists_collection_fixture_schema_operations ... ok
+test lists_catalog_service_fixture_artifact_shape ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 29 tests
+test argument_validation::operation_artifact_rejects_flat_literals_for_nested_list_arguments ... ok
+test argument_validation::operation_artifact_rejects_duplicate_directive_arguments ... ok
+test argument_validation::operation_artifact_rejects_nullable_leaf_nested_list_variables ... ok
+test directives::operation_artifact_preserves_variable_backed_executable_directives ... ok
+test directives::operation_artifact_preserves_operation_nested_and_fragment_directives ... ok
+test argument_validation::operation_artifact_rejects_invalid_input_object_literals ... ok
+test payload::nested_payload_requiredness_respects_nullable_ancestors ... ok
+test payload::payload_shape_preserves_duplicate_schema_fields_with_distinct_aliases ... ok
+test compiles_runtime_operation_into_domain_empty_operation_artifact ... ok
+test directives::wes_footprint_is_an_uninterpreted_directive ... ok
+test identity::selection_field_arguments_affect_operation_identity ... ok
+test identity::root_argument_bindings_are_preserved_and_affect_operation_identity ... ok
+test registration::operation_artifact_wire_shapes_serialize_with_stable_field_names ... ok
+test registration::registry_insert_normalizes_embedded_registration_descriptor ... ok
+test registration::resolves_artifact_by_registration_descriptor_and_rejects_tampering ... ok
+test argument_validation::operation_artifact_rejects_invalid_root_argument_bindings ... ok
+test requirements::canonical_requirements_codec_is_explicit ... ok
+test requirements::canonical_requirements_bytes_are_deterministic ... ok
+test requirements::canonical_requirements_json_keys_are_ordered_if_json_codec_is_used ... ok
+test requirements::canonical_requirements_digest_matches_bytes ... ok
+test payload::payload_shape_uses_response_aliases ... ok
+test requirements::operation_artifact_exposes_requirements_artifact ... ok
+test selection_validation::operation_artifact_rejects_impossible_fragment_type_conditions ... ok
+test selection_validation::operation_artifact_rejects_conflicting_response_names ... ok
+test requirements::canonical_requirements_bytes_are_stable_across_repeated_compile ... ok
+test identity::artifact_hashes_are_stable_and_sensitive_to_shape_and_directives ... ok
+test selection_validation::operation_artifact_rejects_unsupported_executable_features ... ok
+test selection_validation::operation_artifact_rejects_invalid_subselection_shapes ... ok
+test registration::runtime_optic_public_aliases_preserve_v0_1_api ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 4 tests
+test parse_error_line_advances_past_blank_lines ... ok
+test parse_error_column_counts_utf8_characters_not_bytes ... ok
+test missing_field_colon_parse_error_keeps_line_and_column ... ok
+test selection_resolution_reports_which_input_failed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test operation_parser_replays_the_recorded_selection_paths ... ok
+test manifest_parser_replays_the_recorded_project_paths ... ok
+test schema_parser_replays_the_recorded_acceptance_cases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 11 tests
+test project_manifest_rejects_mutually_exclusive_targets ... ok
+test project_manifest_rejects_dot_only_schema_ids ... ok
+test project_manifest_rejects_schema_ids_that_are_not_path_safe ... ok
+test project_manifest_loads_json_and_normalizes_defaults ... ok
+test changed_schema_selection_uses_schema_and_global_globs ... ok
+test changed_schema_selection_preserves_current_and_absolute_bundle_dirs ... ok
+test changed_schema_selection_accepts_both_separator_styles ... ok
+test glob_wildcards_preserve_byte_matching_and_star_backtracking ... ok
+test project_manifest_rejects_multi_document_yaml ... ok
+test project_manifest_rejects_unknown_schema_path_fields ... ok
+test project_manifest_loads_yaml ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test resilient_lowering_port_maps_timeout_to_resilience_error ... ok
+test resilient_lowering_port_preserves_compiler_parse_errors ... ok
+test resilient_lowering_port_does_not_preempt_synchronous_poll_work ... ok
+test resilient_lowering_port_disabled_policy_forwards_success ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 7 tests
+test rejects_invalid_schema_syntax ... ok
+test detects_added_and_removed_types ... ok
+test detects_type_kind_changes ... ok
+test detects_field_argument_changes ... ok
+test identical_schemas_produce_empty_delta ... ok
+test classifies_field_changes_from_l1_shape ... ok
+test detects_enum_union_implements_and_directive_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 8 tests
+test graphql_profile_preserves_required_object_field_addition_as_non_breaking ... ok
+test json_wire_field_retyped_is_major_and_breaking ... ok
+test json_wire_field_removed_is_major_and_breaking ... ok
+test json_wire_constraint_narrowed_is_major_and_breaking ... ok
+test json_wire_optional_field_added_is_minor_and_non_breaking ... ok
+test description_only_changes_on_type_field_and_argument_report_description_kind_and_patch ... ok
+test json_wire_required_field_added_is_major_and_breaking ... ok
+test per_root_type_grouping_propagates_reachable_changes_only_to_referencing_roots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 7 tests
+test single_string_argument_directive_is_accepted_regardless_of_arg_name ... ok
+test invalid_semver_and_missing_directive_return_typed_errors ... ok
+test unchanged_versioned_type_passes_with_none_bump ... ok
+test transitive_closure_change_propagates_to_versioned_root_type ... ok
+test version_downgrade_and_directive_removal_fail_version_check ... ok
+test unbumped_or_underbumped_major_change_fails_version_check ... ok
+test matching_or_higher_declared_bump_satisfies_required_level ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test unknown_fragment_belongs_to_operation ... ok
+test unknown_field_belongs_to_operation ... ok
+test unknown_return_type_belongs_to_schema ... ok
+test subfields_of_builtin_scalar_belong_to_operation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 16 tests
+test invalid_graphql_never_reaches_the_profile ... ok
+test enum_pattern_literal_cannot_masquerade_as_a_profile_string ... ok
+test refuses_an_unsupported_shape_version_at_envelope_construction ... ok
+test declared_pattern_with_the_wrong_profile_type_is_not_ignored ... ok
+test names_the_field_of_an_unsupported_annotation ... ok
+test names_the_field_of_an_invalid_pattern ... ok
+test declared_arguments_outside_the_profile_contract_are_not_ignored ... ok
+test resolves_presence_independently_of_nullability_once ... ok
+test missing_model_is_refused_even_when_the_model_type_is_nullable ... ok
+test embedded_enum_directives_require_shape_version_one_one ... ok
+test publishes_one_versioned_model_consumable_from_json ... ok
+test a_declared_string_pattern_default_is_not_silently_dropped ... ok
+test unresolved_field_type_never_reaches_the_profile ... ok
+test refuses_unreadable_envelope_versions_and_profile_identities ... ok
+test wraps_the_same_plain_shape_and_registry_hash ... ok
+test preserves_unanchored_search_as_distinct_from_whole_string_matching ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 8 tests
+test a_profile_receives_no_applications_for_an_unannotated_schema ... ok
+test a_legacy_profile_can_normalize_a_schema_with_a_large_custom_scalar_argument ... ok
+test a_profile_receives_the_exact_custom_scalar_literal ... ok
+test records_schema_applications_and_arguments_in_source_order ... ok
+test a_profile_can_refuse_an_annotation_with_a_large_custom_scalar_argument ... ok
+test a_profile_can_refuse_an_unsupported_annotation_on_a_schema_extension ... ok
+test a_profile_can_refuse_a_declared_directive_on_the_schema_definition ... ok
+test schema_annotations_preserve_existing_types_and_match_profile_shape ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 5 tests
+test single_type_closure_hash_matches_whole_schema_registry_hash ... ok
+test adding_directive_to_unrelated_enum_value_does_not_change_other_type_hashes ... ok
+test field_argument_input_type_changes_propagate_to_owning_object ... ok
+test interface_and_union_reachability_propagates_to_referencing_types ... ok
+test directive_definition_and_enum_value_directive_changes_affect_only_using_types ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 1 test
+test crates/wesley-core/src/adapters/apollo/operation_document.rs - adapters::apollo::operation_document::resolve_operation_selections (line 22) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+all doctests ran in 0.42s; merged doctests compilation took 0.17s

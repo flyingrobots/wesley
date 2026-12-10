@@ -1,0 +1,13 @@
+
+running 8 tests
+test explicit_mutation_only_schema_omits_ordinary_query_object ... ok
+test implicit_root_schema_without_mutation_type_has_no_mutation_root ... ok
+test explicit_query_only_schema_omits_ordinary_mutation_object ... ok
+test schema_extension_adds_mutation_root_to_implicit_root_schema_and_keeps_default_roots ... ok
+test explicit_query_only_schema_omits_ordinary_subscription_object ... ok
+test explicit_schema_with_all_declared_roots_lists_and_compiles_custom_names ... ok
+test implicit_root_schema_control_lists_and_compiles_all_three_operation_kinds ... ok
+test schema_extension_fills_omitted_slot_without_populating_other_omitted_slots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

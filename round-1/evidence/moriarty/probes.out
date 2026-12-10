@@ -1,0 +1,43 @@
+
+running 10 tests
+test p10_shorthand_query_on_mutation_only ... P10 compile shorthand: Err("LoweringError { message: \"Schema does not define a query root operation type\", area: \"operation\" }")
+P10 select shorthand: Err(SelectionResolutionError { input: Operation, error: LoweringError { message: "Schema does not define a query root operation type", area: "operation" } })
+ok
+test p1_extension_only_root_objects ... P1 list: Ok([(Query, "Query", "ping"), (Mutation, "Mutation", "doThing")])
+P1 compile mutation: Ok(Mutation)
+P1 select: Ok(["Mutation.doThing"])
+ok
+test p2_extension_before_definition ... P2 list: Ok([(Query, "RootQuery", "ping"), (Mutation, "RootMutation", "doThing")])
+ok
+test p3_schema_id_does_not_see_roots ... P3 explicit schema_id=5ae6e80f711f334fdb5ee7dcbf590699862e24030b3fd91944db511ed22e54ff artifact_id=df7d541eddedc59afa9ca7cbc601b4b2e1fdbe25279ec64529c57cf5fa365a6a
+P3 implicit schema_id=5ae6e80f711f334fdb5ee7dcbf590699862e24030b3fd91944db511ed22e54ff artifact_id=df7d541eddedc59afa9ca7cbc601b4b2e1fdbe25279ec64529c57cf5fa365a6a
+P3 mutation vs implicit: schema_id=Ok("5ae6e80f711f334fdb5ee7dcbf590699862e24030b3fd91944db511ed22e54ff")
+P3 mutation vs explicit: Err("LoweringError { message: \"Schema does not define a mutation root operation type\", area: \"operation\" }")
+P3 schema_id equal across different root sets: true
+ok
+test p4_normalize_round_trip_changes_roots ... P4 normalized:
+type Mutation {
+  doThing: String!
+}
+
+type Query {
+  ping: String!
+}
+P4 list(original):   Ok([(Query, "Query", "ping")])
+P4 list(normalized): Ok([(Mutation, "Mutation", "doThing"), (Query, "Query", "ping")])
+ok
+test p5_missing_selection_set_against_missing_root ... P5 select (no selection set): Err(SelectionResolutionError { input: Operation, error: ParseError { message: "expected a Selection Set", line: Some(1), column: Some(11) } })
+P5 select (empty braces): Err(SelectionResolutionError { input: Operation, error: ParseError { message: "expected at least one Selection in Selection Set", line: Some(1), column: Some(14) } })
+ok
+test p6_two_schema_definitions ... P6 list: Ok([(Query, "Query", "ping"), (Mutation, "Mutation", "doThing")])
+ok
+test p7_same_type_two_kinds ... P7 list: Ok([(Query, "Root", "ping"), (Mutation, "Root", "ping")])
+ok
+test p8_non_object_default_names ... P8 list: Ok([(Query, "Query", "ping")])
+P8 compile: Err("LoweringError { message: \"Schema does not define a mutation root operation type\", area: \"operation\" }")
+ok
+test p9_extension_rebinds_query_on_implicit ... P9 list: Ok([(Query, "Other", "pong")])
+ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

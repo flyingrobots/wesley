@@ -1,0 +1,3 @@
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s
+     Running tests/moriarty_probes.rs ($TMPDIR/…)
