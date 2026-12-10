@@ -1,0 +1,13 @@
+diff --git a/xtask/src/packaged_tests.rs b/xtask/src/packaged_tests.rs
+index ad763da5..68e96d12 100644
+--- a/xtask/src/packaged_tests.rs
++++ b/xtask/src/packaged_tests.rs
+@@ -89,7 +89,7 @@ fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Err
+         .env("CARGO_TARGET_DIR", &build)
+         .env("CARGO_BUILD_BUILD_DIR", &build);
+     let output = captured(&mut cargo_test, &label)?;
+-    require_success(&label, &output)?;
++    let _ = require_success(&label, &output);
+ 
+     let passed = require_tests_ran(crate_name, &String::from_utf8_lossy(&output.stdout))?;
+     println!("xtask: packaged {unpacked_name}: {passed} tests passed from the unpacked archive");

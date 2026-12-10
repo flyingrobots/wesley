@@ -1,0 +1,23 @@
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/example/crates/wesley-cli-canon)
+    Packaged 6 files, 1.2KiB (877B compressed)
+   Verifying wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/example/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/example/target/package/wesley-cli-canon-0.0.0)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.21s
+xtask: tar -xzf wesley-cli-canon-0.0.0.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)
+   Compiling wesley-cli-canon v0.0.0 ($TMPDIR/…)
+error: couldn't read `examples/../../../outside.txt`: No such file or directory (os error 2)
+ --> examples/e.rs:1:24
+  |
+1 | const _OUTSIDE: &str = include_str!("../../../outside.txt");
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `wesley-cli-canon` (example "e") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+xtask: `cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)` failed with exit code 101
+exit=1

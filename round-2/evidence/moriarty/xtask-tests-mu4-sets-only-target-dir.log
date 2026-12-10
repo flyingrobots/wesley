@@ -1,0 +1,80 @@
+   Compiling xtask v0.1.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-moriarty/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.51s
+     Running unittests src/main.rs (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/target/debug/build/xtask/c6694cdd4ce906ad/out/xtask-c6694cdd4ce906ad)
+
+running 6 tests
+test packaged_tests::tests::a_failed_target_contributes_no_passed_tests ... ok
+test packaged_tests::tests::a_run_in_which_no_test_passed_is_refused_and_names_the_crate ... ok
+test packaged_tests::tests::a_run_with_passed_tests_reports_their_number ... ok
+test packaged_tests::tests::a_test_name_that_quotes_a_result_line_is_not_counted ... ok
+test packaged_tests::tests::output_without_a_result_line_counts_no_tests ... ok
+test packaged_tests::tests::passed_tests_are_summed_over_every_target_and_the_documentation_examples ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s
+
+     Running tests/bench_ir.rs (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/target/debug/build/xtask/c6661ea105b1c9b6/out/bench_ir-c6661ea105b1c9b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/packaged_tests.rs (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/target/debug/build/xtask/598dbf3bf9936d18/out/packaged_tests-598dbf3bf9936d18)
+
+running 2 tests
+test a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run ... FAILED
+test a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file ... ok
+
+failures:
+
+---- a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run stdout ----
+
+thread 'a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run' (10232396) panicked at xtask/tests/packaged_tests.rs:113:5:
+expected a failure to read outside.txt from the unpacked archive
+exit status: Some(0)
+stdout:
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+xtask: tar -xzf wesley-cli-canon-0.0.0.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test passes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+xtask: packaged wesley-cli-canon-0.0.0: 1 tests passed from the unpacked archive
+
+stderr:
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Packaged 5 files, 1.2KiB (834B compressed)
+   Verifying wesley-cli-canon v0.0.0 ($TMPDIR/…)
+   Compiling wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/reads.rs ($TMPDIR/…)
+   Doc-tests wesley_cli_canon
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.82s
+
+error: test failed, to rerun pass `-p xtask --test packaged_tests`
+exit=101 elapsed=8s

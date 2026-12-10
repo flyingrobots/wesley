@@ -1,0 +1,18 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running `~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/target/debug/xtask packaged-tests`
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-moriarty/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.6KiB (25.2KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-moriarty/crates/wesley-cli-canon)
+error: failed to verify package tarball
+
+Caused by:
+  failed to download `typenum v1.20.0`
+
+Caused by:
+  attempting to make an HTTP request, but --offline was specified
+xtask: `cargo package -p wesley-cli-canon --locked --offline --allow-dirty` failed with exit code 101
+exit=1 elapsed=2s
+TMPDIR contents after run:

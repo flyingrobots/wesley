@@ -1,0 +1,15 @@
+Source: gh run view 48493700851 --repo flyingrobots/wesley --job 148970625907 --log
+(run "Rust Product - Native CLI", headSha 9d739797cc3ad0f8ab603abc8055494f3a407575, conclusion success;
+retrieved 2026-12-09 ~23:5x PST; full log was saved by the tool host at
+[local tool-results path withheld by the front office for publication], 697.4 KB).
+Lines selected with grep for the packaged-tests step and its integration tests:
+
+1980: Run Rust-native preflight 2026-12-10T07:15:12.1300043Z test a_file_beside_the_scratch_directory_does_not_stand_in_for_a_workspace_file ... ok
+1981: Run Rust-native preflight 2026-12-10T07:15:12.3581945Z test a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run ... ok
+2439: Run Rust-native preflight 2026-12-10T07:15:45.8694884Z xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+2452: Run Rust-native preflight 2026-12-10T07:15:50.6899510Z xtask: tar -xzf wesley-cli-canon-0.4.0-alpha.2.crate -C <scratch directory>
+2453: Run Rust-native preflight 2026-12-10T07:15:50.6948499Z xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.4.0-alpha.2)
+2583: Run Rust-native preflight 2026-12-10T07:16:16.1489384Z xtask: packaged wesley-cli-canon-0.4.0-alpha.2: 17 tests passed from the unpacked archive
+2584: Run Rust-native preflight 2026-12-10T07:16:16.2268842Z xtask: cargo run --bin wesley -- --help
+
+Step duration in the hosted job: 07:15:45.87 -> 07:16:16.23, about 30.4 s.

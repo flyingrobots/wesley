@@ -1,0 +1,12 @@
+diff --git a/xtask/src/packaged_tests.rs b/xtask/src/packaged_tests.rs
+index ad763da5..c0ed3937 100644
+--- a/xtask/src/packaged_tests.rs
++++ b/xtask/src/packaged_tests.rs
+@@ -86,7 +86,6 @@ fn run_packaged_tests(workspace: &Workspace, crate_name: &str) -> Result<(), Err
+     cargo_test
+         .args(["test", "--locked", "--offline"])
+         .current_dir(unpack_into.join(&unpacked_name))
+-        .env("CARGO_TARGET_DIR", &build)
+         .env("CARGO_BUILD_BUILD_DIR", &build);
+     let output = captured(&mut cargo_test, &label)?;
+     require_success(&label, &output)?;

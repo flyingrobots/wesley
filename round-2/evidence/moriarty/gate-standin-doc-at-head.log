@@ -1,0 +1,54 @@
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/doc/crates/wesley-cli-canon)
+    Packaged 5 files, 1.2KiB (830B compressed)
+   Verifying wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/doc/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/doc/target/package/wesley-cli-canon-0.0.0)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+xtask: tar -xzf wesley-cli-canon-0.0.0.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test passes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test src/lib.rs - (line 3) ... FAILED
+
+failures:
+
+---- src/lib.rs - (line 3) stdout ----
+error: couldn't read `src/../../../outside.txt`: No such file or directory (os error 2)
+ --> src/lib.rs:4:10
+  |
+4 | let _o = include_str!("../../../outside.txt");
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+
+Couldn't compile the test.
+
+failures:
+    src/lib.rs - (line 3)
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+all doctests ran in 0.07s; merged doctests compilation took 0.03s
+   Compiling wesley-cli-canon v0.0.0 ($TMPDIR/…)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/reads.rs ($TMPDIR/…)
+   Doc-tests wesley_cli_canon
+error: doctest failed, to rerun pass `--doc`
+xtask: `cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)` failed with exit code 101
+exit=1

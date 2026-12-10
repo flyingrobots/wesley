@@ -1,0 +1,21 @@
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-mu2/crates/wesley-cli-canon)
+    Packaged 5 files, 1.1KiB (787B compressed)
+   Verifying wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-mu2/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-mu2/target/package/wesley-cli-canon-0.0.0)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
+xtask: tar -xzf wesley-cli-canon-0.0.0.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)
+error: current package believes it's in a workspace when it's not:
+current:   ~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-mu2/inner-tmp/.tmpM1tOor/workspace/crates/wesley-cli-canon-0.0.0/Cargo.toml
+workspace: ~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-mu2/Cargo.toml
+
+this may be fixable by adding `inner-tmp/.tmpM1tOor/workspace/crates/wesley-cli-canon-0.0.0` to the `workspace.members` array of the manifest located at: ~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-mu2/Cargo.toml
+Alternatively, to keep it out of the workspace, add the package to the `workspace.exclude` array, or add an empty `[workspace]` table to the package's manifest.
+xtask: `cargo test --locked --offline (in the unpacked wesley-cli-canon-0.0.0)` failed with exit code 101
+exit=1
+inner-tmp contents after run:

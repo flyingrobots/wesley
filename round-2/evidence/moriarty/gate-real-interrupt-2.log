@@ -1,0 +1,19 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running `~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/target/debug/xtask packaged-tests`
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+   Packaging wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-moriarty/crates/wesley-cli-canon)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 108.5KiB (25.1KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/tree-moriarty/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.4.0-alpha.2 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/target/package/wesley-cli-canon-0.4.0-alpha.2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.48s
+xtask: tar -xzf wesley-cli-canon-0.4.0-alpha.2.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.4.0-alpha.2)
+--- before interrupt: TMPDIR entries and size (KiB)
+.tmpx4nIYx
+371128	~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/tmp/interrupt-2
+--- after interrupt: exit=130
+TMPDIR entries:
+.tmpx4nIYx
+371128	~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/tmp/interrupt-2

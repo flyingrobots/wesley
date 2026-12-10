@@ -1,0 +1,14 @@
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+warning: manifest has no documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-head/crates/wesley-cli-canon)
+    Packaged 5 files, 1.1KiB (787B compressed)
+   Verifying wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-head/crates/wesley-cli-canon)
+   Compiling wesley-cli-canon v0.0.0 (~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-head/target/package/wesley-cli-canon-0.0.0)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s
+the scratch directory ~/.local/state/baker-street/cases/wesley-pr1130-r4/moriarty/fixtures/inside-head/inner-tmp/.tmpwlKpBx is inside the workspace; set TMPDIR to a directory outside it
+Run `cargo xtask --help` for usage.
+exit=2
+inner-tmp contents after run:
