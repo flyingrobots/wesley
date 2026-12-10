@@ -1,15 +1,41 @@
-//! Contract tests for preserving GraphQL operation root bindings in normalized SDL.
+//! Contract tests for the schema definition in normalized SDL: operation root
+//! bindings, schema-level directives and the schema description.
+//!
+//! The contract is the decision recorded in flyingrobots/wesley#1110:
+//! canonicalization must never erase a semantic distinction, and equivalent
+//! meanings share one canonical form.
 
 use wesley_core::{
-    OperationType, compute_content_hash, compute_registry_hash, list_schema_operations_sdl,
-    lower_schema_sdl, normalize_schema_sdl,
+    OperationType, WesleyError, compute_content_hash, compute_registry_hash,
+    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
 };
+
+fn normalized(sdl: &str) -> String {
+    normalize_schema_sdl(sdl)
+        .unwrap_or_else(|error| panic!("SDL should normalize, got {error:?}\n{sdl}"))
+}
+
+/// The root operations of `sdl` as sorted `kind root.field` lines.
+fn operations(sdl: &str) -> Vec<String> {
+    let mut lines = list_schema_operations_sdl(sdl)
+        .unwrap_or_else(|error| panic!("SDL should list operations, got {error:?}\n{sdl}"))
+        .into_iter()
+        .map(|operation| {
+            format!(
+                "{:?} {}.{}",
+                operation.operation_type, operation.root_type_name, operation.field_name
+            )
+        })
+        .collect::<Vec<_>>();
+    lines.sort();
+    lines
+}
 
 #[test]
 fn normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and_is_idempotent() {
     // Oracle: GraphQL specification (Schema definition & Schema extension) and
     // Wesley's idempotency and operation-resolution contracts.
-    let sdl = r#"
+    let sdl = r"
         schema {
           query: CustomQuery
         }
@@ -25,7 +51,7 @@ fn normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and
         type CustomMutation {
           renameViewer(name: String!): Boolean!
         }
-    "#;
+    ";
 
     let mut before_ops = list_schema_operations_sdl(sdl)
         .unwrap_or_else(|error| panic!("original SDL should list operations, got {error:?}"));
@@ -79,60 +105,215 @@ fn normalizing_custom_query_and_extended_mutation_roots_preserves_operations_and
 }
 
 #[test]
-fn normalizing_implicit_root_schema_omits_schema_block_and_preserves_hashes() {
-    // Oracle: GraphQL implicit root type defaults (Query/Mutation/Subscription)
-    // and Wesley's backward-compatible hash stability for implicit-root schemas.
-    let implicit_sdl = r#"
-        type Query {
-          health: String!
-        }
-    "#;
-    let explicit_sdl = r#"
-        schema {
-          query: Query
-        }
+fn implicit_root_schema_normalizes_without_a_schema_definition() {
+    // Oracle: the rendering Wesley gave this schema before explicit roots were
+    // kept (change detection). Implicit-root digests must not move.
+    let rendered = normalized("type Query {\n  health: String!\n}\n");
 
-        type Query {
-          health: String!
-        }
-    "#;
+    assert_eq!(rendered, "type Query {\n  health: String!\n}");
+}
 
-    let implicit_normalized = normalize_schema_sdl(implicit_sdl)
-        .unwrap_or_else(|error| panic!("implicit SDL should normalize, got {error:?}"));
-    assert!(
-        !implicit_normalized.contains("schema {"),
-        "implicit-root schema must not synthesize a schema block:\n{implicit_normalized}"
-    );
+#[test]
+fn explicit_bindings_equal_to_the_defaults_normalize_to_the_implicit_bytes() {
+    // Oracle: GraphQL October 2021 section 3.3.1. A schema definition that binds
+    // every default-named root type to its own kind means what omitting it means.
+    let types = "type Query { health: String! }\ntype Mutation { reset: Boolean }\n";
+    let implicit = normalized(types);
+
+    let explicit = normalized(&format!(
+        "schema {{ query: Query mutation: Mutation }}\n{types}"
+    ));
+
+    assert_eq!(explicit, implicit);
     assert_eq!(
-        normalize_schema_sdl(&implicit_normalized).unwrap_or_else(|error| panic!(
-            "implicit normalized SDL should re-normalize: {error:?}"
-        )),
-        implicit_normalized
+        compute_content_hash(&explicit),
+        compute_content_hash(&implicit)
     );
+}
 
-    let implicit_ops = list_schema_operations_sdl(&implicit_normalized)
-        .unwrap_or_else(|error| panic!("implicit normalized SDL should list ops: {error:?}"));
-    assert_eq!(implicit_ops.len(), 1);
-    assert_eq!(implicit_ops[0].operation_type, OperationType::Query);
-    assert_eq!(implicit_ops[0].root_type_name, "Query");
+#[test]
+fn explicit_query_binding_without_other_default_types_normalizes_to_the_implicit_bytes() {
+    // Oracle: flyingrobots/wesley#1110, first invariant: `schema { query: Query }`
+    // with no `Mutation` or `Subscription` type is the implicit form.
+    let implicit = normalized("type Query { health: String! }\n");
 
-    let implicit_ir = lower_schema_sdl(implicit_sdl)
-        .unwrap_or_else(|error| panic!("implicit SDL should lower: {error:?}"));
-    let explicit_normalized = normalize_schema_sdl(explicit_sdl)
-        .unwrap_or_else(|error| panic!("explicit SDL should normalize: {error:?}"));
-    let explicit_ir = lower_schema_sdl(explicit_sdl)
-        .unwrap_or_else(|error| panic!("explicit SDL should lower: {error:?}"));
+    let explicit = normalized("schema { query: Query }\ntype Query { health: String! }\n");
+
+    assert_eq!(explicit, implicit);
+}
+
+#[test]
+fn different_root_bindings_have_different_digests() {
+    // Oracle: flyingrobots/wesley#1110, "different root bindings". The two
+    // documents declare the same types and differ only in the query root.
+    let types = "type Readers { viewer: String }\ntype Writers { viewer: String }\n";
+
+    let readers = normalized(&format!("schema {{ query: Readers }}\n{types}"));
+    let writers = normalized(&format!("schema {{ query: Writers }}\n{types}"));
 
     assert_ne!(
-        compute_content_hash(&explicit_normalized),
-        compute_content_hash(&implicit_normalized),
-        "explicit schema block must be reflected in normalized SDL content hash"
+        compute_content_hash(&readers),
+        compute_content_hash(&writers),
+        "readers:\n{readers}\nwriters:\n{writers}"
     );
+}
+
+#[test]
+fn root_omitted_beside_a_default_named_type_stays_omitted_after_normalizing() {
+    // Oracle: GraphQL October 2021 section 3.3.1 and flyingrobots/wesley#1040. A
+    // schema definition that leaves `mutation` out has no mutation root, even
+    // when a type named `Mutation` exists.
+    let types = "type Query { health: String! }\ntype Mutation { reset: Boolean }\n";
+    let explicit_sdl = format!("schema {{ query: Query }}\n{types}");
+
+    let explicit = normalized(&explicit_sdl);
+
+    assert_eq!(operations(&explicit_sdl), ["Query Query.health"]);
+    assert_eq!(operations(&explicit), ["Query Query.health"]);
+    assert_ne!(
+        compute_content_hash(&explicit),
+        compute_content_hash(&normalized(types)),
+        "the omitted mutation root must separate this schema from the implicit form:\n{explicit}"
+    );
+}
+
+#[test]
+fn reordered_root_declarations_have_one_normal_form() {
+    // Oracle: GraphQL October 2021 section 3.3. Root operation type definitions
+    // are a set keyed by operation kind; their order carries no meaning.
+    let types = "type Q { a: Int }\ntype M { b: Int }\ntype S { c: Int }\n";
+    let canonical = normalized(&format!(
+        "schema {{ query: Q mutation: M subscription: S }}\n{types}"
+    ));
+
+    let reversed = normalized(&format!(
+        "schema {{ subscription: S mutation: M query: Q }}\n{types}"
+    ));
+    let split = normalized(&format!(
+        "{types}extend schema {{ subscription: S }}\nschema {{ mutation: M query: Q }}\n"
+    ));
+
+    assert_eq!(reversed, canonical);
+    assert_eq!(split, canonical);
     assert_eq!(
-        compute_registry_hash(&explicit_ir)
-            .unwrap_or_else(|error| panic!("explicit IR should hash: {error:?}")),
-        compute_registry_hash(&implicit_ir)
-            .unwrap_or_else(|error| panic!("implicit IR should hash: {error:?}")),
-        "WesleyIR registry hash remains unchanged when schemaRoots is not part of L1 IR"
+        canonical,
+        "schema {\n  query: Q\n  mutation: M\n  subscription: S\n}\n\n\
+         type M {\n  b: Int\n}\n\ntype Q {\n  a: Int\n}\n\ntype S {\n  c: Int\n}"
+    );
+}
+
+#[test]
+fn schema_directives_on_an_implicit_root_schema_survive_as_a_schema_extension() {
+    // Oracle: flyingrobots/wesley#1110, "no silent information loss". The
+    // directives live in the IR's `schemaDirectives`; the normalized text must
+    // lower to the same IR without inventing root bindings.
+    let sdl = "directive @tag(name: String) repeatable on SCHEMA\n\
+               schema @tag(name: \"a\") { query: Query }\n\
+               extend schema @tag(name: \"b\")\n\
+               type Query { health: String! }\n";
+    let original_ir =
+        lower_schema_sdl(sdl).unwrap_or_else(|error| panic!("SDL should lower, got {error:?}"));
+
+    let rendered = normalized(sdl);
+
+    assert_eq!(
+        rendered,
+        "extend schema @tag(name: \"a\") @tag(name: \"b\")\n\n\
+         directive @tag(name: String) repeatable on SCHEMA\n\n\
+         type Query {\n  health: String!\n}"
+    );
+    let re_lowered = lower_schema_sdl(&rendered)
+        .unwrap_or_else(|error| panic!("normalized SDL should lower, got {error:?}\n{rendered}"));
+    assert_eq!(
+        serde_json::to_value(&re_lowered.schema_directives).ok(),
+        Some(serde_json::json!({ "tag": [{ "name": "a" }, { "name": "b" }] }))
+    );
+    assert_eq!(re_lowered, original_ir);
+    assert_eq!(normalized(&rendered), rendered);
+}
+
+#[test]
+fn schema_directives_separate_a_schema_from_its_undirected_twin() {
+    // Oracle: flyingrobots/wesley#1110 principle: distinct semantics, distinct digests.
+    let plain = "directive @frozen on SCHEMA\ntype Query { health: String! }\n";
+    let directed = format!("{plain}extend schema @frozen\n");
+
+    assert_ne!(
+        compute_content_hash(&normalized(&directed)),
+        compute_content_hash(&normalized(plain))
+    );
+}
+
+#[test]
+fn schema_directives_and_custom_roots_share_one_schema_definition() {
+    // Oracle: GraphQL October 2021 section 3.3 grammar for SchemaDefinition.
+    let sdl = "directive @frozen on SCHEMA\n\
+               schema { query: Root }\n\
+               extend schema @frozen\n\
+               type Root { health: String! }\n";
+
+    let rendered = normalized(sdl);
+
+    assert_eq!(
+        rendered,
+        "schema @frozen {\n  query: Root\n}\n\n\
+         directive @frozen on SCHEMA\n\n\
+         type Root {\n  health: String!\n}"
+    );
+    assert_eq!(normalized(&rendered), rendered);
+}
+
+#[test]
+fn schema_description_survives_normalizing() {
+    // Oracle: GraphQL October 2021 section 3.3: a schema definition may carry a
+    // description. Only a definition can hold one, so the roots are written out.
+    let sdl =
+        "\"\"\"Storefront API\"\"\"\nschema { query: Query }\ntype Query { health: String! }\n";
+
+    let rendered = normalized(sdl);
+
+    assert_eq!(
+        rendered,
+        "\"\"\"Storefront API\"\"\"\nschema {\n  query: Query\n}\n\n\
+         type Query {\n  health: String!\n}"
+    );
+    assert_eq!(normalized(&rendered), rendered);
+    assert_eq!(operations(&rendered), operations(sdl));
+}
+
+#[test]
+fn schema_definition_without_root_operations_is_refused() {
+    // Oracle: GraphQL October 2021 section 3.3 grammar: a schema definition
+    // lists at least one root operation type. The parser admits the brace-less
+    // form, which binds no root and has no canonical spelling.
+    let sdl = "directive @frozen on SCHEMA\nschema @frozen\ntype Query { health: String! }\n";
+
+    let result = normalize_schema_sdl(sdl);
+
+    assert_eq!(
+        result,
+        Err(WesleyError::LoweringError {
+            message: "schema definition binds no root operation type".to_owned(),
+            area: "schema".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn second_schema_definition_is_refused() {
+    // Oracle: GraphQL October 2021 section 3.3: a document has at most one schema
+    // definition. Two could each carry a description; one normal form cannot.
+    let sdl = "\"first\" schema { query: Query }\n\
+               \"second\" schema { mutation: Query }\n\
+               type Query { health: String! }\n";
+
+    let result = normalize_schema_sdl(sdl);
+
+    assert_eq!(
+        result,
+        Err(WesleyError::LoweringError {
+            message: "document has 2 schema definitions, expected at most one".to_owned(),
+            area: "schema".to_owned(),
+        })
     );
 }
