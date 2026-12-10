@@ -325,7 +325,7 @@ fn enum_inside_an_input_object_argument_of_a_schema_directive_stays_an_enum() {
     // round 1 on pull request 1104, finding F-2: the nested enum was written
     // as a string, and Wesley refused its own normalized text.
     let sdl = "enum Tier { FREE PAID }\n\
-               input Plan { tier: Tier, fallback: Plan, allowed: [Tier!] }\n\
+               input Plan { allowed: [Tier!], fallback: Plan, tier: Tier }\n\
                directive @plan(plan: Plan) on SCHEMA\n\
                extend schema @plan(plan: { tier: PAID, fallback: { tier: FREE }, allowed: [FREE, PAID] })\n\
                type Query { health: String! }\n";

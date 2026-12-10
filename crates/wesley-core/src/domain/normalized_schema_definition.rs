@@ -2,8 +2,6 @@
 //! normalized SDL: its description, its schema-level directives and its
 //! operation root bindings.
 
-use super::normalized_sdl::push_description;
-
 /// The effective operation roots of a schema: for each operation kind, the
 /// name of the type that serves it, or `None` when the schema has no such root.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,8 +49,10 @@ pub(crate) fn render_schema_definition(
         SchemaDefinitionForm::ImplicitRoots if directives.is_empty() => None,
         SchemaDefinitionForm::ImplicitRoots => Some(format!("extend schema{directives}")),
         SchemaDefinitionForm::Definition { description, roots } => {
-            let mut lines = Vec::new();
-            push_description(&mut lines, "", description.as_deref());
+            let mut lines = description
+                .iter()
+                .map(|text| render_description(text))
+                .collect::<Vec<_>>();
             lines.push(format!("schema{directives} {{"));
             let bindings = [
                 ("query", &roots.query),
@@ -68,4 +68,55 @@ pub(crate) fn render_schema_definition(
             Some(lines.join("\n"))
         }
     }
+}
+
+/// Writes a description as a GraphQL string that reads back as exactly `text`.
+///
+/// A block string is used when it holds the value as written, which is the
+/// spelling type descriptions have. Any other value is written as a quoted
+/// string with escapes, on one line.
+fn render_description(text: &str) -> String {
+    if block_string_holds(text) {
+        format!("\"\"\"{text}\"\"\"")
+    } else {
+        serde_json::Value::from(text).to_string()
+    }
+}
+
+/// Whether `"""text"""` reads back as `text` (GraphQL October 2021, section
+/// 2.9.4). Reading a block string drops the indentation its later lines share
+/// and its blank first and last lines, turns a carriage return into a line
+/// feed, and ends at the first `"""`; a closing quote or backslash would run
+/// into the delimiter.
+fn block_string_holds(text: &str) -> bool {
+    if text.is_empty() {
+        return true;
+    }
+    if text.contains("\"\"\"") || text.ends_with(['"', '\\']) {
+        return false;
+    }
+    if text
+        .chars()
+        .any(|character| character.is_control() && !matches!(character, '\n' | '\t'))
+    {
+        return false;
+    }
+
+    let is_blank = |line: &str| {
+        line.chars()
+            .all(|character| matches!(character, ' ' | '\t'))
+    };
+    let mut lines = text.split('\n');
+    let first = lines.next().unwrap_or_default();
+    let later = lines.collect::<Vec<_>>();
+    let last = later.last().copied().unwrap_or(first);
+    if is_blank(first) || is_blank(last) {
+        return false;
+    }
+    // The shared indentation is zero when some later line with text starts at
+    // the margin. The last line has text, so such a line can exist.
+    later.is_empty()
+        || later
+            .iter()
+            .any(|line| !is_blank(line) && !line.starts_with([' ', '\t']))
 }

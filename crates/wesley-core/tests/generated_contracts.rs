@@ -241,6 +241,7 @@ fn root_operations(sdl: &str) -> Vec<String> {
 fn normalizing_a_rooted_schema_preserves_its_operations_ir_and_normal_form() {
     // Class 3: normalize, then read again. The root operations and the lowered
     // IR are unchanged, and the normal form is a fixed point.
+    // Size: medium by time. 343 documents take about 0.4 s in a debug build.
     check_seeds(ROOTED_SCHEMA_CASES, |seed| {
         let source = rooted_schema(seed).source;
         let normalized = normalize_schema_sdl(&source)
@@ -347,6 +348,7 @@ fn described_schema(description: &str) -> String {
 fn normalizing_a_described_schema_twice_preserves_its_normal_form() {
     // Class 3: a normal form is a fixed point, whatever the schema description
     // holds. A normal form that no longer parses fails here too.
+    // Size: medium by time. 4096 documents take about 1.5 s in a debug build.
     check_seeds(DESCRIPTION_CASES, |seed| {
         let source = described_schema(&description(seed));
         let normalized = normalize_schema_sdl(&source)

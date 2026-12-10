@@ -232,9 +232,8 @@ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, Wesle
 /// `extend schema` bindings are ignored.
 ///
 /// [`resolve_root_types`] starts from this map when the document has no schema
-/// definition. Comparing the two maps slot by slot with
-/// [`RootTypes::root_type_name`] tells whether a document's root bindings mean
-/// the same as the implicit form.
+/// definition. [`schema_definition_form`] compares the two maps slot by slot to
+/// tell whether a document's root bindings mean the same as the implicit form.
 ///
 /// # Errors
 ///

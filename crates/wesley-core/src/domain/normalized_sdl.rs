@@ -28,11 +28,27 @@ pub(crate) fn render_normalized_sdl(
         .map(|definition| definition.name.clone())
         .collect::<BTreeSet<_>>();
 
+    // Schema-level directives are new in normalized SDL, so their arguments are
+    // written with input object field types from the start. The other sites
+    // keep the untyped spelling until its digests are decided.
+    let input_object_field_types = ir
+        .types
+        .iter()
+        .filter(|definition| definition.kind == TypeKind::InputObject)
+        .map(|definition| {
+            let fields = definition
+                .fields
+                .iter()
+                .map(|field| (field.name.clone(), field.r#type.clone()))
+                .collect();
+            (definition.name.clone(), fields)
+        })
+        .collect::<InputObjectFieldTypes>();
     let schema_directives = render_directives(
         &ir.schema_directives,
         directive_argument_types,
         &enum_type_names,
-        &UNTYPED_INPUT_OBJECTS,
+        &input_object_field_types,
     );
 
     render_schema_definition(schema_definition, &schema_directives)
@@ -398,7 +414,7 @@ fn render_applied_directive(
     format!("@{name}({rendered})")
 }
 
-pub(super) fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&str>) {
+fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&str>) {
     if let Some(description) = description {
         let escaped = description.replace("\"\"\"", "\\\"\\\"\\\"");
         lines.push(format!("{indent}\"\"\"{escaped}\"\"\""));

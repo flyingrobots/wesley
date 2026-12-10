@@ -111,10 +111,13 @@ pub(crate) fn lower_schema_and_directives(
 /// schema-level directives and its operation root bindings are kept, whether
 /// they were written on `schema` or on `extend schema`. Root bindings that
 /// equal the implicit defaults (`Query`, `Mutation` and `Subscription`, for the
-/// object types of those names the document declares) are not written, so a
-/// schema that binds its roots explicitly to the defaults and one that leaves
-/// them implicit normalize to the same text. Any other set of roots is written
-/// as one `schema` definition that lists every root the schema has.
+/// object types of those names the document declares) are not written when the
+/// schema has no description, so a schema that binds its roots explicitly to
+/// the defaults and one that leaves them implicit normalize to the same text.
+/// Any other set of roots, or a description, is written as one `schema`
+/// definition that lists every root the schema has. The description and the
+/// arguments of schema-level directives are spelled so that the text reads
+/// back with the same values.
 ///
 /// # Errors
 ///
@@ -122,6 +125,7 @@ pub(crate) fn lower_schema_and_directives(
 /// only after the schema has lowered successfully. Also returns a lowering error in the
 /// `schema` area for a document with more than one `schema` definition, or with a `schema`
 /// definition and no root operation binding: neither has a normal form.
+/// [`lower_schema_sdl`] itself accepts both.
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
     let document = parse_document(sdl)?;
     let ir = ApolloLoweringAdapter::new(0).lower_document(&document)?;
