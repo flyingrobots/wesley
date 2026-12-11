@@ -8,7 +8,7 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.65", default-features = false }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 ninelives = "0.2"
