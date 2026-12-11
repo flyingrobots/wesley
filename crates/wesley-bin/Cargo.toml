@@ -37,7 +37,7 @@ xattr = "1.7"
 windows-permissions = "0.2.4"
 
 [dev-dependencies]
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.65", default-features = false }
 
 [lints]
 workspace = true
