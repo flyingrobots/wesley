@@ -14,8 +14,8 @@ use std::process::Command;
 use std::{env, fs};
 use wesley_core::{
     WesleyError, check_schema_versions, compute_content_hash, compute_registry_hash,
-    compute_type_hashes, diff_schema_ir_with_profile, list_schema_operations_sdl, lower_schema_sdl,
-    normalize_schema_sdl,
+    compute_type_hashes, diff_schema_ir_ignoring_version, diff_schema_ir_with_profile,
+    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
 };
 
 pub(super) fn run_normalize_sdl_command(
@@ -108,7 +108,12 @@ fn diff(args: &[String], output: &mut Output) -> Result<u8, CliError> {
         lower_schema_sdl(&old_input.sdl).map_err(|error| at_input_path(&old_input.path, error))?;
     let new_ir =
         lower_schema_sdl(&new_input.sdl).map_err(|error| at_input_path(&new_input.path, error))?;
-    let delta = diff_schema_ir_with_profile(&old_ir, &new_ir, profile);
+    // Under --check-version the printed diff leaves out the version argument, so a version bump
+    // is judged by the version check alone and printed output agrees with the verdict.
+    let delta = match version_directive.as_deref() {
+        Some(directive) => diff_schema_ir_ignoring_version(&old_ir, &new_ir, profile, directive),
+        None => diff_schema_ir_with_profile(&old_ir, &new_ir, profile),
+    };
     let version_check = version_directive
         .as_deref()
         .map(|directive| {

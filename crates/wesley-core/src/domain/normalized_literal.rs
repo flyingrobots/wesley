@@ -2,6 +2,7 @@
 //! directive arguments and default values, rendered from their JSON form.
 
 use crate::domain::ir::TypeReference;
+use bunny_num::binary64_finite::{Binary64Finite, ConversionPolicy};
 use std::collections::BTreeSet;
 
 pub(super) fn render_graphql_value(
@@ -12,7 +13,16 @@ pub(super) fn render_graphql_value(
     match value {
         serde_json::Value::Null => "null".to_string(),
         serde_json::Value::Bool(value) => value.to_string(),
-        serde_json::Value::Number(value) => value.to_string(),
+        serde_json::Value::Number(value) => value
+            .is_f64()
+            .then(|| value.as_f64().and_then(Binary64Finite::try_from_f64))
+            .flatten()
+            .map(|finite| {
+                finite
+                    .canonical_text(ConversionPolicy::ExactIntegralOtherwiseRound)
+                    .to_string()
+            })
+            .unwrap_or_else(|| value.to_string()),
         serde_json::Value::String(text) => {
             if expected_type
                 .filter(|type_reference| {

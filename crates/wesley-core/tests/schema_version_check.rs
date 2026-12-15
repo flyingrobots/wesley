@@ -198,3 +198,73 @@ fn single_string_argument_directive_is_accepted_regardless_of_arg_name() {
     assert_eq!(report.directive, "apiVersion");
     assert_eq!(report.root_types[0].declared_bump, Some(SemverBump::Minor));
 }
+
+#[test]
+fn non_root_type_with_single_non_version_argument_change_requires_the_bump() {
+    // Only object types are roots, and only they carry the version. A single argument on an
+    // input type is a real contract argument and must stay in the comparison.
+    let old_sdl = r#"
+        directive @contract(version: String, wire: String) on OBJECT | INPUT_OBJECT
+        input Filter @contract(wire: "v1") { id: ID! }
+        type User @contract(version: "1.0.0") { lookup(filter: Filter): ID }
+    "#;
+    let new_sdl = r#"
+        directive @contract(version: String, wire: String) on OBJECT | INPUT_OBJECT
+        input Filter @contract(wire: "v2") { id: ID! }
+        type User @contract(version: "1.0.0") { lookup(filter: Filter): ID }
+    "#;
+    let report = check_schema_sdl_versions(old_sdl, new_sdl, DiffProfile::JsonWire, "contract")
+        .expect("version check should produce a report");
+    assert!(
+        !report.passed,
+        "a changed single argument on a non-root input type must not pass with no bump"
+    );
+}
+
+#[test]
+fn adopting_a_version_on_an_existing_unversioned_type_passes() {
+    // Adding the first declared version is not itself a change; the declared version is the
+    // adoption. The directive must not appear as a structural change.
+    let old_sdl = r#"
+        directive @contract(version: String!) on OBJECT
+        type User { id: ID! }
+    "#;
+    let new_sdl = r#"
+        directive @contract(version: String!) on OBJECT
+        type User @contract(version: "1.0.0") { id: ID! }
+    "#;
+    let report = check_schema_sdl_versions(old_sdl, new_sdl, DiffProfile::JsonWire, "contract")
+        .expect("version check should produce a report");
+    assert!(
+        report.passed,
+        "adopting the first version must pass: {:?}",
+        report.root_types
+    );
+}
+
+#[test]
+fn object_becoming_interface_with_same_version_requires_major() {
+    // Kind changes are breaking. A major bump satisfies the requirement; a minor one does not.
+    let old_sdl = r#"
+        directive @contract(version: String!) on OBJECT | INTERFACE
+        type Thing @contract(version: "1.0.0") { id: ID! }
+    "#;
+    let major_sdl = r#"
+        directive @contract(version: String!) on OBJECT | INTERFACE
+        interface Thing @contract(version: "2.0.0") { id: ID! }
+    "#;
+    let minor_sdl = r#"
+        directive @contract(version: String!) on OBJECT | INTERFACE
+        interface Thing @contract(version: "1.1.0") { id: ID! }
+    "#;
+    let major = check_schema_sdl_versions(old_sdl, major_sdl, DiffProfile::JsonWire, "contract")
+        .expect("version check should produce a report");
+    assert!(
+        major.passed,
+        "a major bump must satisfy a kind change: {:?}",
+        major.root_types
+    );
+    let minor = check_schema_sdl_versions(old_sdl, minor_sdl, DiffProfile::JsonWire, "contract")
+        .expect("version check should produce a report");
+    assert!(!minor.passed, "a minor bump must not satisfy a kind change");
+}

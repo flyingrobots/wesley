@@ -320,11 +320,11 @@ fn provenance_recomputes_generator_source_and_output_digests() {
 
     assert_eq!(
         input.digest().unwrap(),
-        "sha256:07236a98704e53a3d4cf4c448c69c8b808da494ba893817b084ccf439c8bdbb5"
+        "sha256:5ee42692f688aff821b94a8529fba3a85cea565e40f5205b7e083f5181651a9b"
     );
     assert_eq!(
         manifest.digest().unwrap(),
-        "sha256:8265ebea6d156d547bd4b3f0b8d250c2043fdde8e8e7a0e9f2c101509650da70"
+        "sha256:0f9e0db84606fa2f485f2ef4c3831f18b616b01a78e9426aa92a87491bdcd407"
     );
     let verified = manifest
         .verify(&input, generator_bytes, &sources, &outputs)
@@ -537,6 +537,41 @@ fn published_input_schema_rejects_malformed_nested_contracts() {
     for (name, invalid) in [
         ("empty operation", empty_operation),
         ("empty Shape IR type", empty_shape_type),
+    ] {
+        assert!(
+            !validator.is_valid(&invalid),
+            "published input schema accepted {name}"
+        );
+    }
+}
+
+#[test]
+fn published_input_schema_pairs_shape_operation_roots_with_ir_1_2_0() {
+    // Specified by schemas/ir.schema.json: IR 1.2.0 requires operationRoots and
+    // earlier versions never carry it. The Shape IR is an IR document.
+    let schema: Value = serde_json::from_str(&read(
+        "schemas/wesley-extension-generation-input-v1.schema.json",
+    ))
+    .unwrap();
+    let validator = generation_schema_validator(&schema);
+    let fixture: Value =
+        serde_json::from_str(&read("test/fixtures/extension-generation/input.json")).unwrap();
+    assert!(validator.is_valid(&fixture), "the checked fixture is valid");
+
+    let mut rootless_current = fixture.clone();
+    rootless_current["shapeIr"]
+        .as_object_mut()
+        .expect("Shape IR is an object")
+        .remove("operationRoots");
+    let mut rooted_legacy = fixture.clone();
+    rooted_legacy["shapeIr"]["version"] = serde_json::json!("1.1.0");
+    let mut unknown_kind = fixture;
+    unknown_kind["shapeIr"]["operationRoots"]["schema"] = serde_json::json!("Query");
+
+    for (name, invalid) in [
+        ("IR 1.2.0 without operationRoots", rootless_current),
+        ("IR 1.1.0 with operationRoots", rooted_legacy),
+        ("an unknown operation kind", unknown_kind),
     ] {
         assert!(
             !validator.is_valid(&invalid),

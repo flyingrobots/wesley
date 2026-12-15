@@ -320,6 +320,76 @@ fn rooted_schemas_share_a_normal_form_exactly_when_they_mean_the_same() {
     );
 }
 
+#[test]
+fn rooted_schemas_share_a_schema_id_exactly_when_they_mean_the_same() {
+    // Class 3: among documents that declare the same types, `schema_id` is a
+    // function of the root operations (equivalence) and an injective one
+    // (distinction), flyingrobots/wesley#1121.
+    let mut ids_by_meaning = BTreeMap::<_, BTreeSet<String>>::new();
+    for seed in 0..ROOTED_SCHEMA_CASES {
+        let RootedSchema { types, source } = rooted_schema(seed);
+        let ir = lower_schema_sdl(&source)
+            .unwrap_or_else(|error| panic!("seed {seed}: {source}: {error}"));
+        let id = compute_registry_hash(&ir)
+            .unwrap_or_else(|error| panic!("seed {seed}: {source}: {error}"));
+        ids_by_meaning
+            .entry((types, root_operations(&source)))
+            .or_default()
+            .insert(id);
+    }
+
+    let split_meanings = ids_by_meaning
+        .iter()
+        .filter(|(_, ids)| ids.len() != 1)
+        .collect::<Vec<_>>();
+    let distinct_ids = ids_by_meaning.values().flatten().collect::<BTreeSet<_>>();
+    eprintln!(
+        "checked {ROOTED_SCHEMA_CASES} rooted schemas: {} meanings, {} schema ids",
+        ids_by_meaning.len(),
+        distinct_ids.len()
+    );
+
+    assert!(
+        split_meanings.is_empty(),
+        "one meaning, several schema ids: {split_meanings:#?}"
+    );
+    assert_eq!(
+        distinct_ids.len(),
+        ids_by_meaning.len(),
+        "two meanings share a schema id"
+    );
+}
+
+#[test]
+fn lowered_rooted_ir_round_trips_through_its_json_encoding() {
+    // Class 3: lower, serialize, deserialize, compare. The read IR equals the
+    // lowered IR and keeps its schema id.
+    check_seeds(ROOTED_SCHEMA_CASES, |seed| {
+        let source = rooted_schema(seed).source;
+        let ir = lower_schema_sdl(&source)
+            .unwrap_or_else(|error| panic!("seed {seed}: {source}: {error}"));
+        let encoded = serde_json::to_string(&ir)
+            .unwrap_or_else(|error| panic!("seed {seed}: {source}: {error}"));
+        let read: wesley_core::WesleyIR = serde_json::from_str(&encoded)
+            .unwrap_or_else(|error| panic!("seed {seed}: {encoded}: {error}"));
+        proptest::prop_assert_eq!(&read, &ir, "seed {}: {}", seed, source);
+        proptest::prop_assert_eq!(
+            compute_registry_hash(&read).ok(),
+            compute_registry_hash(&ir).ok(),
+            "seed {}: {}",
+            seed,
+            source
+        );
+        proptest::prop_assert!(
+            encoded.contains("\"operationRoots\":"),
+            "seed {}: {}",
+            seed,
+            encoded
+        );
+        Ok(())
+    });
+}
+
 // The pieces a GraphQL block string treats specially, plus one ordinary
 // letter and the empty piece, which makes shorter descriptions.
 const DESCRIPTION_PIECES: [&str; 8] = ["", "a", " ", "\n", "\"", "\\", "\t", "\r"];
