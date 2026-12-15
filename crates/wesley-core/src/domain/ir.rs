@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub use wesley_ir::{
     DirectiveApplication, DirectiveDefinition, DirectiveLocation, EnumMemberDirectives, Field,
-    FieldArgument, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, Metadata, TypeDefinition, TypeKind,
-    TypeListWrapper, TypeReference, UnitMeta, WesleyIR,
+    FieldArgument, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0, IR_SCHEMA_VERSION_1_1, Metadata,
+    OperationRoots, TypeDefinition, TypeKind, TypeListWrapper, TypeReference, UnitMeta, WesleyIR,
 };
 
 /// Computes the canonical registry hash for the given IR.
@@ -121,10 +121,12 @@ pub(crate) fn build_type_closure_ir(
                 .map(|dirs| (name.clone(), dirs.clone()))
         })
         .collect();
+    // A type's closure has no operation roots, so it stays at the oldest version
+    // that can hold it and per-type hashes do not bind the schema's roots.
     let version = if enum_value_directives.is_empty() {
         IR_SCHEMA_VERSION_1_0.to_owned()
     } else {
-        IR_SCHEMA_VERSION.to_owned()
+        IR_SCHEMA_VERSION_1_1.to_owned()
     };
 
     WesleyIR {
@@ -134,6 +136,7 @@ pub(crate) fn build_type_closure_ir(
         directive_definitions,
         enum_value_directives,
         schema_directives: IndexMap::new(),
+        operation_roots: None,
     }
 }
 

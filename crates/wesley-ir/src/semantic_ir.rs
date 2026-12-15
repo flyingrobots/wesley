@@ -192,6 +192,7 @@ fn validate_shape_version(
         .map_err(|error| SemanticShapeError::UnsupportedVersion {
             received: error.received.to_owned(),
         })?;
+    // Root pairing is already enforced by `WesleyIR`'s own deserializer.
     if directives.is_some() && ir.version == IR_SCHEMA_VERSION_1_0 {
         return Err(SemanticShapeError::EnumDirectivesRequireVersionOneOne);
     }

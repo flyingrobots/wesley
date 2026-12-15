@@ -114,6 +114,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "bunny-num"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90f7a457dbade5e1efdffe931eb128325bcfcd4c2bc0ec42327c6afefe529ccc"
+
+[[package]]
 name = "bytecount"
 version = "0.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1494,6 +1500,7 @@ version = "0.4.0-alpha.2"
 dependencies = [
  "apollo-parser",
  "async-trait",
+ "bunny-num",
  "hex",
  "indexmap",
  "jsonschema",

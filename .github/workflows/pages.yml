@@ -88,8 +88,12 @@ jobs:
         run: |
           rust_target="$RUNNER_TEMP/wesley-rust-target"
           bindings="$RUNNER_TEMP/wesley-rust-web"
-          cargo build --locked --release --target wasm32-unknown-unknown \
+          wesley_ir="$(pwd)/crates/wesley-ir"
+          wesley_core="$(pwd)/crates/wesley-core"
+          cargo build --release --target wasm32-unknown-unknown \
             --manifest-path .external-emitters/rust/Cargo.toml --target-dir "$rust_target" \
+            --config "patch.crates-io.wesley-ir.path=\"$wesley_ir\"" \
+            --config "patch.crates-io.wesley-core.path=\"$wesley_core\"" \
             -p wesley-rust-web
           cargo install wasm-bindgen-cli --locked --version 0.2.130 --root "$RUNNER_TEMP/wasm-bindgen"
           "$RUNNER_TEMP/wasm-bindgen/bin/wasm-bindgen" --target web --no-typescript \
@@ -124,8 +128,12 @@ jobs:
             cp "$typescript/node_modules/$dependency/LICENSE" "$licenses/npm/$dependency/"
           done
           metadata="$RUNNER_TEMP/wesley-rust-browser-metadata.json"
+          wesley_ir="$(pwd)/crates/wesley-ir"
+          wesley_core="$(pwd)/crates/wesley-core"
           cargo metadata --locked --filter-platform wasm32-unknown-unknown --format-version 1 \
-            --manifest-path "$rust/Cargo.toml" > "$metadata"
+            --manifest-path "$rust/Cargo.toml" \
+            --config "patch.crates-io.wesley-ir.path=\"$wesley_ir\"" \
+            --config "patch.crates-io.wesley-core.path=\"$wesley_core\"" > "$metadata"
           node scripts/stage-browser-rust-licenses.mjs "$metadata" "$licenses/rust-dependencies"
       - name: Exercise the external emitters from JavaScript
         run: node scripts/playground-external-emitters-smoke.mjs site

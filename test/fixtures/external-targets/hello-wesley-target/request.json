@@ -5,12 +5,12 @@
   "schema": {
     "id": "hello",
     "path": "test/fixtures/external-targets/hello-wesley-target/schema.graphql",
-    "hash": "sha256:d1f0871163ea0edc001202821c3e07d457d472623971c61323fc7c97850f5128"
+    "hash": "sha256:fc46887ee23029b52eb32024d434f8e4dadd547d2e6b77c4122245526900ee50"
   },
   "ir": {
     "apiVersion": "wesley.l1-ir/v1",
     "json": {
-      "version": "1.0.0",
+      "version": "1.2.0",
       "types": [
         {
           "name": "Query",
@@ -28,7 +28,10 @@
             }
           ]
         }
-      ]
+      ],
+      "operationRoots": {
+        "query": "Query"
+      }
     }
   },
   "operations": {

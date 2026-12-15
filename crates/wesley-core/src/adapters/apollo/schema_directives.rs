@@ -2,9 +2,12 @@
 
 use super::{ApolloLoweringAdapter, directive_application, lowering_error_value};
 use crate::domain::error::WesleyError;
-use crate::domain::ir::DirectiveApplication;
+use crate::domain::ir::{DirectiveApplication, TypeReference};
 use crate::{SchemaDirectiveApplication, SchemaDirectiveArgument};
 use apollo_parser::cst::{self, CstNode};
+use bunny_num::binary64_finite::{
+    Binary64Finite, ConversionError, ConversionOutcome, ConversionPolicy,
+};
 use indexmap::IndexMap;
 use std::collections::BTreeSet;
 
@@ -91,6 +94,95 @@ fn schema_directive_argument(
     Ok(SchemaDirectiveArgument { name, literal_sdl })
 }
 
+/// Names the syntactic position a default came from, for error messages.
+fn position_phrase(area: &str) -> &'static str {
+    match area {
+        "field argument" => "field argument",
+        "field" => "input field",
+        "schema operation" => "operation argument",
+        _ => "directive argument",
+    }
+}
+
+fn float_literal_to_json(raw: &str, area: &'static str) -> Result<serde_json::Value, WesleyError> {
+    let position = position_phrase(area);
+    let outcome = Binary64Finite::parse_str(raw, ConversionPolicy::ExactIntegralOtherwiseRound)
+        .map_err(|err| {
+            let detail = match err {
+                ConversionError::PrecisionLoss => format!(
+                    "Float default '{raw}' for {position} cannot be represented exactly as a 64-bit float"
+                ),
+                ConversionError::Overflow => {
+                    format!("Float default '{raw}' for {position} is not finite (overflow)")
+                }
+                ConversionError::Underflow => {
+                    format!("Float default '{raw}' for {position} underflows to zero")
+                }
+                ConversionError::Malformed => {
+                    format!("Invalid Float default '{raw}' for {position}: {err}")
+                }
+                ConversionError::ResourceExhausted => {
+                    format!("Float default '{raw}' for {position} exceeds literal bounds: {err}")
+                }
+            };
+            lowering_error_value(area, detail)
+        })?;
+    let finite = match outcome {
+        ConversionOutcome::Exact(value) | ConversionOutcome::Rounded(value) => value,
+    };
+    serde_json::Number::from_f64(finite.to_f64())
+        .map(serde_json::Value::Number)
+        .ok_or_else(|| {
+            lowering_error_value(
+                area,
+                format!("Float default '{raw}' for {position} is not finite"),
+            )
+        })
+}
+
+fn float_or_list_value_to_json(
+    value: cst::Value,
+    area: &'static str,
+) -> Result<serde_json::Value, WesleyError> {
+    match value {
+        cst::Value::IntValue(int_value) => {
+            let raw = int_value
+                .int_token()
+                .map(|token| token.text().to_string())
+                .unwrap_or_default();
+            float_literal_to_json(&raw, area)
+        }
+        cst::Value::FloatValue(float_value) => {
+            let raw = float_value
+                .float_token()
+                .map(|token| token.text().to_string())
+                .unwrap_or_default();
+            float_literal_to_json(&raw, area)
+        }
+        cst::Value::ListValue(list) => {
+            let mut values = Vec::new();
+            for item in list.values() {
+                values.push(float_or_list_value_to_json(item, area)?);
+            }
+            Ok(serde_json::Value::Array(values))
+        }
+        other => directive_value_to_json(other),
+    }
+}
+
+/// Lowers a default value using its declared type. `area` is the lowering
+/// area of the position the default sits in, and names it in errors.
+pub(super) fn directive_value_to_json_for_type(
+    value: cst::Value,
+    declared_type: &TypeReference,
+    area: &'static str,
+) -> Result<serde_json::Value, WesleyError> {
+    if declared_type.base == "Float" {
+        return float_or_list_value_to_json(value, area);
+    }
+    directive_value_to_json(value)
+}
+
 pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::Value, WesleyError> {
     match value {
         cst::Value::StringValue(value) => Ok(serde_json::Value::String(String::from(value))),
@@ -99,20 +191,7 @@ pub(super) fn directive_value_to_json(value: cst::Value) -> Result<serde_json::V
                 .float_token()
                 .map(|token| token.text().to_string())
                 .unwrap_or_default();
-            let parsed = raw.parse::<f64>().map_err(|err| {
-                lowering_error_value(
-                    "directive",
-                    format!("Invalid float directive argument '{raw}': {err}"),
-                )
-            })?;
-            serde_json::Number::from_f64(parsed)
-                .map(serde_json::Value::Number)
-                .ok_or_else(|| {
-                    lowering_error_value(
-                        "directive",
-                        format!("Invalid finite float directive argument '{raw}'"),
-                    )
-                })
+            float_literal_to_json(&raw, "directive")
         }
         cst::Value::IntValue(value) => {
             let raw = value

@@ -195,8 +195,8 @@ pub fn check_schema_versions(
         return Err(VersionCheckError::EmptyDirectiveName);
     }
 
-    let stripped_old = strip_directive_from_ir(old_ir, directive);
-    let stripped_new = strip_directive_from_ir(new_ir, directive);
+    let stripped_old = strip_version_argument(old_ir, directive);
+    let stripped_new = strip_version_argument(new_ir, directive);
     let root_deltas = diff_root_types(&stripped_old, &stripped_new, profile);
     let delta_by_name: BTreeMap<&str, &RootTypeDelta> = root_deltas
         .iter()
@@ -214,12 +214,14 @@ pub fn check_schema_versions(
     let mut root_types = Vec::new();
     for root_name in root_names {
         let old_ty = old_objects.get(root_name).copied();
-        let new_ty = new_objects.get(root_name).copied();
+        // The new schema may hold the name as another kind (an interface or an input): that is a
+        // change of kind, which must be judged as a change, not as a removal.
+        let new_any = new_ir.types.iter().find(|ty| ty.name == root_name);
         let old_ver = old_ty
             .map(|ty| extract_declared_version(ty, directive))
             .transpose()?
             .flatten();
-        let new_ver = new_ty
+        let new_ver = new_any
             .map(|ty| extract_declared_version(ty, directive))
             .transpose()?
             .flatten();
@@ -232,7 +234,7 @@ pub fn check_schema_versions(
             .get(root_name)
             .map_or(SemverBump::None, |delta| required_bump_for_delta(delta));
 
-        let new_state = match new_ty {
+        let new_state = match new_any {
             None => NewRootState::Removed,
             Some(_) => NewRootState::Present(new_ver),
         };
@@ -319,14 +321,18 @@ fn evaluate_root_version(
                 "@{directive} version directive removed (was {old_v})"
             )),
         },
+        // Deleting a versioned root type is a breaking change. The type carries no version
+        // afterwards, so no declared bump can satisfy it.
         (Some(old_v), NewRootState::Removed) => RootVersionCheck {
             name: root_name.to_owned(),
             old_version: Some(old_v.to_string()),
             new_version: None,
-            required_bump: SemverBump::None,
+            required_bump: SemverBump::Major,
             declared_bump: None,
-            passed: true,
-            failure_reason: None,
+            passed: false,
+            failure_reason: Some(format!(
+                "root type removed (was {old_v}); deletion is breaking and cannot declare a new version"
+            )),
         },
         (None, NewRootState::Present(Some(new_v))) => {
             if required_bump == SemverBump::None {
@@ -388,7 +394,8 @@ fn required_bump_for_delta(delta: &RootTypeDelta) -> SemverBump {
                     .field_changes
                     .iter()
                     .all(|change| change.kind == ChangeKind::Description)
-                && modification.description_change.is_some()
+                && (modification.description_change.is_some()
+                    || !modification.field_changes.is_empty())
         });
     if description_only {
         SemverBump::Patch
@@ -397,12 +404,49 @@ fn required_bump_for_delta(delta: &RootTypeDelta) -> SemverBump {
     }
 }
 
-fn strip_directive_from_ir(ir: &WesleyIR, directive: &str) -> WesleyIR {
+/// Removes only the version argument of `directive` from every type, so every other argument
+/// of the directive stays in the structural comparison.
+fn strip_version_argument(ir: &WesleyIR, directive: &str) -> WesleyIR {
     let mut stripped = ir.clone();
-    for ty in &mut stripped.types {
-        ty.directives.shift_remove(directive);
+    // Only object types carry a declared version, so only they lose it. A directive on any other
+    // kind of type is a contract argument that stays in the comparison.
+    for ty in stripped
+        .types
+        .iter_mut()
+        .filter(|ty| ty.kind == TypeKind::Object)
+    {
+        let Some(serde_json::Value::Object(map)) = ty.directives.get_mut(directive) else {
+            continue;
+        };
+        if map.contains_key("version") {
+            map.remove("version");
+        } else if map.len() == 1 {
+            map.clear();
+        }
+        // A directive left with no arguments is the same as no directive, so adopting a first
+        // version on an unversioned type is not reported as a structural change.
+        if map.is_empty() {
+            ty.directives.shift_remove(directive);
+        }
     }
     stripped
+}
+
+/// Diffs two schemas with the declared version argument of `directive` removed, so a version
+/// bump alone does not appear as a change in the structural diff. Other arguments still do.
+#[must_use]
+pub fn diff_schema_ir_ignoring_version(
+    old_ir: &WesleyIR,
+    new_ir: &WesleyIR,
+    profile: DiffProfile,
+    directive_name: &str,
+) -> super::SchemaDelta {
+    let directive = directive_name.trim_start_matches('@');
+    super::diff_schema_ir_with_profile(
+        &strip_version_argument(old_ir, directive),
+        &strip_version_argument(new_ir, directive),
+        profile,
+    )
 }
 
 fn object_type_index(ir: &WesleyIR) -> BTreeMap<&str, &TypeDefinition> {
