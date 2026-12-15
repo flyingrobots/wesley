@@ -67,16 +67,85 @@ fn every_crate_is_published_after_its_manifest_dependencies() {
 
 #[test]
 fn every_crate_without_dependencies_is_verified_before_any_upload() {
+    let events = std::cell::RefCell::new(Vec::new());
+    let result = crate::publish::execute_publish_sequence(
+        false,
+        || {
+            crate::package_archives::run_release_artifact_check_with(|program, args| {
+                events.borrow_mut().push((
+                    program.to_owned(),
+                    args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>(),
+                ));
+                Ok(())
+            })
+        },
+        |publish_crate| {
+            events
+                .borrow_mut()
+                .push(("publish".to_owned(), vec![publish_crate.name.to_owned()]));
+            Ok(())
+        },
+    );
+    assert!(
+        result.is_ok(),
+        "publish sequence should succeed: {result:?}"
+    );
+
+    let events = events.into_inner();
+    let first_publish = events
+        .iter()
+        .position(|(program, _)| program == "publish")
+        .unwrap_or_else(|| panic!("expected publish events"));
+    let package_step = events[..first_publish]
+        .iter()
+        .find(|(program, args)| {
+            program == "cargo" && args.first().map(String::as_str) == Some("package")
+        })
+        .unwrap_or_else(|| panic!("expected cargo package verification before first publish"));
+
     for publish_crate in PUBLISH_CRATES
         .iter()
         .filter(|publish_crate| publish_crate.dependencies.is_empty())
     {
         assert!(
-            VERIFIED_PACKAGE_ARGS
+            package_step
+                .1
                 .windows(2)
-                .any(|pair| pair == ["-p", publish_crate.name]),
-            "{} is not in the pre-upload package verification",
-            publish_crate.name
+                .any(|pair| pair[0] == "-p" && pair[1] == publish_crate.name),
+            "{} was not packaged before the first publish: {:?}",
+            publish_crate.name,
+            package_step.1
         );
     }
+}
+
+#[test]
+fn pre_upload_verification_failure_prevents_any_publication() {
+    let mut published = Vec::new();
+    let result = crate::publish::execute_publish_sequence(
+        false,
+        || {
+            crate::package_archives::run_release_artifact_check_with(|program, args| {
+                if program == "cargo" && args.first() == Some(&"package") {
+                    return Err(crate::Error::CommandFailed {
+                        command: "cargo package".to_owned(),
+                        code: 101,
+                    });
+                }
+                Ok(())
+            })
+        },
+        |publish_crate| {
+            published.push(publish_crate.name);
+            Ok(())
+        },
+    );
+    assert!(
+        matches!(result, Err(crate::Error::CommandFailed { code: 101, .. })),
+        "verification failure must abort publication: {result:?}"
+    );
+    assert!(
+        published.is_empty(),
+        "no crate may publish after verification fails, got {published:?}"
+    );
 }
