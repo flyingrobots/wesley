@@ -4,12 +4,22 @@
 use std::fmt;
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{
     DirectiveDefinition, EnumMemberDirectives, IR_SCHEMA_VERSION, IR_SCHEMA_VERSION_1_0,
     IR_SCHEMA_VERSION_1_1, Metadata, TypeDefinition, WesleyIR,
 };
+
+/// Deserializes an optional field that may be omitted (via `#[serde(default)]`)
+/// but must not be explicitly `null` when present on the wire.
+fn deserialize_present_non_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
 
 /// The object type that serves each operation kind, as GraphQL resolves it
 /// (October 2021, sections 3.3.1 and 3.3.2).
@@ -22,13 +32,25 @@ use crate::{
 #[serde(deny_unknown_fields)]
 pub struct OperationRoots {
     /// Name of the query root type.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub query: Option<String>,
     /// Name of the mutation root type.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub mutation: Option<String>,
     /// Name of the subscription root type.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub subscription: Option<String>,
 }
 
@@ -66,7 +88,11 @@ pub(crate) struct UncheckedWesleyIR {
     enum_value_directives: IndexMap<String, EnumMemberDirectives>,
     #[serde(rename = "schemaDirectives", default)]
     schema_directives: IndexMap<String, serde_json::Value>,
-    #[serde(rename = "operationRoots", default)]
+    #[serde(
+        rename = "operationRoots",
+        default,
+        deserialize_with = "deserialize_present_non_null"
+    )]
     operation_roots: Option<OperationRoots>,
 }
 

@@ -113,3 +113,39 @@ fn an_unknown_operation_kind_is_refused() {
         "{error:?}"
     );
 }
+
+#[test]
+fn explicit_null_operation_root_slots_are_refused() {
+    for slot in ["query", "mutation", "subscription"] {
+        let document = json!({
+            "version": "1.2.0",
+            "operationRoots": { slot: null },
+            "types": [],
+        });
+
+        let error = read(&document).map(|_| ());
+
+        assert!(
+            matches!(&error, Err(message) if message.contains("invalid type: null")),
+            "slot {slot}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn explicit_null_operation_roots_member_is_refused_in_all_versions() {
+    for version in ["1.0.0", "1.1.0", "1.2.0"] {
+        let document = json!({
+            "version": version,
+            "operationRoots": null,
+            "types": [],
+        });
+
+        let error = read(&document).map(|_| ());
+
+        assert!(
+            matches!(&error, Err(message) if message.contains("invalid type: null")),
+            "version {version}: {error:?}"
+        );
+    }
+}
