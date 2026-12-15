@@ -8,6 +8,7 @@ use super::{
     operation_error, operation_error_value, parse_document,
 };
 use crate::domain::error::WesleyError;
+use crate::domain::ir::OperationRoots;
 use crate::domain::normalized_schema_definition::{RootBindings, SchemaDefinitionForm};
 use crate::domain::operation::{OperationArgument, OperationType, SchemaOperation};
 use apollo_parser::cst;
@@ -117,6 +118,18 @@ impl RootTypes {
 }
 
 impl From<RootTypes> for RootBindings {
+    fn from(root_types: RootTypes) -> Self {
+        Self {
+            query: root_types.query,
+            mutation: root_types.mutation,
+            subscription: root_types.subscription,
+        }
+    }
+}
+
+/// The IR records the same effective roots that operation resolution and
+/// normalized SDL use, so all three agree on what the schema's roots are.
+impl From<RootTypes> for OperationRoots {
     fn from(root_types: RootTypes) -> Self {
         Self {
             query: root_types.query,
