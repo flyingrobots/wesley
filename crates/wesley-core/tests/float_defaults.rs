@@ -77,7 +77,7 @@ fn integer_decimal_and_exponent_forms_of_a_float_default_share_bytes_and_digest(
     assert_eq!(digest, compute_registry_hash(&exponent_ir).ok());
     assert_eq!(
         digest.as_deref(),
-        Some("e15d7ee2d7e2f6b8b56b1b4dd09a54d3ef8aa017d468e293eefcfb46bfc75a05")
+        Some("2a289a153f73780e51f1bed052ea31cad2d4facdcfe8ed9e6b433844d752c47a")
     );
 }
 

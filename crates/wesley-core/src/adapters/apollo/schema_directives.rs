@@ -5,6 +5,9 @@ use crate::domain::error::WesleyError;
 use crate::domain::ir::{DirectiveApplication, TypeReference};
 use crate::{SchemaDirectiveApplication, SchemaDirectiveArgument};
 use apollo_parser::cst::{self, CstNode};
+use bunny_num::binary64_finite::{
+    Binary64Finite, ConversionError, ConversionOutcome, ConversionPolicy,
+};
 use indexmap::IndexMap;
 use std::collections::BTreeSet;
 
@@ -103,13 +106,31 @@ fn position_phrase(area: &str) -> &'static str {
 
 fn float_literal_to_json(raw: &str, area: &'static str) -> Result<serde_json::Value, WesleyError> {
     let position = position_phrase(area);
-    let parsed = raw.parse::<f64>().map_err(|err| {
-        lowering_error_value(
-            area,
-            format!("Invalid Float default '{raw}' for {position}: {err}"),
-        )
-    })?;
-    serde_json::Number::from_f64(parsed)
+    let outcome = Binary64Finite::parse_str(raw, ConversionPolicy::ExactIntegralOtherwiseRound)
+        .map_err(|err| {
+            let detail = match err {
+                ConversionError::PrecisionLoss => format!(
+                    "Float default '{raw}' for {position} cannot be represented exactly as a 64-bit float"
+                ),
+                ConversionError::Overflow => {
+                    format!("Float default '{raw}' for {position} is not finite (overflow)")
+                }
+                ConversionError::Underflow => {
+                    format!("Float default '{raw}' for {position} underflows to zero")
+                }
+                ConversionError::Malformed => {
+                    format!("Invalid Float default '{raw}' for {position}: {err}")
+                }
+                ConversionError::ResourceExhausted => {
+                    format!("Float default '{raw}' for {position} exceeds literal bounds: {err}")
+                }
+            };
+            lowering_error_value(area, detail)
+        })?;
+    let finite = match outcome {
+        ConversionOutcome::Exact(value) | ConversionOutcome::Rounded(value) => value,
+    };
+    serde_json::Number::from_f64(finite.to_f64())
         .map(serde_json::Value::Number)
         .ok_or_else(|| {
             lowering_error_value(
@@ -117,83 +138,6 @@ fn float_literal_to_json(raw: &str, area: &'static str) -> Result<serde_json::Va
                 format!("Float default '{raw}' for {position} is not finite"),
             )
         })
-}
-
-/// An integer-form literal declared as Float must denote exactly one f64.
-fn integer_float_literal_to_json(
-    raw: &str,
-    area: &'static str,
-) -> Result<serde_json::Value, WesleyError> {
-    let value = float_literal_to_json(raw, area)?;
-    let exact = value
-        .as_f64()
-        .is_some_and(|parsed| f64_is_exact_integer_literal(parsed, raw));
-    if exact {
-        Ok(value)
-    } else {
-        Err(lowering_error_value(
-            area,
-            format!(
-                "Float default '{raw}' for {} cannot be represented exactly as a 64-bit float",
-                position_phrase(area)
-            ),
-        ))
-    }
-}
-
-/// Whether the integer `raw` (decimal digits with an optional minus sign) is
-/// exactly the value of `parsed`. Compares decimal digits, so no integer width
-/// limits the check.
-fn f64_is_exact_integer_literal(parsed: f64, raw: &str) -> bool {
-    let digits = raw.strip_prefix('-').unwrap_or(raw);
-    let bits = parsed.to_bits();
-    let biased = (bits >> 52) & 0x7ff;
-    let fraction = bits & ((1_u64 << 52) - 1);
-    if biased == 0x7ff {
-        return false;
-    }
-    // value = mantissa * 2^(biased - 1075), or mantissa * 2^-1074 when subnormal.
-    let (mut mantissa, doublings) = if biased == 0 {
-        (fraction, None)
-    } else {
-        (fraction | (1_u64 << 52), biased.checked_sub(1075))
-    };
-    if mantissa == 0 {
-        return digits.bytes().all(|byte| byte == b'0');
-    }
-    let Some(doublings) = doublings else {
-        // A negative exponent: exact only when the shifted-out bits are zero.
-        let shift = if biased == 0 { 1074 } else { 1075 - biased };
-        if shift >= 64 || mantissa & ((1_u64 << shift) - 1) != 0 {
-            return false;
-        }
-        mantissa >>= shift;
-        return decimal_digits_of(mantissa, 0) == digits.as_bytes();
-    };
-    decimal_digits_of(mantissa, doublings) == digits.as_bytes()
-}
-
-/// ASCII decimal digits, most significant first, of `mantissa * 2^doublings`.
-fn decimal_digits_of(mantissa: u64, doublings: u64) -> Vec<u8> {
-    // Little-endian digit values.
-    let mut decimal: Vec<u8> = mantissa
-        .to_string()
-        .bytes()
-        .rev()
-        .map(|byte| byte - b'0')
-        .collect();
-    for _ in 0..doublings {
-        let mut carry = 0_u8;
-        for digit in &mut decimal {
-            let doubled = digit.saturating_mul(2).saturating_add(carry);
-            carry = u8::from(doubled >= 10);
-            *digit = doubled.saturating_sub(carry.saturating_mul(10));
-        }
-        if carry > 0 {
-            decimal.push(carry);
-        }
-    }
-    decimal.iter().rev().map(|digit| digit + b'0').collect()
 }
 
 fn float_or_list_value_to_json(
@@ -206,7 +150,7 @@ fn float_or_list_value_to_json(
                 .int_token()
                 .map(|token| token.text().to_string())
                 .unwrap_or_default();
-            integer_float_literal_to_json(&raw, area)
+            float_literal_to_json(&raw, area)
         }
         cst::Value::FloatValue(float_value) => {
             let raw = float_value

@@ -36,13 +36,16 @@ fn refusal_message(default: &str) -> String {
 
 #[test]
 fn integral_spellings_that_lose_precision_are_refused() {
-    // Oracle: the ruling row "9007199254740993, 9007199254740993.0, 9007199254740993e0:
-    // refuse: precision loss". Also 1e300: integral, and not exactly an f64.
+    // Oracle: Design 0008 Table 8 (`ExactIntegralOtherwiseRound`): mathematically
+    // integral literals that are not exact binary64 values are refused with
+    // precision loss, regardless of spelling (integer, decimal, or exponent).
     for default in [
         "9007199254740993",
         "9007199254740993.0",
         "9007199254740993e0",
+        "1e23",
         "1e300",
+        "1.7976931348623157e308",
     ] {
         let message = refusal_message(default);
         assert!(
@@ -54,8 +57,13 @@ fn integral_spellings_that_lose_precision_are_refused() {
 
 #[test]
 fn integral_spellings_of_an_exact_f64_are_accepted_identically() {
-    // Oracle: the ruling row "9007199254740992.0: accept exactly", and "1, 1.0, 1e0:
-    // identical canonical value".
+    // Oracle: Design 0008 Table 8 (`ExactIntegralOtherwiseRound`): exact
+    // integral spellings (`1`, `1.0`, `1e0`, `9007199254740992.0`, `1e22`)
+    // lower to identical canonical binary64 values.
+    let one = serde_json::Value::from(1.0_f64);
+    for default in ["1", "1.0", "1e0"] {
+        assert_eq!(directive_default(default), one, "`{default}`");
+    }
     let expected = serde_json::Value::from(9_007_199_254_740_992.0_f64);
     for default in [
         "9007199254740992",
@@ -64,6 +72,11 @@ fn integral_spellings_of_an_exact_f64_are_accepted_identically() {
     ] {
         assert_eq!(directive_default(default), expected, "`{default}`");
     }
+    assert_eq!(
+        directive_default("1e22"),
+        serde_json::Value::from(1e22_f64),
+        "`1e22`"
+    );
 }
 
 #[test]
@@ -76,9 +89,15 @@ fn ordinary_fractions_are_correctly_rounded() {
 
 #[test]
 fn nonzero_values_that_underflow_to_zero_are_refused() {
-    // Oracle: the ruling row "1e-400: refuse: nonzero-to-zero underflow".
-    for default in ["1e-400", "-1e-400", "0.0000001e-400"] {
-        let _ = refusal_message(default);
+    // Oracle: Design 0008 Table 8 (`ExactIntegralOtherwiseRound`): nonzero
+    // literals whose magnitude rounds to zero (`2e-324`, `1e-400`) are refused
+    // as underflow rather than silently becoming `0.0`.
+    for default in ["2e-324", "1e-400", "-1e-400", "0.0000001e-400"] {
+        let message = refusal_message(default);
+        assert!(
+            message.contains("underflows"),
+            "`{default}` refused for the wrong reason: {message}"
+        );
     }
 }
 
@@ -86,24 +105,41 @@ fn nonzero_values_that_underflow_to_zero_are_refused() {
 fn values_that_overflow_are_refused() {
     // Oracle: the ruling row "1e400: refuse: overflow".
     for default in ["1e400", "-1e400", "1.5e400"] {
-        let _ = refusal_message(default);
+        let message = refusal_message(default);
+        assert!(
+            message.contains("overflow"),
+            "`{default}` refused for the wrong reason: {message}"
+        );
     }
 }
 
 #[test]
 fn subnormal_literals_are_accepted_and_correctly_rounded() {
-    // Oracle: the ruling row "5e-324: accept: correctly rounded subnormal". The
-    // smallest positive subnormal binary64 is the bit pattern 1.
+    // Oracle: Design 0008 Table 8 (`5e-324`, `3e-324`): subnormal values above
+    // half of the smallest positive subnormal round up to `2^-1074` (bits = 1).
     let smallest = f64::from_bits(1);
     assert_eq!(directive_default("5e-324").as_f64(), Some(smallest));
+    assert_eq!(directive_default("3e-324").as_f64(), Some(smallest));
     assert_eq!(directive_default("2.5e-324").as_f64(), Some(smallest));
 }
 
 #[test]
 fn signed_zero_is_preserved() {
-    // Oracle: the ruling row "-0.0: preserve signed zero".
-    let negative = directive_default("-0.0").as_f64().expect("a number");
-    assert!(negative.is_sign_negative() && negative == 0.0);
+    // Oracle: Design 0008 Table 8 (`-0.0`, `-0`, `-0e5`): signed zero is
+    // preserved in the lowered `serde_json::Number` and canonical JSON (`-0.0`).
+    for default in ["-0.0", "-0", "-0e5"] {
+        let value = directive_default(default);
+        let negative = value.as_f64().expect("a number");
+        assert!(
+            negative.is_sign_negative() && negative == 0.0,
+            "`{default}` should preserve negative zero"
+        );
+        assert_eq!(
+            to_canonical_json(&value).ok().as_deref(),
+            Some("-0.0"),
+            "`{default}` canonical JSON"
+        );
+    }
 }
 
 #[test]
