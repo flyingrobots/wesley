@@ -1,6 +1,6 @@
 //! Lowers schema fields, input arguments, and nested type references.
 
-use super::schema_directives::directive_value_to_json;
+use super::schema_directives::directive_value_to_json_for_type;
 use super::schema_types::{TypeBuildAccumulator, named_type_name_for_lowering};
 use super::{ApolloLoweringAdapter, description_from, lowering_error_value};
 use crate::domain::error::WesleyError;
@@ -108,15 +108,16 @@ impl ApolloLoweringAdapter {
                 repeatable_directives,
             )?;
         }
+        let r#type = self.build_type_reference(type_node)?;
         let default_value = field_def
             .default_value()
             .and_then(|default_value| default_value.value())
-            .map(directive_value_to_json)
+            .map(|value| directive_value_to_json_for_type(value, &r#type, "field"))
             .transpose()?;
 
         Ok(Field {
             name,
-            r#type: self.build_type_reference(type_node)?,
+            r#type,
             arguments: Vec::new(),
             default_value,
             directives: field_directives,
@@ -294,10 +295,11 @@ where
     let type_node = input_value
         .ty()
         .ok_or_else(|| lowering_error_value(error_area, missing_type_message(&name)))?;
+    let r#type = type_reference_from_type(type_node, true)?;
     let default_value = input_value
         .default_value()
         .and_then(|default_value| default_value.value())
-        .map(directive_value_to_json)
+        .map(|value| directive_value_to_json_for_type(value, &r#type, error_area))
         .transpose()?;
 
     let mut directives = IndexMap::new();
@@ -312,7 +314,7 @@ where
     Ok(ArgumentParts {
         name,
         description: description_from(input_value.description()),
-        r#type: type_reference_from_type(type_node, true)?,
+        r#type,
         default_value,
         directives,
     })
