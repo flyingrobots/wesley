@@ -29,14 +29,26 @@ fn takes_value(flag: &str) -> bool {
 pub(super) fn options(raw: &[String]) -> (bool, Vec<String>) {
     let mut human = false;
     let mut args = Vec::new();
-    let mut value = false;
+    // The option whose value the next argument would be, if it takes one.
+    let mut awaiting: Option<&str> = None;
     for arg in raw.iter().skip(1) {
-        if !value && matches!(arg.as_str(), "--human" | "--humanize") {
+        // `--profile` is the one option whose value a flag may not supply: `--profile --human`
+        // leaves `--profile` without a value and reads `--human` as the flag it is. Every other
+        // value-taking option keeps taking the next word, as it always has.
+        if awaiting.is_some_and(|flag| canonical_option(flag) == "--profile")
+            && arg.starts_with("--")
+        {
+            awaiting = None;
+        }
+        if awaiting.is_none() && matches!(arg.as_str(), "--human" | "--humanize") {
             human = true;
         } else {
-            let next = !value && takes_value(arg);
             args.push(arg.clone());
-            value = next;
+            awaiting = if awaiting.is_none() && takes_value(arg) {
+                Some(arg.as_str())
+            } else {
+                None
+            };
         }
     }
     (human, args)

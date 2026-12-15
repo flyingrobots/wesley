@@ -20,11 +20,12 @@ for (const id of runtime) {
   }
 }
 
+const workspaceMembers = new Set(metadata.workspace_members ?? []);
 const apache = new URL('../LICENSE', import.meta.url);
 const wesleyNotice = new URL('../NOTICE', import.meta.url);
 for (const id of runtime) {
   const dependency = packages.get(id);
-  if (dependency.source === null) continue;
+  if (workspaceMembers.has(id)) continue;
 
   const identity = `${dependency.name}-${dependency.version}`;
   const directory = dirname(dependency.manifest_path);
@@ -40,8 +41,8 @@ for (const id of runtime) {
   }
   if (texts.some((name) => !/^notice/i.test(name))) continue;
 
-  // These releases omit license texts from their registry archives.
-  if (identity === 'wesley-core-0.4.0-alpha.2' || identity === 'wesley-ir-0.4.0-alpha.2') {
+  // These releases (and local path patches to this repository) omit license texts from the crate directory.
+  if (dependency.name === 'wesley-core' || dependency.name === 'wesley-ir') {
     copyFileSync(apache, join(destination, 'LICENSE'));
     copyFileSync(wesleyNotice, join(destination, 'NOTICE'));
   } else if (identity === 'yaml-rust2-0.13.2') {

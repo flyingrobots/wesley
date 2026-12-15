@@ -35,6 +35,11 @@ fn normalize_sdl_preserves_semantic_directives_descriptions_and_defaults() {
 }
 
 #[test]
+fn normalize_sdl_keeps_the_schema_description_directives_and_root_bindings() {
+    assert_normalized_sdl_fixture("schema-definition");
+}
+
+#[test]
 fn normalize_sdl_hash_emits_sha256_evidence() {
     use sha2::{Digest, Sha256};
 
@@ -80,7 +85,7 @@ fn schema_lower_emits_l1_ir_json() {
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
 
-    assert_eq!(json["version"], "1.0.0");
+    assert_eq!(json["version"], "1.2.0");
     assert_eq!(json["types"][0]["name"], "User");
     assert_eq!(json["types"][0]["kind"], "OBJECT");
 }

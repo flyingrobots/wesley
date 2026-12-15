@@ -49,7 +49,7 @@ fn find_directive_def<'a>(ir: &'a Value, name: &str) -> &'a Value {
 #[test]
 fn wesley_schema_lower_preserves_qw_types_directives_defaults_and_descriptions() {
     let ir = lower_schema_path(&fixture("test/fixtures/cli-canon/qw.graphql"));
-    assert_eq!(ir["version"], "1.0.0");
+    assert_eq!(ir["version"], "1.2.0");
 
     // 1. All 6 cli/v1 directive definitions survive in directiveDefinitions.
     let expected_defs = [
