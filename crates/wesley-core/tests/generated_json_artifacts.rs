@@ -755,3 +755,37 @@ fn hello_external_target_fixture_satisfies_protocol_schemas() {
     assert_eq!(response.pointer("/diagnostics/0"), Some(&diagnostic));
     assert_eq!(response.pointer("/artifacts"), Some(&artifact_manifest));
 }
+
+#[test]
+fn target_descriptor_schema_accepts_omitted_capability_flags() {
+    let omitted_fixture =
+        read_json("crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json");
+
+    assert_schema_valid(
+        "schemas/wesley-target-descriptor-v1.schema.json",
+        "omitted-capability target descriptor fixture",
+        &omitted_fixture,
+    );
+}
+
+#[test]
+fn target_descriptor_schema_refuses_requested_capabilities() {
+    let omitted_fixture =
+        read_json("crates/wesley-bin/tests/fixtures/omitted_capabilities_target_descriptor.json");
+
+    let mut network_enabled = omitted_fixture.clone();
+    network_enabled["capabilities"]["requiresNetwork"] = json!(true);
+    assert_schema_invalid(
+        "schemas/wesley-target-descriptor-v1.schema.json",
+        "target descriptor requesting network capability",
+        &network_enabled,
+    );
+
+    let mut ambient_fs_enabled = omitted_fixture;
+    ambient_fs_enabled["capabilities"]["requiresAmbientFilesystem"] = json!(true);
+    assert_schema_invalid(
+        "schemas/wesley-target-descriptor-v1.schema.json",
+        "target descriptor requesting ambient filesystem capability",
+        &ambient_fs_enabled,
+    );
+}

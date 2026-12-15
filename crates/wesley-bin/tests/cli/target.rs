@@ -1,6 +1,8 @@
 use super::{assert_success, temp_dir, wesley};
 
 const VALID_TARGET_DESCRIPTOR: &str = include_str!("../fixtures/valid_target_descriptor.json");
+const OMITTED_CAPABILITIES_TARGET_DESCRIPTOR: &str =
+    include_str!("../fixtures/omitted_capabilities_target_descriptor.json");
 
 #[test]
 fn target_verify_accepts_descriptor_without_execution() {
@@ -202,4 +204,24 @@ fn target_verify_reports_descriptor_parse_errors() {
     assert!(stderr.contains("failed to parse target descriptor"));
     assert!(stderr.contains("target-descriptor.json"));
     assert!(!stderr.contains("failed to serialize JSON output"));
+}
+
+#[test]
+fn target_verify_accepts_descriptor_with_omitted_capability_defaults() {
+    let dir = temp_dir("target-verify-omitted-defaults");
+    let descriptor = dir.path().join("target-descriptor.json");
+    std::fs::write(&descriptor, OMITTED_CAPABILITIES_TARGET_DESCRIPTOR)
+        .expect("descriptor should write");
+
+    let output = wesley()
+        .current_dir(&dir)
+        .args(["target", "verify", "target-descriptor.json", "--json"])
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+    assert_eq!(report["valid"], true);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 0);
 }
