@@ -3,8 +3,9 @@
 //! settings that could let it reuse an earlier build or find such a file.
 //!
 //! Size class: large. Each run of the command packages, unpacks and tests a
-//! crate with no dependencies. One test runs it twice and the other two run
-//! it once. Budget: 60 seconds per test.
+//! crate with no dependencies, after verifying with `--version` that `cargo`
+//! and `tar` are present on `PATH`. One test checks missing-tool reporting,
+//! one runs the command twice and two run it once. Budget: 60 seconds per test.
 use std::{
     fs,
     path::Path,
@@ -84,6 +85,7 @@ fn read_outside_the_crate(workspace: &Path) {
 /// Runs the command in `workspace` with only the given Cargo build settings
 /// and temporary directory in its environment.
 fn packaged_tests(workspace: &Path, ambient: &[(&str, &Path)]) -> Output {
+    require_tools();
     let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
     for name in [
         "CARGO_TARGET_DIR",
@@ -133,6 +135,44 @@ fn assert_refused_for_the_file_outside_the_crate(output: &Output) {
 // same settings given as environment variables also reach `cargo package`,
 // whose verification build rewrites this stand-in's library and so hides a
 // reused build; with them this test cannot fail.
+fn require_tool_in_path(tool: &str, path_env: Option<&std::ffi::OsStr>) -> Result<(), String> {
+    let mut command = Command::new(tool);
+    command.arg("--version");
+    if let Some(path) = path_env {
+        command.env("PATH", path);
+    }
+    match command.output() {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!(
+            "required tool `{tool}` failed `{tool} --version` (exit {:?})",
+            output.status.code()
+        )),
+        Err(source) => Err(format!(
+            "required tool `{tool}` is not available on PATH: {source}"
+        )),
+    }
+}
+
+fn require_tools() {
+    for tool in ["cargo", "tar"] {
+        if let Err(message) = require_tool_in_path(tool, None) {
+            panic!("{message}");
+        }
+    }
+}
+
+#[test]
+fn missing_required_tool_on_path_is_reported_by_name() {
+    let empty = tempfile::tempdir().unwrap();
+    for tool in ["cargo", "tar"] {
+        let refusal = require_tool_in_path(tool, Some(empty.path().as_os_str()));
+        assert!(
+            matches!(&refusal, Err(message) if message.contains(tool)),
+            "expected an error naming `{tool}` when absent from PATH, got {refusal:?}"
+        );
+    }
+}
+
 #[test]
 fn a_cargo_configuration_above_the_scratch_directory_does_not_carry_a_build_into_the_next_run() {
     let workspace = workspace();

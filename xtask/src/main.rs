@@ -46,6 +46,10 @@ fn main() -> ExitCode {
             eprintln!("Run `cargo xtask --help` for usage.");
             ExitCode::from(EXIT_USAGE)
         }
+        Err(Error::WithSource { message, source }) => {
+            eprintln!("xtask: {message}: {source}");
+            ExitCode::from(EXIT_FAILURE)
+        }
         Err(Error::CommandFailed { command, code }) => {
             eprintln!("xtask: `{command}` failed with exit code {code}");
             ExitCode::from(EXIT_FAILURE)
@@ -222,6 +226,10 @@ Publish options:
 #[derive(Debug)]
 enum Error {
     Usage(String),
+    WithSource {
+        message: String,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     CommandFailed {
         command: String,
         code: i32,
@@ -230,4 +238,40 @@ enum Error {
         check: String,
         failures: Vec<String>,
     },
+}
+
+impl Error {
+    fn with_source(
+        message: impl Into<String>,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::WithSource {
+            message: message.into(),
+            source: Box::new(source),
+        }
+    }
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Usage(message) => f.write_str(message),
+            Self::WithSource { message, source } => write!(f, "{message}: {source}"),
+            Self::CommandFailed { command, code } => {
+                write!(f, "`{command}` failed with exit code {code}")
+            }
+            Self::CheckFailed { check, failures } => {
+                write!(f, "{check} failed ({} failure(s))", failures.len())
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WithSource { source, .. } => Some(source.as_ref()),
+            Self::Usage(_) | Self::CommandFailed { .. } | Self::CheckFailed { .. } => None,
+        }
+    }
 }
