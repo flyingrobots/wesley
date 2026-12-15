@@ -45,6 +45,13 @@ for (const id of runtime) {
   if (dependency.name === 'wesley-core' || dependency.name === 'wesley-ir') {
     copyFileSync(apache, join(destination, 'LICENSE'));
     copyFileSync(wesleyNotice, join(destination, 'NOTICE'));
+  } else if (dependency.name === 'bunny-num' && dependency.license === 'Apache-2.0') {
+    copyFileSync(apache, join(destination, 'LICENSE'));
+    writeFileSync(
+      join(destination, 'NOTICE'),
+      'bunny-num\nCopyright (c) Bunny contributors\n' +
+        'Source: https://github.com/flyingrobots/bunny\n'
+    );
   } else if (identity === 'yaml-rust2-0.13.2') {
     copyFileSync(apache, join(destination, 'LICENSE-APACHE'));
     writeFileSync(

@@ -577,12 +577,16 @@ fn float_directive_defaults_outside_i64_lower_consistently_for_integer_and_decim
         decimal_ir.directive_definitions
     );
     assert_eq!(
-        to_canonical_json(&integer_ir).ok(),
-        to_canonical_json(&decimal_ir).ok()
+        to_canonical_json(&integer_ir)
+            .unwrap_or_else(|error| panic!("integer_ir canonical json failed: {error}")),
+        to_canonical_json(&decimal_ir)
+            .unwrap_or_else(|error| panic!("decimal_ir canonical json failed: {error}"))
     );
     assert_eq!(
-        compute_registry_hash(&integer_ir).ok(),
-        compute_registry_hash(&decimal_ir).ok()
+        compute_registry_hash(&integer_ir)
+            .unwrap_or_else(|error| panic!("integer_ir registry hash failed: {error}")),
+        compute_registry_hash(&decimal_ir)
+            .unwrap_or_else(|error| panic!("decimal_ir registry hash failed: {error}"))
     );
     assert_eq!(
         integer_ir.directive_definitions[0].arguments[1].default_value,
