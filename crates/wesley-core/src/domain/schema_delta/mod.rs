@@ -12,6 +12,7 @@ mod version_check;
 
 pub use version_check::{
     RootVersionCheck, SchemaVersionCheck, SemverVersion, VersionCheckError, check_schema_versions,
+    diff_schema_ir_ignoring_version,
 };
 
 /// Compatibility profile governing how schema changes are classified.
