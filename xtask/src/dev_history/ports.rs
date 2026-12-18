@@ -1,22 +1,40 @@
 //! Host port adapters isolating Wesley development history from product receipts.
 
+#[cfg(unix)]
 use parley_vous::NativeEnvironment;
+#[cfg(unix)]
 use parley_vous_core::port::{EnvError, Environment, StreamError, StreamName, Streams};
+#[cfg(unix)]
 use parley_vous_core::write::HISTORY_ENV;
 use std::env;
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
+use std::io::Write as _;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 
 /// Environment variable disabling dev-history recording when set to `off`, `0`, or `false`.
 pub(super) const DEV_HISTORY_ENV: &str = "WESLEY_DEV_HISTORY";
 
 /// Environment variable overriding the shared development-history root directory.
+#[cfg(unix)]
 pub(super) const DEV_HISTORY_DIR_ENV: &str = "WESLEY_DEV_HISTORY_DIR";
 
 /// Ambient product prefix blocked from leaking into development-history runs.
+#[cfg(unix)]
 const PARLEY_VOUS_ENV_PREFIX: &str = "PARLEY_VOUS_";
 
+/// Returns `true` when `WESLEY_DEV_HISTORY` explicitly disables development-history recording.
+pub(super) fn is_dev_history_disabled() -> bool {
+    env::var(DEV_HISTORY_ENV).is_ok_and(|value| {
+        let normalized = value.trim().to_ascii_lowercase();
+        matches!(normalized.as_str(), "off" | "0" | "false" | "no")
+    })
+}
+
 /// Resolved storage root for development-history receipts, sidecars, and daily history segments.
+#[cfg(unix)]
 #[derive(Debug, Clone)]
 pub(super) struct DevRoot {
     /// Filesystem root passed to `parley-vous-core` as its working directory.
@@ -25,19 +43,14 @@ pub(super) struct DevRoot {
     pub(super) history_dir: PathBuf,
 }
 
-/// Whether development-history instrumentation is enabled for the current invocation.
-#[derive(Debug, Clone)]
-pub(super) enum DevHistoryMode {
-    Disabled,
-    Enabled(DevRoot),
-}
-
+#[cfg(unix)]
 #[derive(Debug, Clone, Copy)]
 enum HistoryMirrorMode {
     Enabled,
     Disabled,
 }
 
+#[cfg(unix)]
 impl DevRoot {
     /// Creates the storage root directory when absent and verifies it is a directory.
     pub(super) fn ensure_exists(&self) -> Result<(), String> {
@@ -57,7 +70,6 @@ impl DevRoot {
     }
 
     /// Returns the normalized POSIX path of this development-history root directory.
-    #[cfg(unix)]
     pub(super) fn root_posix(&self) -> Result<String, String> {
         normalize_posix(&self.root)
     }
@@ -68,7 +80,6 @@ impl DevRoot {
     }
 
     /// Builds a read-only [`Environment`] isolated from ambient `PARLEY_VOUS_*` settings.
-    #[cfg(unix)]
     pub(super) fn read_environment(&self) -> Result<DevEnvironment, String> {
         self.build_environment(HistoryMirrorMode::Disabled)
     }
@@ -88,7 +99,6 @@ impl DevRoot {
     }
 
     /// Lists existing `YYYY-MM-DD.jsonl` shared history segments in deterministic order.
-    #[cfg(unix)]
     pub(super) fn discover_history_segments(&self) -> Vec<String> {
         let Ok(entries) = fs::read_dir(&self.history_dir) else {
             return Vec::new();
@@ -113,9 +123,13 @@ impl DevRoot {
     }
 }
 
-/// Resolves the storage root for development history regardless of `WESLEY_DEV_HISTORY=off`
-/// (used by read-only `history query` / `history open`).
-pub(super) fn resolve_dev_history_root(git_common_dir: Option<&Path>) -> DevRoot {
+/// Resolves the storage root for development history, short-circuiting before calling
+/// `discover_common_dir` whenever `WESLEY_DEV_HISTORY_DIR` is explicitly set.
+#[cfg(unix)]
+pub(super) fn resolve_dev_history_root_with<F>(discover_common_dir: F) -> DevRoot
+where
+    F: FnOnce() -> Option<PathBuf>,
+{
     if let Ok(override_dir) = env::var(DEV_HISTORY_DIR_ENV) {
         let trimmed = override_dir.trim();
         if !trimmed.is_empty() {
@@ -125,7 +139,7 @@ pub(super) fn resolve_dev_history_root(git_common_dir: Option<&Path>) -> DevRoot
         }
     }
 
-    let root = if let Some(common_dir) = git_common_dir {
+    let root = if let Some(common_dir) = discover_common_dir() {
         common_dir.join("parley-vous-dev")
     } else {
         fallback_state_root()
@@ -134,17 +148,7 @@ pub(super) fn resolve_dev_history_root(git_common_dir: Option<&Path>) -> DevRoot
     DevRoot { root, history_dir }
 }
 
-/// Resolves whether development-history recording is enabled for the current invocation.
-pub(super) fn resolve_dev_history_mode(git_common_dir: Option<&Path>) -> DevHistoryMode {
-    if let Ok(value) = env::var(DEV_HISTORY_ENV) {
-        let normalized = value.trim().to_ascii_lowercase();
-        if matches!(normalized.as_str(), "off" | "0" | "false" | "no") {
-            return DevHistoryMode::Disabled;
-        }
-    }
-    DevHistoryMode::Enabled(resolve_dev_history_root(git_common_dir))
-}
-
+#[cfg(unix)]
 fn fallback_state_root() -> PathBuf {
     if let Ok(xdg_state) = env::var("XDG_STATE_HOME")
         && !xdg_state.trim().is_empty()
@@ -163,6 +167,7 @@ fn fallback_state_root() -> PathBuf {
     env::temp_dir().join("wesley-parley-vous-dev")
 }
 
+#[cfg(unix)]
 fn absolute_path(path: &Path) -> PathBuf {
     if path.is_absolute() {
         path.to_path_buf()
@@ -173,13 +178,14 @@ fn absolute_path(path: &Path) -> PathBuf {
     }
 }
 
+#[cfg(unix)]
 fn normalize_posix(path: &Path) -> Result<String, String> {
     let abs = absolute_path(path);
     let resolved = fs::canonicalize(&abs).unwrap_or(abs);
     let text = resolved
         .to_str()
         .ok_or_else(|| format!("non-UTF-8 path `{}`", resolved.display()))?;
-    Ok(text.replace('\\', "/"))
+    Ok(text.to_owned())
 }
 
 #[cfg(unix)]
@@ -198,6 +204,7 @@ fn is_daily_segment_name(name: &str) -> bool {
 }
 
 /// Parley-vous [`Environment`] adapter pinned to the repository's development-history root.
+#[cfg(unix)]
 #[derive(Debug)]
 pub(super) struct DevEnvironment {
     inner: NativeEnvironment,
@@ -206,6 +213,7 @@ pub(super) struct DevEnvironment {
     history_mirror: HistoryMirrorMode,
 }
 
+#[cfg(unix)]
 impl Environment for DevEnvironment {
     fn var(&self, name: &str) -> Result<Option<String>, EnvError> {
         if name == HISTORY_ENV {
@@ -235,9 +243,11 @@ impl Environment for DevEnvironment {
 
 /// Parley-vous [`Streams`] sink that suppresses protocol JSONL on stdout/stderr so child live
 /// output stays clean while surfacing Parley-vous `warning` diagnostics on stderr.
+#[cfg(unix)]
 #[derive(Debug, Default)]
 pub(super) struct SilentStreams;
 
+#[cfg(unix)]
 impl Streams for SilentStreams {
     fn write(&mut self, stream: StreamName, bytes: &[u8]) -> Result<(), StreamError> {
         if matches!(stream, StreamName::Stderr)
@@ -255,7 +265,10 @@ impl Streams for SilentStreams {
                         .get("problem")
                         .and_then(serde_json::Value::as_str)
                         .unwrap_or("recorder warning");
-                    eprintln!("xtask: dev-history warning ({code}): {problem}");
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "xtask: dev-history warning ({code}): {problem}"
+                    );
                 }
             }
         }

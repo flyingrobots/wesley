@@ -1,9 +1,9 @@
 //! Pure read-only cold query and drill-down execution (`cargo xtask history query|open`).
 
 #[cfg(unix)]
-use super::git_identity::discover_git_identity;
+use super::git_identity::discover_git_common_dir;
 #[cfg(unix)]
-use super::ports::{DevRoot, resolve_dev_history_root};
+use super::ports::{DevRoot, resolve_dev_history_root_with};
 use super::query_args::print_history_help;
 #[cfg(unix)]
 use super::query_args::{
@@ -251,8 +251,7 @@ fn prepare_read_context(check: &str) -> Result<(super::ports::DevEnvironment, Lo
 
 #[cfg(unix)]
 fn resolve_read_root() -> DevRoot {
-    let git = discover_git_identity();
-    resolve_dev_history_root(git.git_common_dir.as_deref())
+    resolve_dev_history_root_with(discover_git_common_dir)
 }
 
 #[cfg(unix)]

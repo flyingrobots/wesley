@@ -1,5 +1,6 @@
 //! CLI argument parsing and help text for `cargo xtask history <query|open>`.
 
+#[cfg(unix)]
 use crate::Error;
 #[cfg(unix)]
 use parley_vous_core::read::RecordRequest;
@@ -175,6 +176,12 @@ fn parse_record_ref(record_ref: &str) -> Result<RecordRequest, Error> {
             "invalid record reference `{record_ref}` (expected `<run>:<seq>`)"
         ))
     })?;
+    if run.is_empty() || run == "." || run.contains('/') || run.contains('\\') || run.contains("..")
+    {
+        return Err(Error::Usage(format!(
+            "invalid run identifier in `{record_ref}` (must be a single non-empty run id without path separators or `..`)"
+        )));
+    }
     let seq: u64 = seq_str.parse().map_err(|_| {
         Error::Usage(format!(
             "invalid sequence number in `{record_ref}` (expected non-negative integer)"

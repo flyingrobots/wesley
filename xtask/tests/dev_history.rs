@@ -18,11 +18,20 @@ const XTASK_BIN: &str = env!("CARGO_BIN_EXE_xtask");
 struct RepoFixture {
     _root: TempDir,
     main_worktree: PathBuf,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only used by Unix receipt tests")
+    )]
     linked_worktree: PathBuf,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only used by Unix receipt tests")
+    )]
     head_sha: String,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only used by Unix receipt tests")
+    )]
     git_common_dir: PathBuf,
 }
 

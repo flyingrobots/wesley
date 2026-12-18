@@ -5,6 +5,7 @@
 //! live terminal output intact and treating any instrumentation failure as fail-open.
 
 mod capture;
+#[cfg(unix)]
 mod git_identity;
 mod ports;
 mod query;
