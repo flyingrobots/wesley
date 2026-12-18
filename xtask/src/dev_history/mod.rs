@@ -29,8 +29,24 @@ pub(crate) fn run_scoped<F>(
 where
     F: FnOnce(&mut Session) -> Result<(), Error>,
 {
-    let mut session = Session::start(command, selected_checks, argv);
+    run_scoped_with_command(command, selected_checks, None, argv, body)
+}
+
+fn run_scoped_with_command<F>(
+    command: &str,
+    selected_checks: &[&str],
+    executed_command: Option<&[String]>,
+    argv: Vec<String>,
+    body: F,
+) -> Result<(), Error>
+where
+    F: FnOnce(&mut Session) -> Result<(), Error>,
+{
+    let mut session = Session::start(command, selected_checks, executed_command, argv);
     let outcome = body(&mut session);
+    if let Err(err) = &outcome {
+        session.record_unrecorded_failure(command, err);
+    }
     session.finish();
     outcome
 }
@@ -46,7 +62,10 @@ pub(crate) fn run_single_command(
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    run_scoped(command, &[check_id], argv, |session| {
+    let mut executed = Vec::with_capacity(args.len().saturating_add(1));
+    executed.push(program.to_owned());
+    executed.extend(args.iter().map(|arg| (*arg).to_owned()));
+    run_scoped_with_command(command, &[check_id], Some(&executed), argv, |session| {
         session.run_command(check_id, program, args)
     })
 }
@@ -59,9 +78,16 @@ pub(crate) fn run_check_cli(args: &[OsString]) -> Result<(), Error> {
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    run_scoped("check", &[parsed.check_id.as_str()], argv, |session| {
-        session.run_command(&parsed.check_id, &parsed.program, &arg_refs)
-    })
+    let mut executed = Vec::with_capacity(parsed.command_args.len().saturating_add(1));
+    executed.push(parsed.program.clone());
+    executed.extend(parsed.command_args.iter().cloned());
+    run_scoped_with_command(
+        "check",
+        &[parsed.check_id.as_str()],
+        Some(&executed),
+        argv,
+        |session| session.run_command(&parsed.check_id, &parsed.program, &arg_refs),
+    )
 }
 
 struct CheckCliArgs {

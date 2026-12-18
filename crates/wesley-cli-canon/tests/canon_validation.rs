@@ -258,6 +258,21 @@ fn explicit_null_on_optional_fields_is_rejected() {
     );
 }
 
+#[test]
+fn literal_serde_number_sentinel_object_is_not_coerced_to_integer() {
+    for raw in ["0", "+00", "42"] {
+        let mut doc = qw_value();
+        doc["commands"][0]["positionals"][0]["index"] = json!({
+            "$serde_json::private::Number": raw
+        });
+        let encoded = serde_json::to_string(&doc).expect("ser");
+        assert!(
+            decode_strict_json(&encoded).is_err(),
+            "literal object containing $serde_json::private::Number ({raw}) must be rejected"
+        );
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 

@@ -26,6 +26,13 @@ pub(crate) struct Session {
     had_error: bool,
 }
 
+struct SessionSpec<'a> {
+    command: &'a str,
+    selected_checks: &'a [&'a str],
+    executed_command: Option<&'a [String]>,
+    argv: Vec<String>,
+}
+
 #[cfg(unix)]
 struct ActiveRun {
     fs: parley_vous::NativeFilesystem,
@@ -41,14 +48,23 @@ enum RecorderState {
 }
 
 impl Session {
-    pub(super) fn start(command: &str, selected_checks: &[&str], argv: Vec<String>) -> Self {
+    pub(super) fn start(
+        command: &str,
+        selected_checks: &[&str],
+        executed_command: Option<&[String]>,
+        argv: Vec<String>,
+    ) -> Self {
         let git = discover_git_identity();
         let mode = resolve_dev_history_mode(git.git_common_dir.as_deref());
+        let spec = SessionSpec {
+            command,
+            selected_checks,
+            executed_command,
+            argv,
+        };
         let state = match mode {
             DevHistoryMode::Disabled => RecorderState::Degraded,
-            DevHistoryMode::Enabled(root) => {
-                start_recorder(&root, &git, command, selected_checks, argv)
-            }
+            DevHistoryMode::Enabled(root) => start_recorder(&root, &git, &spec),
         };
         Self {
             state,
@@ -66,7 +82,13 @@ impl Session {
         let label = command_label(program, args);
         println!("xtask: {label}");
 
-        let output = run_streaming_command(program, args, &label)?;
+        let output = match run_streaming_command(program, args, &label) {
+            Ok(output) => output,
+            Err(err) => {
+                self.record_runner_error(check_id, &label, &err);
+                return Err(err);
+            }
+        };
         self.record_command_outcome(check_id, &label, &output);
 
         if output.termination.is_success() {
@@ -124,6 +146,13 @@ impl Session {
         result
     }
 
+    pub(super) fn record_unrecorded_failure(&mut self, check_id: &str, err: &Error) {
+        if self.had_error {
+            return;
+        }
+        self.record_runner_error(check_id, check_id, err);
+    }
+
     pub(super) fn finish(mut self) {
         #[cfg(unix)]
         if let RecorderState::Active(mut active) = self.state {
@@ -139,6 +168,28 @@ impl Session {
             active.run.release(&mut active.fs);
             self.state = RecorderState::Degraded;
         }
+    }
+
+    fn record_runner_error(&mut self, check_id: &str, label: &str, err: &Error) {
+        self.had_error = true;
+        let message = err.to_string();
+        let mut detail = Map::new();
+        detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        detail.insert("command".to_owned(), Value::String(label.to_owned()));
+        detail.insert("outcome".to_owned(), Value::String("fail".to_owned()));
+        detail.insert("error".to_owned(), Value::String(message.clone()));
+        self.emit_step(format!("check.{check_id}"), "failed", detail);
+
+        let mut extra = Map::new();
+        extra.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        extra.insert("command".to_owned(), Value::String(label.to_owned()));
+        extra.insert("error".to_owned(), Value::String(message.clone()));
+        self.emit_error(
+            "check.runner_error",
+            &format!("check `{check_id}` (`{label}`) failed before completion: {message}"),
+            Some("verify the required tool is installed and executable, then re-run the check"),
+            extra,
+        );
     }
 
     fn record_command_outcome(&mut self, check_id: &str, label: &str, output: &RunOutput) {
@@ -339,14 +390,8 @@ fn failure_error_copy(
 }
 
 #[cfg(unix)]
-fn start_recorder(
-    root: &DevRoot,
-    git: &GitIdentity,
-    command: &str,
-    selected_checks: &[&str],
-    argv: Vec<String>,
-) -> RecorderState {
-    match try_start_recorder(root, git, command, selected_checks, argv) {
+fn start_recorder(root: &DevRoot, git: &GitIdentity, spec: &SessionSpec<'_>) -> RecorderState {
+    match try_start_recorder(root, git, spec) {
         Ok(active) => RecorderState::Active(Box::new(active)),
         Err(reason) => {
             warn_degraded(&reason);
@@ -356,13 +401,7 @@ fn start_recorder(
 }
 
 #[cfg(not(unix))]
-fn start_recorder(
-    _root: &DevRoot,
-    _git: &GitIdentity,
-    _command: &str,
-    _selected_checks: &[&str],
-    _argv: Vec<String>,
-) -> RecorderState {
+fn start_recorder(_root: &DevRoot, _git: &GitIdentity, _spec: &SessionSpec<'_>) -> RecorderState {
     warn_degraded("native Parley-vous filesystem adapter is only compiled on Unix hosts");
     RecorderState::Degraded
 }
@@ -371,9 +410,7 @@ fn start_recorder(
 fn try_start_recorder(
     root: &DevRoot,
     git: &GitIdentity,
-    command: &str,
-    selected_checks: &[&str],
-    argv: Vec<String>,
+    spec: &SessionSpec<'_>,
 ) -> Result<ActiveRun, String> {
     root.ensure_exists()?;
     let env = root.environment()?;
@@ -382,11 +419,16 @@ fn try_start_recorder(
     let mut randomness = parley_vous::NativeRandomness;
     let mut streams = SilentStreams;
 
-    let inv_resolved = build_inv_resolved(command, selected_checks, git);
+    let inv_resolved = build_inv_resolved(
+        spec.command,
+        spec.selected_checks,
+        spec.executed_command,
+        git,
+    );
     let question = Question {
         tool: TOOL_NAME,
         version: env!("CARGO_PKG_VERSION"),
-        command,
+        command: spec.command,
         resolved: &inv_resolved,
     };
     let secrets = SecretSet::default();
@@ -429,13 +471,18 @@ fn try_start_recorder(
         extra: effects_extra,
     };
 
-    let head_resolved = build_head_resolved(command, selected_checks, git);
+    let head_resolved = build_head_resolved(
+        spec.command,
+        spec.selected_checks,
+        spec.executed_command,
+        git,
+    );
     let head_input = HeadInput {
         tool: TOOL_NAME,
         version: env!("CARGO_PKG_VERSION"),
         inv: inv.as_deref(),
         session: None,
-        argv: &argv,
+        argv: &spec.argv,
         resolved: &head_resolved,
         inputs: &[],
         effects,

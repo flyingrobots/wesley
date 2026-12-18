@@ -4,8 +4,9 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::env;
 use std::fmt::Write as _;
-use std::fs;
-use std::path::PathBuf;
+use std::fs::{self, File};
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const TRIGGER_ENV: &str = "WESLEY_XTASK_TRIGGER";
@@ -26,10 +27,10 @@ pub(super) fn discover_git_identity() -> GitIdentity {
     let cwd = env::current_dir().ok();
     let head = git_capture(&["rev-parse", "HEAD"]);
     let branch = git_capture(&["rev-parse", "--abbrev-ref", "HEAD"]);
-    let worktree = git_capture(&["rev-parse", "--show-toplevel"]).map(|raw| {
-        let path = PathBuf::from(&raw);
-        fs::canonicalize(&path)
-            .unwrap_or(path)
+    let toplevel_path = git_capture(&["rev-parse", "--show-toplevel"]).map(PathBuf::from);
+    let worktree = toplevel_path.as_ref().map(|path| {
+        fs::canonicalize(path)
+            .unwrap_or_else(|_| path.clone())
             .to_string_lossy()
             .replace('\\', "/")
     });
@@ -44,19 +45,7 @@ pub(super) fn discover_git_identity() -> GitIdentity {
         };
         fs::canonicalize(&resolved).unwrap_or(resolved)
     });
-    let porcelain = git_capture_raw(&["status", "--porcelain"]);
-    let (dirty, tree_state) = match porcelain {
-        Some(status) if status.is_empty() => (Some(false), "clean".to_owned()),
-        Some(status) => {
-            let digest = Sha256::digest(status.as_bytes());
-            let mut short = String::with_capacity(16);
-            for byte in digest.iter().take(8) {
-                let _ = write!(short, "{byte:02x}");
-            }
-            (Some(true), format!("dirty:{short}"))
-        }
-        None => (None, "unknown".to_owned()),
-    };
+    let (dirty, tree_state) = compute_tree_state(toplevel_path.as_deref());
 
     GitIdentity {
         head,
@@ -70,16 +59,21 @@ pub(super) fn discover_git_identity() -> GitIdentity {
 
 /// Builds the question-defining `resolved` map hashed into Parley-vous `inv`.
 ///
-/// Omits trigger and worktree path so retries of the same check at the same commit and
-/// working-tree state share one `inv` across triggers and linked worktrees.
+/// Includes the normalized executed command (when present) and working-tree content digest,
+/// while omitting trigger and worktree path so retries of the same check at the same commit
+/// and content state share one `inv` across triggers and linked worktrees.
 pub(super) fn build_inv_resolved(
     command: &str,
     selected_checks: &[&str],
+    executed_command: Option<&[String]>,
     git: &GitIdentity,
 ) -> Map<String, Value> {
     let mut map = Map::new();
     map.insert("command".to_owned(), Value::String(command.to_owned()));
     map.insert("selected_checks".to_owned(), json!(selected_checks));
+    if let Some(cmd) = executed_command {
+        map.insert("executed_command".to_owned(), json!(cmd));
+    }
     if let Some(head) = &git.head {
         map.insert("git_head".to_owned(), Value::String(head.clone()));
     }
@@ -94,12 +88,16 @@ pub(super) fn build_inv_resolved(
 pub(super) fn build_head_resolved(
     command: &str,
     selected_checks: &[&str],
+    executed_command: Option<&[String]>,
     git: &GitIdentity,
 ) -> Map<String, Value> {
     let mut map = Map::new();
     map.insert("command".to_owned(), Value::String(command.to_owned()));
     map.insert("trigger".to_owned(), Value::String(resolve_trigger()));
     map.insert("selected_checks".to_owned(), json!(selected_checks));
+    if let Some(cmd) = executed_command {
+        map.insert("executed_command".to_owned(), json!(cmd));
+    }
     map.insert(
         "tree_state".to_owned(),
         Value::String(git.tree_state.clone()),
@@ -157,16 +155,112 @@ fn resolve_trigger() -> String {
     "manual".to_owned()
 }
 
+fn compute_tree_state(toplevel: Option<&Path>) -> (Option<bool>, String) {
+    let Some(status) = git_capture_bytes(toplevel, &["status", "--porcelain=v1", "-z"]) else {
+        return (None, "unknown".to_owned());
+    };
+    if status.is_empty() {
+        return (Some(false), "clean".to_owned());
+    }
+
+    let mut hasher = Sha256::new();
+    hash_section(&mut hasher, b"status", &status);
+    if let Some(staged) =
+        git_capture_bytes(toplevel, &["diff", "--cached", "--binary", "--no-ext-diff"])
+    {
+        hash_section(&mut hasher, b"staged", &staged);
+    }
+    if let Some(unstaged) = git_capture_bytes(toplevel, &["diff", "--binary", "--no-ext-diff"]) {
+        hash_section(&mut hasher, b"unstaged", &unstaged);
+    }
+    if let (Some(root), Some(untracked_raw)) = (
+        toplevel,
+        git_capture_bytes(
+            toplevel,
+            &["ls-files", "--others", "--exclude-standard", "-z"],
+        ),
+    ) {
+        let mut untracked: Vec<&[u8]> = untracked_raw
+            .split(|byte| *byte == 0)
+            .filter(|entry| !entry.is_empty())
+            .collect();
+        untracked.sort_unstable();
+        for rel_bytes in untracked {
+            let rel_str = String::from_utf8_lossy(rel_bytes);
+            hash_untracked_entry(&mut hasher, root, rel_bytes, Path::new(rel_str.as_ref()));
+        }
+    }
+
+    let digest = hasher.finalize();
+    let mut short = String::with_capacity(16);
+    for byte in digest.iter().take(8) {
+        let _ = write!(short, "{byte:02x}");
+    }
+    (Some(true), format!("dirty:{short}"))
+}
+
+fn hash_section(hasher: &mut Sha256, label: &[u8], payload: &[u8]) {
+    hasher.update(label);
+    hasher.update([0]);
+    hasher.update(
+        u64::try_from(payload.len())
+            .unwrap_or(u64::MAX)
+            .to_le_bytes(),
+    );
+    hasher.update(payload);
+    hasher.update([0]);
+}
+
+fn hash_untracked_entry(hasher: &mut Sha256, root: &Path, rel_bytes: &[u8], rel_path: &Path) {
+    let full_path = root.join(rel_path);
+    hasher.update(b"untracked\0");
+    hasher.update(rel_bytes);
+    hasher.update([0]);
+    let Ok(meta) = fs::symlink_metadata(&full_path) else {
+        hasher.update(b"missing\0");
+        return;
+    };
+    if meta.file_type().is_symlink() {
+        hasher.update(b"symlink\0");
+        if let Ok(target) = fs::read_link(&full_path) {
+            hasher.update(target.to_string_lossy().as_bytes());
+        }
+        hasher.update([0]);
+        return;
+    }
+    if meta.is_file() {
+        hasher.update(b"file\0");
+        if let Ok(mut file) = File::open(&full_path) {
+            let mut buf = [0_u8; 8192];
+            while let Ok(count) = file.read(&mut buf) {
+                if count == 0 {
+                    break;
+                }
+                if let Some(chunk) = buf.get(..count) {
+                    hasher.update(chunk);
+                }
+            }
+        }
+        hasher.update([0]);
+    } else {
+        hasher.update(b"other\0");
+    }
+}
+
 fn git_capture(args: &[&str]) -> Option<String> {
-    git_capture_raw(args)
-        .map(|text| text.trim().to_owned())
+    git_capture_bytes(None, args)
+        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
         .filter(|text| !text.is_empty())
 }
 
-fn git_capture_raw(args: &[&str]) -> Option<String> {
-    let output = Command::new("git").args(args).output().ok()?;
+fn git_capture_bytes(cwd: Option<&Path>, args: &[&str]) -> Option<Vec<u8>> {
+    let mut command = Command::new("git");
+    if let Some(dir) = cwd {
+        command.current_dir(dir);
+    }
+    let output = command.args(args).output().ok()?;
     if output.status.success() {
-        Some(String::from_utf8_lossy(&output.stdout).into_owned())
+        Some(output.stdout)
     } else {
         None
     }

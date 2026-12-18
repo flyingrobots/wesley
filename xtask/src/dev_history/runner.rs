@@ -255,8 +255,8 @@ async fn run_streaming_async(
     let stderr = child.stderr.take();
     let (tx, mut rx) = mpsc::channel::<(OutputStream, Vec<u8>)>(STREAM_CHANNEL_CAPACITY);
 
-    let out_task = tokio::spawn(pump_stream(stdout, OutputStream::Stdout, tx.clone()));
-    let err_task = tokio::spawn(pump_stream(stderr, OutputStream::Stderr, tx));
+    let mut out_task = tokio::spawn(pump_stream(stdout, OutputStream::Stdout, tx.clone()));
+    let mut err_task = tokio::spawn(pump_stream(stderr, OutputStream::Stderr, tx));
 
     let consumer_task = tokio::spawn(async move {
         let mut capture = BoundedCapture::new();
@@ -289,16 +289,29 @@ async fn run_streaming_async(
     };
 
     if matches!(termination, ProcessTermination::Interrupted) {
-        let _ = tokio::time::timeout(INTERRUPT_DRAIN_TIMEOUT, out_task).await;
-        let _ = tokio::time::timeout(INTERRUPT_DRAIN_TIMEOUT, err_task).await;
+        let deadline = tokio::time::Instant::now() + INTERRUPT_DRAIN_TIMEOUT;
+        if tokio::time::timeout_at(deadline, &mut out_task)
+            .await
+            .is_err()
+        {
+            out_task.abort();
+            let _ = out_task.await;
+        }
+        if tokio::time::timeout_at(deadline, &mut err_task)
+            .await
+            .is_err()
+        {
+            err_task.abort();
+            let _ = err_task.await;
+        }
     } else {
         let _ = out_task.await;
         let _ = err_task.await;
     }
 
-    let finished = match tokio::time::timeout(INTERRUPT_DRAIN_TIMEOUT, consumer_task).await {
-        Ok(Ok(capture)) => capture,
-        _ => BoundedCapture::new().finish(),
+    let finished = match consumer_task.await {
+        Ok(capture) => capture,
+        Err(_) => BoundedCapture::new().finish(),
     };
 
     let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);

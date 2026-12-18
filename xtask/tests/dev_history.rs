@@ -5,6 +5,7 @@
 //!   investigation across worktrees and triggers with cold context recovery).
 //! - Parley-vous receipt, sidecar, shared-history, query, and open contracts (`parley-vous-core`).
 
+#[cfg(unix)]
 use serde_json::Value;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -17,8 +18,11 @@ const XTASK_BIN: &str = env!("CARGO_BIN_EXE_xtask");
 struct RepoFixture {
     _root: TempDir,
     main_worktree: PathBuf,
+    #[cfg_attr(not(unix), allow(dead_code))]
     linked_worktree: PathBuf,
+    #[cfg_attr(not(unix), allow(dead_code))]
     head_sha: String,
+    #[cfg_attr(not(unix), allow(dead_code))]
     git_common_dir: PathBuf,
 }
 
@@ -113,6 +117,7 @@ fn run_xtask(cwd: &Path, args: &[&str], envs: &[(&str, &str)]) -> Output {
     command.output().expect("spawn xtask")
 }
 
+#[cfg(unix)]
 fn parse_single_json_line(output: &Output) -> Value {
     assert!(
         output.status.success(),
@@ -135,6 +140,7 @@ fn parse_single_json_line(output: &Output) -> Value {
     serde_json::from_str(first).expect("valid JSON line on stdout")
 }
 
+#[cfg(unix)]
 fn parse_jsonl(output: &Output) -> Vec<Value> {
     assert!(
         output.status.success(),
@@ -150,6 +156,7 @@ fn parse_jsonl(output: &Output) -> Vec<Value> {
         .collect()
 }
 
+#[cfg(unix)]
 fn extract_record_ids(lens: &Value) -> Vec<(String, u64, String)> {
     lens.get("records")
         .and_then(Value::as_array)
@@ -175,6 +182,7 @@ fn extract_record_ids(lens: &Value) -> Vec<(String, u64, String)> {
         .collect()
 }
 
+#[cfg(unix)]
 #[test]
 fn intermittent_failure_is_recoverable_from_cold_history() {
     let fixture = RepoFixture::create();
@@ -194,12 +202,13 @@ if (!existsSync(stateFile)) {
   const padding = 'diagnostic-detail-line-0123456789abcdef\n'.repeat(1900);
   process.stderr.write(padding);
   console.log('test result: FAILED. 1 passed; 1 failed; 0 ignored');
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log('running 2 tests');
+  console.log('test stable_lexer_ok ... ok');
+  console.log('test flaky_parser_roundtrip ... ok');
+  console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
 }
-console.log('running 2 tests');
-console.log('test stable_lexer_ok ... ok');
-console.log('test flaky_parser_roundtrip ... ok');
-console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
 "#,
     )
     .expect("write flaky script");
@@ -473,6 +482,7 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn passing_check_omits_raw_output_artifact() {
     let fixture = RepoFixture::create();
@@ -726,5 +736,39 @@ fn unwritable_history_root_warns_without_changing_failing_exit_status() {
     assert!(
         stderr.contains("dev-history"),
         "broken history sink must emit a visible stderr warning, got: {stderr}"
+    );
+}
+
+#[cfg(not(unix))]
+#[test]
+fn non_unix_host_warns_and_preserves_check_exit_status() {
+    let fixture = RepoFixture::create();
+    let check_out = run_xtask(
+        &fixture.main_worktree,
+        &[
+            "check",
+            "--id",
+            "windows-pass",
+            "--",
+            "node",
+            "-e",
+            "process.exitCode = 0;",
+        ],
+        &[],
+    );
+    assert!(
+        check_out.status.success(),
+        "non-Unix fail-open check must preserve exit 0: stderr={}",
+        String::from_utf8_lossy(&check_out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&check_out.stderr).contains("dev-history"),
+        "non-Unix host must emit degraded dev-history warning"
+    );
+
+    let query_out = run_xtask(&fixture.main_worktree, &["history", "query"], &[]);
+    assert!(
+        !query_out.status.success(),
+        "history query must report unsupported non-Unix host"
     );
 }
