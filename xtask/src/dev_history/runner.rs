@@ -127,10 +127,15 @@ async fn run_streaming_async(
         capture.finish()
     });
 
-    let termination = await_child_or_interrupt(&mut child, &mut interrupt, label).await?;
+    let mut termination = await_child_or_interrupt(&mut child, &mut interrupt, label).await?;
     let deadline = tokio::time::Instant::now() + PIPE_DRAIN_TIMEOUT;
     drain_stream_task(deadline, &mut out_task).await;
     drain_stream_task(deadline, &mut err_task).await;
+    if !matches!(termination, ProcessTermination::Interrupted(_))
+        && let Some(sig) = pending_signal()
+    {
+        termination = ProcessTermination::Interrupted(sig);
+    }
 
     let finished = match consumer_task.await {
         Ok(capture) => capture,

@@ -160,7 +160,13 @@ fn resolve_trigger() -> String {
 fn compute_tree_state(toplevel: Option<&Path>) -> (Option<bool>, String) {
     let Some(status) = git_capture_bytes(
         toplevel,
-        &["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ],
     ) else {
         return (None, "unknown".to_owned());
     };
@@ -191,13 +197,20 @@ fn hash_repo_tree(hasher: &mut Sha256, toplevel: Option<&Path>, status: &[u8], d
             "--binary",
             "--no-ext-diff",
             "--no-textconv",
+            "--ignore-submodules=none",
         ],
     );
     hash_diff_section(
         hasher,
         toplevel,
         b"unstaged",
-        &["diff", "--binary", "--no-ext-diff", "--no-textconv"],
+        &[
+            "diff",
+            "--binary",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--ignore-submodules=none",
+        ],
     );
     let Some(root) = toplevel else {
         return;
@@ -281,7 +294,13 @@ fn hash_nested_git_repo(
     }
     if let Some(status) = git_capture_bytes(
         Some(repo_dir),
-        &["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ],
     ) {
         if !status.is_empty() {
             hash_repo_tree(hasher, Some(repo_dir), &status, depth);
@@ -348,24 +367,37 @@ fn hash_untracked_entry(
 fn hash_regular_file(hasher: &mut Sha256, full_path: &Path) {
     match File::open(full_path) {
         Ok(mut file) => {
-            hasher.update(b"file\0");
+            let mut file_hasher = Sha256::new();
+            let mut file_len = 0_u64;
             let mut buf = [0_u8; 8192];
             loop {
                 match file.read(&mut buf) {
-                    Ok(0) => break,
+                    Ok(0) => {
+                        let digest = file_hasher.finalize();
+                        hasher.update(b"file\0");
+                        hasher.update(file_len.to_le_bytes());
+                        hasher.update(digest);
+                        hasher.update([0]);
+                        break;
+                    }
                     Ok(count) => {
                         if let Some(chunk) = buf.get(..count) {
-                            hasher.update(chunk);
+                            file_len =
+                                file_len.saturating_add(u64::try_from(count).unwrap_or(u64::MAX));
+                            file_hasher.update(chunk);
                         }
                     }
                     Err(err) => {
+                        let digest = file_hasher.finalize();
                         hasher.update(b"read_error\0");
+                        hasher.update(file_len.to_le_bytes());
+                        hasher.update(digest);
                         hasher.update(format!("{:?}", err.kind()).as_bytes());
+                        hasher.update([0]);
                         break;
                     }
                 }
             }
-            hasher.update([0]);
         }
         Err(err) => {
             hasher.update(b"unreadable\0");

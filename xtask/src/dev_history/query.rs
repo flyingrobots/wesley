@@ -343,8 +343,9 @@ fn check_deadline(
     let Some(limit_ms) = ms_budget else {
         return Ok(());
     };
-    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    if elapsed_ms > limit_ms {
+    let elapsed = started.elapsed();
+    if elapsed > std::time::Duration::from_millis(limit_ms) {
+        let elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
         return Err(runtime_failure(
             check,
             format!("declined ({phase}/ms): elapsed {elapsed_ms}ms exceeded budget {limit_ms}ms"),

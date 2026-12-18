@@ -1,23 +1,34 @@
 //! Fail-open Parley-vous recording session for an `xtask` invocation.
 
-use super::git_identity::{GitIdentity, discover_git_identity};
-use super::ports::{DevHistoryMode, DevRoot, SilentStreams, resolve_dev_history_mode};
+#[cfg(unix)]
+use super::git_identity::GitIdentity;
+use super::git_identity::discover_git_identity;
+use super::ports::{DevHistoryMode, resolve_dev_history_mode};
+#[cfg(unix)]
+use super::ports::{DevRoot, SilentStreams};
+#[cfg(unix)]
+use super::records::{HeadSpec, build_receipt_head, derive_invocation_id};
 use super::records::{
-    HeadSpec, build_error_record, build_receipt_head, build_step_record, derive_invocation_id,
-    diagnostic_record_map, error_extra, failure_error_copy, step_detail,
+    build_error_record, build_step_record, diagnostic_record_map, error_extra, failure_error_copy,
+    step_detail,
 };
 use super::runner::{ProcessTermination, RunOutput, run_streaming_command};
 use super::signals;
 use crate::{Error, command_label};
+#[cfg(unix)]
 use parley_vous_core::write::{
-    ERROR_STATUS, OutputMode, Record, Retention, Route, Run, Scrub, SecretSet, StartConfig,
-    Started, Supplied, reserve_run_with_output,
+    ERROR_STATUS, OutputMode, Retention, Run, SecretSet, StartConfig, Started, Supplied,
+    reserve_run_with_output,
 };
+use parley_vous_core::write::{Record, Route, Scrub};
 use serde_json::{Map, Value, json};
+#[cfg(unix)]
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+#[cfg(unix)]
 const TOOL_NAME: &str = "wesley-xtask";
+#[cfg(unix)]
 const MAX_RETAINED_RECEIPTS: u64 = 500;
 
 /// Active development-history recording session for one `xtask` invocation.
@@ -26,6 +37,7 @@ pub(crate) struct Session {
     had_error: bool,
 }
 
+#[cfg(unix)]
 struct SessionSpec<'a> {
     command: &'a str,
     selected_checks: &'a [&'a str],
@@ -57,15 +69,28 @@ impl Session {
         signals::install_session_signal_handler();
         let git = discover_git_identity();
         let mode = resolve_dev_history_mode(git.git_common_dir.as_deref());
-        let spec = SessionSpec {
-            command,
-            selected_checks,
-            executed_command,
-            argv,
-        };
         let state = match mode {
             DevHistoryMode::Disabled => RecorderState::Degraded,
-            DevHistoryMode::Enabled(root) => start_recorder(&root, &git, &spec),
+            DevHistoryMode::Enabled(root) => {
+                #[cfg(unix)]
+                {
+                    let spec = SessionSpec {
+                        command,
+                        selected_checks,
+                        executed_command,
+                        argv,
+                    };
+                    start_recorder(&root, &git, &spec)
+                }
+                #[cfg(not(unix))]
+                {
+                    let _ = (root, git, command, selected_checks, executed_command, argv);
+                    warn_degraded(
+                        "native Parley-vous filesystem adapter is only compiled on Unix hosts",
+                    );
+                    RecorderState::Degraded
+                }
+            }
         };
         Self {
             state,
@@ -117,13 +142,13 @@ impl Session {
         let result = check();
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         match &result {
-            Ok(()) => self.record_in_process_pass(check_id, duration_ms),
+            Ok(()) => {
+                if let Some(sig) = signals::pending_signal() {
+                    return self.record_interrupted_step(check_id, check_id, sig);
+                }
+                self.record_in_process_pass(check_id, duration_ms);
+            }
             Err(err) => self.record_in_process_failure(check_id, duration_ms, err),
-        }
-        if result.is_ok()
-            && let Some(sig) = signals::pending_signal()
-        {
-            return self.record_interrupted_step(check_id, check_id, sig);
         }
         result
     }
@@ -355,12 +380,6 @@ fn start_recorder(root: &DevRoot, git: &GitIdentity, spec: &SessionSpec<'_>) -> 
             RecorderState::Degraded
         }
     }
-}
-
-#[cfg(not(unix))]
-fn start_recorder(_root: &DevRoot, _git: &GitIdentity, _spec: &SessionSpec<'_>) -> RecorderState {
-    warn_degraded("native Parley-vous filesystem adapter is only compiled on Unix hosts");
-    RecorderState::Degraded
 }
 
 #[cfg(unix)]

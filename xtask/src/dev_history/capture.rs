@@ -130,11 +130,11 @@ impl BoundedCapture {
         let captured_text = if !self.truncated {
             String::from_utf8_lossy(&self.head).into_owned()
         } else {
-            let retained =
-                u64::try_from(self.head.len().saturating_add(self.tail.len())).unwrap_or(u64::MAX);
-            let omitted = self.total_bytes.saturating_sub(retained);
             let head_valid = trim_trailing_incomplete_utf8(&self.head);
             let tail_valid = trim_leading_utf8_continuations(self.tail.make_contiguous());
+            let retained = u64::try_from(head_valid.len().saturating_add(tail_valid.len()))
+                .unwrap_or(u64::MAX);
+            let omitted = self.total_bytes.saturating_sub(retained);
             let mut text = String::from_utf8_lossy(head_valid).into_owned();
             let _ = write!(
                 text,

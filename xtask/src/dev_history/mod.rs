@@ -51,6 +51,14 @@ where
         session.record_unrecorded_failure(command, err);
     }
     session.finish();
+    if outcome.is_ok()
+        && let Some(sig) = signals::pending_signal()
+    {
+        return Err(Error::CommandFailed {
+            command: command.to_owned(),
+            code: 128_i32.saturating_add(sig),
+        });
+    }
     outcome
 }
 

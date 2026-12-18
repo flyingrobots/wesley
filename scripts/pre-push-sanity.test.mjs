@@ -10,11 +10,14 @@ import {
 } from './pre-push-sanity.mjs';
 
 test('pre-push sanity builds argv commands for selected checks', () => {
-  const commands = buildCommands([
-    'crates/wesley-bin/src/main.rs',
-    'scripts/pre-push-sanity.mjs',
-    ['packages', 'wesley-holmes', 'src', 'cli.mjs'].join('/')
-  ]);
+  const commands = buildCommands(
+    [
+      'crates/wesley-bin/src/main.rs',
+      'scripts/pre-push-sanity.mjs',
+      ['packages', 'wesley-holmes', 'src', 'cli.mjs'].join('/')
+    ],
+    {}
+  );
 
   assert.deepEqual(commandByKey(commands, 'preflight'), {
     key: 'preflight',

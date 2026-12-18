@@ -23,8 +23,6 @@ pub(super) struct DevRoot {
     pub(super) root: PathBuf,
     /// Shared daily history segment directory (`<root>/history`).
     pub(super) history_dir: PathBuf,
-    /// Whether the caller pinned the root explicitly via `WESLEY_DEV_HISTORY_DIR`.
-    pub(super) explicit_override: bool,
 }
 
 /// Whether development-history instrumentation is enabled for the current invocation.
@@ -85,7 +83,6 @@ impl DevRoot {
             inner: NativeEnvironment,
             root_posix,
             history_dir_posix,
-            explicit_override: self.explicit_override,
             history_mirror,
         })
     }
@@ -124,11 +121,7 @@ pub(super) fn resolve_dev_history_root(git_common_dir: Option<&Path>) -> DevRoot
         if !trimmed.is_empty() {
             let root = absolute_path(Path::new(trimmed));
             let history_dir = root.join("history");
-            return DevRoot {
-                root,
-                history_dir,
-                explicit_override: true,
-            };
+            return DevRoot { root, history_dir };
         }
     }
 
@@ -138,11 +131,7 @@ pub(super) fn resolve_dev_history_root(git_common_dir: Option<&Path>) -> DevRoot
         fallback_state_root()
     };
     let history_dir = root.join("history");
-    DevRoot {
-        root,
-        history_dir,
-        explicit_override: false,
-    }
+    DevRoot { root, history_dir }
 }
 
 /// Resolves whether development-history recording is enabled for the current invocation.
@@ -214,7 +203,6 @@ pub(super) struct DevEnvironment {
     inner: NativeEnvironment,
     root_posix: String,
     history_dir_posix: String,
-    explicit_override: bool,
     history_mirror: HistoryMirrorMode,
 }
 
@@ -229,7 +217,7 @@ impl Environment for DevEnvironment {
         if name.starts_with(PARLEY_VOUS_ENV_PREFIX) {
             return Ok(None);
         }
-        if self.explicit_override && name == "XDG_STATE_HOME" {
+        if name == "XDG_STATE_HOME" {
             let trimmed = self.root_posix.trim_end_matches('/');
             return Ok(Some(format!("{trimmed}/state")));
         }
@@ -241,10 +229,7 @@ impl Environment for DevEnvironment {
     }
 
     fn home_dir(&self) -> Result<Option<String>, EnvError> {
-        if self.explicit_override {
-            return Ok(None);
-        }
-        self.inner.home_dir()
+        Ok(None)
     }
 }
 
