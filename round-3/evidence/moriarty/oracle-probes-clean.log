@@ -1,0 +1,6 @@
+ignore-pre-upload-checks-skip-variant: outcome=PASSED exit=0 sha256=6e7b43d5283b test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s
+invert-skip-checks-mapping-in-run-publish-crates: outcome=PASSED exit=0 sha256=e3cea1009fda test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s
+swallow-publish-crate-error-in-sequence: outcome=PASSED exit=0 sha256=bddc6fd21da7 test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s
+publish-only-first-crate-in-sequence: outcome=PASSED exit=0 sha256=ce6bee90a7ae test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s
+drop-artifact-check-call-from-run-publish-crates: outcome=PASSED exit=0 sha256=85b1b4790547 test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.02s
+swallow-build-error-in-artifact-check: outcome=PASSED exit=0 sha256=2a365b8fc114 test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s

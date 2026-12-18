@@ -1,0 +1,217 @@
+=== cargo xtask rust-file-limits ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running `$TMPDIR/… rust-file-limits`
+xtask: checked 196 Rust source files
+EXIT: 0
+=== cargo xtask docs-check ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `$TMPDIR/… docs-check`
+✅ No broken relative links found in markdown docs
+✅ No forbidden machine-local path literals found
+✅ Node retirement ledger guard passed
+EXIT: 0
+=== cargo xtask package-crates --version 0.4.0-alpha.2 ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `$TMPDIR/… package-crates --version 0.4.0-alpha.2`
+xtask: cargo package --offline --allow-dirty --list -p wesley-ir
+xtask: cargo package --offline --allow-dirty --list -p wesley-cli-canon
+xtask: cargo package --offline --allow-dirty --list -p wesley-core
+xtask: cargo package --offline --allow-dirty --list -p wesley-emit-codec
+xtask: cargo package --offline --allow-dirty --list -p wesley-emit-rust
+xtask: cargo package --offline --allow-dirty --list -p wesley-emit-typescript
+xtask: cargo package --offline --allow-dirty --list -p wesley-bin
+EXIT: 0
+=== cargo xtask packaged-tests ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `$TMPDIR/… packaged-tests`
+xtask: cargo metadata --format-version 1 --no-deps --locked
+xtask: cargo package -p wesley-cli-canon --locked --offline --allow-dirty
+   Packaging wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 107.4KiB (24.9KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.191
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling memchr v2.8.0
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v1.0.69
+   Compiling cpufeatures v0.3.1
+   Compiling sha2 v0.11.3
+   Compiling thiserror v1.0.69
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.81s
+xtask: tar -xzf wesley-cli-canon-0.4.0-alpha.2.crate -C <scratch directory>
+xtask: cargo test --locked --offline (in the unpacked wesley-cli-canon-0.4.0-alpha.2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 12 tests
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 4 tests
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+all doctests ran in 0.33s; merged doctests compilation took 0.02s
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.4
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.0
+   Compiling serde v1.0.230
+   Compiling autocfg v1.5.0
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling zerocopy v0.8.48
+   Compiling num-traits v0.2.19
+   Compiling getrandom v0.3.4
+   Compiling version_check v0.9.5
+   Compiling ahash v0.8.17
+   Compiling regex-syntax v0.8.12
+   Compiling parking_lot_core v0.9.12
+   Compiling typenum v1.20.0
+   Compiling itoa v1.0.19
+   Compiling ref-cast v1.0.25
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling hybrid-array v0.4.15
+   Compiling rand_core v0.10.1
+   Compiling once_cell v1.21.4
+   Compiling smallvec v1.15.1
+   Compiling scopeguard v1.2.0
+   Compiling aho-corasick v1.1.4
+   Compiling getrandom v0.4.4
+   Compiling lock_api v0.4.14
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling jsonschema-value v0.66.1
+   Compiling borrow-or-share v0.2.4
+   Compiling equivalent v1.0.2
+   Compiling parking_lot v0.12.5
+   Compiling hashbrown v0.17.0
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling const-oid v0.10.3
+   Compiling unicode-general-category v1.1.0
+   Compiling bit-vec v0.8.0
+   Compiling regex-automata v0.4.19
+   Compiling micromap v0.3.0
+   Compiling thiserror v1.0.69
+   Compiling heck v0.5.0
+   Compiling bytecount v0.6.9
+   Compiling percent-encoding v2.3.2
+   Compiling digest v0.11.3
+   Compiling bit-set v0.8.0
+   Compiling ref-cast-impl v1.0.25
+   Compiling strum_macros v0.28.0
+   Compiling thiserror-impl v1.0.69
+   Compiling num-integer v0.1.46
+   Compiling serde_derive v1.0.230
+   Compiling cpufeatures v0.3.1
+   Compiling vsimd v0.8.0
+   Compiling outref v0.5.2
+   Compiling sha2 v0.11.3
+   Compiling uuid-simd v0.8.0
+   Compiling num-bigint v0.4.8
+   Compiling rand v0.10.4
+   Compiling chacha20 v0.10.2
+   Compiling rand_xorshift v0.5.0
+   Compiling jsonschema-regex v0.66.1
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling data-encoding v2.11.0
+   Compiling bitflags v2.11.1
+   Compiling hex v0.4.3
+   Compiling proptest v1.12.0
+   Compiling strum v0.28.0
+   Compiling fancy-regex v0.21.0
+   Compiling regex v1.13.2
+   Compiling fluent-uri v0.4.1
+   Compiling email_address v0.2.9
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling referencing v0.66.1
+   Compiling jsonschema-graph v0.66.1
+   Compiling jsonschema v0.66.1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.49s
+     Running unittests src/lib.rs ($TMPDIR/…)
+     Running tests/canon_validation.rs ($TMPDIR/…)
+     Running tests/canon_vectors.rs ($TMPDIR/…)
+   Doc-tests wesley_cli_canon
+xtask: packaged wesley-cli-canon-0.4.0-alpha.2: 17 tests passed from the unpacked archive
+EXIT: 0
+=== cargo package -p wesley-ir -p wesley-cli-canon -p wesley-core --allow-dirty --locked --offline ===
+   Packaging wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Packaged 18 files, 107.4KiB (24.9KiB compressed)
+   Packaging wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Packaged 12 files, 41.4KiB (11.1KiB compressed)
+   Packaging wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Packaged 93 files, 787.5KiB (156.2KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s
+   Verifying wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling hashbrown v0.17.0
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+   Compiling indexmap v2.15.0
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.72s
+   Verifying wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+   Unpacking wesley-ir v0.4.0-alpha.2 (registry `$TMPDIR/…`)
+   Compiling hashbrown v0.17.0
+   Compiling num-traits v0.2.19
+   Compiling getrandom v0.3.4
+   Compiling serde_json v1.0.157
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling indexmap v2.15.0
+   Compiling hashlink v0.12.2
+   Compiling yaml-rust2 v0.13.2
+   Compiling hdrhistogram v7.5.4
+   Compiling tower v0.5.3
+   Compiling wesley-ir v0.4.0-alpha.2
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.62s
+EXIT: 0

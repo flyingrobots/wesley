@@ -1,0 +1,29 @@
+verify-after-publish [calibration]: outcome=FAILED exit=101 sha256=ab9493f41cc8 failed_tests=['test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED', 'test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... FAILED']
+    diag: thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31438573) panicked at xtask/src/release_crates/tests.rs:147:5:
+    diag: no crate may publish after verification fails, got ["wesley-ir", "wesley-cli-canon", "wesley-core", "wesley-emit-codec", "wesley-emit-rust", "wesley-emit-typescript", "wesley-bin"]
+    diag: thread 'release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload' (31438572) panicked at xtask/src/release_crates/tests.rs:104:28:
+    diag: expected cargo package verification before first publish
+swallow-verify-error [calibration]: outcome=FAILED exit=101 sha256=062f9c828c7c failed_tests=['test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED']
+    diag: thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31438887) panicked at xtask/src/release_crates/tests.rs:143:5:
+    diag: verification failure must abort publication: Ok(())
+drop-cli-canon-from-verified-package-args [calibration]: outcome=FAILED exit=101 sha256=e00e8ab83035 failed_tests=['test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... FAILED']
+    diag: thread 'release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload' (31439199) panicked at xtask/src/release_crates/tests.rs:110:9:
+    diag: wesley-cli-canon was not packaged before the first publish: ["package", "-p", "wesley-ir", "-p", "wesley-core", "--allow-dirty"]
+flip-pre-upload-checks-condition [calibration]: outcome=FAILED exit=101 sha256=fa11bef67acc failed_tests=['test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... FAILED', 'test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED']
+    diag: thread 'release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload' (31439513) panicked at xtask/src/release_crates/tests.rs:104:28:
+    diag: expected cargo package verification before first publish
+    diag: thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31439514) panicked at xtask/src/release_crates/tests.rs:143:5:
+    diag: verification failure must abort publication: Ok(())
+swallow-package-step-error-in-artifact-check [calibration]: outcome=FAILED exit=101 sha256=99c7fca8d7f3 failed_tests=['test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED']
+    diag: thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31439825) panicked at xtask/src/release_crates/tests.rs:143:5:
+    diag: verification failure must abort publication: Ok(())
+ignore-pre-upload-checks-skip-variant [oracle-probe]: outcome=FAILED exit=101 sha256=6e7b43d5283b failed_tests=['test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED']
+    diag: thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31440189) panicked at xtask/src/node_retirement/tests.rs:144:63:
+invert-skip-checks-mapping-in-run-publish-crates [oracle-probe]: outcome=FAILED exit=101 sha256=e3cea1009fda failed_tests=['test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED']
+    diag: thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31440583) panicked at xtask/src/node_retirement/tests.rs:144:63:
+add-no-verify-to-verified-package-args [oracle-probe]: outcome=PASSED exit=0 sha256=cb046842300b failed_tests=[]
+drop-wesley-core-from-verified-package-args [oracle-probe]: outcome=PASSED exit=0 sha256=ce4267560754 failed_tests=[]
+swallow-publish-crate-error-in-sequence [oracle-probe]: outcome=FAILED exit=101 sha256=bddc6fd21da7 failed_tests=['test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED']
+    diag: thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31441704) panicked at xtask/src/node_retirement/tests.rs:144:63:
+publish-only-first-crate-in-sequence [oracle-probe]: outcome=FAILED exit=101 sha256=ce6bee90a7ae failed_tests=['test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED']
+    diag: thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31442100) panicked at xtask/src/node_retirement/tests.rs:144:63:

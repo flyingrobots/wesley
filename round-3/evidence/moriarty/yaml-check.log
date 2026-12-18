@@ -1,0 +1,3 @@
+OK YAML: .continuum/release.yml (top-level keys: schema, repo, versioning, version_sources, docs, validation, workflows, publish, issue_model, release_evidence)
+OK YAML: .github/workflows/release-crates.yml (top-level keys: name, true, permissions, concurrency, jobs)
+EXIT: 0

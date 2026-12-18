@@ -1,0 +1,56 @@
+[
+  {
+    "name": "ignore-pre-upload-checks-skip-variant",
+    "patch_sha256": "6e7b43d5283bd2913a01205a2e5bea4a0dbaf10eed00aef5e6a2644adc12f3e5",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.334159,
+    "test_result": "test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s",
+    "result_path": "$TMPDIR/…"
+  },
+  {
+    "name": "invert-skip-checks-mapping-in-run-publish-crates",
+    "patch_sha256": "e3cea1009fda0bb35b04cd671389c047f95da887b485cf0537794f2aa6f75b5e",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.320536,
+    "test_result": "test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s",
+    "result_path": "$TMPDIR/…"
+  },
+  {
+    "name": "swallow-publish-crate-error-in-sequence",
+    "patch_sha256": "bddc6fd21da7535bf71f5431b39ddabbcfac61651844c8b12e9bd0ce6d1562bb",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.369239167,
+    "test_result": "test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s",
+    "result_path": "$TMPDIR/…"
+  },
+  {
+    "name": "publish-only-first-crate-in-sequence",
+    "patch_sha256": "ce6bee90a7ae4904a4bc9e9ca1cd07cc78fddb3749de7b258421b0afc38ec9f0",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.3359904580000002,
+    "test_result": "test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s",
+    "result_path": "$TMPDIR/…"
+  },
+  {
+    "name": "drop-artifact-check-call-from-run-publish-crates",
+    "patch_sha256": "85b1b4790547de84ef26e586fd86cb8fe64fa2da195edcc0d3fe6c3312291ff2",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.378500958,
+    "test_result": "test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.02s",
+    "result_path": "$TMPDIR/…"
+  },
+  {
+    "name": "swallow-build-error-in-artifact-check",
+    "patch_sha256": "2a365b8fc11455b475476e637bda11eb1a877f655d8f8279c345b5caca3ef76f",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.3280150000000002,
+    "test_result": "test result: ok. 82 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s",
+    "result_path": "$TMPDIR/…"
+  }
+]

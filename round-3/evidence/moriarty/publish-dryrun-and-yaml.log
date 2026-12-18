@@ -1,0 +1,10 @@
+=== cargo publish --dry-run --allow-dirty --locked --offline -p wesley-cli-canon ===
+error: attempting to make an HTTP request, but --offline was specified
+EXIT: 101
+=== yaml syntax check (.continuum/release.yml & .github/workflows/release-crates.yml) ===
+Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+ModuleNotFoundError: No module named 'yaml'
+EXIT: 1
+=== actionlint check (if available) ===
+EXIT: 0

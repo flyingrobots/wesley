@@ -1,0 +1,35 @@
+cargo metadata publishable workspace crates (7): ['wesley-bin', 'wesley-cli-canon', 'wesley-core', 'wesley-emit-codec', 'wesley-emit-rust', 'wesley-emit-typescript', 'wesley-ir']
+cargo metadata non-publishable workspace crates (2): ['wesley-wasm', 'xtask']
+root package.json version: 0.4.0-alpha.2
+  wesley-ir@0.4.0-alpha.2 sibling deps (all kinds/targets): []
+  wesley-cli-canon@0.4.0-alpha.2 sibling deps (all kinds/targets): []
+  wesley-core@0.4.0-alpha.2 sibling deps (all kinds/targets): [('wesley-ir', None, None, '=0.4.0-alpha.2')]
+  wesley-emit-codec@0.4.0-alpha.2 sibling deps (all kinds/targets): [('wesley-core', None, None, '=0.4.0-alpha.2')]
+  wesley-emit-rust@0.4.0-alpha.2 sibling deps (all kinds/targets): [('wesley-core', None, None, '=0.4.0-alpha.2'), ('wesley-emit-codec', None, None, '=0.4.0-alpha.2')]
+  wesley-emit-typescript@0.4.0-alpha.2 sibling deps (all kinds/targets): [('wesley-core', None, None, '=0.4.0-alpha.2'), ('wesley-emit-codec', None, None, '=0.4.0-alpha.2')]
+  wesley-bin@0.4.0-alpha.2 sibling deps (all kinds/targets): [('wesley-core', None, None, '=0.4.0-alpha.2'), ('wesley-emit-rust', None, None, '=0.4.0-alpha.2'), ('wesley-emit-typescript', None, None, '=0.4.0-alpha.2')]
+release_crates.rs PUBLISH_CRATES (7): ['wesley-ir', 'wesley-cli-canon', 'wesley-core', 'wesley-emit-codec', 'wesley-emit-rust', 'wesley-emit-typescript', 'wesley-bin']
+release-crates.yml visibility loop (7): ['wesley-ir', 'wesley-cli-canon', 'wesley-core', 'wesley-emit-codec', 'wesley-emit-rust', 'wesley-emit-typescript', 'wesley-bin']
+.continuum/release.yml version_sources published (7): ['wesley-core', 'wesley-ir', 'wesley-cli-canon', 'wesley-emit-codec', 'wesley-emit-rust', 'wesley-emit-typescript', 'wesley-bin']
+.continuum/release.yml publish packages (7): ['wesley-ir', 'wesley-cli-canon', 'wesley-core', 'wesley-emit-codec', 'wesley-emit-rust', 'wesley-emit-typescript', 'wesley-bin']
+.continuum/release.yml verify: cargo info {package}@{version} --registry crates-io
+RELEASE.md occurrences of 'six': []
+RELEASE.md verify loop (7): ['wesley-ir', 'wesley-cli-canon', 'wesley-core', 'wesley-emit-codec', 'wesley-emit-rust', 'wesley-emit-typescript', 'wesley-bin']
+RELEASE.md line 39:    `release-prep-guard` checks the versions, the sibling pins, the changelog section, that no open GitHub issue mentions the version, and, for each of the seven published crates, that the package would include `Cargo.toml`, `README.md`, and `src/lib.rs` or `src/main.rs`. That is a minimum: it does not reject a file that should not be there, so read `cargo package --list` yourself if a crate's contents changed. `release-check` runs the full preflight, builds the optimized CLI and runs it, and packages and builds `wesley-ir`, `wesley-cli-canon` and `wesley-core` in one `cargo package` command. Cargo verifies the core package against the packaged IR from a temporary registry before the new `wesley-ir` version is on crates.io. The publish job packages the emitters and CLI against their released dependencies.
+crates/wesley-cli-canon/Cargo.toml documentation and exclude verified
+docs/README.md links all 7 crate READMEs and all exist
+docs/architecture.md mentions seven publishable crates and lists all 7 in Table 1
+boolean-parameter functions in xtask/src/publish.rs: ['run_publish_crates', 'run_publish_crates_dry_run', 'publish_decision', 'run_publish_dry_run_for_crate']
+boolean-parameter functions in xtask/src/package_archives.rs: []
+boolean-parameter functions in xtask/src/release_crates.rs: []
+PreUploadChecks / skip_checks references in xtask/src:
+  xtask/src/publish.rs:33: let pre_upload_checks = if options.skip_checks {
+  xtask/src/publish.rs:34: PreUploadChecks::Skip
+  xtask/src/publish.rs:36: PreUploadChecks::Run
+  xtask/src/publish.rs:73: pub(crate) enum PreUploadChecks {
+  xtask/src/publish.rs:79: checks: PreUploadChecks,
+  xtask/src/publish.rs:87: if checks == PreUploadChecks::Run {
+  xtask/src/publish.rs:261: skip_checks: bool,
+  xtask/src/publish.rs:293: "--skip-checks" => options.skip_checks = true,
+  xtask/src/release_crates/tests.rs:72: crate::publish::PreUploadChecks::Run,
+  xtask/src/release_crates/tests.rs:126: crate::publish::PreUploadChecks::Run,

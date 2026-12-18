@@ -1,0 +1,16 @@
+=== publish-crates --tag v0.4.0-alpha.2 --execute (outside GitHub Actions) ===
+xtask: release authority failed
+ - real crates.io publish must run inside GitHub Actions
+ - real crates.io publish must run from a GitHub tag ref
+ - GITHUB_REF_NAME is missing
+EXIT: 1
+=== publish-crates --tag v0.4.0-alpha.2 --execute --skip-checks (outside GitHub Actions) ===
+xtask: release authority failed
+ - real crates.io publish must run inside GitHub Actions
+ - real crates.io publish must run from a GitHub tag ref
+ - GITHUB_REF_NAME is missing
+EXIT: 1
+=== publish-crates --version 0.4.0-alpha.2 --execute (missing --tag inside fake GHA env) ===
+xtask: release authority failed
+ - real crates.io publish requires --tag vX.Y.Z
+EXIT: 1

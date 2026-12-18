@@ -1,0 +1,192 @@
+[
+  {
+    "name": "verify-after-publish",
+    "kind": "calibration",
+    "patch_sha256": "ab9493f41cc8c8cb0760db52178995b0f7ff25449d94e3f61dffd1bc72ec9e0d",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 2.4203300420000002,
+    "failed_tests": [
+      "test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED",
+      "test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31438573) panicked at xtask/src/release_crates/tests.rs:147:5:",
+      "no crate may publish after verification fails, got [\"wesley-ir\", \"wesley-cli-canon\", \"wesley-core\", \"wesley-emit-codec\", \"wesley-emit-rust\", \"wesley-emit-typescript\", \"wesley-bin\"]",
+      "thread 'release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload' (31438572) panicked at xtask/src/release_crates/tests.rs:104:28:",
+      "expected cargo package verification before first publish"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "swallow-verify-error",
+    "kind": "calibration",
+    "patch_sha256": "062f9c828c7c0f3c2b8a0c4e829d7ef5ab30f02580a1a1d14388e1c4ee579ffb",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.330120792,
+    "failed_tests": [
+      "test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31438887) panicked at xtask/src/release_crates/tests.rs:143:5:",
+      "verification failure must abort publication: Ok(())"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "drop-cli-canon-from-verified-package-args",
+    "kind": "calibration",
+    "patch_sha256": "e00e8ab830359a70bf6ab4d725123e004ce099ce4f22da2c0aea8ccfa3cf9603",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.3412175000000002,
+    "failed_tests": [
+      "test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload' (31439199) panicked at xtask/src/release_crates/tests.rs:110:9:",
+      "wesley-cli-canon was not packaged before the first publish: [\"package\", \"-p\", \"wesley-ir\", \"-p\", \"wesley-core\", \"--allow-dirty\"]"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "flip-pre-upload-checks-condition",
+    "kind": "calibration",
+    "patch_sha256": "fa11bef67acc62f4b3047d4f06912d97ed20d505326b6351884fce96eddd5f10",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.3340488750000001,
+    "failed_tests": [
+      "test release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload ... FAILED",
+      "test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'release_crates::tests::every_crate_without_dependencies_is_verified_before_any_upload' (31439513) panicked at xtask/src/release_crates/tests.rs:104:28:",
+      "expected cargo package verification before first publish",
+      "thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31439514) panicked at xtask/src/release_crates/tests.rs:143:5:",
+      "verification failure must abort publication: Ok(())"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "swallow-package-step-error-in-artifact-check",
+    "kind": "calibration",
+    "patch_sha256": "99c7fca8d7f38e7dec5cc2541beabeb027d518d861c36dace419c82da9af9ba3",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.315279541,
+    "failed_tests": [
+      "test release_crates::tests::pre_upload_verification_failure_prevents_any_publication ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'release_crates::tests::pre_upload_verification_failure_prevents_any_publication' (31439825) panicked at xtask/src/release_crates/tests.rs:143:5:",
+      "verification failure must abort publication: Ok(())"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "ignore-pre-upload-checks-skip-variant",
+    "kind": "oracle-probe",
+    "patch_sha256": "6e7b43d5283bd2913a01205a2e5bea4a0dbaf10eed00aef5e6a2644adc12f3e5",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.35957925,
+    "failed_tests": [
+      "test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31440189) panicked at xtask/src/node_retirement/tests.rs:144:63:"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "invert-skip-checks-mapping-in-run-publish-crates",
+    "kind": "oracle-probe",
+    "patch_sha256": "e3cea1009fda0bb35b04cd671389c047f95da887b485cf0537794f2aa6f75b5e",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.351809083,
+    "failed_tests": [
+      "test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31440583) panicked at xtask/src/node_retirement/tests.rs:144:63:"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "add-no-verify-to-verified-package-args",
+    "kind": "oracle-probe",
+    "patch_sha256": "cb046842300bf46951cbd366c90ffcc797930e692a0bc53af23218d4130943b8",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.335147042,
+    "failed_tests": [],
+    "diagnostic_lines": [],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "drop-wesley-core-from-verified-package-args",
+    "kind": "oracle-probe",
+    "patch_sha256": "ce42675607547d8a287c07596eb3ac7f7b9a2462f100b7ae487aa1814ac2928b",
+    "outcome": "PASSED",
+    "exit_code": 0,
+    "elapsed_seconds": 1.327262417,
+    "failed_tests": [],
+    "diagnostic_lines": [],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "swallow-publish-crate-error-in-sequence",
+    "kind": "oracle-probe",
+    "patch_sha256": "bddc6fd21da7535bf71f5431b39ddabbcfac61651844c8b12e9bd0ce6d1562bb",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.32343125,
+    "failed_tests": [
+      "test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31441704) panicked at xtask/src/node_retirement/tests.rs:144:63:"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  },
+  {
+    "name": "publish-only-first-crate-in-sequence",
+    "kind": "oracle-probe",
+    "patch_sha256": "ce6bee90a7ae4904a4bc9e9ca1cd07cc78fddb3749de7b258421b0afc38ec9f0",
+    "outcome": "FAILED",
+    "exit_code": 101,
+    "elapsed_seconds": 1.387256625,
+    "failed_tests": [
+      "test node_retirement::tests::git_revision_exists_requires_commit_objects ... FAILED"
+    ],
+    "diagnostic_lines": [
+      "thread 'node_retirement::tests::git_revision_exists_requires_commit_objects' (31442100) panicked at xtask/src/node_retirement/tests.rs:144:63:"
+    ],
+    "result_path": "$TMPDIR/…",
+    "stdout_path": "$TMPDIR/…",
+    "stderr_path": "$TMPDIR/…"
+  }
+]
