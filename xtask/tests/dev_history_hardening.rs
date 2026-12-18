@@ -1,9 +1,12 @@
-//! Acceptance and regression tests for `flyingrobots/wesley#1166`:
-//! - Sidecar tamper (`digest_mismatch`), missing sidecar (`missing`), and `history open`
-//!   path-traversal refusal (`P-7`).
+//! Acceptance and regression tests for `flyingrobots/wesley#1166`.
+//!
+//! Oracle:
+//! - Parley-vous sidecar verification (`digest_mismatch`, `missing`) and `history open`
+//!   refusal of invalid/path-traversal `<run>:<seq>` references (`#1166` / `P-7`).
 //! - Fast-path `git_common_dir` resolution skipping full tree fingerprinting on
-//!   `history query|open` and `WESLEY_DEV_HISTORY=off`.
-//! - Broken-stderr-safe `warn_degraded` fail-open execution.
+//!   `history query`, `history open`, explicit `WESLEY_DEV_HISTORY_DIR`, and
+//!   `WESLEY_DEV_HISTORY=off`.
+//! - Fail-open warning writes when stderr returns `EBADF`.
 //! - Literal Unix backslash preservation in storage root paths.
 
 #![cfg(unix)]
@@ -115,16 +118,9 @@ fn find_sidecar_pointer_ref(history_dir: &Path) -> (String, PathBuf) {
     (format!("{run_id}:{seq}"), sidecar_path)
 }
 
-#[test]
-fn history_open_detects_tampered_and_missing_sidecars() {
-    let temp = TempDir::new().expect("tempdir");
-    let repo = temp.path().join("repo");
-    let history = temp.path().join("history");
-    fs::create_dir_all(&repo).expect("create repo");
-    init_git_repo(&repo);
-
+fn emit_sidecar_receipt(repo: &Path, history: &Path) -> (String, PathBuf) {
     // Emit >64 KiB output so Parley-vous externalizes the diagnostic payload into a sidecar.
-    let fail = xtask_cmd(&repo, Some(&history))
+    let fail = xtask_cmd(repo, Some(history))
         .args([
             "check",
             "--id",
@@ -137,10 +133,66 @@ fn history_open_detects_tampered_and_missing_sidecars() {
         .output()
         .expect("run failing sidecar command");
     assert_eq!(fail.status.code(), Some(1));
+    find_sidecar_pointer_ref(history)
+}
 
-    let (sidecar_ref, sidecar_path) = find_sidecar_pointer_ref(&history);
+struct SpyGit {
+    path_env: String,
+    log_file: PathBuf,
+}
 
-    // Intact baseline.
+impl SpyGit {
+    fn install(base: &Path) -> Self {
+        let spy_bin = base.join("spy-bin");
+        let log_file = base.join("git-invocations.log");
+        fs::create_dir_all(&spy_bin).expect("create spy bin");
+        let real_git = String::from_utf8(
+            Command::new("which")
+                .arg("git")
+                .output()
+                .expect("locate git")
+                .stdout,
+        )
+        .expect("utf8 git path")
+        .trim()
+        .to_owned();
+        let spy_git = spy_bin.join("git");
+        fs::write(
+            &spy_git,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
+                log_file.display(),
+                real_git
+            ),
+        )
+        .expect("write spy git");
+        fs::set_permissions(&spy_git, fs::Permissions::from_mode(0o755)).expect("chmod spy git");
+        let orig_path = std::env::var("PATH").unwrap_or_default();
+        Self {
+            path_env: format!("{}:{orig_path}", spy_bin.display()),
+            log_file,
+        }
+    }
+
+    fn logged_calls(&self) -> Vec<String> {
+        fs::read_to_string(&self.log_file)
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+#[test]
+fn history_open_reports_digest_mismatch_for_tampered_sidecar() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    let history = temp.path().join("history");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+
+    let (sidecar_ref, sidecar_path) = emit_sidecar_receipt(&repo, &history);
+
     let open_intact = xtask_cmd(&repo, Some(&history))
         .args(["history", "open", &sidecar_ref])
         .output()
@@ -150,7 +202,6 @@ fn history_open_detects_tampered_and_missing_sidecars() {
     assert_eq!(intact["sidecar"]["state"].as_str(), Some("intact"));
     assert!(intact["held"]["output"].as_str().is_some());
 
-    // Tamper 1 byte of the sidecar on disk -> digest_mismatch.
     let mut bytes = fs::read(&sidecar_path).expect("read sidecar");
     let last = bytes.last_mut().expect("non-empty sidecar");
     *last = if *last == b' ' { b'\n' } else { b' ' };
@@ -167,9 +218,19 @@ fn history_open_detects_tampered_and_missing_sidecars() {
         Some("digest_mismatch")
     );
     assert!(tampered.get("held").is_none());
+}
 
-    // Delete sidecar -> missing.
+#[test]
+fn history_open_reports_missing_for_deleted_sidecar() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    let history = temp.path().join("history");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+
+    let (sidecar_ref, sidecar_path) = emit_sidecar_receipt(&repo, &history);
     fs::remove_file(&sidecar_path).expect("remove sidecar");
+
     let open_missing = xtask_cmd(&repo, Some(&history))
         .args(["history", "open", &sidecar_ref])
         .output()
@@ -189,7 +250,6 @@ fn history_open_refuses_path_traversal_specs() {
     fs::create_dir_all(history.join(".parley-vous/receipts")).expect("create receipts");
     init_git_repo(&repo);
 
-    // Plant a file outside the receipts directory that a traversal would target.
     fs::write(
         history.join(".parley-vous/secret.jsonl"),
         "{\"event\":\"secret\",\"sentinel\":\"DO_NOT_READ\"}\n",
@@ -198,16 +258,19 @@ fn history_open_refuses_path_traversal_specs() {
 
     for bad_ref in [
         "../secret:0",
+        "..:0",
         ".:0",
         "/etc/passwd:0",
         "foo/bar:0",
         "foo\\bar:0",
+        "C:secret:0",
+        "   :0",
         ":0",
     ] {
         let output = xtask_cmd(&repo, Some(&history))
             .args(["history", "open", bad_ref])
             .output()
-            .expect("run history open with traversal ref");
+            .expect("run history open with invalid ref");
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(
@@ -217,6 +280,10 @@ fn history_open_refuses_path_traversal_specs() {
             output.status.code()
         );
         assert!(
+            stderr.contains("invalid run identifier"),
+            "expected invalid run identifier message for `{bad_ref}`, got stderr: {stderr}"
+        );
+        assert!(
             !stdout.contains("DO_NOT_READ"),
             "traversal `{bad_ref}` leaked sentinel content"
         );
@@ -224,93 +291,109 @@ fn history_open_refuses_path_traversal_specs() {
 }
 
 #[test]
-fn history_query_and_dev_history_off_skip_tree_fingerprinting() {
+fn history_query_default_mode_only_resolves_git_common_dir() {
     let temp = TempDir::new().expect("tempdir");
     let repo = temp.path().join("repo");
-    let spy_bin = temp.path().join("spy-bin");
-    let git_log = temp.path().join("git-invocations.log");
     fs::create_dir_all(&repo).expect("create repo");
-    fs::create_dir_all(&spy_bin).expect("create spy bin");
     init_git_repo(&repo);
+    let spy = SpyGit::install(temp.path());
 
-    let real_git = String::from_utf8(
-        Command::new("which")
-            .arg("git")
-            .output()
-            .expect("locate git")
-            .stdout,
-    )
-    .expect("utf8 git path")
-    .trim()
-    .to_owned();
-
-    let spy_git = spy_bin.join("git");
-    fs::write(
-        &spy_git,
-        format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
-            git_log.display(),
-            real_git
-        ),
-    )
-    .expect("write spy git");
-    fs::set_permissions(&spy_git, fs::Permissions::from_mode(0o755)).expect("chmod spy git");
-
-    let orig_path = std::env::var("PATH").unwrap_or_default();
-    let spy_path = format!("{}:{orig_path}", spy_bin.display());
-
-    // 1. Default-mode `history query` should only resolve git-common-dir, never status/diff/ls-files.
-    let query_default = xtask_cmd(&repo, None)
-        .env("PATH", &spy_path)
+    let output = xtask_cmd(&repo, None)
+        .env("PATH", &spy.path_env)
         .args(["history", "query", "--view", "everything"])
         .output()
         .expect("run default history query");
     assert!(
-        query_default.status.success(),
+        output.status.success(),
         "default history query failed: {}",
-        String::from_utf8_lossy(&query_default.stderr)
+        String::from_utf8_lossy(&output.stderr)
     );
-    let logged_default = fs::read_to_string(&git_log).unwrap_or_default();
-    assert!(
-        !logged_default.contains("status")
-            && !logged_default.contains("diff")
-            && !logged_default.contains("ls-files"),
-        "history query must not run working-tree fingerprinting, saw git calls:\n{logged_default}"
-    );
-
-    // 2. Explicit WESLEY_DEV_HISTORY_DIR `history query` should spawn zero git commands.
-    let explicit_history = temp.path().join("explicit-history");
-    fs::write(&git_log, "").expect("clear git log");
-    let query_explicit = xtask_cmd(&repo, Some(&explicit_history))
-        .env("PATH", &spy_path)
-        .args(["history", "query", "--view", "everything"])
-        .output()
-        .expect("run explicit history query");
-    assert!(query_explicit.status.success());
-    let logged_explicit = fs::read_to_string(&git_log).unwrap_or_default();
-    assert!(
-        logged_explicit.trim().is_empty(),
-        "explicit WESLEY_DEV_HISTORY_DIR query should not invoke git, saw:\n{logged_explicit}"
-    );
-
-    // 3. WESLEY_DEV_HISTORY=off check should spawn zero git commands.
-    fs::write(&git_log, "").expect("clear git log");
-    let off_run = xtask_cmd(&repo, None)
-        .env("PATH", &spy_path)
-        .env("WESLEY_DEV_HISTORY", "off")
-        .args(["check", "--id", "off-fast", "--", "/bin/sh", "-c", "exit 0"])
-        .output()
-        .expect("run WESLEY_DEV_HISTORY=off check");
-    assert!(off_run.status.success());
-    let logged_off = fs::read_to_string(&git_log).unwrap_or_default();
-    assert!(
-        logged_off.trim().is_empty(),
-        "WESLEY_DEV_HISTORY=off should not invoke git, saw:\n{logged_off}"
+    assert_eq!(
+        spy.logged_calls(),
+        vec!["rev-parse --git-common-dir".to_owned()],
+        "default history query must only resolve git-common-dir and never fingerprint the tree"
     );
 }
 
 #[test]
-fn warn_degraded_does_not_panic_when_stderr_is_closed() {
+fn history_open_default_mode_only_resolves_git_common_dir() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+    let spy = SpyGit::install(temp.path());
+
+    let output = xtask_cmd(&repo, None)
+        .env("PATH", &spy.path_env)
+        .args(["history", "open", "01NONEXISTENTRUN0000000000:0"])
+        .output()
+        .expect("run default history open");
+    assert!(
+        output.status.success(),
+        "default history open failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        spy.logged_calls(),
+        vec!["rev-parse --git-common-dir".to_owned()],
+        "default history open must only resolve git-common-dir and never fingerprint the tree"
+    );
+}
+
+#[test]
+fn explicit_history_dir_skips_git_for_history_reads() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    let explicit_history = temp.path().join("explicit-history");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+    let spy = SpyGit::install(temp.path());
+
+    let query = xtask_cmd(&repo, Some(&explicit_history))
+        .env("PATH", &spy.path_env)
+        .args(["history", "query", "--view", "everything"])
+        .output()
+        .expect("run explicit history query");
+    assert!(query.status.success());
+
+    let open = xtask_cmd(&repo, Some(&explicit_history))
+        .env("PATH", &spy.path_env)
+        .args(["history", "open", "01NONEXISTENTRUN0000000000:0"])
+        .output()
+        .expect("run explicit history open");
+    assert!(open.status.success());
+
+    assert!(
+        spy.logged_calls().is_empty(),
+        "explicit WESLEY_DEV_HISTORY_DIR reads must spawn zero git commands, saw: {:?}",
+        spy.logged_calls()
+    );
+}
+
+#[test]
+fn dev_history_off_skips_git_completely() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+    let spy = SpyGit::install(temp.path());
+
+    let output = xtask_cmd(&repo, None)
+        .env("PATH", &spy.path_env)
+        .env("WESLEY_DEV_HISTORY", "off")
+        .args(["check", "--id", "off-fast", "--", "/bin/sh", "-c", "exit 0"])
+        .output()
+        .expect("run WESLEY_DEV_HISTORY=off check");
+    assert!(output.status.success());
+    assert!(
+        spy.logged_calls().is_empty(),
+        "WESLEY_DEV_HISTORY=off must spawn zero git commands, saw: {:?}",
+        spy.logged_calls()
+    );
+}
+
+#[test]
+fn warn_degraded_does_not_panic_when_stderr_is_unwritable() {
     let temp = TempDir::new().expect("tempdir");
     let repo = temp.path().join("repo");
     let blocker = temp.path().join("not-a-dir");
@@ -319,7 +402,7 @@ fn warn_degraded_does_not_panic_when_stderr_is_closed() {
 
     // Redirect fd 2 to a read-only descriptor so writing any warning to stderr fails with EBADF
     // instead of succeeding or reusing fd 2 for an unrelated opened file.
-    let status = Command::new("/bin/sh")
+    let output = Command::new("/bin/sh")
         .current_dir(&repo)
         .env_remove("WESLEY_DEV_HISTORY")
         .env("WESLEY_DEV_HISTORY_DIR", &blocker)
@@ -329,12 +412,12 @@ fn warn_degraded_does_not_panic_when_stderr_is_closed() {
             "sh",
             XTASK_BIN,
         ])
-        .status()
+        .output()
         .expect("run xtask with unwritable stderr");
     assert_eq!(
-        status.code(),
+        output.status.code(),
         Some(0),
-        "warn_degraded must remain fail-open and not panic (exit 101) when stderr is closed"
+        "warn_degraded must remain fail-open and not panic (exit 101) when stderr returns EBADF"
     );
 }
 
@@ -360,7 +443,6 @@ fn unix_storage_path_preserves_literal_backslashes() {
         .expect("run check with backslash history root");
     assert_eq!(fail.status.code(), Some(3));
 
-    // Receipts must live under the literal backslash path, never under mangled slash subdirectories.
     let receipts_dir = backslash_history.join(".parley-vous").join("receipts");
     let receipt_count = fs::read_dir(&receipts_dir)
         .map(|entries| {

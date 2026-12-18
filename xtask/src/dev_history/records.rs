@@ -197,7 +197,14 @@ pub(super) fn failure_error_copy(
                 "check `{check_id}` (`{label}`) failed with exit code {}",
                 termination.exit_code()
             ),
-            "inspect the sibling `check.diagnostic` record for this run via `cargo xtask history open <run>:<seq>` (list sequences with `cargo xtask history query --view everything --no-fold`)",
+            match diagnostics {
+                DiagnosticPresence::Saved => {
+                    "inspect the sibling `check.diagnostic` record for this run via `cargo xtask history open <run>:<seq>` (list sequences with `cargo xtask history query --view everything --no-fold`)"
+                }
+                DiagnosticPresence::None => {
+                    "re-run the check; diagnostic capture could not be recorded in this receipt"
+                }
+            },
         ),
     }
 }
@@ -276,5 +283,27 @@ mod tests {
         assert_eq!(code_none, "check.interrupted");
         assert!(!remedy_none.contains("partial diagnostics were saved"));
         assert!(remedy_none.contains("before any diagnostics were captured"));
+    }
+
+    #[test]
+    fn failed_copy_reflects_whether_diagnostics_were_saved() {
+        let (code_saved, _, remedy_saved) = failure_error_copy(
+            "lint",
+            "cargo clippy",
+            ProcessTermination::Exited(1),
+            DiagnosticPresence::Saved,
+        );
+        assert_eq!(code_saved, "check.failed");
+        assert!(remedy_saved.contains("check.diagnostic"));
+
+        let (code_none, _, remedy_none) = failure_error_copy(
+            "lint",
+            "cargo clippy",
+            ProcessTermination::Exited(1),
+            DiagnosticPresence::None,
+        );
+        assert_eq!(code_none, "check.failed");
+        assert!(!remedy_none.contains("check.diagnostic"));
+        assert!(remedy_none.contains("could not be recorded"));
     }
 }

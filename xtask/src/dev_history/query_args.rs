@@ -176,10 +176,16 @@ fn parse_record_ref(record_ref: &str) -> Result<RecordRequest, Error> {
             "invalid record reference `{record_ref}` (expected `<run>:<seq>`)"
         ))
     })?;
-    if run.is_empty() || run == "." || run.contains('/') || run.contains('\\') || run.contains("..")
+    if run.trim().is_empty()
+        || run == "."
+        || run.contains('/')
+        || run.contains('\\')
+        || run.contains(':')
+        || run.contains("..")
+        || run.chars().any(char::is_control)
     {
         return Err(Error::Usage(format!(
-            "invalid run identifier in `{record_ref}` (must be a single non-empty run id without path separators or `..`)"
+            "invalid run identifier in `{record_ref}` (must be a single non-empty run id without path separators, `:`, control characters, or `..`)"
         )));
     }
     let seq: u64 = seq_str.parse().map_err(|_| {
@@ -219,4 +225,31 @@ fn parse_i64_value(args: &[OsString], index: &mut usize, flag: &str) -> Result<i
     let raw = take_value(args, index, flag)?;
     raw.parse::<i64>()
         .map_err(|_| Error::Usage(format!("`{flag}` expects an integer, got `{raw}`")))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::parse_record_ref;
+
+    #[test]
+    fn record_ref_rejects_traversal_colons_whitespace_and_control_chars() {
+        for bad in [
+            "../secret:0",
+            "..:0",
+            ".:0",
+            "foo/bar:0",
+            "foo\\bar:0",
+            "C:secret:0",
+            "   :0",
+            "run\0evil:0",
+            "run\nevil:0",
+            ":0",
+        ] {
+            let err = parse_record_ref(bad).expect_err("expected usage error");
+            assert!(
+                err.to_string().contains("invalid run identifier"),
+                "unexpected error for `{bad}`: {err}"
+            );
+        }
+    }
 }
