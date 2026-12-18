@@ -1,10 +1,89 @@
 //! Structured receipt record payloads emitted by development-history sessions.
 
+use super::git_identity::{
+    GitIdentity, build_bookkeeping, build_head_resolved, build_inv_resolved,
+};
 use super::runner::{ProcessTermination, RunOutput};
+use parley_vous_core::messages::{Error as ParleyError, HeadEffects, ReceiptStep, SchemaRef};
+use parley_vous_core::write::{
+    DeclaredSecrets, Head, HeadInput, Question, Record, SecretSet, Started, Supplied, build_head,
+};
 use serde_json::{Map, Value, json};
 
+const TOOL_NAME: &str = "wesley-xtask";
 const DIAGNOSTIC_SCHEMA_ID: &str = "wesley.xtask.check_diagnostic";
 const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.0.0";
+
+#[cfg(unix)]
+pub(super) struct HeadSpec<'a> {
+    pub(super) command: &'a str,
+    pub(super) selected_checks: &'a [&'a str],
+    pub(super) executed_command: Option<&'a [String]>,
+    pub(super) argv: &'a [String],
+}
+
+#[cfg(unix)]
+pub(super) fn derive_invocation_id(
+    spec: &HeadSpec<'_>,
+    git: &GitIdentity,
+) -> Result<Option<String>, String> {
+    let inv_resolved = build_inv_resolved(
+        spec.command,
+        spec.selected_checks,
+        spec.executed_command,
+        git,
+    );
+    let question = Question {
+        tool: TOOL_NAME,
+        version: env!("CARGO_PKG_VERSION"),
+        command: spec.command,
+        resolved: &inv_resolved,
+    };
+    let secrets = SecretSet::default();
+    question
+        .inv(&secrets, &[])
+        .map_err(|err| format!("failed to derive invocation identity: {err:?}"))
+}
+
+#[cfg(unix)]
+pub(super) fn build_receipt_head(
+    started: &Started,
+    spec: &HeadSpec<'_>,
+    git: &GitIdentity,
+    inv: Option<&str>,
+) -> Result<Head, String> {
+    let bookkeeping = build_bookkeeping(&started.place.dir, &started.history_bookkeeping());
+    let mut effects_extra = Map::new();
+    effects_extra.insert("bookkeeping".to_owned(), Value::Array(bookkeeping));
+    let effects = HeadEffects {
+        reads: Some(vec!["workspace".to_owned()]),
+        writes: Some(Vec::new()),
+        network: Some(false),
+        idempotent: Some(true),
+        extra: effects_extra,
+    };
+    let head_resolved = build_head_resolved(
+        spec.command,
+        spec.selected_checks,
+        spec.executed_command,
+        git,
+    );
+    let head_input = HeadInput {
+        tool: TOOL_NAME,
+        version: env!("CARGO_PKG_VERSION"),
+        inv,
+        session: None,
+        argv: spec.argv,
+        resolved: &head_resolved,
+        inputs: &[],
+        effects,
+        dry_run: false,
+    };
+    let declared = DeclaredSecrets::default();
+    let supplied = Supplied::default();
+    build_head(&head_input, &declared, &supplied)
+        .map_err(|err| format!("failed to build receipt head: {err:?}"))
+}
 
 pub(super) fn step_detail(check_id: &str, label: &str, output: &RunOutput) -> Map<String, Value> {
     let mut detail = Map::new();
@@ -97,7 +176,56 @@ pub(super) fn failure_error_copy(
                 "check `{check_id}` (`{label}`) failed with exit code {}",
                 termination.exit_code()
             ),
-            "run `cargo xtask history open <run>:<seq>` to inspect captured diagnostics",
+            "inspect the sibling `check.diagnostic` record for this run via `cargo xtask history open <run>:<seq>` (list sequences with `cargo xtask history query --view everything --no-fold`)",
         ),
     }
+}
+
+pub(super) fn build_step_record(
+    decision: String,
+    because: &str,
+    detail: Map<String, Value>,
+) -> Result<Record, parley_vous_core::write::Refusal> {
+    let step = ReceiptStep {
+        event: "receipt.step".to_owned(),
+        t: 0,
+        seq: 0,
+        run: String::new(),
+        decision,
+        because: because.to_owned(),
+        detail: Some(detail),
+        schema: SchemaRef {
+            id: ReceiptStep::SCHEMA_ID.to_owned(),
+            version: ReceiptStep::SCHEMA_VERSION.to_owned(),
+        },
+        extra: Map::new(),
+    };
+    Record::from_message(&step)
+}
+
+pub(super) fn build_error_record(
+    code: &str,
+    problem: &str,
+    remedy: Option<&str>,
+    extra: Map<String, Value>,
+) -> Result<Record, parley_vous_core::write::Refusal> {
+    let error = ParleyError {
+        event: "error".to_owned(),
+        t: 0,
+        seq: 0,
+        run: String::new(),
+        code: code.to_owned(),
+        problem: problem.to_owned(),
+        measured: None,
+        limit: None,
+        remedy: remedy.map(str::to_owned),
+        remedy_target: None,
+        retryable: Some(true),
+        schema: SchemaRef {
+            id: ParleyError::SCHEMA_ID.to_owned(),
+            version: ParleyError::SCHEMA_VERSION.to_owned(),
+        },
+        extra,
+    };
+    Record::from_message(&error)
 }

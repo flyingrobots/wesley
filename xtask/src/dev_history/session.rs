@@ -1,16 +1,17 @@
 //! Fail-open Parley-vous recording session for an `xtask` invocation.
 
-use super::git_identity::{
-    GitIdentity, build_bookkeeping, build_head_resolved, build_inv_resolved, discover_git_identity,
-};
+use super::git_identity::{GitIdentity, discover_git_identity};
 use super::ports::{DevHistoryMode, DevRoot, SilentStreams, resolve_dev_history_mode};
-use super::records::{diagnostic_record_map, error_extra, failure_error_copy, step_detail};
-use super::runner::{RunOutput, run_streaming_command};
+use super::records::{
+    HeadSpec, build_error_record, build_receipt_head, build_step_record, derive_invocation_id,
+    diagnostic_record_map, error_extra, failure_error_copy, step_detail,
+};
+use super::runner::{ProcessTermination, RunOutput, run_streaming_command};
+use super::signals;
 use crate::{Error, command_label};
-use parley_vous_core::messages::{Error as ParleyError, HeadEffects, ReceiptStep, SchemaRef};
 use parley_vous_core::write::{
-    DeclaredSecrets, ERROR_STATUS, HeadInput, OutputMode, Question, Record, Retention, Route, Run,
-    Scrub, SecretSet, StartConfig, Supplied, build_head, reserve_run_with_output,
+    ERROR_STATUS, OutputMode, Record, Retention, Route, Run, Scrub, SecretSet, StartConfig,
+    Started, Supplied, reserve_run_with_output,
 };
 use serde_json::{Map, Value, json};
 use std::num::NonZeroU64;
@@ -53,6 +54,7 @@ impl Session {
         executed_command: Option<&[String]>,
         argv: Vec<String>,
     ) -> Self {
+        signals::install_session_signal_handler();
         let git = discover_git_identity();
         let mode = resolve_dev_history_mode(git.git_common_dir.as_deref());
         let spec = SessionSpec {
@@ -79,6 +81,9 @@ impl Session {
         args: &[&str],
     ) -> Result<(), Error> {
         let label = command_label(program, args);
+        if let Some(sig) = signals::pending_signal() {
+            return self.record_interrupted_step(check_id, &label, sig);
+        }
         println!("xtask: {label}");
 
         let output = match run_streaming_command(program, args, &label) {
@@ -105,42 +110,20 @@ impl Session {
     where
         F: FnOnce() -> Result<(), Error>,
     {
+        if let Some(sig) = signals::pending_signal() {
+            return self.record_interrupted_step(check_id, check_id, sig);
+        }
         let started = Instant::now();
         let result = check();
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         match &result {
-            Ok(()) => {
-                let mut detail = Map::new();
-                detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
-                detail.insert("outcome".to_owned(), Value::String("pass".to_owned()));
-                detail.insert("duration_ms".to_owned(), json!(duration_ms));
-                self.emit_step(format!("check.{check_id}"), "passed", detail);
-            }
-            Err(err) => {
-                self.had_error = true;
-                let mut detail = Map::new();
-                detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
-                detail.insert("outcome".to_owned(), Value::String("fail".to_owned()));
-                detail.insert("duration_ms".to_owned(), json!(duration_ms));
-                detail.insert("error".to_owned(), Value::String(err.to_string()));
-                if let Error::CheckFailed { failures, .. } = err {
-                    detail.insert("failures".to_owned(), json!(failures));
-                }
-                self.emit_step(format!("check.{check_id}"), "failed", detail);
-
-                let mut extra = Map::new();
-                extra.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
-                extra.insert("duration_ms".to_owned(), json!(duration_ms));
-                if let Error::CheckFailed { failures, .. } = err {
-                    extra.insert("failures".to_owned(), json!(failures));
-                }
-                self.emit_error(
-                    "check.failed",
-                    &format!("in-process check `{check_id}` failed: {err}"),
-                    Some("inspect the reported check failures and re-run the check"),
-                    extra,
-                );
-            }
+            Ok(()) => self.record_in_process_pass(check_id, duration_ms),
+            Err(err) => self.record_in_process_failure(check_id, duration_ms, err),
+        }
+        if result.is_ok()
+            && let Some(sig) = signals::pending_signal()
+        {
+            return self.record_interrupted_step(check_id, check_id, sig);
         }
         result
     }
@@ -154,7 +137,9 @@ impl Session {
 
     pub(super) fn finish(mut self) {
         #[cfg(unix)]
-        if let RecorderState::Active(mut active) = self.state {
+        if let RecorderState::Active(mut active) =
+            std::mem::replace(&mut self.state, RecorderState::Degraded)
+        {
             let status = if self.had_error { ERROR_STATUS } else { 0 };
             match active.run.end(
                 &mut active.fs,
@@ -180,8 +165,75 @@ impl Session {
                 Err(err) => warn_degraded(&format!("failed to finalize receipt: {err:?}")),
             }
             active.run.release(&mut active.fs);
-            self.state = RecorderState::Degraded;
         }
+    }
+
+    fn record_in_process_pass(&mut self, check_id: &str, duration_ms: u64) {
+        let mut detail = Map::new();
+        detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        detail.insert("outcome".to_owned(), Value::String("pass".to_owned()));
+        detail.insert("duration_ms".to_owned(), json!(duration_ms));
+        self.emit_step(format!("check.{check_id}"), "passed", detail);
+    }
+
+    fn record_in_process_failure(&mut self, check_id: &str, duration_ms: u64, err: &Error) {
+        self.had_error = true;
+        let mut detail = Map::new();
+        detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        detail.insert("outcome".to_owned(), Value::String("fail".to_owned()));
+        detail.insert("duration_ms".to_owned(), json!(duration_ms));
+        detail.insert("error".to_owned(), Value::String(err.to_string()));
+        if let Error::CheckFailed { failures, .. } = err {
+            detail.insert("failures".to_owned(), json!(failures));
+        }
+        self.emit_step(format!("check.{check_id}"), "failed", detail);
+
+        let mut extra = Map::new();
+        extra.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        extra.insert("duration_ms".to_owned(), json!(duration_ms));
+        if let Error::CheckFailed { failures, .. } = err {
+            extra.insert("failures".to_owned(), json!(failures));
+        }
+        self.emit_error(
+            "check.failed",
+            &format!("in-process check `{check_id}` failed: {err}"),
+            Some("inspect the reported check failures and re-run the check"),
+            extra,
+        );
+    }
+
+    fn record_interrupted_step(
+        &mut self,
+        check_id: &str,
+        label: &str,
+        signal: i32,
+    ) -> Result<(), Error> {
+        let termination = ProcessTermination::Interrupted(signal);
+        let code = termination.exit_code();
+        self.had_error = true;
+        let mut detail = Map::new();
+        detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        detail.insert("command".to_owned(), Value::String(label.to_owned()));
+        detail.insert(
+            "outcome".to_owned(),
+            Value::String("interrupted".to_owned()),
+        );
+        detail.insert("signal".to_owned(), json!(signal));
+        detail.insert("exit_code".to_owned(), json!(code));
+        self.emit_step(format!("check.{check_id}"), "interrupted", detail);
+
+        let (err_code, problem, remedy) = failure_error_copy(check_id, label, termination);
+        let mut extra = Map::new();
+        extra.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
+        extra.insert("command".to_owned(), Value::String(label.to_owned()));
+        extra.insert("signal".to_owned(), json!(signal));
+        extra.insert("exit_code".to_owned(), json!(code));
+        self.emit_error(err_code, &problem, Some(remedy), extra);
+
+        Err(Error::CommandFailed {
+            command: label.to_owned(),
+            code,
+        })
     }
 
     fn record_runner_error(&mut self, check_id: &str, label: &str, err: &Error) {
@@ -240,21 +292,7 @@ impl Session {
     }
 
     fn emit_step(&mut self, decision: String, because: &str, detail: Map<String, Value>) {
-        let step = ReceiptStep {
-            event: "receipt.step".to_owned(),
-            t: 0,
-            seq: 0,
-            run: String::new(),
-            decision,
-            because: because.to_owned(),
-            detail: Some(detail),
-            schema: SchemaRef {
-                id: ReceiptStep::SCHEMA_ID.to_owned(),
-                version: ReceiptStep::SCHEMA_VERSION.to_owned(),
-            },
-            extra: Map::new(),
-        };
-        match Record::from_message(&step) {
+        match build_step_record(decision, because, detail) {
             Ok(record) => self.emit_record(Route::Receipt, &record, &Scrub::Tool),
             Err(err) => warn_degraded(&format!("failed to build receipt step: {err:?}")),
         }
@@ -267,25 +305,7 @@ impl Session {
         remedy: Option<&str>,
         extra: Map<String, Value>,
     ) {
-        let error = ParleyError {
-            event: "error".to_owned(),
-            t: 0,
-            seq: 0,
-            run: String::new(),
-            code: code.to_owned(),
-            problem: problem.to_owned(),
-            measured: None,
-            limit: None,
-            remedy: remedy.map(str::to_owned),
-            remedy_target: None,
-            retryable: Some(true),
-            schema: SchemaRef {
-                id: ParleyError::SCHEMA_ID.to_owned(),
-                version: ParleyError::SCHEMA_VERSION.to_owned(),
-            },
-            extra,
-        };
-        match Record::from_message(&error) {
+        match build_error_record(code, problem, remedy, extra) {
             Ok(record) => self.emit_record(Route::Stderr, &record, &Scrub::Tool),
             Err(err) => warn_degraded(&format!("failed to build error record: {err:?}")),
         }
@@ -293,23 +313,31 @@ impl Session {
 
     fn emit_record(&mut self, route: Route, record: &Record, scrub: &Scrub<'_>) {
         #[cfg(unix)]
-        if let RecorderState::Active(active) = &mut self.state {
-            match active.run.emit(
-                &mut active.fs,
-                &mut active.clock,
-                &mut active.streams,
-                route,
-                record,
-                scrub,
-            ) {
-                Ok(emitted) if !emitted.receipt => {
-                    warn_degraded("receipt append was not confirmed by sink");
-                    self.state = RecorderState::Degraded;
+        {
+            let degrade_reason = if let RecorderState::Active(active) = &mut self.state {
+                match active.run.emit(
+                    &mut active.fs,
+                    &mut active.clock,
+                    &mut active.streams,
+                    route,
+                    record,
+                    scrub,
+                ) {
+                    Ok(emitted) if !emitted.receipt => {
+                        Some("receipt append was not confirmed by sink".to_owned())
+                    }
+                    Ok(_) => None,
+                    Err(err) => Some(format!("failed to emit receipt record: {err:?}")),
                 }
-                Ok(_) => {}
-                Err(err) => {
-                    warn_degraded(&format!("failed to emit receipt record: {err:?}"));
-                    self.state = RecorderState::Degraded;
+            } else {
+                None
+            };
+            if let Some(reason) = degrade_reason {
+                warn_degraded(&reason);
+                if let RecorderState::Active(mut active) =
+                    std::mem::replace(&mut self.state, RecorderState::Degraded)
+                {
+                    active.run.release(&mut active.fs);
                 }
             }
         }
@@ -336,6 +364,14 @@ fn start_recorder(_root: &DevRoot, _git: &GitIdentity, _spec: &SessionSpec<'_>) 
 }
 
 #[cfg(unix)]
+struct StartPorts {
+    fs: parley_vous::NativeFilesystem,
+    clock: parley_vous::NativeClock,
+    randomness: parley_vous::NativeRandomness,
+    streams: SilentStreams,
+}
+
+#[cfg(unix)]
 fn try_start_recorder(
     root: &DevRoot,
     git: &GitIdentity,
@@ -343,108 +379,95 @@ fn try_start_recorder(
 ) -> Result<ActiveRun, String> {
     root.ensure_exists()?;
     let env = root.environment()?;
-    let mut fs = parley_vous::NativeFilesystem::default();
-    let mut clock = parley_vous::NativeClock::default();
-    let mut randomness = parley_vous::NativeRandomness;
-    let mut streams = SilentStreams;
-
-    let inv_resolved = build_inv_resolved(
-        spec.command,
-        spec.selected_checks,
-        spec.executed_command,
-        git,
-    );
-    let question = Question {
-        tool: TOOL_NAME,
-        version: env!("CARGO_PKG_VERSION"),
-        command: spec.command,
-        resolved: &inv_resolved,
+    let mut ports = StartPorts {
+        fs: parley_vous::NativeFilesystem::default(),
+        clock: parley_vous::NativeClock::default(),
+        randomness: parley_vous::NativeRandomness,
+        streams: SilentStreams,
     };
-    let secrets = SecretSet::default();
-    let inv = question
-        .inv(&secrets, &[])
-        .map_err(|err| format!("failed to derive invocation identity: {err:?}"))?;
+    let head_spec = HeadSpec {
+        command: spec.command,
+        selected_checks: spec.selected_checks,
+        executed_command: spec.executed_command,
+        argv: &spec.argv,
+    };
+    let inv = derive_invocation_id(&head_spec, git)?;
+    let started = bootstrap_parley_run(&mut ports, &env, inv.as_deref())?;
+    let head = build_receipt_head(&started, &head_spec, git, inv.as_deref())?;
+    let supplied = Supplied::default();
+    let mut run = Run::new(started);
+    if let Err(err) = run.write_head(
+        &mut ports.fs,
+        &mut ports.clock,
+        &mut ports.streams,
+        &head,
+        &supplied,
+    ) {
+        let _ = run.abort(&mut ports.fs);
+        return Err(format!("failed to write receipt head: {err:?}"));
+    }
+    apply_retention(&mut run, &mut ports);
 
+    Ok(ActiveRun {
+        fs: ports.fs,
+        clock: ports.clock,
+        streams: ports.streams,
+        run,
+    })
+}
+
+#[cfg(unix)]
+fn bootstrap_parley_run(
+    ports: &mut StartPorts,
+    env: &super::ports::DevEnvironment,
+    inv: Option<&str>,
+) -> Result<Started, String> {
     let start_config = StartConfig {
         tool: TOOL_NAME,
         version: env!("CARGO_PKG_VERSION"),
         session: None,
-        inv: inv.as_deref(),
+        inv,
         dry_run: false,
-        secrets,
+        secrets: SecretSet::default(),
         early_failure: None,
     };
     let reserved = reserve_run_with_output(
-        &mut fs,
-        &env,
-        &mut clock,
-        &mut randomness,
-        &mut streams,
+        &mut ports.fs,
+        env,
+        &mut ports.clock,
+        &mut ports.randomness,
+        &mut ports.streams,
         &start_config,
         OutputMode::default(),
     )
     .map_err(|err| format!("failed to reserve Parley-vous receipt: {err:?}"))?;
+    reserved
+        .bootstrap(
+            &mut ports.fs,
+            &mut ports.clock,
+            &mut ports.streams,
+            &start_config,
+        )
+        .map_err(|err| format!("failed to bootstrap Parley-vous receipt: {err:?}"))
+}
 
-    let started = reserved
-        .bootstrap(&mut fs, &mut clock, &mut streams, &start_config)
-        .map_err(|err| format!("failed to bootstrap Parley-vous receipt: {err:?}"))?;
-
-    let bookkeeping = build_bookkeeping(&started.place.dir, &started.history_bookkeeping());
-    let mut effects_extra = Map::new();
-    effects_extra.insert("bookkeeping".to_owned(), Value::Array(bookkeeping));
-    let effects = HeadEffects {
-        reads: Some(vec!["workspace".to_owned()]),
-        writes: Some(Vec::new()),
-        network: Some(false),
-        idempotent: Some(true),
-        extra: effects_extra,
-    };
-
-    let head_resolved = build_head_resolved(
-        spec.command,
-        spec.selected_checks,
-        spec.executed_command,
-        git,
-    );
-    let head_input = HeadInput {
-        tool: TOOL_NAME,
-        version: env!("CARGO_PKG_VERSION"),
-        inv: inv.as_deref(),
-        session: None,
-        argv: &spec.argv,
-        resolved: &head_resolved,
-        inputs: &[],
-        effects,
-        dry_run: false,
-    };
-    let declared = DeclaredSecrets::default();
-    let supplied = Supplied::default();
-    let head = build_head(&head_input, &declared, &supplied)
-        .map_err(|err| format!("failed to build receipt head: {err:?}"))?;
-
-    let mut run = Run::new(started);
-    if let Err(err) = run.write_head(&mut fs, &mut clock, &mut streams, &head, &supplied) {
-        let _ = run.abort(&mut fs);
-        return Err(format!("failed to write receipt head: {err:?}"));
-    }
-
+#[cfg(unix)]
+fn apply_retention(run: &mut Run, ports: &mut StartPorts) {
     if let Some(limit) = NonZeroU64::new(MAX_RETAINED_RECEIPTS) {
         let _ = run.retain(
-            &mut fs,
-            &mut clock,
-            &mut streams,
-            &mut randomness,
+            &mut ports.fs,
+            &mut ports.clock,
+            &mut ports.streams,
+            &mut ports.randomness,
             Retention::by_count(limit),
         );
     }
-    let _ = run.retain_history(&mut fs, &mut clock, &mut streams, &mut randomness);
-
-    Ok(ActiveRun {
-        fs,
-        clock,
-        streams,
-        run,
-    })
+    let _ = run.retain_history(
+        &mut ports.fs,
+        &mut ports.clock,
+        &mut ports.streams,
+        &mut ports.randomness,
+    );
 }
 
 fn warn_degraded(reason: &str) {

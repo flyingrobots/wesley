@@ -13,6 +13,9 @@ pub(super) const DEV_HISTORY_ENV: &str = "WESLEY_DEV_HISTORY";
 /// Environment variable overriding the shared development-history root directory.
 pub(super) const DEV_HISTORY_DIR_ENV: &str = "WESLEY_DEV_HISTORY_DIR";
 
+/// Ambient product prefix blocked from leaking into development-history runs.
+const PARLEY_VOUS_ENV_PREFIX: &str = "PARLEY_VOUS_";
+
 /// Resolved storage root for development-history receipts, sidecars, and daily history segments.
 #[derive(Debug, Clone)]
 pub(super) struct DevRoot {
@@ -29,6 +32,12 @@ pub(super) struct DevRoot {
 pub(super) enum DevHistoryMode {
     Disabled,
     Enabled(DevRoot),
+}
+
+#[derive(Debug, Clone, Copy)]
+enum HistoryMirrorMode {
+    Enabled,
+    Disabled,
 }
 
 impl DevRoot {
@@ -49,17 +58,27 @@ impl DevRoot {
         Ok(())
     }
 
+    /// Returns the normalized POSIX path of this development-history root directory.
+    #[cfg(unix)]
+    pub(super) fn root_posix(&self) -> Result<String, String> {
+        normalize_posix(&self.root)
+    }
+
     /// Builds a `parley-vous-core` [`Environment`] rooted at this development-history directory.
     pub(super) fn environment(&self) -> Result<DevEnvironment, String> {
-        self.build_environment(true)
+        self.build_environment(HistoryMirrorMode::Enabled)
     }
 
-    /// Builds a read-only [`Environment`] whose own reader receipt does not mirror to history.
+    /// Builds a read-only [`Environment`] isolated from ambient `PARLEY_VOUS_*` settings.
+    #[cfg(unix)]
     pub(super) fn read_environment(&self) -> Result<DevEnvironment, String> {
-        self.build_environment(false)
+        self.build_environment(HistoryMirrorMode::Disabled)
     }
 
-    fn build_environment(&self, mirror_history: bool) -> Result<DevEnvironment, String> {
+    fn build_environment(
+        &self,
+        history_mirror: HistoryMirrorMode,
+    ) -> Result<DevEnvironment, String> {
         let root_posix = normalize_posix(&self.root)?;
         let history_dir_posix = normalize_posix(&self.history_dir)?;
         Ok(DevEnvironment {
@@ -67,11 +86,12 @@ impl DevRoot {
             root_posix,
             history_dir_posix,
             explicit_override: self.explicit_override,
-            mirror_history,
+            history_mirror,
         })
     }
 
     /// Lists existing `YYYY-MM-DD.jsonl` shared history segments in deterministic order.
+    #[cfg(unix)]
     pub(super) fn discover_history_segments(&self) -> Vec<String> {
         let Ok(entries) = fs::read_dir(&self.history_dir) else {
             return Vec::new();
@@ -96,25 +116,19 @@ impl DevRoot {
     }
 }
 
-/// Resolves where development history lives for the current repository or fallback state home.
-pub(super) fn resolve_dev_history_mode(git_common_dir: Option<&Path>) -> DevHistoryMode {
-    if let Ok(value) = env::var(DEV_HISTORY_ENV) {
-        let normalized = value.trim().to_ascii_lowercase();
-        if matches!(normalized.as_str(), "off" | "0" | "false" | "no") {
-            return DevHistoryMode::Disabled;
-        }
-    }
-
+/// Resolves the storage root for development history regardless of `WESLEY_DEV_HISTORY=off`
+/// (used by read-only `history query` / `history open`).
+pub(super) fn resolve_dev_history_root(git_common_dir: Option<&Path>) -> DevRoot {
     if let Ok(override_dir) = env::var(DEV_HISTORY_DIR_ENV) {
         let trimmed = override_dir.trim();
         if !trimmed.is_empty() {
             let root = absolute_path(Path::new(trimmed));
             let history_dir = root.join("history");
-            return DevHistoryMode::Enabled(DevRoot {
+            return DevRoot {
                 root,
                 history_dir,
                 explicit_override: true,
-            });
+            };
         }
     }
 
@@ -124,11 +138,22 @@ pub(super) fn resolve_dev_history_mode(git_common_dir: Option<&Path>) -> DevHist
         fallback_state_root()
     };
     let history_dir = root.join("history");
-    DevHistoryMode::Enabled(DevRoot {
+    DevRoot {
         root,
         history_dir,
         explicit_override: false,
-    })
+    }
+}
+
+/// Resolves whether development-history recording is enabled for the current invocation.
+pub(super) fn resolve_dev_history_mode(git_common_dir: Option<&Path>) -> DevHistoryMode {
+    if let Ok(value) = env::var(DEV_HISTORY_ENV) {
+        let normalized = value.trim().to_ascii_lowercase();
+        if matches!(normalized.as_str(), "off" | "0" | "false" | "no") {
+            return DevHistoryMode::Disabled;
+        }
+    }
+    DevHistoryMode::Enabled(resolve_dev_history_root(git_common_dir))
 }
 
 fn fallback_state_root() -> PathBuf {
@@ -168,6 +193,7 @@ fn normalize_posix(path: &Path) -> Result<String, String> {
     Ok(text.replace('\\', "/"))
 }
 
+#[cfg(unix)]
 fn is_daily_segment_name(name: &str) -> bool {
     let Some(stem) = name.strip_suffix(".jsonl") else {
         return false;
@@ -189,16 +215,19 @@ pub(super) struct DevEnvironment {
     root_posix: String,
     history_dir_posix: String,
     explicit_override: bool,
-    mirror_history: bool,
+    history_mirror: HistoryMirrorMode,
 }
 
 impl Environment for DevEnvironment {
     fn var(&self, name: &str) -> Result<Option<String>, EnvError> {
         if name == HISTORY_ENV {
-            if !self.mirror_history {
-                return Ok(Some("off".to_owned()));
-            }
-            return Ok(Some(self.history_dir_posix.clone()));
+            return match self.history_mirror {
+                HistoryMirrorMode::Disabled => Ok(Some("off".to_owned())),
+                HistoryMirrorMode::Enabled => Ok(Some(self.history_dir_posix.clone())),
+            };
+        }
+        if name.starts_with(PARLEY_VOUS_ENV_PREFIX) {
+            return Ok(None);
         }
         if self.explicit_override && name == "XDG_STATE_HOME" {
             let trimmed = self.root_posix.trim_end_matches('/');

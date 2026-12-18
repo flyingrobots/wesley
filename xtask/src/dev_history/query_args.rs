@@ -48,6 +48,12 @@ Open options:
 }
 
 #[cfg(unix)]
+pub(super) enum QueryCliAction {
+    Help,
+    Run(QueryArgs),
+}
+
+#[cfg(unix)]
 pub(super) struct QueryArgs {
     pub(super) view: String,
     pub(super) from_ms: i64,
@@ -62,7 +68,7 @@ pub(super) struct QueryArgs {
 }
 
 #[cfg(unix)]
-pub(super) fn parse_query_args(args: &[OsString]) -> Result<QueryArgs, Error> {
+pub(super) fn parse_query_args(args: &[OsString]) -> Result<QueryCliAction, Error> {
     let mut parsed = QueryArgs {
         view: DEFAULT_VIEW.to_owned(),
         from_ms: 0,
@@ -81,6 +87,7 @@ pub(super) fn parse_query_args(args: &[OsString]) -> Result<QueryArgs, Error> {
             .to_str()
             .ok_or_else(|| Error::Usage("non-UTF-8 argument in `history query`".to_owned()))?;
         match flag {
+            "--help" | "-h" => return Ok(QueryCliAction::Help),
             "--view" => parsed.view = take_value(args, &mut index, "--view")?,
             "--from" => parsed.from_ms = parse_i64_value(args, &mut index, "--from")?,
             "--to" => parsed.to_ms = Some(parse_i64_value(args, &mut index, "--to")?),
@@ -100,7 +107,13 @@ pub(super) fn parse_query_args(args: &[OsString]) -> Result<QueryArgs, Error> {
         }
         index = index.saturating_add(1);
     }
-    Ok(parsed)
+    Ok(QueryCliAction::Run(parsed))
+}
+
+#[cfg(unix)]
+pub(super) enum OpenCliAction {
+    Help,
+    Run(OpenArgs),
 }
 
 #[cfg(unix)]
@@ -115,7 +128,7 @@ pub(super) struct OpenArgs {
 }
 
 #[cfg(unix)]
-pub(super) fn parse_open_args(args: &[OsString]) -> Result<OpenArgs, Error> {
+pub(super) fn parse_open_args(args: &[OsString]) -> Result<OpenCliAction, Error> {
     let mut parsed = OpenArgs {
         records: Vec::new(),
         bytes: None,
@@ -131,6 +144,7 @@ pub(super) fn parse_open_args(args: &[OsString]) -> Result<OpenArgs, Error> {
             .to_str()
             .ok_or_else(|| Error::Usage("non-UTF-8 argument in `history open`".to_owned()))?;
         match token {
+            "--help" | "-h" => return Ok(OpenCliAction::Help),
             "--bytes" => parsed.bytes = Some(parse_u64_value(args, &mut index, "--bytes")?),
             "--ms" => parsed.ms = Some(parse_u64_value(args, &mut index, "--ms")?),
             "--view" => parsed.view = take_value(args, &mut index, "--view")?,
@@ -142,22 +156,7 @@ pub(super) fn parse_open_args(args: &[OsString]) -> Result<OpenArgs, Error> {
                     "unknown `history open` option `{other}`"
                 )));
             }
-            record_ref => {
-                let (run, seq_str) = record_ref.rsplit_once(':').ok_or_else(|| {
-                    Error::Usage(format!(
-                        "invalid record reference `{record_ref}` (expected `<run>:<seq>`)"
-                    ))
-                })?;
-                let seq: u64 = seq_str.parse().map_err(|_| {
-                    Error::Usage(format!(
-                        "invalid sequence number in `{record_ref}` (expected non-negative integer)"
-                    ))
-                })?;
-                parsed.records.push(RecordRequest {
-                    run: Some(run.to_owned()),
-                    seq: Some(json!(seq)),
-                });
-            }
+            record_ref => parsed.records.push(parse_record_ref(record_ref)?),
         }
         index = index.saturating_add(1);
     }
@@ -166,7 +165,25 @@ pub(super) fn parse_open_args(args: &[OsString]) -> Result<OpenArgs, Error> {
             "`history open` requires at least one `<run>:<seq>` record reference".to_owned(),
         ));
     }
-    Ok(parsed)
+    Ok(OpenCliAction::Run(parsed))
+}
+
+#[cfg(unix)]
+fn parse_record_ref(record_ref: &str) -> Result<RecordRequest, Error> {
+    let (run, seq_str) = record_ref.rsplit_once(':').ok_or_else(|| {
+        Error::Usage(format!(
+            "invalid record reference `{record_ref}` (expected `<run>:<seq>`)"
+        ))
+    })?;
+    let seq: u64 = seq_str.parse().map_err(|_| {
+        Error::Usage(format!(
+            "invalid sequence number in `{record_ref}` (expected non-negative integer)"
+        ))
+    })?;
+    Ok(RecordRequest {
+        run: Some(run.to_owned()),
+        seq: Some(json!(seq)),
+    })
 }
 
 #[cfg(unix)]

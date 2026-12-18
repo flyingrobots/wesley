@@ -55,7 +55,7 @@ function main() {
   }
 }
 
-function buildCommands(changedFiles) {
+function buildCommands(changedFiles, env = process.env) {
   const commands = [];
   const seen = new Set();
   const addCommand = (key, label, cmd, args) => {
@@ -75,7 +75,7 @@ function buildCommands(changedFiles) {
     ]);
   }
 
-  if (needsRepoBats(changedFiles)) {
+  if (needsRepoBats(changedFiles) && env.SKIP_BATS_PREPUSH !== '1') {
     addCommand('repo-bats', 'Repo Bats smoke suite', 'cargo', ['xtask', 'repo-bats']);
   }
 

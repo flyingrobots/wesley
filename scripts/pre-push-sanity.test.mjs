@@ -37,6 +37,17 @@ test('pre-push sanity builds argv commands for selected checks', () => {
   assert.equal(commands.length, 3);
 });
 
+test('pre-push sanity omits repo-bats when SKIP_BATS_PREPUSH=1', () => {
+  const commands = buildCommands(['crates/wesley-bin/src/main.rs', 'scripts/pre-push-sanity.mjs'], {
+    SKIP_BATS_PREPUSH: '1'
+  });
+
+  assert.equal(commandByKey(commands, 'repo-bats'), undefined);
+  assert.ok(commandByKey(commands, 'preflight'));
+  assert.ok(commandByKey(commands, 'legacy-preflight'));
+  assert.equal(commands.length, 2);
+});
+
 test('pre-push sanity formats dry-run commands without making them executable input', () => {
   assert.equal(
     formatCommand({

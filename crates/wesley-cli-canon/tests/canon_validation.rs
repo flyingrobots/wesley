@@ -267,8 +267,11 @@ fn literal_serde_number_sentinel_object_is_not_coerced_to_integer() {
         });
         let encoded = serde_json::to_string(&doc).expect("ser");
         assert!(
-            decode_strict_json(&encoded).is_err(),
-            "literal object containing $serde_json::private::Number ({raw}) must be rejected"
+            matches!(
+                decode_strict_json(&encoded),
+                Err(CanonError::InvalidJson { .. })
+            ),
+            "literal object containing $serde_json::private::Number ({raw}) must fail as InvalidJson"
         );
     }
 }

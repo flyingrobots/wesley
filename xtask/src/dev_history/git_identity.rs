@@ -3,6 +3,7 @@
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::env;
+use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Read as _;
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const TRIGGER_ENV: &str = "WESLEY_XTASK_TRIGGER";
+const MAX_NESTED_GIT_DEPTH: u8 = 2;
 
 /// Git repository and worktree attribution captured for a development-history receipt.
 #[derive(Debug, Clone)]
@@ -156,7 +158,10 @@ fn resolve_trigger() -> String {
 }
 
 fn compute_tree_state(toplevel: Option<&Path>) -> (Option<bool>, String) {
-    let Some(status) = git_capture_bytes(toplevel, &["status", "--porcelain=v1", "-z"]) else {
+    let Some(status) = git_capture_bytes(
+        toplevel,
+        &["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+    ) else {
         return (None, "unknown".to_owned());
     };
     if status.is_empty() {
@@ -164,32 +169,7 @@ fn compute_tree_state(toplevel: Option<&Path>) -> (Option<bool>, String) {
     }
 
     let mut hasher = Sha256::new();
-    hash_section(&mut hasher, b"status", &status);
-    if let Some(staged) =
-        git_capture_bytes(toplevel, &["diff", "--cached", "--binary", "--no-ext-diff"])
-    {
-        hash_section(&mut hasher, b"staged", &staged);
-    }
-    if let Some(unstaged) = git_capture_bytes(toplevel, &["diff", "--binary", "--no-ext-diff"]) {
-        hash_section(&mut hasher, b"unstaged", &unstaged);
-    }
-    if let (Some(root), Some(untracked_raw)) = (
-        toplevel,
-        git_capture_bytes(
-            toplevel,
-            &["ls-files", "--others", "--exclude-standard", "-z"],
-        ),
-    ) {
-        let mut untracked: Vec<&[u8]> = untracked_raw
-            .split(|byte| *byte == 0)
-            .filter(|entry| !entry.is_empty())
-            .collect();
-        untracked.sort_unstable();
-        for rel_bytes in untracked {
-            let rel_str = String::from_utf8_lossy(rel_bytes);
-            hash_untracked_entry(&mut hasher, root, rel_bytes, Path::new(rel_str.as_ref()));
-        }
-    }
+    hash_repo_tree(&mut hasher, toplevel, &status, 0);
 
     let digest = hasher.finalize();
     let mut short = String::with_capacity(16);
@@ -197,6 +177,118 @@ fn compute_tree_state(toplevel: Option<&Path>) -> (Option<bool>, String) {
         let _ = write!(short, "{byte:02x}");
     }
     (Some(true), format!("dirty:{short}"))
+}
+
+fn hash_repo_tree(hasher: &mut Sha256, toplevel: Option<&Path>, status: &[u8], depth: u8) {
+    hash_section(hasher, b"status", status);
+    hash_diff_section(
+        hasher,
+        toplevel,
+        b"staged",
+        &[
+            "diff",
+            "--cached",
+            "--binary",
+            "--no-ext-diff",
+            "--no-textconv",
+        ],
+    );
+    hash_diff_section(
+        hasher,
+        toplevel,
+        b"unstaged",
+        &["diff", "--binary", "--no-ext-diff", "--no-textconv"],
+    );
+    let Some(root) = toplevel else {
+        return;
+    };
+    hash_untracked_files(hasher, root, depth);
+    if depth < MAX_NESTED_GIT_DEPTH {
+        hash_submodules(hasher, root, depth);
+    }
+}
+
+fn hash_diff_section(hasher: &mut Sha256, toplevel: Option<&Path>, label: &[u8], args: &[&str]) {
+    match git_capture_bytes(toplevel, args) {
+        Some(diff) => hash_section(hasher, label, &diff),
+        None => hash_section(hasher, b"diff_unavailable", label),
+    }
+}
+
+fn hash_untracked_files(hasher: &mut Sha256, root: &Path, depth: u8) {
+    let Some(untracked_raw) = git_capture_bytes(
+        Some(root),
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+    ) else {
+        hash_section(hasher, b"untracked_unavailable", b"");
+        return;
+    };
+    let mut untracked: Vec<&[u8]> = untracked_raw
+        .split(|byte| *byte == 0)
+        .filter(|entry| !entry.is_empty())
+        .collect();
+    untracked.sort_unstable();
+    for rel_bytes in untracked {
+        let rel_path = path_from_git_bytes(rel_bytes);
+        hash_untracked_entry(hasher, root, rel_bytes, &rel_path, depth);
+    }
+}
+
+fn hash_submodules(hasher: &mut Sha256, root: &Path, depth: u8) {
+    let Some(stage_raw) = git_capture_bytes(Some(root), &["ls-files", "--stage", "-z"]) else {
+        return;
+    };
+    let mut submodules: Vec<&[u8]> = stage_raw
+        .split(|byte| *byte == 0)
+        .filter_map(|entry| {
+            let entry = entry.strip_prefix(b"160000 ")?;
+            let tab = entry.iter().position(|byte| *byte == b'\t')?;
+            entry.get(tab.saturating_add(1)..).filter(|p| !p.is_empty())
+        })
+        .collect();
+    submodules.sort_unstable();
+    submodules.dedup();
+    for rel_bytes in submodules {
+        let rel_path = path_from_git_bytes(rel_bytes);
+        let full_path = root.join(&rel_path);
+        if full_path.is_dir() {
+            hash_nested_git_repo(
+                hasher,
+                &full_path,
+                b"submodule",
+                rel_bytes,
+                depth.saturating_add(1),
+            );
+        }
+    }
+}
+
+fn hash_nested_git_repo(
+    hasher: &mut Sha256,
+    repo_dir: &Path,
+    kind: &[u8],
+    rel_bytes: &[u8],
+    depth: u8,
+) {
+    hasher.update(kind);
+    hasher.update([0]);
+    hasher.update(rel_bytes);
+    hasher.update([0]);
+    if let Some(head) = git_capture_bytes(Some(repo_dir), &["rev-parse", "HEAD"]) {
+        hash_section(hasher, b"nested_head", &head);
+    } else {
+        hash_section(hasher, b"nested_head_unavailable", b"");
+    }
+    if let Some(status) = git_capture_bytes(
+        Some(repo_dir),
+        &["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+    ) {
+        if !status.is_empty() {
+            hash_repo_tree(hasher, Some(repo_dir), &status, depth);
+        }
+    } else {
+        hash_section(hasher, b"nested_status_unavailable", b"");
+    }
 }
 
 fn hash_section(hasher: &mut Sha256, label: &[u8], payload: &[u8]) {
@@ -211,7 +303,13 @@ fn hash_section(hasher: &mut Sha256, label: &[u8], payload: &[u8]) {
     hasher.update([0]);
 }
 
-fn hash_untracked_entry(hasher: &mut Sha256, root: &Path, rel_bytes: &[u8], rel_path: &Path) {
+fn hash_untracked_entry(
+    hasher: &mut Sha256,
+    root: &Path,
+    rel_bytes: &[u8],
+    rel_path: &Path,
+    depth: u8,
+) {
     let full_path = root.join(rel_path);
     hasher.update(b"untracked\0");
     hasher.update(rel_bytes);
@@ -229,21 +327,63 @@ fn hash_untracked_entry(hasher: &mut Sha256, root: &Path, rel_bytes: &[u8], rel_
         return;
     }
     if meta.is_file() {
-        hasher.update(b"file\0");
-        if let Ok(mut file) = File::open(&full_path) {
-            let mut buf = [0_u8; 8192];
-            while let Ok(count) = file.read(&mut buf) {
-                if count == 0 {
-                    break;
-                }
-                if let Some(chunk) = buf.get(..count) {
-                    hasher.update(chunk);
-                }
-            }
+        hash_regular_file(hasher, &full_path);
+    } else if meta.is_dir() {
+        if depth < MAX_NESTED_GIT_DEPTH && full_path.join(".git").exists() {
+            hash_nested_git_repo(
+                hasher,
+                &full_path,
+                b"nested_git",
+                rel_bytes,
+                depth.saturating_add(1),
+            );
+        } else {
+            hasher.update(b"dir\0");
         }
-        hasher.update([0]);
     } else {
         hasher.update(b"other\0");
+    }
+}
+
+fn hash_regular_file(hasher: &mut Sha256, full_path: &Path) {
+    match File::open(full_path) {
+        Ok(mut file) => {
+            hasher.update(b"file\0");
+            let mut buf = [0_u8; 8192];
+            loop {
+                match file.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(count) => {
+                        if let Some(chunk) = buf.get(..count) {
+                            hasher.update(chunk);
+                        }
+                    }
+                    Err(err) => {
+                        hasher.update(b"read_error\0");
+                        hasher.update(format!("{:?}", err.kind()).as_bytes());
+                        break;
+                    }
+                }
+            }
+            hasher.update([0]);
+        }
+        Err(err) => {
+            hasher.update(b"unreadable\0");
+            hasher.update(format!("{:?}", err.kind()).as_bytes());
+            hasher.update([0]);
+        }
+    }
+}
+
+fn path_from_git_bytes(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(OsString::from(std::ffi::OsStr::from_bytes(bytes)))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(OsString::from(String::from_utf8_lossy(bytes).into_owned()))
     }
 }
 

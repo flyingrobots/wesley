@@ -1,28 +1,38 @@
-//! Cold query and drill-down execution (`cargo xtask history query|open`).
+//! Pure read-only cold query and drill-down execution (`cargo xtask history query|open`).
 
 #[cfg(unix)]
 use super::git_identity::discover_git_identity;
 #[cfg(unix)]
-use super::ports::{DevHistoryMode, DevRoot, SilentStreams, resolve_dev_history_mode};
+use super::ports::{DevRoot, resolve_dev_history_root};
 use super::query_args::print_history_help;
 #[cfg(unix)]
-use super::query_args::{parse_open_args, parse_query_args};
+use super::query_args::{
+    OpenArgs, OpenCliAction, QueryArgs, QueryCliAction, parse_open_args, parse_query_args,
+};
 use crate::Error;
+#[cfg(unix)]
+use parley_vous_core::messages::QueryWindow;
 #[cfg(unix)]
 use parley_vous_core::port::Clock;
 #[cfg(unix)]
 use parley_vous_core::read::{
-    AskerRequest, BudgetRequest, OpenBudgetRequest, OpenOutcome, OpenRequest, Opened, QueryOptions,
-    QueryOutcome, QueryRequest, ReaderIdentity, WindowRequest, open_records, query_receipts,
+    AcceptedQuery, AskerRequest, BudgetRequest, DigestSpec, LineEnvelope, Load, LoadOptions,
+    LoadedRecord, LocateOptions, OpenBudgetRequest, OpenRequest, Opened, QueryId, QueryRequest,
+    WindowRequest, digest_for, lens_line, load_receipts, load_runs, open_in_order, plan_open,
+    plan_query, rank_records, sufficient_bytes,
 };
 #[cfg(unix)]
 use serde_json::{Map, Value, json};
+#[cfg(unix)]
+use std::collections::BTreeSet;
 use std::ffi::OsString;
+#[cfg(unix)]
+use std::time::Instant;
 
 #[cfg(unix)]
-const HISTORY_READER_TOOL: &str = "wesley-xtask-history";
-#[cfg(unix)]
 const WINDOW_UPPER_MARGIN_MS: i64 = 60_000;
+#[cfg(unix)]
+const READ_ONLY_RUN_ID: &str = "xtask-history-read";
 
 /// Dispatches `cargo xtask history <query|open> [options]`.
 pub(crate) fn run_history_cli(args: &[OsString]) -> Result<(), Error> {
@@ -46,32 +56,124 @@ pub(crate) fn run_history_cli(args: &[OsString]) -> Result<(), Error> {
 
 #[cfg(unix)]
 fn run_query(args: &[OsString]) -> Result<(), Error> {
-    let parsed = parse_query_args(args)?;
-    let root = resolve_query_root()?;
-    root.ensure_exists().map_err(Error::Usage)?;
-    let env = root.read_environment().map_err(Error::Usage)?;
-    let history = root.discover_history_segments();
-
-    let mut fs = parley_vous::NativeFilesystem::default();
+    let QueryCliAction::Run(parsed) = parse_query_args(args)? else {
+        print_history_help();
+        return Ok(());
+    };
     let mut clock = parley_vous::NativeClock::default();
-    let mut randomness = parley_vous::NativeRandomness;
-    let mut streams = SilentStreams;
+    let now_ms = clock.wall().get();
+    let accepted = plan_query_request(&parsed, now_ms)?;
+    let ms_budget = accepted.budget().ms.and_then(|v| u64::try_from(v).ok());
+    let started = Instant::now();
 
-    let to_ms = parsed.to_ms.unwrap_or_else(|| {
-        clock
-            .wall()
-            .get()
-            .saturating_add(WINDOW_UPPER_MARGIN_MS)
-            .max(0)
-    });
+    let (env, load_options) = prepare_read_context("history query")?;
+    let fs = parley_vous::NativeFilesystem::default();
+    let load = load_receipts(&fs, &env, &load_options).map_err(|err| {
+        runtime_failure("history query", format!("failed to load receipts: {err:?}"))
+    })?;
+    check_deadline("history query", "load", started, ms_budget)?;
 
+    let inside = window_of(&load, accepted.window());
+    let ranking = rank_records(accepted.view(), &inside);
+    check_deadline("history query", "rank", started, ms_budget)?;
+
+    let never = never_fold(&load, &inside);
+    let timing = QueryTiming { now_ms, started };
+    let line = render_query_digest(&accepted, &load, &ranking, &never, timing)?;
+    println!("{}", line.trim_end_matches('\n'));
+    Ok(())
+}
+
+#[cfg(unix)]
+fn run_open(args: &[OsString]) -> Result<(), Error> {
+    let OpenCliAction::Run(parsed) = parse_open_args(args)? else {
+        print_history_help();
+        return Ok(());
+    };
+    let mut clock = parley_vous::NativeClock::default();
+    let accepted = plan_open_request(&parsed, clock.wall().get())?;
+    let ms_budget = accepted
+        .query()
+        .budget()
+        .ms
+        .and_then(|v| u64::try_from(v).ok());
+    let bytes_budget = accepted
+        .query()
+        .budget()
+        .bytes
+        .and_then(|v| u64::try_from(v).ok());
+    let started = Instant::now();
+
+    let (env, load_options) = prepare_read_context("history open")?;
+    let fs = parley_vous::NativeFilesystem::default();
+    let run_ids: BTreeSet<String> = accepted
+        .records()
+        .iter()
+        .map(|key| key.run.clone())
+        .collect();
+    let runs = load_runs(&fs, &env, &load_options, &run_ids)
+        .map_err(|err| runtime_failure("history open", format!("failed to load runs: {err:?}")))?;
+    check_deadline("history open", "load", started, ms_budget)?;
+
+    let opened = open_in_order(&runs.load, "", accepted.records(), bytes_budget);
+    check_deadline("history open", "open", started, ms_budget)?;
+    for item in &opened {
+        let rendered = serialize_opened(item);
+        let line = serde_json::to_string(&rendered)
+            .map_err(|source| Error::with_source("failed to serialize opened record", source))?;
+        println!("{line}");
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn run_query(args: &[OsString]) -> Result<(), Error> {
+    if args
+        .iter()
+        .any(|arg| matches!(arg.to_str(), Some("--help" | "-h")))
+    {
+        print_history_help();
+        return Ok(());
+    }
+    Err(Error::CheckFailed {
+        check: "history query".to_owned(),
+        failures: vec![
+            "parley-vous native filesystem reader is currently only available on Unix hosts"
+                .to_owned(),
+        ],
+    })
+}
+
+#[cfg(not(unix))]
+fn run_open(args: &[OsString]) -> Result<(), Error> {
+    if args
+        .iter()
+        .any(|arg| matches!(arg.to_str(), Some("--help" | "-h")))
+    {
+        print_history_help();
+        return Ok(());
+    }
+    Err(Error::CheckFailed {
+        check: "history open".to_owned(),
+        failures: vec![
+            "parley-vous native filesystem reader is currently only available on Unix hosts"
+                .to_owned(),
+        ],
+    })
+}
+
+#[cfg(unix)]
+fn plan_query_request(parsed: &QueryArgs, now_ms: i64) -> Result<AcceptedQuery, Error> {
+    let to_ms = parsed
+        .to_ms
+        .unwrap_or_else(|| now_ms.saturating_add(WINDOW_UPPER_MARGIN_MS).max(0));
     let request = QueryRequest {
         asker: Some(AskerRequest {
-            tool: Some(parsed.asker),
+            tool: Some(parsed.asker.clone()),
             cwd: None,
-            task: parsed.task,
+            task: parsed.task.clone(),
         }),
-        view: Some(parsed.view),
+        view: Some(parsed.view.clone()),
         budget: Some(BudgetRequest {
             records: Some(json!(parsed.records)),
             bytes: parsed.bytes.map(|value| json!(value)),
@@ -81,174 +183,181 @@ fn run_query(args: &[OsString]) -> Result<(), Error> {
             from: Some(json!(parsed.from_ms)),
             to: Some(json!(to_ms)),
         }),
-        note: parsed.note,
+        note: parsed.note.clone(),
         fold: parsed.fold.map(Value::Bool),
     };
-    let options = query_options(history);
-
-    match query_receipts(
-        &mut fs,
-        &env,
-        &mut clock,
-        &mut randomness,
-        &mut streams,
-        &request,
-        &options,
-    ) {
-        Ok(QueryOutcome::Answered(answer)) => {
-            println!("{}", answer.digest_line);
-            Ok(())
-        }
-        Ok(QueryOutcome::Refused(refusals)) => {
-            let messages: Vec<String> = refusals
-                .into_iter()
-                .map(|refusal| {
-                    format!(
-                        "{}: {} ({})",
-                        refusal.code.as_str(),
-                        refusal.problem,
-                        refusal.remedy
-                    )
-                })
-                .collect();
-            Err(Error::Usage(format!(
-                "history query refused: {}",
-                messages.join("; ")
-            )))
-        }
-        Ok(QueryOutcome::Declined(declined)) => Err(Error::CheckFailed {
-            check: "history query".to_owned(),
-            failures: vec![format!(
-                "query declined ({:?}/{:?}): {}",
-                declined.decline.phase, declined.decline.bound, declined.decline.problem
-            )],
-        }),
-        Err(err) => Err(Error::Usage(format!("history query failed: {err:?}"))),
-    }
+    plan_query(&request).map_err(|refusals| {
+        let messages: Vec<String> = refusals
+            .into_iter()
+            .map(|r| format!("{}: {} ({})", r.code.as_str(), r.problem, r.remedy))
+            .collect();
+        Error::Usage(format!("history query refused: {}", messages.join("; ")))
+    })
 }
 
 #[cfg(unix)]
-fn run_open(args: &[OsString]) -> Result<(), Error> {
-    let parsed = parse_open_args(args)?;
-    let root = resolve_query_root()?;
-    root.ensure_exists().map_err(Error::Usage)?;
-    let env = root.read_environment().map_err(Error::Usage)?;
-    let history = root.discover_history_segments();
-
-    let mut fs = parley_vous::NativeFilesystem::default();
-    let mut clock = parley_vous::NativeClock::default();
-    let mut randomness = parley_vous::NativeRandomness;
-    let mut streams = SilentStreams;
-
-    let to_ms = clock
-        .wall()
-        .get()
-        .saturating_add(WINDOW_UPPER_MARGIN_MS)
-        .max(0);
-
+fn plan_open_request(
+    parsed: &OpenArgs,
+    now_ms: i64,
+) -> Result<parley_vous_core::read::AcceptedOpen, Error> {
+    let to_ms = now_ms.saturating_add(WINDOW_UPPER_MARGIN_MS).max(0);
     let request = OpenRequest {
         asker: Some(AskerRequest {
-            tool: Some(parsed.asker),
+            tool: Some(parsed.asker.clone()),
             cwd: None,
-            task: parsed.task,
+            task: parsed.task.clone(),
         }),
-        view: Some(parsed.view),
+        view: Some(parsed.view.clone()),
         window: Some(WindowRequest {
             from: Some(json!(0)),
             to: Some(json!(to_ms)),
         }),
-        note: parsed.note,
-        records: Some(parsed.records),
+        note: parsed.note.clone(),
+        records: Some(parsed.records.clone()),
         budget: Some(OpenBudgetRequest {
             bytes: parsed.bytes.map(|value| json!(value)),
             ms: parsed.ms.map(|value| json!(value)),
         }),
     };
-    let options = query_options(history);
-
-    match open_records(
-        &mut fs,
-        &env,
-        &mut clock,
-        &mut randomness,
-        &mut streams,
-        &request,
-        &options,
-    ) {
-        Ok(OpenOutcome::Answered(answer)) => {
-            for opened in &answer.opened {
-                let rendered = serialize_opened(opened);
-                let line = serde_json::to_string(&rendered).map_err(|source| {
-                    Error::with_source("failed to serialize opened record", source)
-                })?;
-                println!("{line}");
-            }
-            Ok(())
-        }
-        Ok(OpenOutcome::Refused(refusals)) => {
-            let messages: Vec<String> = refusals
-                .into_iter()
-                .map(|refusal| {
-                    format!(
-                        "{}: {} ({})",
-                        refusal.code.as_str(),
-                        refusal.problem,
-                        refusal.remedy
-                    )
-                })
-                .collect();
-            Err(Error::Usage(format!(
-                "history open refused: {}",
-                messages.join("; ")
-            )))
-        }
-        Ok(OpenOutcome::Declined(declined)) => Err(Error::CheckFailed {
-            check: "history open".to_owned(),
-            failures: vec![format!(
-                "open declined ({:?}/{:?}): {}",
-                declined.decline.phase, declined.decline.bound, declined.decline.problem
-            )],
-        }),
-        Err(err) => Err(Error::Usage(format!("history open failed: {err:?}"))),
-    }
-}
-
-#[cfg(not(unix))]
-fn run_query(_args: &[OsString]) -> Result<(), Error> {
-    Err(Error::Usage(
-        "parley-vous native filesystem reader is currently only available on Unix hosts".to_owned(),
-    ))
-}
-
-#[cfg(not(unix))]
-fn run_open(_args: &[OsString]) -> Result<(), Error> {
-    Err(Error::Usage(
-        "parley-vous native filesystem reader is currently only available on Unix hosts".to_owned(),
-    ))
+    plan_open(&request).map_err(|refusals| {
+        let messages: Vec<String> = refusals
+            .into_iter()
+            .map(|r| format!("{}: {} ({})", r.code.as_str(), r.problem, r.remedy))
+            .collect();
+        Error::Usage(format!("history open refused: {}", messages.join("; ")))
+    })
 }
 
 #[cfg(unix)]
-fn query_options(history: Vec<String>) -> QueryOptions {
-    QueryOptions {
-        history,
+fn prepare_read_context(check: &str) -> Result<(super::ports::DevEnvironment, LoadOptions), Error> {
+    let root = resolve_read_root();
+    let cwd = root
+        .root_posix()
+        .map_err(|err| runtime_failure(check, err))?;
+    let env = root
+        .read_environment()
+        .map_err(|err| runtime_failure(check, err))?;
+    let history = root.discover_history_segments();
+    let load_options = LoadOptions {
+        locate: LocateOptions {
+            cwd: Some(cwd),
+            history,
+        },
         sidecars: true,
         validate: true,
-        reader: ReaderIdentity {
-            name: HISTORY_READER_TOOL.to_owned(),
-            version: env!("CARGO_PKG_VERSION").to_owned(),
-        },
-        session: None,
-    }
+    };
+    Ok((env, load_options))
 }
 
 #[cfg(unix)]
-fn resolve_query_root() -> Result<DevRoot, Error> {
+fn resolve_read_root() -> DevRoot {
     let git = discover_git_identity();
-    match resolve_dev_history_mode(git.git_common_dir.as_deref()) {
-        DevHistoryMode::Enabled(root) => Ok(root),
-        DevHistoryMode::Disabled => Err(Error::Usage(
-            "development history is disabled by WESLEY_DEV_HISTORY".to_owned(),
-        )),
+    resolve_dev_history_root(git.git_common_dir.as_deref())
+}
+
+#[cfg(unix)]
+fn window_of<'l>(load: &'l Load, window: &QueryWindow) -> Vec<&'l LoadedRecord> {
+    let from = u64::try_from(window.from).unwrap_or(0);
+    let to = u64::try_from(window.to).unwrap_or(0);
+    load.bundles
+        .iter()
+        .flat_map(|bundle| bundle.records.iter())
+        .filter(|record| record.t.is_some_and(|t| (from..=to).contains(&t)))
+        .collect()
+}
+
+#[cfg(unix)]
+fn never_fold(load: &Load, window: &[&LoadedRecord]) -> BTreeSet<String> {
+    let foldable: BTreeSet<&str> = load
+        .bundles
+        .iter()
+        .filter(|bundle| bundle.foldable())
+        .map(|bundle| bundle.run.as_str())
+        .collect();
+    window
+        .iter()
+        .map(|record| record.run.as_str())
+        .filter(|run| !foldable.contains(run))
+        .map(String::from)
+        .collect()
+}
+
+#[cfg(unix)]
+#[derive(Clone, Copy)]
+struct QueryTiming {
+    now_ms: i64,
+    started: Instant,
+}
+
+#[cfg(unix)]
+fn render_query_digest(
+    accepted: &AcceptedQuery,
+    load: &Load,
+    ranking: &parley_vous_core::read::Ranking,
+    never: &BTreeSet<String>,
+    timing: QueryTiming,
+) -> Result<String, Error> {
+    let wall_ms = u64::try_from(timing.now_ms.max(0)).unwrap_or(0);
+    let envelope = LineEnvelope {
+        run: READ_ONLY_RUN_ID.to_owned(),
+        seq: 2,
+        t: wall_ms,
+    };
+    let answers = QueryId {
+        run: READ_ONLY_RUN_ID.to_owned(),
+        seq: 1,
+    };
+    let spec = DigestSpec {
+        query: accepted,
+        answers: &answers,
+        session: None,
+        envelope: &envelope,
+        unread: !load.defects.is_empty(),
+    };
+    let ranked = ranking.records();
+    let digested = digest_for(&spec, &ranked, Some(&ranking.outcomes), never)
+        .map_err(|err| runtime_failure("history query", format!("digest failed: {err:?}")))?;
+    let ms_budget = accepted.budget().ms.and_then(|v| u64::try_from(v).ok());
+    check_deadline("history query", "digest", timing.started, ms_budget)?;
+    if !digested.fits {
+        let needed = sufficient_bytes(&spec, ranked.len(), digested.folded)
+            .unwrap_or_else(|_| u64::try_from(digested.bytes).unwrap_or(u64::MAX));
+        return Err(runtime_failure(
+            "history query",
+            format!(
+                "query declined (digest/bytes): even an empty digest requires at least {needed} bytes"
+            ),
+        ));
+    }
+    lens_line(&digested.lens)
+        .map_err(|err| runtime_failure("history query", format!("lens render failed: {err:?}")))
+}
+
+#[cfg(unix)]
+fn check_deadline(
+    check: &str,
+    phase: &str,
+    started: Instant,
+    ms_budget: Option<u64>,
+) -> Result<(), Error> {
+    let Some(limit_ms) = ms_budget else {
+        return Ok(());
+    };
+    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    if elapsed_ms > limit_ms {
+        return Err(runtime_failure(
+            check,
+            format!("declined ({phase}/ms): elapsed {elapsed_ms}ms exceeded budget {limit_ms}ms"),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn runtime_failure(check: &str, detail: String) -> Error {
+    Error::CheckFailed {
+        check: check.to_owned(),
+        failures: vec![detail],
     }
 }
 

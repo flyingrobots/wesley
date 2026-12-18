@@ -4,6 +4,7 @@
 //! repository-scoped development history stream shared across Git worktrees, while keeping
 //! live terminal output intact and treating any instrumentation failure as fail-open.
 
+mod capture;
 mod git_identity;
 mod ports;
 mod query;
@@ -74,7 +75,10 @@ pub(crate) fn run_single_command(
 
 /// Runs `cargo xtask check --id <id> -- <program> [args...]`.
 pub(crate) fn run_check_cli(args: &[OsString]) -> Result<(), Error> {
-    let parsed = parse_check_args(args)?;
+    let CheckCliAction::Run(parsed) = parse_check_args(args)? else {
+        print_check_help();
+        return Ok(());
+    };
     let arg_refs: Vec<&str> = parsed.command_args.iter().map(String::as_str).collect();
     let argv: Vec<String> = env::args_os()
         .skip(1)
@@ -92,13 +96,28 @@ pub(crate) fn run_check_cli(args: &[OsString]) -> Result<(), Error> {
     )
 }
 
+fn print_check_help() {
+    println!(
+        "\
+Run an arbitrary check command with Parley-vous dev-history recording
+
+Usage:
+  cargo xtask check --id <check-id> -- <program> [args...]"
+    );
+}
+
+enum CheckCliAction {
+    Help,
+    Run(CheckCliArgs),
+}
+
 struct CheckCliArgs {
     check_id: String,
     program: String,
     command_args: Vec<String>,
 }
 
-fn parse_check_args(args: &[OsString]) -> Result<CheckCliArgs, Error> {
+fn parse_check_args(args: &[OsString]) -> Result<CheckCliAction, Error> {
     let mut check_id: Option<String> = None;
     let mut index = 0_usize;
     let mut command_start: Option<usize> = None;
@@ -107,11 +126,7 @@ fn parse_check_args(args: &[OsString]) -> Result<CheckCliArgs, Error> {
             .to_str()
             .ok_or_else(|| Error::Usage("non-UTF-8 argument in `check`".to_owned()))?;
         match token {
-            "--help" | "-h" => {
-                return Err(Error::Usage(
-                    "usage: cargo xtask check --id <check-id> -- <program> [args...]".to_owned(),
-                ));
-            }
+            "--help" | "-h" => return Ok(CheckCliAction::Help),
             "--id" => {
                 let next = index.saturating_add(1);
                 let value = args
@@ -141,7 +156,15 @@ fn parse_check_args(args: &[OsString]) -> Result<CheckCliArgs, Error> {
         .ok_or_else(|| Error::Usage("`check` requires `--id <check-id>` before `--`".to_owned()))?;
     let start = command_start
         .ok_or_else(|| Error::Usage("`check` requires `-- <program> [args...]`".to_owned()))?;
-    let command_slice = args.get(start..).unwrap_or_default();
+    let (program, command_args) = parse_command_slice(args.get(start..).unwrap_or_default())?;
+    Ok(CheckCliAction::Run(CheckCliArgs {
+        check_id,
+        program,
+        command_args,
+    }))
+}
+
+fn parse_command_slice(command_slice: &[OsString]) -> Result<(String, Vec<String>), Error> {
     let Some(program_raw) = command_slice.first() else {
         return Err(Error::Usage(
             "`check` requires a program name after `--`".to_owned(),
@@ -158,9 +181,5 @@ fn parse_check_args(args: &[OsString]) -> Result<CheckCliArgs, Error> {
             .ok_or_else(|| Error::Usage("non-UTF-8 command argument after `--`".to_owned()))?;
         command_args.push(text.to_owned());
     }
-    Ok(CheckCliArgs {
-        check_id,
-        program,
-        command_args,
-    })
+    Ok((program, command_args))
 }

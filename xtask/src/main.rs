@@ -53,7 +53,7 @@ fn main() -> ExitCode {
         }
         Err(Error::CommandFailed { command, code }) => {
             eprintln!("xtask: `{command}` failed with exit code {code}");
-            ExitCode::from(EXIT_FAILURE)
+            ExitCode::from(exit_code_from_i32(code))
         }
         Err(Error::CheckFailed { check, failures }) => {
             eprintln!("xtask: {check} failed");
@@ -63,6 +63,13 @@ fn main() -> ExitCode {
             ExitCode::from(EXIT_FAILURE)
         }
     }
+}
+
+fn exit_code_from_i32(code: i32) -> u8 {
+    u8::try_from(code)
+        .ok()
+        .filter(|&value| value != EXIT_OK)
+        .unwrap_or(EXIT_FAILURE)
 }
 
 fn run(args: Vec<OsString>) -> Result<(), Error> {
