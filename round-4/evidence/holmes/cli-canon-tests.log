@@ -1,0 +1,75 @@
+   Compiling getrandom v0.3.4
+   Compiling rand_core v0.10.1
+   Compiling ref-cast-impl v1.0.25
+   Compiling serde v1.0.230
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.4.3
+   Compiling strum_macros v0.28.0
+   Compiling cpufeatures v0.3.1
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling chacha20 v0.10.2
+   Compiling rand_xorshift v0.5.0
+   Compiling sha2 v0.11.3
+   Compiling bitflags v2.11.1
+   Compiling ref-cast v1.0.25
+   Compiling email_address v0.2.9
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling rand v0.10.4
+   Compiling ahash v0.8.12
+   Compiling strum v0.28.0
+   Compiling jsonschema-value v0.64.1
+   Compiling proptest v1.12.0
+   Compiling fluent-uri v0.4.1
+   Compiling referencing v0.64.1
+   Compiling jsonschema v0.64.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.24s
+     Running unittests src/lib.rs ($TMPDIR/…)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canon_validation.rs ($TMPDIR/…)
+
+running 12 tests
+test duplicate_json_keys_are_rejected_before_map_conversion ... ok
+test nul_characters_in_strings_are_rejected ... ok
+test unknown_fields_are_rejected_fail_closed ... ok
+test nonfinite_and_unsupported_numbers_are_rejected ... ok
+test recursive_object_graph_and_unreferenced_results_are_rejected ... ok
+test command_prefix_collision_and_reserved_flags_are_rejected ... ok
+test explicit_null_on_optional_fields_is_rejected ... ok
+test unknown_fields_in_type_ref_variants_are_rejected ... ok
+test unsupported_format_and_profile_are_rejected ... ok
+test unresolved_result_and_type_references_are_rejected ... ok
+test seeded_arbitrary_json_like_strings_fail_closed_without_panic ... ok
+test seeded_mutated_qw_json_never_panics ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canon_vectors.rs ($TMPDIR/…)
+
+running 4 tests
+test jcs_sorts_object_keys_by_utf16_code_units_not_utf8_bytes ... ok
+test jcs_preserves_unicode_prose_without_normalization ... ok
+test qw_canon_fixture_decodes_canonicalizes_and_matches_golden_sha256 ... ok
+test source_order_invariance_preserves_canonical_bytes_and_fingerprint ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/repository_schema.rs ($TMPDIR/…)
+
+running 1 test
+test qw_canon_fixture_validates_against_draft_2020_12_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests wesley_cli_canon
+
+running 1 test
+test crates/wesley-cli-canon/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+all doctests ran in 0.36s; merged doctests compilation took 0.02s

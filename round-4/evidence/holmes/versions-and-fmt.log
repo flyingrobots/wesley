@@ -1,0 +1,6 @@
+=== VERSIONS ===
+rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+bsdtar 3.5.3 - libarchive 3.7.4 zlib/1.2.12 liblzma/5.4.3 bz2lib/1.0.8 
+=== FMT ===
+fmt_exit=0
