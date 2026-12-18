@@ -7,6 +7,7 @@ use std::fmt;
 
 const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_JSON_DEPTH: usize = 64;
+const ARBITRARY_PRECISION_NUMBER_KEY: &str = "$serde_json::private::Number";
 
 /// Decodes and strictly validates a `wesley.cli.canon/v1` JSON document.
 ///
@@ -232,7 +233,8 @@ impl<'de> Visitor<'de> for StrictVisitor {
         A: MapAccess<'de>,
     {
         let mut out = Map::new();
-        while let Some(key) = map.next_key::<String>()? {
+        let mut pending_key = map.next_key::<String>()?;
+        while let Some(key) = pending_key.take() {
             if key.contains('\0') {
                 return Err(de::Error::custom(format!(
                     "WESLEY_BAD_STR:{}\tJSON key contains NUL byte\t",
@@ -249,8 +251,33 @@ impl<'de> Visitor<'de> for StrictVisitor {
                 depth: self.depth.saturating_add(1),
                 path: format!("{}.{}", self.path, key),
             })?;
+            if out.is_empty() && key == ARBITRARY_PRECISION_NUMBER_KEY {
+                pending_key = map.next_key::<String>()?;
+                if pending_key.is_none()
+                    && let Value::String(raw) = &val
+                {
+                    return decode_arbitrary_precision_number(raw, &self.path);
+                }
+                out.insert(key, val);
+                continue;
+            }
             out.insert(key, val);
+            pending_key = map.next_key::<String>()?;
         }
         Ok(Value::Object(out))
     }
+}
+
+fn decode_arbitrary_precision_number<E: de::Error>(raw: &str, path: &str) -> Result<Value, E> {
+    if raw != "-0" {
+        if let Ok(value) = raw.parse::<i64>() {
+            return Ok(Value::Number(Number::from(value)));
+        }
+        if let Ok(value) = raw.parse::<u64>() {
+            return Ok(Value::Number(Number::from(value)));
+        }
+    }
+    Err(de::Error::custom(format!(
+        "WESLEY_BAD_NUM:{path}\tnon-integer or nonfinite number `{raw}`\t"
+    )))
 }
