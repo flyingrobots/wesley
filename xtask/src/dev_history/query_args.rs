@@ -226,30 +226,3 @@ fn parse_i64_value(args: &[OsString], index: &mut usize, flag: &str) -> Result<i
     raw.parse::<i64>()
         .map_err(|_| Error::Usage(format!("`{flag}` expects an integer, got `{raw}`")))
 }
-
-#[cfg(all(test, unix))]
-mod tests {
-    use super::parse_record_ref;
-
-    #[test]
-    fn record_ref_rejects_traversal_colons_whitespace_and_control_chars() {
-        for bad in [
-            "../secret:0",
-            "..:0",
-            ".:0",
-            "foo/bar:0",
-            "foo\\bar:0",
-            "C:secret:0",
-            "   :0",
-            "run\0evil:0",
-            "run\nevil:0",
-            ":0",
-        ] {
-            let err = parse_record_ref(bad).expect_err("expected usage error");
-            assert!(
-                err.to_string().contains("invalid run identifier"),
-                "unexpected error for `{bad}`: {err}"
-            );
-        }
-    }
-}

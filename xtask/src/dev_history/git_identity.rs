@@ -442,20 +442,3 @@ fn git_capture_bytes(cwd: Option<&Path>, args: &[&str]) -> Option<Vec<u8>> {
         None
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::hash_symlink_target;
-    use sha2::{Digest, Sha256};
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
-
-    #[test]
-    fn symlink_target_hash_distinguishes_raw_non_utf8_bytes() {
-        let mut h1 = Sha256::new();
-        hash_symlink_target(&mut h1, OsStr::from_bytes(&[0xff]));
-        let mut h2 = Sha256::new();
-        hash_symlink_target(&mut h2, OsStr::from_bytes(&[0xfe]));
-        assert_ne!(h1.finalize(), h2.finalize());
-    }
-}

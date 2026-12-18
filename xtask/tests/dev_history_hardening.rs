@@ -12,8 +12,10 @@
 #![cfg(unix)]
 
 use serde_json::Value;
+use std::ffi::OsStr;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::thread;
@@ -267,6 +269,8 @@ fn history_open_refuses_path_traversal_specs() {
         "foo\\bar:0",
         "C:secret:0",
         "   :0",
+        "run\nevil:0",
+        "run\x07evil:0",
         ":0",
     ] {
         let output = xtask_cmd(&repo, Some(&history))
@@ -654,5 +658,72 @@ fn unix_storage_path_preserves_literal_backslashes() {
     assert!(
         !records.is_empty(),
         "history query must read receipts from literal Unix backslash root: {digest}"
+    );
+}
+
+#[test]
+fn untracked_symlink_raw_non_utf8_target_changes_receipt_tree_state() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    let history_one = temp.path().join("history-one");
+    let history_two = temp.path().join("history-two");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+
+    let link_path = repo.join("raw-target-link");
+    symlink(OsStr::from_bytes(b"target-\xff"), &link_path).expect("create first symlink");
+    let first = xtask_cmd(&repo, Some(&history_one))
+        .args([
+            "check",
+            "--id",
+            "symlink-id",
+            "--",
+            "/bin/sh",
+            "-c",
+            "exit 0",
+        ])
+        .output()
+        .expect("run check with first raw symlink target");
+    assert_eq!(first.status.code(), Some(0));
+
+    fs::remove_file(&link_path).expect("remove first symlink");
+    symlink(OsStr::from_bytes(b"target-\xfe"), &link_path).expect("create second symlink");
+    let second = xtask_cmd(&repo, Some(&history_two))
+        .args([
+            "check",
+            "--id",
+            "symlink-id",
+            "--",
+            "/bin/sh",
+            "-c",
+            "exit 0",
+        ])
+        .output()
+        .expect("run check with second raw symlink target");
+    assert_eq!(second.status.code(), Some(0));
+
+    let head_one = read_single_receipt_records(&history_one)
+        .into_iter()
+        .find(|r| r["event"].as_str() == Some("receipt.head"))
+        .expect("first receipt.head");
+    let head_two = read_single_receipt_records(&history_two)
+        .into_iter()
+        .find(|r| r["event"].as_str() == Some("receipt.head"))
+        .expect("second receipt.head");
+
+    let tree_one = head_one["resolved"]["tree_state"]
+        .as_str()
+        .expect("first tree_state");
+    let tree_two = head_two["resolved"]["tree_state"]
+        .as_str()
+        .expect("second tree_state");
+    assert_ne!(
+        tree_one, tree_two,
+        "distinct raw non-UTF-8 symlink targets must produce distinct receipt tree_state hashes"
+    );
+    assert_ne!(
+        head_one["inv"].as_str(),
+        head_two["inv"].as_str(),
+        "distinct raw non-UTF-8 symlink targets must produce distinct receipt inv hashes"
     );
 }
