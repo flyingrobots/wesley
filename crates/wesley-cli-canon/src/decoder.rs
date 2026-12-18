@@ -1,12 +1,13 @@
 //! Strict JSON decoder for `wesley.cli.canon/v1`.
 
 use crate::{CanonError, CanonV1, FORMAT_V1, PROFILE_V1, validate_canon};
-use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, Deserialize, DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Number, Value};
 use std::fmt;
 
 const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_JSON_DEPTH: usize = 64;
+const ARBITRARY_PRECISION_NUMBER_KEY: &str = "$serde_json::private::Number";
 
 /// Decodes and strictly validates a `wesley.cli.canon/v1` JSON document.
 ///
@@ -232,7 +233,15 @@ impl<'de> Visitor<'de> for StrictVisitor {
         A: MapAccess<'de>,
     {
         let mut out = Map::new();
-        while let Some(key) = map.next_key::<String>()? {
+        while let Some(token) = map.next_key::<KeyToken>()? {
+            let key = match token {
+                KeyToken::SyntheticNumber if out.is_empty() => {
+                    let raw: String = map.next_value()?;
+                    return decode_arbitrary_precision_number(&raw, &self.path);
+                }
+                KeyToken::SyntheticNumber => ARBITRARY_PRECISION_NUMBER_KEY.to_owned(),
+                KeyToken::ObjectKey(key) => key,
+            };
             if key.contains('\0') {
                 return Err(de::Error::custom(format!(
                     "WESLEY_BAD_STR:{}\tJSON key contains NUL byte\t",
@@ -253,4 +262,67 @@ impl<'de> Visitor<'de> for StrictVisitor {
         }
         Ok(Value::Object(out))
     }
+}
+
+/// Distinguishes a real JSON object key from `serde_json`'s synthetic number map
+/// emitted when `serde_json/arbitrary_precision` is enabled by another workspace crate.
+///
+/// `serde_json::de::MapKey` implements `deserialize_newtype_struct` by calling
+/// `visit_newtype_struct`, whereas `serde_json::number::NumberFieldDeserializer`
+/// forwards `deserialize_newtype_struct` to `deserialize_any` and calls `visit_str`
+/// with `$serde_json::private::Number`.
+enum KeyToken {
+    ObjectKey(String),
+    SyntheticNumber,
+}
+
+impl<'de> Deserialize<'de> for KeyToken {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: de::Deserializer<'de>,
+    {
+        struct KeyTokenVisitor;
+
+        impl<'de> Visitor<'de> for KeyTokenVisitor {
+            type Value = KeyToken;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object key")
+            }
+
+            fn visit_newtype_struct<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+            where
+                D: de::Deserializer<'de>,
+            {
+                String::deserialize(deserializer).map(KeyToken::ObjectKey)
+            }
+
+            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+            where
+                E: de::Error,
+            {
+                if v == ARBITRARY_PRECISION_NUMBER_KEY {
+                    Ok(KeyToken::SyntheticNumber)
+                } else {
+                    Ok(KeyToken::ObjectKey(v.to_owned()))
+                }
+            }
+        }
+
+        deserializer.deserialize_newtype_struct("wesley_cli_canon_object_key", KeyTokenVisitor)
+    }
+}
+
+fn decode_arbitrary_precision_number<E: de::Error>(raw: &str, path: &str) -> Result<Value, E> {
+    if raw != "-0" && !raw.starts_with('+') {
+        if let Ok(value) = raw.parse::<i64>() {
+            return Ok(Value::Number(Number::from(value)));
+        }
+        if let Ok(value) = raw.parse::<u64>() {
+            return Ok(Value::Number(Number::from(value)));
+        }
+    }
+    Err(de::Error::custom(format!(
+        "WESLEY_BAD_NUM:{path}\tnon-integer or nonfinite number `{raw}`\t"
+    )))
 }

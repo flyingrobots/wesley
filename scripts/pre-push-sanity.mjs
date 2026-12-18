@@ -55,7 +55,7 @@ function main() {
   }
 }
 
-function buildCommands(changedFiles) {
+function buildCommands(changedFiles, env = process.env) {
   const commands = [];
   const seen = new Set();
   const addCommand = (key, label, cmd, args) => {
@@ -75,10 +75,8 @@ function buildCommands(changedFiles) {
     ]);
   }
 
-  if (needsRepoBats(changedFiles)) {
-    addCommand('repo-bats', 'Repo Bats smoke suite', 'bash', [
-      'scripts/smoke/repo-bats-prepush.sh'
-    ]);
+  if (needsRepoBats(changedFiles) && env.SKIP_BATS_PREPUSH !== '1') {
+    addCommand('repo-bats', 'Repo Bats smoke suite', 'cargo', ['xtask', 'repo-bats']);
   }
 
   return commands;
@@ -268,6 +266,7 @@ function buildGitDiscoveryEnv(env) {
     }
   }
   childEnv.GIT_OPTIONAL_LOCKS = env.GIT_OPTIONAL_LOCKS || '0';
+  childEnv.WESLEY_XTASK_TRIGGER = 'pre-push';
   return childEnv;
 }
 

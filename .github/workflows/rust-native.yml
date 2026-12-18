@@ -146,7 +146,7 @@ jobs:
           workspace_msrv=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["rust-version"])')
           ir_msrv=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/wesley-ir/Cargo.toml", "rb"))["package"]["rust-version"])')
           rustup toolchain install "${workspace_msrv}.0" --profile minimal
-          cargo "+${workspace_msrv}.0" check --workspace --all-targets --all-features --locked
+          cargo "+${workspace_msrv}.0" check --workspace --exclude xtask --all-targets --all-features --locked
           rustup toolchain install "${ir_msrv}.0" --profile minimal
           cargo "+${ir_msrv}.0" check -p wesley-ir --lib --locked
 

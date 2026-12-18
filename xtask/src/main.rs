@@ -5,6 +5,7 @@ mod bench_ir;
 mod built_cli;
 mod cli_result;
 mod cli_result_schemas;
+mod dev_history;
 mod docs_check;
 mod docs_replay;
 mod git_checks;
@@ -52,7 +53,7 @@ fn main() -> ExitCode {
         }
         Err(Error::CommandFailed { command, code }) => {
             eprintln!("xtask: `{command}` failed with exit code {code}");
-            ExitCode::from(EXIT_FAILURE)
+            ExitCode::from(exit_code_from_i32(code))
         }
         Err(Error::CheckFailed { check, failures }) => {
             eprintln!("xtask: {check} failed");
@@ -62,6 +63,13 @@ fn main() -> ExitCode {
             ExitCode::from(EXIT_FAILURE)
         }
     }
+}
+
+fn exit_code_from_i32(code: i32) -> u8 {
+    u8::try_from(code)
+        .ok()
+        .filter(|&value| value != EXIT_OK)
+        .unwrap_or(EXIT_FAILURE)
 }
 
 fn run(args: Vec<OsString>) -> Result<(), Error> {
@@ -77,9 +85,22 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
             print_help();
             Ok(())
         }
-        "test" => run_command("cargo", &["test", "--workspace"]),
+        "test" => dev_history::run_single_command(
+            "test",
+            "cargo-test-workspace",
+            "cargo",
+            &["test", "--workspace"],
+        ),
         "bench-ir" => bench_ir::run(rest),
         "preflight" | "strict-preflight" => preflight::run(),
+        "check" => dev_history::run_check_cli(rest),
+        "history" => dev_history::run_history_cli(rest),
+        "repo-bats" => dev_history::run_single_command(
+            "repo-bats",
+            "repo-bats",
+            "bash",
+            &["scripts/smoke/repo-bats-prepush.sh"],
+        ),
         "docs-check" => run_docs_check(),
         "rust-file-limits" => rust_file_limits::run(),
         "lean-core-check" => lean_core::run(),
@@ -99,7 +120,12 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
             preflight::run()?;
             run_release_artifact_check()
         }
-        "legacy-preflight" => run_command("pnpm", &["run", "legacy-preflight"]),
+        "legacy-preflight" => dev_history::run_single_command(
+            "legacy-preflight",
+            "pnpm-legacy-preflight",
+            "pnpm",
+            &["run", "legacy-preflight"],
+        ),
         other => Err(Error::Usage(format!("unknown xtask command `{other}`"))),
     }
 }
@@ -196,6 +222,9 @@ Commands:
   docs-replay       Replay the documented CLI sessions and check the generated CLI reference
   preflight         Run the strict pre-PR/release quality gate
   strict-preflight  Alias for preflight
+  check             Run an arbitrary check command with Parley-vous dev-history recording
+  history           Query or open records in the repository Parley-vous dev-history stream
+  repo-bats         Run the repo Bats pre-push smoke suite with dev-history recording
   package-crates    Check package file sets for the crates.io release set
   publish-alpha     Publish the crates.io alpha package set; dry-run by default
   publish-crates    Publish crates.io package set for a release tag

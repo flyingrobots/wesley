@@ -148,7 +148,23 @@ Prettier does not reformat code inside Markdown here, because an excerpt has to 
 
 `scripts/install-hooks.sh` points Git at `.githooks/`. The pre-commit hook keeps the lockfile in step with manifest changes.
 
-The pre-push hook chooses what to run from the paths a push changes (`scripts/pre-push-sanity.mjs`). Rust, workflow, hook, and documentation paths select `cargo xtask preflight`. `scripts/`, ESLint configuration, the lockfile, and the root manifest select the legacy preflight. `.github/`, `.githooks/`, `scripts/`, `test/`, `docs/`, and `README.md` select the bats suites. A push that touches none of a group's paths skips that group, so the hook is a shortcut, not the gate: CI runs everything.
+The pre-push hook chooses what to run from the paths a push changes (`scripts/pre-push-sanity.mjs`). Rust, workflow, hook, and documentation paths select `cargo xtask preflight`. `scripts/`, ESLint configuration, the lockfile, and the root manifest select `cargo xtask legacy-preflight`. `.github/`, `.githooks/`, `scripts/`, `test/`, `docs/`, and `README.md` select `cargo xtask repo-bats`. The hook sets `WESLEY_XTASK_TRIGGER=pre-push` so pre-push runs are distinguished from manual and CI runs in development history. A push that touches none of a group's paths skips that group, so the hook is a shortcut, not the gate: CI runs everything.
+
+## Development history
+
+`cargo xtask preflight`, `test`, `legacy-preflight`, `repo-bats`, `lean-core-check`, `docs-replay`, and `check --id <id> -- <command>` stream child subprocess output live and record structured Parley-vous execution receipts and daily history segments in a shared repository-scoped store under `<git-common-dir>/parley-vous-dev/` (isolated from worktree `.parley-vous/` product receipts and shared across linked Git worktrees). Passing runs retain structured execution evidence (`inv`, Git `HEAD`, worktree, trigger, selected checks, duration, exit status) and discard raw output by default; failing or `SIGINT`/`SIGTERM`-interrupted streamed commands also emit a sibling `check.diagnostic` record with bounded observed diagnostics (stored as verified Parley-vous sidecars above 64 KiB; `history open <run>:<diag_seq>` surfaces the payload under `.record.output` with `.sidecar.state == "intact"`, while opening the sibling `sidecar` record surfaces `.held.output`), extracted failing test names, and a structured `error` record. Synchronous in-process steps inside `preflight` (`git-identity`, `rust-file-limits`, `manifest-lints`, `docs-check`, `packaged-tests`, `lean-core-tree`) record pass/fail outcomes and observe pending interruption at step boundaries. Any history-recording error prints a warning to stderr and never changes a check's exit status. Recording and `history query`/`history open` currently require a Unix host; on Windows, check execution degrades fail-open with a stderr warning and `history` subcommands report an unsupported-host error.
+
+Inspect prior runs without conversational context (both `history query` and `history open` are pure read-only operations that never write to the store):
+
+```bash
+cargo xtask history query --view what-failed
+cargo xtask history query --view everything --no-fold --records 100
+cargo xtask history open <run>:<seq>
+```
+
+_Listing 5. Query the Parley-vous development history stream and open individual records or sidecar diagnostics._
+
+Set `WESLEY_DEV_HISTORY_DIR` to relocate the store or `WESLEY_DEV_HISTORY=off` to disable recording (`history query` and `history open` still read the store when `WESLEY_DEV_HISTORY=off`). The unpublished `xtask` crate declares `rust-version = "1.100"` for its pinned Parley-vous dependency and is excluded from the `minimum-rust` workflow job; all published Wesley crates remain on the workspace 1.88 MSRV.
 
 ## Toolchain
 

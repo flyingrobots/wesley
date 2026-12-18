@@ -1,34 +1,60 @@
 //! Run native product checks in dependency order.
+use crate::dev_history;
 use crate::docs_check::run_docs_check;
 use crate::git_checks::check_git_identity_guard;
 use crate::release_manifests::read_toml_manifest;
-use crate::{Error, docs_replay, lean_core, packaged_tests, run_command, rust_file_limits};
+use crate::{Error, docs_replay, lean_core, packaged_tests, rust_file_limits};
+use std::env;
 use std::path::Path;
 
+const PREFLIGHT_CHECKS: &[&str] = &[
+    "git-identity",
+    "cargo-fmt",
+    "rust-file-limits",
+    "manifest-lints",
+    "cargo-clippy",
+    "docs-check",
+    "cargo-test-workspace",
+    "lean-core-check",
+    "packaged-tests",
+    "wesley-help",
+    "docs-replay",
+];
+
 pub(super) fn run() -> Result<(), Error> {
-    check_git_identity_guard()?;
-    run_command("cargo", &["fmt", "--check"])?;
-    rust_file_limits::run()?;
-    check_manifest_lints()?;
-    let clippy = [
-        "clippy",
-        "--workspace",
-        "--all-targets",
-        "--",
-        "-D",
-        "warnings",
-    ];
-    run_command("cargo", &clippy)?;
-    // JavaScript dependency advisories are covered by the dependency-review
-    // workflow and Dependabot. `pnpm audit` is intentionally not run here: npm
-    // retired its audit endpoint (HTTP 410), so the call always fails, and the
-    // Rust-native compiler preflight should not depend on npm registry health.
-    run_docs_check()?;
-    run_command("cargo", &["test", "--workspace"])?;
-    lean_core::run()?;
-    packaged_tests::run()?;
-    run_command("cargo", &["run", "--bin", "wesley", "--", "--help"])?;
-    docs_replay::run()
+    let argv: Vec<String> = env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    dev_history::run_scoped("preflight", PREFLIGHT_CHECKS, argv, |session| {
+        session.run_in_process("git-identity", check_git_identity_guard)?;
+        session.run_command("cargo-fmt", "cargo", &["fmt", "--check"])?;
+        session.run_in_process("rust-file-limits", rust_file_limits::run)?;
+        session.run_in_process("manifest-lints", check_manifest_lints)?;
+        let clippy = [
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings",
+        ];
+        session.run_command("cargo-clippy", "cargo", &clippy)?;
+        // JavaScript dependency advisories are covered by the dependency-review
+        // workflow and Dependabot. `pnpm audit` is intentionally not run here: npm
+        // retired its audit endpoint (HTTP 410), so the call always fails, and the
+        // Rust-native compiler preflight should not depend on npm registry health.
+        session.run_in_process("docs-check", run_docs_check)?;
+        session.run_command("cargo-test-workspace", "cargo", &["test", "--workspace"])?;
+        lean_core::run_with(session)?;
+        session.run_in_process("packaged-tests", packaged_tests::run)?;
+        session.run_command(
+            "wesley-help",
+            "cargo",
+            &["run", "--bin", "wesley", "--", "--help"],
+        )?;
+        docs_replay::run_with(session)
+    })
 }
 
 fn check_manifest_lints() -> Result<(), Error> {
