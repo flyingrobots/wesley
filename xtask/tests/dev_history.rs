@@ -121,7 +121,10 @@ fn parse_single_json_line(output: &Output) -> Value {
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let lines: Vec<&str> = stdout.lines().filter(|line| !line.trim().is_empty()).collect();
+    let lines: Vec<&str> = stdout
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
     assert_eq!(
         lines.len(),
         1,
@@ -207,7 +210,15 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     // 1. Original failing pre-push run in the primary worktree (>70 KiB diagnostic output).
     let fail_run = run_xtask(
         &fixture.main_worktree,
-        &["check", "--id", "flaky-suite", "--", "node", script_str, state_str],
+        &[
+            "check",
+            "--id",
+            "flaky-suite",
+            "--",
+            "node",
+            script_str,
+            state_str,
+        ],
         &[("WESLEY_XTASK_TRIGGER", "pre-push")],
     );
     assert!(
@@ -222,7 +233,15 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     // 2. First retry passes from the linked worktree under a manual trigger.
     let retry_wt2 = run_xtask(
         &fixture.linked_worktree,
-        &["check", "--id", "flaky-suite", "--", "node", script_str, state_str],
+        &[
+            "check",
+            "--id",
+            "flaky-suite",
+            "--",
+            "node",
+            script_str,
+            state_str,
+        ],
         &[("WESLEY_XTASK_TRIGGER", "manual")],
     );
     assert!(
@@ -234,7 +253,15 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     // 3. Second retry passes back in the primary worktree under pre-push trigger.
     let retry_main = run_xtask(
         &fixture.main_worktree,
-        &["check", "--id", "flaky-suite", "--", "node", script_str, state_str],
+        &[
+            "check",
+            "--id",
+            "flaky-suite",
+            "--",
+            "node",
+            script_str,
+            state_str,
+        ],
         &[("WESLEY_XTASK_TRIGGER", "pre-push")],
     );
     assert!(
@@ -273,7 +300,15 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     // Cold recovery from the linked worktree with zero prior knowledge of run IDs.
     let timeline_out = run_xtask(
         &fixture.linked_worktree,
-        &["history", "query", "--view", "timeline", "--no-fold", "--records", "200"],
+        &[
+            "history",
+            "query",
+            "--view",
+            "everything",
+            "--no-fold",
+            "--records",
+            "200",
+        ],
         &[],
     );
     let timeline_lens = parse_single_json_line(&timeline_out);
@@ -296,11 +331,7 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     let mut open_heads_args = vec!["history", "open"];
     let head_refs: Vec<&str> = head_ids.iter().map(String::as_str).collect();
     open_heads_args.extend(head_refs);
-    let opened_heads = parse_jsonl(&run_xtask(
-        &fixture.linked_worktree,
-        &open_heads_args,
-        &[],
-    ));
+    let opened_heads = parse_jsonl(&run_xtask(&fixture.linked_worktree, &open_heads_args, &[]));
     let mut invs = Vec::new();
     let mut triggers = Vec::new();
     let mut worktrees = Vec::new();
@@ -350,7 +381,14 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     // Failures view surfaces the failing run and its diagnostic sidecar.
     let failures_out = run_xtask(
         &fixture.linked_worktree,
-        &["history", "query", "--view", "failures", "--records", "100"],
+        &[
+            "history",
+            "query",
+            "--view",
+            "what-failed",
+            "--records",
+            "100",
+        ],
         &[],
     );
     let failures_lens = parse_single_json_line(&failures_out);
@@ -378,7 +416,10 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     assert_eq!(opened_fail.len(), 2);
 
     let opened_error = &opened_fail[0];
-    assert_eq!(opened_error.get("outcome").and_then(Value::as_str), Some("opened"));
+    assert_eq!(
+        opened_error.get("outcome").and_then(Value::as_str),
+        Some("opened")
+    );
     let error_body = opened_error.get("record").expect("error record");
     assert_eq!(
         error_body.get("code").and_then(Value::as_str),
@@ -397,7 +438,10 @@ console.log('test result: ok. 2 passed; 0 failed; 0 ignored');
     );
 
     let opened_diag = &opened_fail[1];
-    assert_eq!(opened_diag.get("outcome").and_then(Value::as_str), Some("opened"));
+    assert_eq!(
+        opened_diag.get("outcome").and_then(Value::as_str),
+        Some("opened")
+    );
     assert_eq!(
         opened_diag
             .pointer("/sidecar/state")
@@ -453,7 +497,15 @@ fn passing_check_omits_raw_output_artifact() {
 
     let timeline_lens = parse_single_json_line(&run_xtask(
         &fixture.main_worktree,
-        &["history", "query", "--view", "timeline", "--no-fold", "--records", "50"],
+        &[
+            "history",
+            "query",
+            "--view",
+            "everything",
+            "--no-fold",
+            "--records",
+            "50",
+        ],
         &[],
     ));
     let records = extract_record_ids(&timeline_lens);
@@ -485,7 +537,7 @@ fn check_streams_live_output_before_exit() {
             "--",
             "node",
             "-e",
-            "process.stdout.write('LIVE_BEFORE_EXIT\\n'); process.stdin.resume(); process.stdin.once('data', () => { process.stdout.write('AFTER_UNLOCK\\n'); process.exit(0); });",
+            "process.stdout.write('LIVE_' + 'BEFORE_EXIT\\n'); process.stdin.resume(); process.stdin.once('data', () => { process.stdout.write('AFTER_' + 'UNLOCK\\n'); process.exit(0); });",
         ])
         .env_remove("WESLEY_DEV_HISTORY")
         .env_remove("WESLEY_DEV_HISTORY_DIR")
@@ -501,7 +553,7 @@ fn check_streams_live_output_before_exit() {
     let mut saw_live = false;
     let mut line = String::new();
     while reader.read_line(&mut line).expect("read stdout line") > 0 {
-        if line.contains("LIVE_BEFORE_EXIT") {
+        if line.trim() == "LIVE_BEFORE_EXIT" {
             saw_live = true;
             break;
         }
@@ -539,7 +591,7 @@ fn sigint_flushes_partial_diagnostics_and_exits_nonzero() {
             "--",
             "node",
             "-e",
-            "process.stdout.write('PARTIAL_DIAG_MARKER\\n'); process.stdin.resume();",
+            "process.stdout.write('PARTIAL_' + 'DIAG_MARKER\\n'); process.stdin.resume();",
         ])
         .env_remove("WESLEY_DEV_HISTORY")
         .env_remove("WESLEY_DEV_HISTORY_DIR")
@@ -556,7 +608,7 @@ fn sigint_flushes_partial_diagnostics_and_exits_nonzero() {
     let mut line = String::new();
     let mut saw_partial = false;
     while reader.read_line(&mut line).expect("read stdout line") > 0 {
-        if line.contains("PARTIAL_DIAG_MARKER") {
+        if line.trim() == "PARTIAL_DIAG_MARKER" {
             saw_partial = true;
             break;
         }
@@ -578,7 +630,15 @@ fn sigint_flushes_partial_diagnostics_and_exits_nonzero() {
 
     let timeline_lens = parse_single_json_line(&run_xtask(
         &fixture.main_worktree,
-        &["history", "query", "--view", "timeline", "--no-fold", "--records", "50"],
+        &[
+            "history",
+            "query",
+            "--view",
+            "everything",
+            "--no-fold",
+            "--records",
+            "50",
+        ],
         &[],
     ));
     let records = extract_record_ids(&timeline_lens);
@@ -615,7 +675,15 @@ fn unwritable_history_root_warns_without_changing_passing_exit_status() {
 
     let output = run_xtask(
         &fixture.main_worktree,
-        &["check", "--id", "pass-under-fault", "--", "node", "-e", "process.exit(0)"],
+        &[
+            "check",
+            "--id",
+            "pass-under-fault",
+            "--",
+            "node",
+            "-e",
+            "process.exit(0)",
+        ],
         &[("WESLEY_DEV_HISTORY_DIR", blocker_str)],
     );
     assert!(
@@ -639,7 +707,15 @@ fn unwritable_history_root_warns_without_changing_failing_exit_status() {
 
     let output = run_xtask(
         &fixture.main_worktree,
-        &["check", "--id", "fail-under-fault", "--", "node", "-e", "process.exit(1)"],
+        &[
+            "check",
+            "--id",
+            "fail-under-fault",
+            "--",
+            "node",
+            "-e",
+            "process.exit(1)",
+        ],
         &[("WESLEY_DEV_HISTORY_DIR", blocker_str)],
     );
     assert!(

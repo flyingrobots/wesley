@@ -2,7 +2,8 @@
 
 use std::process::Command;
 
-use crate::{EXIT_FAILURE, Error, command_label, run_command};
+use crate::dev_history::{self, Session};
+use crate::{EXIT_FAILURE, Error, command_label};
 
 /// Crates a `wesley-core` build without default features must not pull in.
 ///
@@ -27,7 +28,22 @@ fn lean_core_forbidden_dependencies(tree: &str) -> Vec<String> {
 /// Lints and tests the compiler kernel, and checks that it stays free of the
 /// async runtime stack when built without default features.
 pub(crate) fn run() -> Result<(), Error> {
-    run_command(
+    let argv: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    dev_history::run_scoped(
+        "lean-core-check",
+        &["lean-core-clippy", "lean-core-test", "lean-core-tree"],
+        argv,
+        run_with,
+    )
+}
+
+/// Runs the lean-core checks inside an existing development-history session.
+pub(crate) fn run_with(session: &mut Session) -> Result<(), Error> {
+    session.run_command(
+        "lean-core-clippy",
         "cargo",
         &[
             "clippy",
@@ -41,11 +57,16 @@ pub(crate) fn run() -> Result<(), Error> {
             "warnings",
         ],
     )?;
-    run_command(
+    session.run_command(
+        "lean-core-test",
         "cargo",
         &["test", "-p", "wesley-core", "--no-default-features"],
     )?;
 
+    session.run_in_process("lean-core-tree", check_lean_core_tree)
+}
+
+fn check_lean_core_tree() -> Result<(), Error> {
     let args = [
         "tree",
         "-p",

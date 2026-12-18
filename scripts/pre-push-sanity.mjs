@@ -76,9 +76,7 @@ function buildCommands(changedFiles) {
   }
 
   if (needsRepoBats(changedFiles)) {
-    addCommand('repo-bats', 'Repo Bats smoke suite', 'bash', [
-      'scripts/smoke/repo-bats-prepush.sh'
-    ]);
+    addCommand('repo-bats', 'Repo Bats smoke suite', 'cargo', ['xtask', 'repo-bats']);
   }
 
   return commands;
@@ -268,6 +266,7 @@ function buildGitDiscoveryEnv(env) {
     }
   }
   childEnv.GIT_OPTIONAL_LOCKS = env.GIT_OPTIONAL_LOCKS || '0';
+  childEnv.WESLEY_XTASK_TRIGGER = env.WESLEY_XTASK_TRIGGER || 'pre-push';
   return childEnv;
 }
 
