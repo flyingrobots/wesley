@@ -31,8 +31,8 @@ test('pre-push sanity builds argv commands for selected checks', () => {
   assert.deepEqual(commandByKey(commands, 'repo-bats'), {
     key: 'repo-bats',
     label: 'Repo Bats smoke suite',
-    cmd: 'bash',
-    args: ['scripts/smoke/repo-bats-prepush.sh']
+    cmd: 'cargo',
+    args: ['xtask', 'repo-bats']
   });
   assert.equal(commands.length, 3);
 });
@@ -114,7 +114,8 @@ test('pre-push sanity removes hook-local Git context from child checks', () => {
 
   assert.deepEqual(env, {
     PATH: '/fixture/bin',
-    GIT_OPTIONAL_LOCKS: '0'
+    GIT_OPTIONAL_LOCKS: '0',
+    WESLEY_XTASK_TRIGGER: 'pre-push'
   });
 });
 
