@@ -8,8 +8,10 @@ mod git_identity;
 mod ports;
 mod query;
 mod query_args;
+mod records;
 mod runner;
 mod session;
+mod signals;
 
 pub(crate) use query::run_history_cli;
 pub(crate) use session::Session;

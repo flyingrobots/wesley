@@ -109,7 +109,8 @@ test('pre-push sanity removes hook-local Git context from child checks', () => {
     GIT_REPLACE_REF_BASE: 'caller-ref',
     GIT_PREFIX: 'nested/',
     GIT_SHALLOW_FILE: '/caller/shallow',
-    GIT_COMMON_DIR: '/caller/.git'
+    GIT_COMMON_DIR: '/caller/.git',
+    WESLEY_XTASK_TRIGGER: 'manual'
   });
 
   assert.deepEqual(env, {

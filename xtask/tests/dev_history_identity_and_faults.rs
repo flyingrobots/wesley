@@ -407,3 +407,190 @@ fn sigint_with_pipe_holding_grandchild_preserves_partial_diagnostics() {
         "timed-out interrupt drain must preserve pre-SIGINT output instead of discarding it: {diag_body}"
     );
 }
+
+#[test]
+fn sigterm_flushes_partial_diagnostics_and_exits_nonzero() {
+    let repo = GitRepo::create();
+
+    let mut child = Command::new(XTASK_BIN)
+        .current_dir(&repo.worktree)
+        .args([
+            "check",
+            "--id",
+            "sigterm-check",
+            "--",
+            "node",
+            "-e",
+            "process.stdout.write('SIGTERM_PARTIAL_MARKER\\n'); process.stdin.resume();",
+        ])
+        .env_remove("WESLEY_DEV_HISTORY")
+        .env_remove("WESLEY_DEV_HISTORY_DIR")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn sigterm xtask");
+
+    let pid = child.id();
+    let stdout = child.stdout.take().expect("piped stdout");
+    let _stdin = child.stdin.take().expect("keep stdin open until SIGTERM");
+    let mut reader = BufReader::new(stdout);
+    let mut line = String::new();
+    let mut saw_marker = false;
+    while reader.read_line(&mut line).expect("read stdout") > 0 {
+        if line.trim() == "SIGTERM_PARTIAL_MARKER" {
+            saw_marker = true;
+            break;
+        }
+        line.clear();
+    }
+    assert!(saw_marker, "must observe marker before SIGTERM");
+
+    let kill = Command::new("kill")
+        .args(["-TERM", &pid.to_string()])
+        .status()
+        .expect("send SIGTERM");
+    assert!(kill.success());
+
+    let status = child.wait().expect("wait for terminated xtask");
+    assert!(
+        !status.success(),
+        "SIGTERM-interrupted xtask check must exit non-zero"
+    );
+
+    let query = run_xtask(
+        &repo.worktree,
+        &[
+            "history",
+            "query",
+            "--view",
+            "everything",
+            "--no-fold",
+            "--records",
+            "50",
+        ],
+    );
+    assert!(query.status.success());
+    let lens: Value = serde_json::from_slice(&query.stdout).expect("query lens");
+    let diag_ref = lens
+        .get("records")
+        .and_then(Value::as_array)
+        .expect("records")
+        .iter()
+        .find(|entry| {
+            matches!(
+                entry.get("event").and_then(Value::as_str),
+                Some("check.diagnostic" | "sidecar")
+            )
+        })
+        .expect("SIGTERM run must flush partial diagnostic");
+    let diag_id = format!(
+        "{}:{}",
+        diag_ref.get("run").and_then(Value::as_str).expect("run"),
+        diag_ref.get("seq").and_then(Value::as_u64).expect("seq")
+    );
+    let opened = run_xtask(&repo.worktree, &["history", "open", &diag_id]);
+    assert!(opened.status.success());
+    let row: Value = serde_json::from_slice(&opened.stdout).expect("opened diagnostic");
+    let diag_body = row
+        .get("held")
+        .filter(|value| !value.is_null())
+        .or_else(|| row.get("record"))
+        .expect("diagnostic body");
+    assert_eq!(
+        diag_body.get("signal").and_then(Value::as_i64),
+        Some(15),
+        "SIGTERM diagnostic must record signal 15: {diag_body}"
+    );
+    assert!(
+        diag_body
+            .get("output")
+            .and_then(Value::as_str)
+            .is_some_and(|text| text.contains("SIGTERM_PARTIAL_MARKER")),
+        "SIGTERM diagnostic must preserve pre-termination output: {diag_body}"
+    );
+}
+
+#[test]
+fn ambient_parley_vous_history_env_does_not_redirect_dev_history() {
+    let repo = GitRepo::create();
+    let product_history = repo._root.path().join("product-history");
+    fs::create_dir_all(&product_history).expect("create product history dir");
+    let dev_history = repo._root.path().join("custom-dev-history");
+
+    let run = Command::new(XTASK_BIN)
+        .current_dir(&repo.worktree)
+        .args(["check", "--id", "isolated-env", "--", "node", "-e", ""])
+        .env_remove("WESLEY_DEV_HISTORY")
+        .env("WESLEY_DEV_HISTORY_DIR", &dev_history)
+        .env("PARLEY_VOUS_HISTORY", &product_history)
+        .output()
+        .expect("spawn xtask");
+    assert!(
+        run.status.success(),
+        "check must succeed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+
+    let product_entries: Vec<_> = fs::read_dir(&product_history)
+        .expect("read product history dir")
+        .collect();
+    assert!(
+        product_entries.is_empty(),
+        "dev-history must never write into ambient PARLEY_VOUS_HISTORY: {product_entries:?}"
+    );
+
+    let query = Command::new(XTASK_BIN)
+        .current_dir(&repo.worktree)
+        .args([
+            "history",
+            "query",
+            "--view",
+            "everything",
+            "--no-fold",
+            "--records",
+            "50",
+        ])
+        .env("WESLEY_DEV_HISTORY_DIR", &dev_history)
+        .env("PARLEY_VOUS_HISTORY", &product_history)
+        .output()
+        .expect("query dev history");
+    assert!(query.status.success());
+    let lens: Value = serde_json::from_slice(&query.stdout).expect("lens JSON");
+    assert!(
+        lens.get("records")
+            .and_then(Value::as_array)
+            .is_some_and(|rows| rows
+                .iter()
+                .any(|row| { row.get("event").and_then(Value::as_str) == Some("receipt.head") })),
+        "dev-history receipt must land in WESLEY_DEV_HISTORY_DIR, not PARLEY_VOUS_HISTORY"
+    );
+}
+
+#[test]
+fn normal_exit_with_pipe_holding_descendant_completes_promptly() {
+    let repo = GitRepo::create();
+    let started = std::time::Instant::now();
+    let out = run_xtask(
+        &repo.worktree,
+        &[
+            "check",
+            "--id",
+            "detached-descendant",
+            "--",
+            "sh",
+            "-c",
+            "sleep 30 & printf 'DESCENDANT_READY\\n'; exit 1",
+        ],
+    );
+    let elapsed = started.elapsed();
+    assert!(!out.status.success(), "failing wrapper must exit non-zero");
+    assert!(
+        elapsed < std::time::Duration::from_secs(10),
+        "pipe drain after direct child exit must be bounded instead of waiting 30s (took {elapsed:?})"
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("DESCENDANT_READY"),
+        "output emitted before direct child exit must still stream"
+    );
+}

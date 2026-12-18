@@ -266,7 +266,7 @@ function buildGitDiscoveryEnv(env) {
     }
   }
   childEnv.GIT_OPTIONAL_LOCKS = env.GIT_OPTIONAL_LOCKS || '0';
-  childEnv.WESLEY_XTASK_TRIGGER = env.WESLEY_XTASK_TRIGGER || 'pre-push';
+  childEnv.WESLEY_XTASK_TRIGGER = 'pre-push';
   return childEnv;
 }
 

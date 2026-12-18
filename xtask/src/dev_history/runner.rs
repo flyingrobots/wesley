@@ -1,5 +1,6 @@
-//! Live-streaming subprocess runner with bounded diagnostic capture and SIGINT flushing.
+//! Live-streaming subprocess runner with bounded diagnostic capture and signal flushing.
 
+use super::signals::arm_interrupt_guard;
 use crate::{EXIT_FAILURE, Error};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, VecDeque};
@@ -29,11 +30,8 @@ const STREAM_CHANNEL_CAPACITY: usize = 64;
 /// Maximum number of failing test identifiers extracted into a single receipt record.
 const MAX_FAILING_TESTS: usize = 256;
 
-/// Grace period while draining pipes after an interruption signal.
-const INTERRUPT_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Exit code conventionally used for `SIGINT` (128 + 2).
-pub(super) const SIGINT_EXIT_CODE: i32 = 130;
+/// Grace period while draining pipes after child exit or interruption.
+const PIPE_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy)]
 enum OutputStream {
@@ -46,7 +44,7 @@ enum OutputStream {
 pub(super) enum ProcessTermination {
     Exited(i32),
     Signaled(Option<i32>),
-    Interrupted,
+    Interrupted(i32),
 }
 
 impl ProcessTermination {
@@ -57,7 +55,7 @@ impl ProcessTermination {
     pub(super) const fn outcome_label(self) -> &'static str {
         match self {
             Self::Exited(0) => "pass",
-            Self::Interrupted => "interrupted",
+            Self::Interrupted(_) => "interrupted",
             Self::Exited(_) | Self::Signaled(_) => "fail",
         }
     }
@@ -65,8 +63,9 @@ impl ProcessTermination {
     pub(super) fn exit_code(self) -> i32 {
         match self {
             Self::Exited(code) => code,
-            Self::Interrupted => SIGINT_EXIT_CODE,
-            Self::Signaled(Some(signal)) => 128_i32.saturating_add(signal),
+            Self::Interrupted(signal) | Self::Signaled(Some(signal)) => {
+                128_i32.saturating_add(signal)
+            }
             Self::Signaled(None) => i32::from(EXIT_FAILURE),
         }
     }
@@ -74,7 +73,7 @@ impl ProcessTermination {
     pub(super) const fn signal(self) -> Option<i32> {
         match self {
             Self::Signaled(signal) => signal,
-            Self::Interrupted => Some(2),
+            Self::Interrupted(signal) => Some(signal),
             Self::Exited(_) => None,
         }
     }
@@ -267,6 +266,7 @@ async fn run_streaming_async(
         capture.finish()
     });
 
+    let mut interrupt = arm_interrupt_guard();
     let termination = tokio::select! {
         wait_result = child.wait() => {
             let status = wait_result.map_err(|source| {
@@ -274,11 +274,11 @@ async fn run_streaming_async(
             })?;
             termination_from_status(status)
         }
-        signal_result = tokio::signal::ctrl_c() => {
-            if signal_result.is_ok() {
+        signal_result = interrupt.recv() => {
+            if let Some(sig) = signal_result {
                 let _ = child.start_kill();
-                let _ = tokio::time::timeout(INTERRUPT_DRAIN_TIMEOUT, child.wait()).await;
-                ProcessTermination::Interrupted
+                let _ = tokio::time::timeout(PIPE_DRAIN_TIMEOUT, child.wait()).await;
+                ProcessTermination::Interrupted(sig)
             } else {
                 let status = child.wait().await.map_err(|source| {
                     Error::with_source(format!("failed while waiting for `{label}`"), source)
@@ -288,24 +288,19 @@ async fn run_streaming_async(
         }
     };
 
-    if matches!(termination, ProcessTermination::Interrupted) {
-        let deadline = tokio::time::Instant::now() + INTERRUPT_DRAIN_TIMEOUT;
-        if tokio::time::timeout_at(deadline, &mut out_task)
-            .await
-            .is_err()
-        {
-            out_task.abort();
-            let _ = out_task.await;
-        }
-        if tokio::time::timeout_at(deadline, &mut err_task)
-            .await
-            .is_err()
-        {
-            err_task.abort();
-            let _ = err_task.await;
-        }
-    } else {
+    let deadline = tokio::time::Instant::now() + PIPE_DRAIN_TIMEOUT;
+    if tokio::time::timeout_at(deadline, &mut out_task)
+        .await
+        .is_err()
+    {
+        out_task.abort();
         let _ = out_task.await;
+    }
+    if tokio::time::timeout_at(deadline, &mut err_task)
+        .await
+        .is_err()
+    {
+        err_task.abort();
         let _ = err_task.await;
     }
 

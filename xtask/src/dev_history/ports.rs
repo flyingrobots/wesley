@@ -198,9 +198,6 @@ impl Environment for DevEnvironment {
             if !self.mirror_history {
                 return Ok(Some("off".to_owned()));
             }
-            if let Some(explicit) = self.inner.var(HISTORY_ENV)? {
-                return Ok(Some(explicit));
-            }
             return Ok(Some(self.history_dir_posix.clone()));
         }
         if self.explicit_override && name == "XDG_STATE_HOME" {
@@ -222,12 +219,32 @@ impl Environment for DevEnvironment {
     }
 }
 
-/// Parley-vous [`Streams`] sink that discards protocol JSONL so child live output stays clean.
+/// Parley-vous [`Streams`] sink that suppresses protocol JSONL on stdout/stderr so child live
+/// output stays clean while surfacing Parley-vous `warning` diagnostics on stderr.
 #[derive(Debug, Default)]
 pub(super) struct SilentStreams;
 
 impl Streams for SilentStreams {
-    fn write(&mut self, _stream: StreamName, _bytes: &[u8]) -> Result<(), StreamError> {
+    fn write(&mut self, stream: StreamName, bytes: &[u8]) -> Result<(), StreamError> {
+        if matches!(stream, StreamName::Stderr)
+            && let Ok(text) = std::str::from_utf8(bytes)
+        {
+            for line in text.lines() {
+                if let Ok(value) = serde_json::from_str::<serde_json::Value>(line)
+                    && value.get("event").and_then(serde_json::Value::as_str) == Some("warning")
+                {
+                    let code = value
+                        .get("code")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("warning");
+                    let problem = value
+                        .get("problem")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("recorder warning");
+                    eprintln!("xtask: dev-history warning ({code}): {problem}");
+                }
+            }
+        }
         Ok(())
     }
 }

@@ -4,7 +4,8 @@ use super::git_identity::{
     GitIdentity, build_bookkeeping, build_head_resolved, build_inv_resolved, discover_git_identity,
 };
 use super::ports::{DevHistoryMode, DevRoot, SilentStreams, resolve_dev_history_mode};
-use super::runner::{ProcessTermination, RunOutput, run_streaming_command};
+use super::records::{diagnostic_record_map, error_extra, failure_error_copy, step_detail};
+use super::runner::{RunOutput, run_streaming_command};
 use crate::{Error, command_label};
 use parley_vous_core::messages::{Error as ParleyError, HeadEffects, ReceiptStep, SchemaRef};
 use parley_vous_core::write::{
@@ -16,8 +17,6 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 const TOOL_NAME: &str = "wesley-xtask";
-const DIAGNOSTIC_SCHEMA_ID: &str = "wesley.xtask.check_diagnostic";
-const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.0.0";
 const MAX_RETAINED_RECEIPTS: u64 = 500;
 
 /// Active development-history recording session for one `xtask` invocation.
@@ -157,13 +156,28 @@ impl Session {
         #[cfg(unix)]
         if let RecorderState::Active(mut active) = self.state {
             let status = if self.had_error { ERROR_STATUS } else { 0 };
-            if let Err(err) = active.run.end(
+            match active.run.end(
                 &mut active.fs,
                 &mut active.clock,
                 &mut active.streams,
                 status,
             ) {
-                warn_degraded(&format!("failed to finalize receipt: {err:?}"));
+                Ok(ended) => {
+                    if ended.status != status {
+                        warn_degraded("receipt finalization reported a sink write failure");
+                    }
+                    if let Some(kind) = ended.history_failed {
+                        warn_degraded(&format!(
+                            "shared history append failed during finalization: {kind:?}"
+                        ));
+                    }
+                    if let Some(cause) = ended.history_withheld {
+                        warn_degraded(&format!(
+                            "shared history withheld terminal record: {cause:?}"
+                        ));
+                    }
+                }
+                Err(err) => warn_degraded(&format!("failed to finalize receipt: {err:?}")),
             }
             active.run.release(&mut active.fs);
             self.state = RecorderState::Degraded;
@@ -279,113 +293,28 @@ impl Session {
 
     fn emit_record(&mut self, route: Route, record: &Record, scrub: &Scrub<'_>) {
         #[cfg(unix)]
-        if let RecorderState::Active(active) = &mut self.state
-            && let Err(err) = active.run.emit(
+        if let RecorderState::Active(active) = &mut self.state {
+            match active.run.emit(
                 &mut active.fs,
                 &mut active.clock,
                 &mut active.streams,
                 route,
                 record,
                 scrub,
-            )
-        {
-            warn_degraded(&format!("failed to emit receipt record: {err:?}"));
-            self.state = RecorderState::Degraded;
+            ) {
+                Ok(emitted) if !emitted.receipt => {
+                    warn_degraded("receipt append was not confirmed by sink");
+                    self.state = RecorderState::Degraded;
+                }
+                Ok(_) => {}
+                Err(err) => {
+                    warn_degraded(&format!("failed to emit receipt record: {err:?}"));
+                    self.state = RecorderState::Degraded;
+                }
+            }
         }
         #[cfg(not(unix))]
         let _ = (route, record, scrub);
-    }
-}
-
-fn step_detail(check_id: &str, label: &str, output: &RunOutput) -> Map<String, Value> {
-    let mut detail = Map::new();
-    detail.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
-    detail.insert("command".to_owned(), Value::String(label.to_owned()));
-    detail.insert(
-        "outcome".to_owned(),
-        Value::String(output.termination.outcome_label().to_owned()),
-    );
-    detail.insert(
-        "exit_code".to_owned(),
-        json!(output.termination.exit_code()),
-    );
-    if let Some(signal) = output.termination.signal() {
-        detail.insert("signal".to_owned(), json!(signal));
-    }
-    detail.insert("duration_ms".to_owned(), json!(output.duration_ms));
-    detail.insert("stdout_bytes".to_owned(), json!(output.stdout_bytes));
-    detail.insert("stderr_bytes".to_owned(), json!(output.stderr_bytes));
-    detail.insert("total_bytes".to_owned(), json!(output.total_bytes));
-    detail
-}
-
-fn diagnostic_record_map(check_id: &str, label: &str, output: &RunOutput) -> Map<String, Value> {
-    let mut diagnostic = step_detail(check_id, label, output);
-    diagnostic.insert(
-        "event".to_owned(),
-        Value::String("check.diagnostic".to_owned()),
-    );
-    diagnostic.insert(
-        "ordering".to_owned(),
-        Value::String("observed_arrival_best_effort".to_owned()),
-    );
-    diagnostic.insert("truncated".to_owned(), Value::Bool(output.truncated));
-    diagnostic.insert("sha256".to_owned(), Value::String(output.sha256.clone()));
-    diagnostic.insert("failing_tests".to_owned(), json!(output.failing_tests));
-    diagnostic.insert(
-        "output".to_owned(),
-        Value::String(output.captured_text.clone()),
-    );
-    diagnostic.insert(
-        "_schema".to_owned(),
-        json!({
-            "id": DIAGNOSTIC_SCHEMA_ID,
-            "version": DIAGNOSTIC_SCHEMA_VERSION,
-        }),
-    );
-    diagnostic
-}
-
-fn error_extra(check_id: &str, label: &str, output: &RunOutput) -> Map<String, Value> {
-    let mut extra = Map::new();
-    extra.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
-    extra.insert("command".to_owned(), Value::String(label.to_owned()));
-    extra.insert(
-        "exit_code".to_owned(),
-        json!(output.termination.exit_code()),
-    );
-    extra.insert("duration_ms".to_owned(), json!(output.duration_ms));
-    extra.insert(
-        "output_sha256".to_owned(),
-        Value::String(output.sha256.clone()),
-    );
-    extra.insert("output_bytes".to_owned(), json!(output.total_bytes));
-    extra.insert("truncated".to_owned(), Value::Bool(output.truncated));
-    if !output.failing_tests.is_empty() {
-        extra.insert("failing_tests".to_owned(), json!(output.failing_tests));
-    }
-    extra
-}
-
-fn failure_error_copy(
-    check_id: &str,
-    label: &str,
-    termination: ProcessTermination,
-) -> (&'static str, String, &'static str) {
-    match termination {
-        ProcessTermination::Interrupted => (
-            "check.interrupted",
-            format!("check `{check_id}` (`{label}`) was interrupted before completion"),
-            "re-run the check once ready; partial diagnostics were saved in the receipt",
-        ),
-        ProcessTermination::Exited(_) | ProcessTermination::Signaled(_) => (
-            "check.failed",
-            format!(
-                "check `{check_id}` (`{label}`) failed with exit code {}",
-                termination.exit_code()
-            ),
-            "run `cargo xtask history open <run>:<seq>` to inspect captured diagnostics",
-        ),
     }
 }
 
