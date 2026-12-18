@@ -8,7 +8,7 @@
 //! ```
 //! use wesley_cli_canon::{decode_strict_json, fingerprint_v1};
 //!
-//! let json = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+//! let json = include_str!("../tests/fixtures/qw.canon.json");
 //! let canon = decode_strict_json(json).expect("valid qw canon fixture");
 //! let digest = fingerprint_v1(&canon).expect("fingerprint");
 //! assert_eq!(digest.len(), 64);

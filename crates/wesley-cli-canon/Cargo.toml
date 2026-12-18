@@ -6,6 +6,8 @@ rust-version.workspace = true
 description = "Wesley CLI Canon v1 wire model, strict validator, RFC 8785 JCS canonicalizer, and fingerprint"
 license = "Apache-2.0"
 readme = "README.md"
+# This test reads the JSON Schema at the repository root, which a package cannot contain.
+exclude = ["tests/repository_schema.rs"]
 repository = "https://github.com/flyingrobots/wesley"
 homepage = "https://github.com/flyingrobots/wesley#readme"
 documentation = "https://docs.rs/wesley-cli-canon"
@@ -20,7 +22,7 @@ sha2 = "0.11"
 thiserror = "1.0"
 
 [dev-dependencies]
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 proptest = { version = "1.9", default-features = false, features = ["std"] }
 
 [lints]

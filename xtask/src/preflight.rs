@@ -2,7 +2,7 @@
 use crate::docs_check::run_docs_check;
 use crate::git_checks::check_git_identity_guard;
 use crate::release_manifests::read_toml_manifest;
-use crate::{Error, docs_replay, lean_core, run_command, rust_file_limits};
+use crate::{Error, docs_replay, lean_core, packaged_tests, run_command, rust_file_limits};
 use std::path::Path;
 
 pub(super) fn run() -> Result<(), Error> {
@@ -26,6 +26,7 @@ pub(super) fn run() -> Result<(), Error> {
     run_docs_check()?;
     run_command("cargo", &["test", "--workspace"])?;
     lean_core::run()?;
+    packaged_tests::run()?;
     run_command("cargo", &["run", "--bin", "wesley", "--", "--help"])?;
     docs_replay::run()
 }
