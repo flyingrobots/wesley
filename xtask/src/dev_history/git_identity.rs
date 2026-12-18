@@ -24,19 +24,10 @@ pub(super) struct GitIdentity {
     pub(super) tree_state: String,
 }
 
-/// Discovers Git revision, branch, worktree, common directory, and working-tree state.
-pub(super) fn discover_git_identity() -> GitIdentity {
+/// Resolves only the shared `.git` common directory without fingerprinting the working tree.
+pub(super) fn discover_git_common_dir() -> Option<PathBuf> {
     let cwd = env::current_dir().ok();
-    let head = git_capture(&["rev-parse", "HEAD"]);
-    let branch = git_capture(&["rev-parse", "--abbrev-ref", "HEAD"]);
-    let toplevel_path = git_capture(&["rev-parse", "--show-toplevel"]).map(PathBuf::from);
-    let worktree = toplevel_path.as_ref().map(|path| {
-        fs::canonicalize(path)
-            .unwrap_or_else(|_| path.clone())
-            .to_string_lossy()
-            .replace('\\', "/")
-    });
-    let git_common_dir = git_capture(&["rev-parse", "--git-common-dir"]).map(|raw| {
+    git_capture(&["rev-parse", "--git-common-dir"]).map(|raw| {
         let raw_path = PathBuf::from(raw);
         let resolved = if raw_path.is_absolute() {
             raw_path
@@ -46,7 +37,21 @@ pub(super) fn discover_git_identity() -> GitIdentity {
             raw_path
         };
         fs::canonicalize(&resolved).unwrap_or(resolved)
+    })
+}
+
+/// Discovers Git revision, branch, worktree, common directory, and working-tree state.
+pub(super) fn discover_git_identity() -> GitIdentity {
+    let head = git_capture(&["rev-parse", "HEAD"]);
+    let branch = git_capture(&["rev-parse", "--abbrev-ref", "HEAD"]);
+    let toplevel_path = git_capture(&["rev-parse", "--show-toplevel"]).map(PathBuf::from);
+    let worktree = toplevel_path.as_ref().map(|path| {
+        fs::canonicalize(path)
+            .unwrap_or_else(|_| path.clone())
+            .to_string_lossy()
+            .into_owned()
     });
+    let git_common_dir = discover_git_common_dir();
     let (dirty, tree_state) = compute_tree_state(toplevel_path.as_deref());
 
     GitIdentity {
@@ -118,7 +123,7 @@ pub(super) fn build_head_resolved(
     if let Some(common) = &git.git_common_dir {
         git_map.insert(
             "git_common_dir".to_owned(),
-            Value::String(common.to_string_lossy().replace('\\', "/")),
+            Value::String(common.to_string_lossy().into_owned()),
         );
     }
     if let Some(dirty) = git.dirty {
@@ -340,7 +345,7 @@ fn hash_untracked_entry(
     if meta.file_type().is_symlink() {
         hasher.update(b"symlink\0");
         if let Ok(target) = fs::read_link(&full_path) {
-            hasher.update(target.to_string_lossy().as_bytes());
+            hash_symlink_target(hasher, target.as_os_str());
         }
         hasher.update([0]);
         return;
@@ -407,16 +412,16 @@ fn hash_regular_file(hasher: &mut Sha256, full_path: &Path) {
     }
 }
 
+fn hash_symlink_target(hasher: &mut Sha256, target: &std::ffi::OsStr) {
+    use std::os::unix::ffi::OsStrExt;
+    let bytes = target.as_bytes();
+    hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
+    hasher.update(bytes);
+}
+
 fn path_from_git_bytes(bytes: &[u8]) -> PathBuf {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        PathBuf::from(OsString::from(std::ffi::OsStr::from_bytes(bytes)))
-    }
-    #[cfg(not(unix))]
-    {
-        PathBuf::from(OsString::from(String::from_utf8_lossy(bytes).into_owned()))
-    }
+    use std::os::unix::ffi::OsStrExt;
+    PathBuf::from(OsString::from(std::ffi::OsStr::from_bytes(bytes)))
 }
 
 fn git_capture(args: &[&str]) -> Option<String> {

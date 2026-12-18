@@ -1,18 +1,31 @@
 //! Structured receipt record payloads emitted by development-history sessions.
 
+#[cfg(unix)]
 use super::git_identity::{
     GitIdentity, build_bookkeeping, build_head_resolved, build_inv_resolved,
 };
 use super::runner::{ProcessTermination, RunOutput};
-use parley_vous_core::messages::{Error as ParleyError, HeadEffects, ReceiptStep, SchemaRef};
+#[cfg(unix)]
+use parley_vous_core::messages::HeadEffects;
+use parley_vous_core::messages::{Error as ParleyError, ReceiptStep, SchemaRef};
+use parley_vous_core::write::Record;
+#[cfg(unix)]
 use parley_vous_core::write::{
-    DeclaredSecrets, Head, HeadInput, Question, Record, SecretSet, Started, Supplied, build_head,
+    DeclaredSecrets, Head, HeadInput, Question, SecretSet, Started, Supplied, build_head,
 };
 use serde_json::{Map, Value, json};
 
+#[cfg(unix)]
 const TOOL_NAME: &str = "wesley-xtask";
 const DIAGNOSTIC_SCHEMA_ID: &str = "wesley.xtask.check_diagnostic";
 const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.0.0";
+
+/// Whether a check failure or interruption produced a saved `check.diagnostic` record.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum DiagnosticPresence {
+    Saved,
+    None,
+}
 
 #[cfg(unix)]
 pub(super) struct HeadSpec<'a> {
@@ -163,12 +176,20 @@ pub(super) fn failure_error_copy(
     check_id: &str,
     label: &str,
     termination: ProcessTermination,
+    diagnostics: DiagnosticPresence,
 ) -> (&'static str, String, &'static str) {
     match termination {
         ProcessTermination::Interrupted(signal) => (
             "check.interrupted",
             format!("check `{check_id}` (`{label}`) was interrupted by signal {signal}"),
-            "re-run the check once ready; partial diagnostics were saved in the receipt",
+            match diagnostics {
+                DiagnosticPresence::Saved => {
+                    "re-run the check once ready; partial diagnostics were saved in the receipt"
+                }
+                DiagnosticPresence::None => {
+                    "re-run the check once ready; the check was interrupted before any diagnostics were captured"
+                }
+            },
         ),
         ProcessTermination::Exited(_) | ProcessTermination::Signaled(_) => (
             "check.failed",
@@ -176,7 +197,14 @@ pub(super) fn failure_error_copy(
                 "check `{check_id}` (`{label}`) failed with exit code {}",
                 termination.exit_code()
             ),
-            "inspect the sibling `check.diagnostic` record for this run via `cargo xtask history open <run>:<seq>` (list sequences with `cargo xtask history query --view everything --no-fold`)",
+            match diagnostics {
+                DiagnosticPresence::Saved => {
+                    "inspect the sibling `check.diagnostic` record for this run via `cargo xtask history open <run>:<seq>` (list sequences with `cargo xtask history query --view everything --no-fold`)"
+                }
+                DiagnosticPresence::None => {
+                    "re-run the check; diagnostic capture could not be recorded in this receipt"
+                }
+            },
         ),
     }
 }

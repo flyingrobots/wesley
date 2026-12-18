@@ -1,17 +1,16 @@
 //! Fail-open Parley-vous recording session for an `xtask` invocation.
 
 #[cfg(unix)]
-use super::git_identity::GitIdentity;
-use super::git_identity::discover_git_identity;
-use super::ports::{DevHistoryMode, resolve_dev_history_mode};
+use super::git_identity::{GitIdentity, discover_git_identity};
+use super::ports::is_dev_history_disabled;
 #[cfg(unix)]
-use super::ports::{DevRoot, SilentStreams};
+use super::ports::{DevRoot, SilentStreams, resolve_dev_history_root_with};
+use super::records::{
+    DiagnosticPresence, build_error_record, build_step_record, diagnostic_record_map, error_extra,
+    failure_error_copy, step_detail,
+};
 #[cfg(unix)]
 use super::records::{HeadSpec, build_receipt_head, derive_invocation_id};
-use super::records::{
-    build_error_record, build_step_record, diagnostic_record_map, error_extra, failure_error_copy,
-    step_detail,
-};
 use super::runner::{ProcessTermination, RunOutput, run_streaming_command};
 use super::signals;
 use crate::{Error, command_label};
@@ -22,6 +21,7 @@ use parley_vous_core::write::{
 };
 use parley_vous_core::write::{Record, Route, Scrub};
 use serde_json::{Map, Value, json};
+use std::io::Write as _;
 #[cfg(unix)]
 use std::num::NonZeroU64;
 use std::time::Instant;
@@ -33,6 +33,7 @@ const MAX_RETAINED_RECEIPTS: u64 = 500;
 
 /// Active development-history recording session for one `xtask` invocation.
 pub(crate) struct Session {
+    #[cfg(unix)]
     state: RecorderState,
     had_error: bool,
 }
@@ -53,13 +54,21 @@ struct ActiveRun {
     run: Run,
 }
 
+#[cfg(unix)]
 enum RecorderState {
-    #[cfg(unix)]
     Active(Box<ActiveRun>),
     Degraded,
 }
 
 impl Session {
+    fn degraded() -> Self {
+        Self {
+            #[cfg(unix)]
+            state: RecorderState::Degraded,
+            had_error: false,
+        }
+    }
+
     pub(super) fn start(
         command: &str,
         selected_checks: &[&str],
@@ -67,34 +76,30 @@ impl Session {
         argv: Vec<String>,
     ) -> Self {
         signals::install_session_signal_handler();
-        let git = discover_git_identity();
-        let mode = resolve_dev_history_mode(git.git_common_dir.as_deref());
-        let state = match mode {
-            DevHistoryMode::Disabled => RecorderState::Degraded,
-            DevHistoryMode::Enabled(root) => {
-                #[cfg(unix)]
-                {
-                    let spec = SessionSpec {
-                        command,
-                        selected_checks,
-                        executed_command,
-                        argv,
-                    };
-                    start_recorder(&root, &git, &spec)
-                }
-                #[cfg(not(unix))]
-                {
-                    let _ = (root, git, command, selected_checks, executed_command, argv);
-                    warn_degraded(
-                        "native Parley-vous filesystem adapter is only compiled on Unix hosts",
-                    );
-                    RecorderState::Degraded
-                }
+        if is_dev_history_disabled() {
+            return Self::degraded();
+        }
+        #[cfg(unix)]
+        {
+            let git = discover_git_identity();
+            let root = resolve_dev_history_root_with(|| git.git_common_dir.clone());
+            let spec = SessionSpec {
+                command,
+                selected_checks,
+                executed_command,
+                argv,
+            };
+            let state = start_recorder(&root, &git, &spec);
+            Self {
+                state,
+                had_error: false,
             }
-        };
-        Self {
-            state,
-            had_error: false,
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (command, selected_checks, executed_command, argv);
+            warn_degraded("native Parley-vous filesystem adapter is only compiled on Unix hosts");
+            Self::degraded()
         }
     }
 
@@ -160,8 +165,8 @@ impl Session {
         self.record_runner_error(check_id, check_id, err);
     }
 
+    #[cfg(unix)]
     pub(super) fn finish(mut self) {
-        #[cfg(unix)]
         if let RecorderState::Active(mut active) =
             std::mem::replace(&mut self.state, RecorderState::Degraded)
         {
@@ -192,6 +197,9 @@ impl Session {
             active.run.release(&mut active.fs);
         }
     }
+
+    #[cfg(not(unix))]
+    pub(super) fn finish(self) {}
 
     fn record_in_process_pass(&mut self, check_id: &str, duration_ms: u64) {
         let mut detail = Map::new();
@@ -247,7 +255,8 @@ impl Session {
         detail.insert("exit_code".to_owned(), json!(code));
         self.emit_step(format!("check.{check_id}"), "interrupted", detail);
 
-        let (err_code, problem, remedy) = failure_error_copy(check_id, label, termination);
+        let (err_code, problem, remedy) =
+            failure_error_copy(check_id, label, termination, DiagnosticPresence::None);
         let mut extra = Map::new();
         extra.insert("check_id".to_owned(), Value::String(check_id.to_owned()));
         extra.insert("command".to_owned(), Value::String(label.to_owned()));
@@ -305,13 +314,17 @@ impl Session {
             detail,
         );
 
-        if let Ok(record) = Record::from_map(diagnostic_record_map(check_id, label, output)) {
-            self.emit_record(Route::Receipt, &record, &Scrub::Tool);
-        } else {
-            warn_degraded("failed to construct diagnostic record");
-        }
+        let diagnostics =
+            if let Ok(record) = Record::from_map(diagnostic_record_map(check_id, label, output)) {
+                self.emit_record(Route::Receipt, &record, &Scrub::Tool);
+                DiagnosticPresence::Saved
+            } else {
+                warn_degraded("failed to construct diagnostic record");
+                DiagnosticPresence::None
+            };
 
-        let (code, problem, remedy) = failure_error_copy(check_id, label, output.termination);
+        let (code, problem, remedy) =
+            failure_error_copy(check_id, label, output.termination, diagnostics);
         let extra = error_extra(check_id, label, output);
         self.emit_error(code, &problem, Some(remedy), extra);
     }
@@ -490,5 +503,8 @@ fn apply_retention(run: &mut Run, ports: &mut StartPorts) {
 }
 
 fn warn_degraded(reason: &str) {
-    eprintln!("xtask: dev-history warning: {reason} (continuing without recording)");
+    let _ = writeln!(
+        std::io::stderr(),
+        "xtask: dev-history warning: {reason} (continuing without recording)"
+    );
 }

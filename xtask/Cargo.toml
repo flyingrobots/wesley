@@ -11,7 +11,6 @@ publish = false
 
 [dependencies]
 jsonschema = { version = "0.66", default-features = false }
-parley-vous = { git = "https://github.com/flyingrobots/parley-vous", rev = "7007ee0f46297e7b167f7492f0eca37185c2e78a" }
 parley-vous-core = { git = "https://github.com/flyingrobots/parley-vous", rev = "7007ee0f46297e7b167f7492f0eca37185c2e78a" }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
@@ -25,6 +24,9 @@ syn = { version = "3", default-features = false, features = ["full", "parsing"] 
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "signal", "time"] }
 toml = "1.2"
+
+[target.'cfg(unix)'.dependencies]
+parley-vous = { git = "https://github.com/flyingrobots/parley-vous", rev = "7007ee0f46297e7b167f7492f0eca37185c2e78a" }
 
 [lints]
 workspace = true
