@@ -15,7 +15,9 @@ use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 const XTASK_BIN: &str = env!("CARGO_BIN_EXE_xtask");
@@ -393,31 +395,211 @@ fn dev_history_off_skips_git_completely() {
 }
 
 #[test]
-fn warn_degraded_does_not_panic_when_stderr_is_unwritable() {
+fn warn_degraded_does_not_panic_when_stderr_is_broken_pipe() {
     let temp = TempDir::new().expect("tempdir");
     let repo = temp.path().join("repo");
     let blocker = temp.path().join("not-a-dir");
     fs::create_dir_all(&repo).expect("create repo");
     fs::write(&blocker, "regular file blocking history root\n").expect("write blocker");
 
-    // Redirect fd 2 to a read-only descriptor so writing any warning to stderr fails with EBADF
-    // instead of succeeding or reusing fd 2 for an unrelated opened file.
-    let output = Command::new("/bin/sh")
-        .current_dir(&repo)
-        .env_remove("WESLEY_DEV_HISTORY")
-        .env("WESLEY_DEV_HISTORY_DIR", &blocker)
+    // Attach a real pipe whose read end is closed so writing to stderr fails with EPIPE.
+    // Rust's `eprintln!` panics with exit 101 on EPIPE, while ignored `writeln!` stays fail-open.
+    let (read_end, write_end) = std::io::pipe().expect("create stderr pipe");
+    drop(read_end);
+
+    let output = xtask_cmd(&repo, Some(&blocker))
+        .stderr(Stdio::from(write_end))
         .args([
+            "check",
+            "--id",
+            "broken-pipe-stderr",
+            "--",
+            "/bin/sh",
             "-c",
-            "exec 2</dev/null; \"$1\" check --id closed-stderr -- /bin/sh -c 'exit 0'",
-            "sh",
-            XTASK_BIN,
+            "exit 0",
         ])
         .output()
-        .expect("run xtask with unwritable stderr");
+        .expect("run xtask with broken-pipe stderr");
     assert_eq!(
         output.status.code(),
         Some(0),
-        "warn_degraded must remain fail-open and not panic (exit 101) when stderr returns EBADF"
+        "warn_degraded must remain fail-open and not panic (exit 101) when stderr returns EPIPE"
+    );
+}
+
+fn read_single_receipt_records(history_dir: &Path) -> Vec<Value> {
+    let receipts_dir = history_dir.join(".parley-vous").join("receipts");
+    let mut files: Vec<PathBuf> = fs::read_dir(&receipts_dir)
+        .expect("read receipts dir")
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("jsonl"))
+        .collect();
+    assert_eq!(
+        files.len(),
+        1,
+        "expected 1 receipt under {}",
+        receipts_dir.display()
+    );
+    let text = fs::read_to_string(files.remove(0)).expect("read receipt jsonl");
+    text.lines()
+        .map(|line| serde_json::from_str(line).expect("parse receipt record"))
+        .collect()
+}
+
+fn install_sigint_spy_git(base: &Path) -> String {
+    let spy_bin = base.join("sigint-git-bin");
+    fs::create_dir_all(&spy_bin).expect("create spy bin");
+    let real_git = String::from_utf8(
+        Command::new("which")
+            .arg("git")
+            .output()
+            .expect("locate git")
+            .stdout,
+    )
+    .expect("utf8 git path")
+    .trim()
+    .to_owned();
+    let spy_git = spy_bin.join("git");
+    fs::write(
+        &spy_git,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = \"rev-parse\" ] && [ \"$2\" = \"HEAD\" ]; then\n  kill -INT \"$PPID\"\nfi\nexec '{}' \"$@\"\n",
+            real_git
+        ),
+    )
+    .expect("write sigint spy git");
+    fs::set_permissions(&spy_git, fs::Permissions::from_mode(0o755)).expect("chmod spy git");
+    format!(
+        "{}:{}",
+        spy_bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    )
+}
+
+#[test]
+fn interruption_before_launch_records_no_diagnostics_remedy() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    let history = temp.path().join("history");
+    let sentinel = temp.path().join("child-launched");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+    let path_env = install_sigint_spy_git(temp.path());
+
+    let output = xtask_cmd(&repo, Some(&history))
+        .env("PATH", &path_env)
+        .args([
+            "check",
+            "--id",
+            "prelaunch-int",
+            "--",
+            "/bin/sh",
+            "-c",
+            &format!("touch '{}'", sentinel.display()),
+        ])
+        .output()
+        .expect("run prelaunch-interrupted check");
+    assert_eq!(output.status.code(), Some(130));
+    assert!(
+        !sentinel.exists(),
+        "interrupted check must not launch child command"
+    );
+
+    let records = read_single_receipt_records(&history);
+    assert!(
+        !records
+            .iter()
+            .any(|r| r["event"].as_str() == Some("check.diagnostic")),
+        "pre-launch interruption must not emit a check.diagnostic record: {records:?}"
+    );
+    let error = records
+        .iter()
+        .find(|r| r["event"].as_str() == Some("error"))
+        .expect("expected error record");
+    assert_eq!(error["code"].as_str(), Some("check.interrupted"));
+    let remedy = error["remedy"].as_str().expect("error remedy");
+    assert!(
+        remedy.contains("before any diagnostics were captured"),
+        "unexpected pre-launch remedy: {remedy}"
+    );
+    assert!(
+        !remedy.contains("partial diagnostics were saved"),
+        "pre-launch remedy must not claim diagnostics were saved: {remedy}"
+    );
+}
+
+fn wait_for_path(path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !path.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for {}",
+            path.display()
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn interruption_after_capture_records_partial_diagnostics_remedy() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = temp.path().join("repo");
+    let history = temp.path().join("history");
+    let ready = temp.path().join("child-ready");
+    fs::create_dir_all(&repo).expect("create repo");
+    init_git_repo(&repo);
+
+    let child = xtask_cmd(&repo, Some(&history))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .args([
+            "check",
+            "--id",
+            "midrun-int",
+            "--",
+            "/bin/sh",
+            "-c",
+            &format!(
+                "echo partial-diagnostic-line; touch '{}'; sleep 30",
+                ready.display()
+            ),
+        ])
+        .spawn()
+        .expect("spawn midrun-interrupted check");
+
+    wait_for_path(&ready);
+    let kill = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status()
+        .expect("send SIGINT");
+    assert!(kill.success());
+    let output = child
+        .wait_with_output()
+        .expect("wait for interrupted xtask");
+    assert_eq!(output.status.code(), Some(130));
+
+    let records = read_single_receipt_records(&history);
+    let diag = records
+        .iter()
+        .find(|r| r["event"].as_str() == Some("check.diagnostic"))
+        .expect("expected check.diagnostic record");
+    assert!(
+        diag["output"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("partial-diagnostic-line"),
+        "diagnostic record missing captured output: {diag}"
+    );
+    let error = records
+        .iter()
+        .find(|r| r["event"].as_str() == Some("error"))
+        .expect("expected error record");
+    assert_eq!(error["code"].as_str(), Some("check.interrupted"));
+    let remedy = error["remedy"].as_str().expect("error remedy");
+    assert!(
+        remedy.contains("partial diagnostics were saved"),
+        "unexpected mid-run remedy: {remedy}"
     );
 }
 
