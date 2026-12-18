@@ -1,0 +1,9 @@
+# command: cargo xtask docs-check
+# cwd: $TMPDIR/…
+# CARGO_TARGET_DIR: $TMPDIR/…
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running `$TMPDIR/… docs-check`
+✅ No broken relative links found in markdown docs
+✅ No forbidden machine-local path literals found
+✅ Node retirement ledger guard passed
+# exit_code: 0

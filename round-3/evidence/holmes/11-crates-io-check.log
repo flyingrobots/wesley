@@ -1,0 +1,9 @@
+# command: cargo info <crate> --registry crates-io (from /tmp)
+# cwd: /tmp
+wesley-ir: EXISTS (0.4.0-alpha.2)
+wesley-cli-canon: NOT_FOUND (exit=101)
+wesley-core: EXISTS (0.4.0-alpha.2)
+wesley-emit-codec: EXISTS (0.4.0-alpha.2)
+wesley-emit-rust: EXISTS (0.4.0-alpha.2)
+wesley-emit-typescript: EXISTS (0.4.0-alpha.2)
+wesley-bin: NOT_FOUND (exit=101)

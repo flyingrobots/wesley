@@ -1,0 +1,48 @@
+# command: cargo package --locked -p wesley-ir -p wesley-cli-canon -p wesley-core --allow-dirty
+# cwd: $TMPDIR/…
+# CARGO_TARGET_DIR: $TMPDIR/…
+   Packaging wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+warning: ignoring test `repository_schema` as `tests/repository_schema.rs` is not included in the published package
+    Updating crates.io index
+    Packaged 18 files, 107.4KiB (24.9KiB compressed)
+   Packaging wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Updating crates.io index
+    Packaged 12 files, 41.4KiB (11.1KiB compressed)
+   Packaging wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Updating crates.io index
+    Packaged 93 files, 787.5KiB (156.2KiB compressed)
+   Verifying wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling wesley-cli-canon v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.69s
+   Verifying wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.45
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling hashbrown v0.17.0
+   Compiling memchr v2.8.0
+   Compiling syn v3.0.10
+   Compiling indexmap v2.15.0
+   Compiling serde_derive v1.0.230
+   Compiling wesley-ir v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.71s
+   Verifying wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+   Unpacking wesley-ir v0.4.0-alpha.2 (registry `$TMPDIR/…`)
+   Compiling hashbrown v0.17.0
+   Compiling num-traits v0.2.19
+   Compiling getrandom v0.3.4
+   Compiling serde_json v1.0.157
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling indexmap v2.15.0
+   Compiling hashlink v0.12.2
+   Compiling yaml-rust2 v0.13.2
+   Compiling hdrhistogram v7.5.4
+   Compiling tower v0.5.3
+   Compiling wesley-ir v0.4.0-alpha.2
+   Compiling ninelives v0.2.1
+   Compiling wesley-core v0.4.0-alpha.2 ($TMPDIR/…)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.60s
+# exit_code: 0

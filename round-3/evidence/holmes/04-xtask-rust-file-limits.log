@@ -1,0 +1,7 @@
+# command: cargo xtask rust-file-limits
+# cwd: $TMPDIR/…
+# CARGO_TARGET_DIR: $TMPDIR/…
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running `$TMPDIR/… rust-file-limits`
+xtask: checked 196 Rust source files
+# exit_code: 0

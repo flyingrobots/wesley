@@ -1,0 +1,27 @@
+# command: python3 -
+# cwd: $TMPDIR/…
+# CARGO_TARGET_DIR: $TMPDIR/…
+=== WORKSPACE MEMBERS ===
+Publishable: 7
+  ('wesley-bin', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-bin')
+  ('wesley-cli-canon', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-cli-canon')
+  ('wesley-core', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-core')
+  ('wesley-emit-codec', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-emit-codec')
+  ('wesley-emit-rust', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-emit-rust')
+  ('wesley-emit-typescript', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-emit-typescript')
+  ('wesley-ir', '0.4.0-alpha.2', None, 'https://docs.rs/wesley-ir')
+Unpublished (publish=[]): 2
+  ('wesley-wasm', '0.4.0-alpha.2')
+  ('xtask', '0.1.0')
+
+=== DEPENDENCY GRAPH (ALL KINDS, TARGETS, RENAMES) ===
+  wesley-ir: []
+  wesley-cli-canon: []
+  wesley-core: [('wesley-ir', None, None, None, '=0.4.0-alpha.2')]
+  wesley-emit-codec: [('wesley-core', None, None, None, '=0.4.0-alpha.2')]
+  wesley-emit-rust: [('wesley-core', None, None, None, '=0.4.0-alpha.2'), ('wesley-emit-codec', None, None, None, '=0.4.0-alpha.2')]
+  wesley-emit-typescript: [('wesley-core', None, None, None, '=0.4.0-alpha.2'), ('wesley-emit-codec', None, None, None, '=0.4.0-alpha.2')]
+  wesley-bin: [('wesley-core', None, None, None, '=0.4.0-alpha.2'), ('wesley-emit-rust', None, None, None, '=0.4.0-alpha.2'), ('wesley-emit-typescript', None, None, None, '=0.4.0-alpha.2')]
+
+Order check: OK (every workspace dep precedes its dependent; publishable set == PUBLISH_CRATES)
+# exit_code: 0
