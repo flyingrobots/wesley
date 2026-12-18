@@ -4,7 +4,7 @@ Wire model, strict JSON decoder, semantic validator, RFC 8785 JCS canonicalizer,
 
 ## Wire keys (`wesley.cli.canon/v1`)
 
-The Draft 2020-12 JSON Schema lives at `schemas/wesley-cli-canon-v1.schema.json`. Top-level keys:
+The Draft 2020-12 JSON Schema is [`schemas/wesley-cli-canon-v1.schema.json`](https://github.com/flyingrobots/wesley/blob/main/schemas/wesley-cli-canon-v1.schema.json) in the Wesley repository. It is not part of the packaged crate. Top-level keys:
 
 - `format`: `"wesley.cli.canon/v1"`
 - `profile`: `"cli/v1"`
@@ -15,7 +15,7 @@ The Draft 2020-12 JSON Schema lives at `schemas/wesley-cli-canon-v1.schema.json`
 
 ## Digest vector (`qw`)
 
-- Input fixture: `test/fixtures/cli-canon/qw.canon.json`
+- Input fixture: `tests/fixtures/qw.canon.json`, with its digest in `tests/fixtures/qw.canon.sha256`. Both are in the packaged crate.
 - Canonical bytes: 2,433 bytes (RFC 8785 JCS, UTF-8, no BOM, no trailing LF)
 - Fingerprint (`SHA256(UTF8("wesley.cli.canon/v1") || 0x00 || canonical_bytes)`):
   `81fcf1aa604d9161234cfe4e9e90e575e4ed69b3c770e7f7234785e75da70c5c`
