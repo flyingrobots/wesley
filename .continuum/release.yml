@@ -21,6 +21,18 @@ version_sources:
     field: package.version
     required: true
     published: true
+  - path: crates/wesley-ir/Cargo.toml
+    name: wesley-ir
+    type: cargo-manifest
+    field: package.version
+    required: true
+    published: true
+  - path: crates/wesley-cli-canon/Cargo.toml
+    name: wesley-cli-canon
+    type: cargo-manifest
+    field: package.version
+    required: true
+    published: true
   - path: crates/wesley-emit-codec/Cargo.toml
     name: wesley-emit-codec
     type: cargo-manifest
@@ -93,12 +105,14 @@ publish:
   registries:
     - name: crates.io
       packages:
+        - wesley-ir
+        - wesley-cli-canon
         - wesley-core
         - wesley-emit-codec
         - wesley-emit-rust
         - wesley-emit-typescript
         - wesley-bin
-      verify: cargo info {package}@{version}
+      verify: cargo info {package}@{version} --registry crates-io
 
 issue_model:
   live_tracker: github
