@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use serde_json::{Value, json};
 use wesley_cli_canon::{CanonError, canonicalize_value_jcs, decode_strict_json};
 
-const QW_CANON_JSON: &str = include_str!("../../../test/fixtures/cli-canon/qw.canon.json");
+const QW_CANON_JSON: &str = include_str!("fixtures/qw.canon.json");
 
 fn qw_value() -> Value {
     serde_json::from_str(QW_CANON_JSON).expect("qw.canon.json must parse as Value")
