@@ -69,7 +69,7 @@ fn every_crate_is_published_after_its_manifest_dependencies() {
 fn every_crate_without_dependencies_is_verified_before_any_upload() {
     let events = std::cell::RefCell::new(Vec::new());
     let result = crate::publish::execute_publish_sequence(
-        false,
+        crate::publish::PreUploadChecks::Run,
         || {
             crate::package_archives::run_release_artifact_check_with(|program, args| {
                 events.borrow_mut().push((
@@ -123,7 +123,7 @@ fn every_crate_without_dependencies_is_verified_before_any_upload() {
 fn pre_upload_verification_failure_prevents_any_publication() {
     let mut published = Vec::new();
     let result = crate::publish::execute_publish_sequence(
-        false,
+        crate::publish::PreUploadChecks::Run,
         || {
             crate::package_archives::run_release_artifact_check_with(|program, args| {
                 if program == "cargo" && args.first() == Some(&"package") {

@@ -30,8 +30,13 @@ pub(super) fn run_publish_crates(
     if options.execute {
         assert_github_actions_release_environment(options.tag.as_deref())?;
         assert_clean_worktree()?;
+        let pre_upload_checks = if options.skip_checks {
+            PreUploadChecks::Skip
+        } else {
+            PreUploadChecks::Run
+        };
         execute_publish_sequence(
-            options.skip_checks,
+            pre_upload_checks,
             || {
                 if let Some(tag) = &options.tag {
                     release_guard::run_release_guard_for_tag(tag)?;
@@ -64,8 +69,14 @@ pub(super) fn run_publish_crates(
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PreUploadChecks {
+    Run,
+    Skip,
+}
+
 pub(crate) fn execute_publish_sequence<V, P>(
-    skip_checks: bool,
+    checks: PreUploadChecks,
     mut verify: V,
     mut publish: P,
 ) -> Result<(), Error>
@@ -73,7 +84,7 @@ where
     V: FnMut() -> Result<(), Error>,
     P: FnMut(&crate::release_crates::PublishCrate) -> Result<(), Error>,
 {
-    if !skip_checks {
+    if checks == PreUploadChecks::Run {
         verify()?;
     }
     for publish_crate in PUBLISH_CRATES {
