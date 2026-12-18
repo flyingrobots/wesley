@@ -5,12 +5,19 @@ use crate::{EXIT_FAILURE, Error, command_label, finish_check, run_command};
 use std::process::Command;
 
 pub(super) fn run_release_artifact_check() -> Result<(), Error> {
-    run_command("cargo", &["build", "--release", "--bin", "wesley"])?;
-    run_command(
+    run_release_artifact_check_with(run_command)
+}
+
+pub(crate) fn run_release_artifact_check_with<F>(mut run: F) -> Result<(), Error>
+where
+    F: FnMut(&str, &[&str]) -> Result<(), Error>,
+{
+    run("cargo", &["build", "--release", "--bin", "wesley"])?;
+    run(
         "cargo",
         &["run", "--release", "--bin", "wesley", "--", "--help"],
     )?;
-    run_command("cargo", VERIFIED_PACKAGE_ARGS)
+    run("cargo", VERIFIED_PACKAGE_ARGS)
 }
 
 pub(super) fn check_package_file_sets() -> Result<(), Error> {

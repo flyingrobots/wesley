@@ -1,6 +1,6 @@
 # Architecture
 
-Wesley has six publishable Rust crates, the `xtask` runner, and Node repository tooling. This page says what each part owns and how a schema moves through them. It describes the code as it is; for why a change was made, read the commit and the pull request.
+Wesley has seven publishable Rust crates, the `xtask` runner, and Node repository tooling. This page says what each part owns and how a schema moves through them. It describes the code as it is; for why a change was made, read the commit and the pull request.
 
 ## The pipeline
 
@@ -34,6 +34,7 @@ Choose the smallest library that owns the data you consume.
 | Crate                    | In release | Owns                                               |
 | ------------------------ | ---------- | -------------------------------------------------- |
 | `wesley-ir`              | yes        | Serializable L1 IR types and wire version          |
+| `wesley-cli-canon`       | yes        | CLI Canon v1 wire model, validator and fingerprint |
 | `wesley-core`            | yes        | Parsing, lowering, hashing, diffing, operations    |
 | `wesley-emit-codec`      | yes        | The language-neutral plan for the LE-binary codecs |
 | `wesley-emit-rust`       | yes        | Rust output                                        |

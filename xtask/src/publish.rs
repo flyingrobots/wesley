@@ -30,35 +30,67 @@ pub(super) fn run_publish_crates(
     if options.execute {
         assert_github_actions_release_environment(options.tag.as_deref())?;
         assert_clean_worktree()?;
-        if !options.skip_checks {
-            if let Some(tag) = &options.tag {
-                release_guard::run_release_guard_for_tag(tag)?;
-            }
-            // The release guard runs the strict preflight. Only run the artifact checks here.
-            run_release_artifact_check()?;
-        }
-        for publish_crate in PUBLISH_CRATES {
-            if publish_decision(crate_version_is_indexed(
-                publish_crate.name,
-                &options.version,
-            )) == PublishDecision::SkipAlreadyIndexed
-            {
-                println!(
-                    "xtask: skipping {} {}; already visible in crates.io index",
-                    publish_crate.name, options.version
-                );
-                continue;
-            }
-            run_publish_dry_run_for_crate(publish_crate.name, false)?;
-            publish_crate_to_crates_io(publish_crate.name)?;
-            wait_for_crate_version(publish_crate.name, &options.version)?;
-        }
+        let pre_upload_checks = if options.skip_checks {
+            PreUploadChecks::Skip
+        } else {
+            PreUploadChecks::Run
+        };
+        execute_publish_sequence(
+            pre_upload_checks,
+            || {
+                if let Some(tag) = &options.tag {
+                    release_guard::run_release_guard_for_tag(tag)?;
+                }
+                // The release guard runs the strict preflight. Only run the artifact checks here.
+                run_release_artifact_check()
+            },
+            |publish_crate| {
+                if publish_decision(crate_version_is_indexed(
+                    publish_crate.name,
+                    &options.version,
+                )) == PublishDecision::SkipAlreadyIndexed
+                {
+                    println!(
+                        "xtask: skipping {} {}; already visible in crates.io index",
+                        publish_crate.name, options.version
+                    );
+                    return Ok(());
+                }
+                run_publish_dry_run_for_crate(publish_crate.name, false)?;
+                publish_crate_to_crates_io(publish_crate.name)?;
+                wait_for_crate_version(publish_crate.name, &options.version)
+            },
+        )?;
         println!("xtask: published Wesley crates {}", options.version);
         Ok(())
     } else {
         print_publish_crates_plan(&options.version);
         run_publish_crates_dry_run(&options.version, allow_dependency_skips)
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PreUploadChecks {
+    Run,
+    Skip,
+}
+
+pub(crate) fn execute_publish_sequence<V, P>(
+    checks: PreUploadChecks,
+    mut verify: V,
+    mut publish: P,
+) -> Result<(), Error>
+where
+    V: FnMut() -> Result<(), Error>,
+    P: FnMut(&crate::release_crates::PublishCrate) -> Result<(), Error>,
+{
+    if checks == PreUploadChecks::Run {
+        verify()?;
+    }
+    for publish_crate in PUBLISH_CRATES {
+        publish(publish_crate)?;
+    }
+    Ok(())
 }
 
 fn print_publish_crates_plan(version: &str) {
