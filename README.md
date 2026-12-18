@@ -69,6 +69,10 @@ _Table 1. Choose the CLI for shell workflows, the IR crate for reading the compi
 
 The [CLI reference](docs/cli.md) shows how to run the built-in Rust and TypeScript emitters. The [external Rust target](https://github.com/flyingrobots/wesley-rust) and [external TypeScript target](https://github.com/flyingrobots/wesley-typescript) have their own release status.
 
+## Related: Wesley-UI (WUI)
+
+[Wesley-UI](https://github.com/flyingrobots/wesley-ui) is the proposed portable UI compile edge on top of Wesley: GraphQL/UI SDL is compiled into versioned Scene IR so Bijou, Geordi, Compound, and Lumen can Bloom the same semantic scenes under explicit settings. Design drafts (RFC, ADRs, glossary) live in that repository; Wesley itself remains the semantic contract compiler and does not paint UI.
+
 ## Extend Wesley
 
 An external generator reads Wesley IR and decides what to produce. A Rust generator can deserialize the document with `wesley-ir` and check its wire version before using its types. If you invoke the CLI programmatically, [extract the IR from a successful JSON Lines run](crates/wesley-bin/README.md#raw-ir-for-external-targets). The [compiler contract](docs/topics/compiler/README.md) describes the IR a generator receives.
