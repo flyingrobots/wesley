@@ -2,7 +2,8 @@
 
 use wesley_core::{
     OperationKind, OperationType, SelectionInput, WesleyError, compile_operation_artifact,
-    list_schema_operations_sdl, resolve_operation_selections_with_schema_input,
+    list_schema_operations_sdl, lower_schema_sdl, normalize_schema_sdl,
+    resolve_operation_selections_with_schema_input,
 };
 
 #[test]
@@ -434,4 +435,143 @@ fn implicit_root_schema_counts_extension_only_mutation_type_as_root() {
             .expect("extension-only mutation selection should resolve"),
         vec!["Mutation.createThing".to_string()]
     );
+}
+
+#[test]
+fn multiple_schema_definitions_are_rejected_when_lowering() {
+    // Oracle: GraphQL specification, October 2021, §3.3 Schema: a document
+    // contains at most one schema definition.
+    let two_defs = "schema { query: Query }\n\
+                    schema { mutation: Q2 }\n\
+                    type Query { a: Int }\n\
+                    type Q2 { b: Int }\n";
+    let expected_two = WesleyError::LoweringError {
+        message: "document has 2 schema definitions, expected at most one".to_owned(),
+        area: "schema".to_owned(),
+    };
+
+    assert_eq!(lower_schema_sdl(two_defs), Err(expected_two.clone()));
+    assert_eq!(
+        list_schema_operations_sdl(two_defs),
+        Err(expected_two.clone())
+    );
+    assert_eq!(normalize_schema_sdl(two_defs), Err(expected_two.clone()));
+    assert_eq!(
+        compile_operation_artifact(two_defs, "query A { a }", Some("A")),
+        Err(expected_two.clone())
+    );
+    let selection_err = resolve_operation_selections_with_schema_input(two_defs, "query A { a }")
+        .err()
+        .unwrap_or_else(|| panic!("expected schema error for two schema definitions"));
+    assert_eq!(selection_err.input, SelectionInput::Schema);
+    assert_eq!(selection_err.error, expected_two);
+
+    let three_defs = "schema { query: Query }\n\
+                      schema { mutation: Q2 }\n\
+                      schema { subscription: Q3 }\n\
+                      type Query { a: Int }\n\
+                      type Q2 { b: Int }\n\
+                      type Q3 { c: Int }\n";
+    let expected_three = WesleyError::LoweringError {
+        message: "document has 3 schema definitions, expected at most one".to_owned(),
+        area: "schema".to_owned(),
+    };
+    assert_eq!(lower_schema_sdl(three_defs), Err(expected_three.clone()));
+    assert_eq!(list_schema_operations_sdl(three_defs), Err(expected_three));
+
+    let repeated_directive_defs = "directive @tag on SCHEMA\n\
+                                   schema @tag { query: Query }\n\
+                                   schema @tag { mutation: Q2 }\n\
+                                   type Query { a: Int }\n\
+                                   type Q2 { b: Int }\n";
+    let expected_two_again = WesleyError::LoweringError {
+        message: "document has 2 schema definitions, expected at most one".to_owned(),
+        area: "schema".to_owned(),
+    };
+    assert_eq!(
+        lower_schema_sdl(repeated_directive_defs),
+        Err(expected_two_again.clone())
+    );
+    assert_eq!(
+        list_schema_operations_sdl(repeated_directive_defs),
+        Err(expected_two_again)
+    );
+}
+
+#[test]
+fn braceless_schema_definition_is_rejected_when_lowering() {
+    // Oracle: GraphQL specification, October 2021, §3.3 Schema grammar:
+    // `SchemaDefinition : Description? schema Directives? { RootOperationTypeDefinition+ }`.
+    // A schema definition must list at least one root operation type.
+    let sdl = "directive @tag on SCHEMA\n\
+               schema @tag\n\
+               type Query { a: Int }\n";
+    let expected = WesleyError::LoweringError {
+        message: "schema definition binds no root operation type".to_owned(),
+        area: "schema".to_owned(),
+    };
+
+    assert_eq!(lower_schema_sdl(sdl), Err(expected.clone()));
+    assert_eq!(list_schema_operations_sdl(sdl), Err(expected.clone()));
+    assert_eq!(normalize_schema_sdl(sdl), Err(expected.clone()));
+    assert_eq!(
+        compile_operation_artifact(sdl, "query A { a }", Some("A")),
+        Err(expected.clone())
+    );
+    let selection_err = resolve_operation_selections_with_schema_input(sdl, "query A { a }")
+        .err()
+        .unwrap_or_else(|| panic!("expected schema error for braceless schema definition"));
+    assert_eq!(selection_err.input, SelectionInput::Schema);
+    assert_eq!(selection_err.error, expected);
+
+    for bare_form in [
+        "schema\ntype Query { a: Int }\n",
+        "\"Storefront\" schema\ntype Query { a: Int }\n",
+    ] {
+        assert_eq!(lower_schema_sdl(bare_form), Err(expected.clone()));
+        assert_eq!(list_schema_operations_sdl(bare_form), Err(expected.clone()));
+    }
+}
+
+#[test]
+fn braceless_schema_definition_with_schema_extension_is_rejected() {
+    // Oracle: GraphQL specification, October 2021, §3.3 Schema grammar: the
+    // `schema` definition itself requires `{ RootOperationTypeDefinition+ }`;
+    // a separate `extend schema` binding does not make `schema @tag` valid.
+    let sdl = "directive @tag on SCHEMA\n\
+               schema @tag\n\
+               extend schema { query: Query }\n\
+               type Query { a: Int }\n";
+    let expected = WesleyError::LoweringError {
+        message: "schema definition binds no root operation type".to_owned(),
+        area: "schema".to_owned(),
+    };
+
+    assert_eq!(lower_schema_sdl(sdl), Err(expected.clone()));
+    assert_eq!(list_schema_operations_sdl(sdl), Err(expected.clone()));
+    assert_eq!(normalize_schema_sdl(sdl), Err(expected));
+}
+
+#[test]
+fn directive_only_schema_extension_keeps_implicit_roots() {
+    // Oracle: GraphQL specification, October 2021, §3.3.2 Schema Extension:
+    // `extend schema Directives` is valid without a `{ ... }` block and leaves
+    // implicit default roots intact.
+    let sdl = "directive @tag on SCHEMA\n\
+               extend schema @tag\n\
+               type Query { a: Int }\n";
+
+    let ir = lower_schema_sdl(sdl).unwrap_or_else(|error| panic!("SDL should lower: {error:?}"));
+    assert_eq!(
+        ir.operation_roots
+            .as_ref()
+            .and_then(|roots| roots.query.as_deref()),
+        Some("Query")
+    );
+    let operations = list_schema_operations_sdl(sdl)
+        .unwrap_or_else(|error| panic!("SDL should list operations: {error:?}"));
+    assert_eq!(operations.len(), 1);
+    assert_eq!(operations[0].operation_type, OperationType::Query);
+    assert_eq!(operations[0].root_type_name, "Query");
+    assert_eq!(operations[0].field_name, "a");
 }

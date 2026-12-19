@@ -149,44 +149,21 @@ impl From<RootTypes> for OperationRoots {
 ///
 /// # Errors
 ///
-/// Returns a lowering error in the `schema` area when the document has more
-/// than one `schema` definition, or has one and no root operation binding.
-/// GraphQL allows neither (October 2021, section 3.3), and neither has a normal
-/// form: the first could carry two descriptions, and the second has no root to
-/// list. Also propagates the errors of root resolution.
+/// Propagates the errors of root resolution (including more than one `schema`
+/// definition, or a `schema` definition with no root operation type) and
+/// implicit-root inspection.
 pub(super) fn schema_definition_form(
     doc: &cst::Document,
 ) -> Result<SchemaDefinitionForm, WesleyError> {
-    let mut definitions = doc.definitions().filter_map(|def| match def {
-        cst::Definition::SchemaDefinition(schema) => Some(schema),
-        _ => None,
-    });
-    let definition = definitions.next();
-    let further_definitions = definitions.count();
-    if further_definitions > 0 {
-        return Err(lowering_error_value(
-            "schema",
-            format!(
-                "document has {} schema definitions, expected at most one",
-                further_definitions.saturating_add(1)
-            ),
-        ));
-    }
-
-    let roots = RootBindings::from(resolve_root_types(doc)?);
-    if definition.is_some() && roots.is_empty() {
-        return Err(lowering_error_value(
-            "schema",
-            "schema definition binds no root operation type".to_string(),
-        ));
-    }
-
+    let (definition, root_types) = resolve_root_types_with_definition(doc)?;
+    let roots = RootBindings::from(root_types);
     let description = definition.and_then(|schema| description_from(schema.description()));
     if description.is_none() && roots == RootBindings::from(implicit_root_types(doc)?) {
         return Ok(SchemaDefinitionForm::ImplicitRoots);
     }
-    // The roots are not empty here: a description needs a definition, which was
-    // just checked, and without one the roots only add to the implicit defaults.
+    // The roots are not empty here: a description needs a schema definition,
+    // which binds at least one root, and without one the roots only add to
+    // the implicit defaults.
     Ok(SchemaDefinitionForm::Definition { description, roots })
 }
 
@@ -207,13 +184,53 @@ pub(super) fn extract_root_types(schema_sdl: &str) -> Result<RootTypes, WesleyEr
 ///
 /// # Errors
 ///
-/// Returns an operation lowering error when a root operation binding lacks its
-/// operation type or named type.
+/// Returns a lowering error in the `schema` area when the document contains more
+/// than one `schema` definition or when a `schema` definition lists no root
+/// operation type (GraphQL specification, October 2021, section 3.3). Returns an
+/// operation lowering error when a root operation binding lacks its operation
+/// type or named type, or names an unknown operation type.
 pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, WesleyError> {
-    let has_schema_definition = doc
-        .definitions()
-        .any(|def| matches!(def, cst::Definition::SchemaDefinition(_)));
-    let mut root_types = if has_schema_definition {
+    resolve_root_types_with_definition(doc).map(|(_, root_types)| root_types)
+}
+
+fn single_schema_definition(
+    doc: &cst::Document,
+) -> Result<Option<cst::SchemaDefinition>, WesleyError> {
+    let mut definitions = doc.definitions().filter_map(|def| match def {
+        cst::Definition::SchemaDefinition(schema) => Some(schema),
+        _ => None,
+    });
+    let Some(definition) = definitions.next() else {
+        return Ok(None);
+    };
+    let further_definitions = definitions.count();
+    if further_definitions > 0 {
+        return Err(lowering_error_value(
+            "schema",
+            format!(
+                "document has {} schema definitions, expected at most one",
+                further_definitions.saturating_add(1)
+            ),
+        ));
+    }
+    if definition
+        .root_operation_type_definitions()
+        .next()
+        .is_none()
+    {
+        return Err(lowering_error_value(
+            "schema",
+            "schema definition binds no root operation type".to_string(),
+        ));
+    }
+    Ok(Some(definition))
+}
+
+fn resolve_root_types_with_definition(
+    doc: &cst::Document,
+) -> Result<(Option<cst::SchemaDefinition>, RootTypes), WesleyError> {
+    let definition = single_schema_definition(doc)?;
+    let mut root_types = if definition.is_some() {
         RootTypes {
             query: None,
             mutation: None,
@@ -236,7 +253,7 @@ pub(super) fn resolve_root_types(doc: &cst::Document) -> Result<RootTypes, Wesle
         }
     }
 
-    Ok(root_types)
+    Ok((definition, root_types))
 }
 
 /// The roots a document would have under the implicit form: for each kind, the
@@ -398,6 +415,8 @@ fn update_root_types(
             root_types.mutation = Some(named_type);
         } else if operation_type.subscription_token().is_some() {
             root_types.subscription = Some(named_type);
+        } else {
+            return operation_error("Unknown GraphQL operation type".to_string());
         }
     }
 

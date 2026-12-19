@@ -111,6 +111,7 @@ impl ApolloLoweringAdapter {
 
     pub(super) fn lower_document(&self, doc: &cst::Document) -> Result<WesleyIR, WesleyError> {
         let repeatable_directives = repeatable_directive_names_from_document(doc)?;
+        let operation_roots = OperationRoots::from(resolve_root_types(doc)?);
         let mut aggregates: BTreeMap<String, TypeAggregate> = BTreeMap::new();
 
         for def in doc.definitions() {
@@ -210,7 +211,7 @@ impl ApolloLoweringAdapter {
 
         Ok(WesleyIR {
             version: IR_SCHEMA_VERSION.to_owned(),
-            operation_roots: Some(OperationRoots::from(resolve_root_types(doc)?)),
+            operation_roots: Some(operation_roots),
             enum_value_directives,
             schema_directives,
             metadata: None,
