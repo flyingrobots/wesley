@@ -5,6 +5,7 @@ mod bench_ir;
 mod built_cli;
 mod cli_result;
 mod cli_result_schemas;
+mod crates_io_verify;
 mod dev_history;
 mod docs_check;
 mod docs_replay;
@@ -28,7 +29,7 @@ mod rust_file_limits;
 
 use crate::docs_check::run_docs_check;
 use crate::package_archives::run_release_artifact_check;
-use crate::publish::{run_package_crates, run_publish_crates};
+use crate::publish::{run_package_crates, run_publish_crates, run_verify_published_crates};
 use std::env;
 use std::ffi::OsString;
 use std::path::Path;
@@ -109,6 +110,7 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "docs-replay" => docs_replay::run(),
         "release-autotag-plan" => autotag::run_release_autotag_plan(),
         "package-crates" => run_package_crates(rest),
+        "verify-published-crates" => run_verify_published_crates(rest),
         "publish-alpha" => run_publish_crates(rest, Some(ALPHA_VERSION), "publish-alpha", true),
         "publish-crates" => run_publish_crates(rest, None, "publish-crates", false),
         "release-prep-guard" => release_guard::run_release_prep_guard(rest),
@@ -226,6 +228,7 @@ Commands:
   history           Query or open records in the repository Parley-vous dev-history stream
   repo-bats         Run the repo Bats pre-push smoke suite with dev-history recording
   package-crates    Check package file sets for the crates.io release set
+  verify-published-crates Verify crates.io ownership and `.crate` SHA-256 for a release tag
   publish-alpha     Publish the crates.io alpha package set; dry-run by default
   publish-crates    Publish crates.io package set for a release tag
   release-prep-guard Verify release prep before a tag exists
@@ -243,6 +246,7 @@ Publish options:
   cargo xtask publish-alpha --execute          CI tag-only compatibility publish path
   cargo xtask package-crates --tag vX.Y.Z      Check release package file sets
   cargo xtask package-crates --version X.Y.Z   Check pre-tag release package file sets
+  cargo xtask verify-published-crates --tag vX.Y.Z  Verify crates.io owners and archive SHA-256
   cargo xtask bench-ir --iterations 5 --warmups 1 --json
   cargo xtask bench-ir --output out/ir-benchmark.json
   cargo xtask publish-crates --tag vX.Y.Z      Print tag-derived plan and run safe dry-runs
