@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `xtask`: added `cargo xtask verify-published-crates --tag vX.Y.Z` (and `--version X.Y.Z`) to verify crates.io sparse-index presence, non-yanked status, authorized ownership (`flyingrobots`), and `.crate` archive SHA-256 checksums for all published Wesley crates (#1158).
+
 - `xtask`: instrumented `preflight`, `test`, `legacy-preflight`, `repo-bats`, `lean-core-check`, `docs-replay`, and `check --id <id> -- <command>` with a bounded Parley-vous development-history pilot (`cargo xtask history query|open`, pure read-only), streaming live output, preserving real exit codes and `SIGINT`/`SIGTERM` partial-diagnostic flush, sharing structured receipts and daily history segments across Git worktrees under `<git-common-dir>/parley-vous-dev/`, storing failing and interrupted diagnostics (as verified sidecars over 64 KiB) while discarding raw output on passing runs, degrading fail-open on history-sink errors and non-Unix hosts, and declaring `rust-version = "1.100"` on unpublished `xtask` (#1163).
 
 - `wesley-cli-canon` joins the published crate set: the release workflow, `cargo xtask` release checks, `.continuum/release.yml` and `RELEASE.md` now cover seven crates (#1112).
@@ -140,6 +142,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - The four built-in `emit` commands reject a metadata destination that would overwrite the generated artifact (#969).
 
 - The browser playground applies foreign keys after creating their tables, resets PGLite from the current schema, and preserves list shape in SQL and Zod previews. Resetting replaces the browser database and discards its rows. Compiler errors can be retried, and keyboard focus can move through the workspace tabs and both schema editors (#968).
+
+### Security
+
+- `xtask` and `.github/workflows/release-crates.yml`: `publish-crates` and `verify-published-crates` now fail closed unless an already-indexed crates.io version is unyanked, owned by an authorized Wesley crates.io owner (`flyingrobots`), and its sparse-index SHA-256 matches the locally packaged `.crate` archive for the release tag; `RELEASE.md` now requires reserving unclaimed crate namespaces (`wesley-bin`, `wesley-cli-canon`) before tagging their first release (#1158).
 
 ## [0.4.0-alpha.2] - 2026-12-03
 

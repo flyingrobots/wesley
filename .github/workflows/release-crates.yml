@@ -220,24 +220,7 @@ jobs:
         run: cargo xtask publish-crates --tag "$GITHUB_REF_NAME" --execute --skip-checks
 
       - name: Verify crates.io visibility
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          for crate in wesley-ir wesley-cli-canon wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-bin; do
-            for attempt in $(seq 1 30); do
-              # --registry matters: inside this checkout every crate exists at
-              # this version, and without the flag the lookup reports that
-              # workspace member and exits 0 without asking crates.io.
-              if cargo info "${crate}@${version}" --registry crates-io >/dev/null 2>&1; then
-                break
-              fi
-              if [ "$attempt" -eq 30 ]; then
-                echo "${crate}@${version} did not become visible on crates.io in time" >&2
-                exit 1
-              fi
-              sleep 10
-            done
-          done
+        run: cargo xtask verify-published-crates --tag "$GITHUB_REF_NAME"
 
       - name: Finalize GitHub Release
         env:

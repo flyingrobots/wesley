@@ -12,6 +12,8 @@ A version with a hyphen (`0.3.0-alpha.2`) is a pre-release. It is published to c
 
 ## 1. Prepare
 
+Before cutting a release that introduces a crate not yet published on crates.io (such as `wesley-bin` and `wesley-cli-canon` prior to their first release), reserve each unclaimed crate namespace on crates.io under an authorized Wesley owner (`flyingrobots`). Do not tag the release while any crate in the published set is unclaimed, so an external account cannot squat the name ahead of the publish workflow.
+
 On a branch named `release/vX.Y.Z`:
 
 1. Set the version in each workspace crate manifest and in `package.json`. Set every sibling requirement to `=X.Y.Z`. Then run `cargo check`, which rewrites the workspace entries in `Cargo.lock`.
@@ -65,7 +67,7 @@ _Listing 3.1. Dispatch publication for an existing release tag._
 
 It runs `release-guard` again, creates a draft GitHub Release from the changelog section, publishes the seven crates, and then finalizes the Release. It refuses to run from anything but a tag.
 
-The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. A crate's first publication creates it on crates.io, so that run needs a token allowed to publish new crates. The next release creates `wesley-cli-canon` and `wesley-bin`, which are not on crates.io yet, and updates the other five, so its token needs both permissions. Once every crate exists, a release needs update permission only. If crates.io rejects an upload, correct the credential and re-run the failed job. The tag stays fixed, and the job skips versions already visible on crates.io.
+The job uses one crates.io token from the `CARGO_REGISTRY_TOKEN` secret. A crate's first publication creates it on crates.io, so that run needs a token allowed to publish new crates. The next release creates `wesley-cli-canon` and `wesley-bin`, which are not on crates.io yet, and updates the other five, so its token needs both permissions. Once every crate exists, a release needs update permission only. If crates.io rejects an upload, correct the credential and re-run the failed job. The tag stays fixed, and the job skips an already-indexed version only after verifying that it is not yanked, is owned by an authorized Wesley crates.io owner (`flyingrobots`), and its sparse-index SHA-256 matches the locally packaged `.crate` archive for the tag. Any owner mismatch, checksum mismatch, or verification error fails closed.
 
 ```bash
 gh secret set CARGO_REGISTRY_TOKEN --repo flyingrobots/wesley
@@ -77,21 +79,19 @@ Run that in a terminal, where it prompts for the value. Without a terminal it re
 
 ## 4. Verify
 
-Ask the registry, not a checkout. Inside this repository `cargo info` reports the local crate unless told otherwise:
+Ask the registry, not a checkout. Run `verify-published-crates` against the checked-out release tag so crates.io ownership and `.crate` SHA-256 checksums are verified for all seven published crates, and confirm the GitHub Release is published:
 
 ```bash
 (
   set -e
-  for crate in wesley-ir wesley-cli-canon wesley-core wesley-emit-codec wesley-emit-rust wesley-emit-typescript wesley-bin; do
-    cargo info "${crate}@X.Y.Z" --registry crates-io
-  done
+  cargo xtask verify-published-crates --tag vX.Y.Z
   gh release view vX.Y.Z
 )
 ```
 
-_Listing 4.1. Look up each published crate and the matching release._
+_Listing 4.1. Verify crates.io ownership, archive checksums, and the matching release._
 
-Confirm that all seven registry lookups returned the release version and that the GitHub Release is published.
+Confirm that all seven crates pass ownership and archive SHA-256 verification against crates.io and that the GitHub Release is published.
 
 ## Appendix A. If autotag cannot run
 
