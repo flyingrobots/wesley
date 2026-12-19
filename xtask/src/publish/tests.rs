@@ -264,4 +264,47 @@ fn verify_published_crates_args_accept_tag_or_version_and_reject_publish_flags()
     let err = parse_version_only_args(&bad_args, "verify-published-crates")
         .expect_err("publish-only flag must be rejected");
     assert!(matches!(err, Error::Usage(_)));
+
+    let repeated_prefix = [OsString::from("--tag=--tag=v0.4.0-alpha.3")];
+    let err = parse_version_only_args(&repeated_prefix, "verify-published-crates")
+        .expect_err("repeated --tag= prefix must be rejected");
+    assert!(matches!(err, Error::CheckFailed { .. } | Error::Usage(_)));
+}
+
+#[test]
+fn wait_for_crate_version_fails_closed_after_exhausting_retries_including_429() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .expect("build tokio runtime");
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts_clone = Arc::clone(&attempts);
+
+    let err = runtime
+        .block_on(wait_for_crate_version_with(
+            "wesley-bin",
+            "0.4.0-alpha.3",
+            3,
+            Duration::from_millis(1),
+            move |_, _| {
+                let attempt = attempts_clone.fetch_add(1, Ordering::SeqCst) + 1;
+                match attempt {
+                    1 => Ok(IndexedCrateStatus::NotIndexed),
+                    2 => Err(VerificationError::UnexpectedHttpStatus {
+                        url: "https://index.crates.io/we/sl/wesley-bin".to_owned(),
+                        status: 429,
+                        body_preview: "rate limited".to_owned(),
+                    }),
+                    _ => Err(VerificationError::UnexpectedHttpStatus {
+                        url: "https://index.crates.io/we/sl/wesley-bin".to_owned(),
+                        status: 503,
+                        body_preview: "service unavailable".to_owned(),
+                    }),
+                }
+            },
+        ))
+        .expect_err("exhausted retries must fail closed");
+
+    assert_eq!(attempts.load(Ordering::SeqCst), 3);
+    assert!(matches!(err, Error::CheckFailed { .. }));
 }

@@ -394,10 +394,14 @@ fn parse_version_only_args(args: &[OsString], command_name: &str) -> Result<Stri
                 };
             }
             value if value.starts_with("--tag=") => {
-                version = version_from_tag(value.trim_start_matches("--tag="))?;
+                if let Some(tag) = value.strip_prefix("--tag=") {
+                    version = version_from_tag(tag)?;
+                }
             }
             value if value.starts_with("--version=") => {
-                version = version_from_release_arg(value.trim_start_matches("--version="))?;
+                if let Some(ver) = value.strip_prefix("--version=") {
+                    version = version_from_release_arg(ver)?;
+                }
             }
             "--help" | "-h" => {
                 print_help();
@@ -467,11 +471,14 @@ impl PublishOptions {
                     }
                 }
                 value if value.starts_with("--tag=") => {
-                    options.set_tag(value.trim_start_matches("--tag="))?;
+                    if let Some(tag) = value.strip_prefix("--tag=") {
+                        options.set_tag(tag)?;
+                    }
                 }
                 value if value.starts_with("--version=") => {
-                    let version = value.trim_start_matches("--version=");
-                    options.version = version_from_release_arg(version)?;
+                    if let Some(version) = value.strip_prefix("--version=") {
+                        options.version = version_from_release_arg(version)?;
+                    }
                 }
                 "--help" | "-h" => {
                     print_help();

@@ -242,6 +242,16 @@ pub(crate) fn sparse_index_path(crate_name: &str) -> Result<String, Verification
         });
     }
     if !crate_name
+        .as_bytes()
+        .first()
+        .is_some_and(u8::is_ascii_alphabetic)
+    {
+        return Err(VerificationError::InvalidCrateName {
+            crate_name: crate_name.to_owned(),
+            reason: "crate name must start with an ASCII letter".to_owned(),
+        });
+    }
+    if !crate_name
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
     {

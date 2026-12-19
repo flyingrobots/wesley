@@ -24,6 +24,26 @@ impl StubHttp {
             responses: routes.into_iter().collect(),
         }
     }
+
+    fn with_index_and_owners(crate_name: &str, index_body: String, owners_body: String) -> Self {
+        let rel = sparse_index_path(crate_name).expect("valid test crate name");
+        Self::from_routes(vec![
+            (
+                format!("https://index.example/{rel}"),
+                Ok(HttpResponse {
+                    status: 200,
+                    body: index_body,
+                }),
+            ),
+            (
+                format!("https://api.example/v1/crates/{crate_name}/owners"),
+                Ok(HttpResponse {
+                    status: 200,
+                    body: owners_body,
+                }),
+            ),
+        ])
+    }
 }
 
 impl CratesIoHttpPort for StubHttp {
@@ -79,7 +99,7 @@ fn create_fixture_crate(crate_name: &str, version: &str) -> TempDir {
     fs::write(
         dir.path().join("Cargo.toml"),
         format!(
-            "[package]\nname = \"{crate_name}\"\nversion = \"{version}\"\nedition = \"2021\"\ndescription = \"fixture\"\nlicense = \"MIT\"\n"
+            "[package]\nname = \"{crate_name}\"\nversion = \"{version}\"\nedition = \"2021\"\ndescription = \"fixture\"\nlicense = \"MIT\"\n\n[workspace]\n"
         ),
     )
     .expect("write fixture Cargo.toml");
@@ -147,27 +167,19 @@ fn sparse_index_path_follows_cargo_rfc_2789_layout() {
         sparse_index_path("../evil"),
         Err(VerificationError::InvalidCrateName { .. })
     ));
+    assert!(matches!(
+        sparse_index_path("--allow-dirty"),
+        Err(VerificationError::InvalidCrateName { .. })
+    ));
 }
 
 #[test]
 fn matching_owner_and_archive_checksum_allows_skip() {
-    let endpoints = test_endpoints();
-    let http = StubHttp::from_routes(vec![
-        (
-            "https://index.example/we/sl/wesley-bin".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, false),
-            }),
-        ),
-        (
-            "https://api.example/v1/crates/wesley-bin/owners".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: owners_json(&[("user", "flyingrobots")]),
-            }),
-        ),
-    ]);
+    let http = StubHttp::with_index_and_owners(
+        "wesley-bin",
+        index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, false),
+        owners_json(&[("user", "flyingrobots")]),
+    );
     let packager = StubPackager {
         result: Ok(VALID_CKSUM.to_owned()),
     };
@@ -175,7 +187,7 @@ fn matching_owner_and_archive_checksum_allows_skip() {
     let status = verify_indexed_crate_with(
         &http,
         &packager,
-        &endpoints,
+        &test_endpoints(),
         AUTHORIZED_CRATES_IO_OWNERS,
         CrateTarget {
             name: "wesley-bin",
@@ -195,23 +207,11 @@ fn matching_owner_and_archive_checksum_allows_skip() {
 
 #[test]
 fn unauthorized_owner_fails_closed() {
-    let endpoints = test_endpoints();
-    let http = StubHttp::from_routes(vec![
-        (
-            "https://index.example/we/sl/wesley-bin".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, false),
-            }),
-        ),
-        (
-            "https://api.example/v1/crates/wesley-bin/owners".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: owners_json(&[("user", "squatter-account")]),
-            }),
-        ),
-    ]);
+    let http = StubHttp::with_index_and_owners(
+        "wesley-bin",
+        index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, false),
+        owners_json(&[("user", "squatter-account")]),
+    );
     let packager = StubPackager {
         result: Ok(VALID_CKSUM.to_owned()),
     };
@@ -219,7 +219,7 @@ fn unauthorized_owner_fails_closed() {
     let err = verify_indexed_crate_with(
         &http,
         &packager,
-        &endpoints,
+        &test_endpoints(),
         AUTHORIZED_CRATES_IO_OWNERS,
         CrateTarget {
             name: "wesley-bin",
@@ -227,32 +227,24 @@ fn unauthorized_owner_fails_closed() {
         },
     )
     .expect_err("unauthorized owner must fail closed");
-    assert!(
-        matches!(err, VerificationError::UnauthorizedOwners { .. }),
-        "expected UnauthorizedOwners, got {err:?}"
+    assert_eq!(
+        err,
+        VerificationError::UnauthorizedOwners {
+            crate_name: "wesley-bin".to_owned(),
+            observed: vec!["squatter-account".to_owned()],
+            expected: vec!["flyingrobots".to_owned()],
+        }
     );
     assert!(!err.is_retryable());
 }
 
 #[test]
 fn checksum_mismatch_fails_closed() {
-    let endpoints = test_endpoints();
-    let http = StubHttp::from_routes(vec![
-        (
-            "https://index.example/we/sl/wesley-bin".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, false),
-            }),
-        ),
-        (
-            "https://api.example/v1/crates/wesley-bin/owners".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: owners_json(&[("user", "flyingrobots")]),
-            }),
-        ),
-    ]);
+    let http = StubHttp::with_index_and_owners(
+        "wesley-bin",
+        index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, false),
+        owners_json(&[("user", "flyingrobots")]),
+    );
     let packager = StubPackager {
         result: Ok(OTHER_CKSUM.to_owned()),
     };
@@ -260,7 +252,7 @@ fn checksum_mismatch_fails_closed() {
     let err = verify_indexed_crate_with(
         &http,
         &packager,
-        &endpoints,
+        &test_endpoints(),
         AUTHORIZED_CRATES_IO_OWNERS,
         CrateTarget {
             name: "wesley-bin",
@@ -268,32 +260,25 @@ fn checksum_mismatch_fails_closed() {
         },
     )
     .expect_err("checksum mismatch must fail closed");
-    assert!(
-        matches!(err, VerificationError::ChecksumMismatch { .. }),
-        "expected ChecksumMismatch, got {err:?}"
+    assert_eq!(
+        err,
+        VerificationError::ChecksumMismatch {
+            crate_name: "wesley-bin".to_owned(),
+            version: "0.4.0-alpha.3".to_owned(),
+            indexed_cksum: VALID_CKSUM.to_owned(),
+            local_cksum: OTHER_CKSUM.to_owned(),
+        }
     );
     assert!(!err.is_retryable());
 }
 
 #[test]
 fn yanked_indexed_version_fails_closed() {
-    let endpoints = test_endpoints();
-    let http = StubHttp::from_routes(vec![
-        (
-            "https://index.example/we/sl/wesley-bin".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, true),
-            }),
-        ),
-        (
-            "https://api.example/v1/crates/wesley-bin/owners".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: owners_json(&[("user", "flyingrobots")]),
-            }),
-        ),
-    ]);
+    let http = StubHttp::with_index_and_owners(
+        "wesley-bin",
+        index_line("wesley-bin", "0.4.0-alpha.3", VALID_CKSUM, true),
+        owners_json(&[("user", "flyingrobots")]),
+    );
     let packager = StubPackager {
         result: Ok(VALID_CKSUM.to_owned()),
     };
@@ -301,7 +286,7 @@ fn yanked_indexed_version_fails_closed() {
     let err = verify_indexed_crate_with(
         &http,
         &packager,
-        &endpoints,
+        &test_endpoints(),
         AUTHORIZED_CRATES_IO_OWNERS,
         CrateTarget {
             name: "wesley-bin",
@@ -309,31 +294,23 @@ fn yanked_indexed_version_fails_closed() {
         },
     )
     .expect_err("yanked version must fail closed");
-    assert!(
-        matches!(err, VerificationError::YankedVersion { .. }),
-        "expected YankedVersion, got {err:?}"
+    assert_eq!(
+        err,
+        VerificationError::YankedVersion {
+            crate_name: "wesley-bin".to_owned(),
+            version: "0.4.0-alpha.3".to_owned(),
+        }
     );
 }
 
 #[test]
 fn malformed_owners_or_missing_archive_fails_closed() {
     let endpoints = test_endpoints();
-    let bad_owners_http = StubHttp::from_routes(vec![
-        (
-            "https://index.example/we/sl/wesley-cli-canon".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: index_line("wesley-cli-canon", "0.4.0-alpha.3", VALID_CKSUM, false),
-            }),
-        ),
-        (
-            "https://api.example/v1/crates/wesley-cli-canon/owners".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: r#"{"users":[]}"#.to_owned(),
-            }),
-        ),
-    ]);
+    let bad_owners_http = StubHttp::with_index_and_owners(
+        "wesley-cli-canon",
+        index_line("wesley-cli-canon", "0.4.0-alpha.3", VALID_CKSUM, false),
+        r#"{"users":[]}"#.to_owned(),
+    );
     let ok_packager = StubPackager {
         result: Ok(VALID_CKSUM.to_owned()),
     };
@@ -350,22 +327,11 @@ fn malformed_owners_or_missing_archive_fails_closed() {
     .expect_err("empty owners list must fail closed");
     assert!(matches!(err, VerificationError::MalformedOwners { .. }));
 
-    let good_owners_http = StubHttp::from_routes(vec![
-        (
-            "https://index.example/we/sl/wesley-cli-canon".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: index_line("wesley-cli-canon", "0.4.0-alpha.3", VALID_CKSUM, false),
-            }),
-        ),
-        (
-            "https://api.example/v1/crates/wesley-cli-canon/owners".to_owned(),
-            Ok(HttpResponse {
-                status: 200,
-                body: owners_json(&[("user", "flyingrobots")]),
-            }),
-        ),
-    ]);
+    let good_owners_http = StubHttp::with_index_and_owners(
+        "wesley-cli-canon",
+        index_line("wesley-cli-canon", "0.4.0-alpha.3", VALID_CKSUM, false),
+        owners_json(&[("user", "flyingrobots")]),
+    );
     let missing_archive_packager = StubPackager {
         result: Err(VerificationError::LocalArchive {
             crate_name: "wesley-cli-canon".to_owned(),
@@ -474,12 +440,20 @@ fn curl_adapter_and_offline_fixture_packager_verify_and_reject_over_loopback_htt
         (200, vec![0xff, 0xfe, 0xfd]),
     );
 
+    let poisoned_curl_home = TempDir::new().expect("create poisoned curl home");
+    fs::write(
+        poisoned_curl_home.path().join(".curlrc"),
+        "--include\n--fail\n",
+    )
+    .expect("write poisoned .curlrc");
+
     let (base, server) = spawn_test_http_server(routes, 5);
     let endpoints = CratesIoEndpoints {
         api_base: format!("{base}/api"),
         sparse_index_base: format!("{base}/index"),
     };
-    let client = CurlCratesIoClient::for_local_http_test();
+    let client = CurlCratesIoClient::for_local_http_test()
+        .with_curl_home(poisoned_curl_home.path().to_path_buf());
 
     let verified = verify_indexed_crate_with(
         &client,
@@ -491,7 +465,7 @@ fn curl_adapter_and_offline_fixture_packager_verify_and_reject_over_loopback_htt
             version,
         },
     )
-    .expect("offline fixture crate should verify over loopback HTTP");
+    .expect("offline fixture crate should verify over loopback HTTP even with poisoned .curlrc");
     assert!(matches!(verified, IndexedCrateStatus::Verified(_)));
 
     let err = verify_indexed_crate_with(
@@ -505,7 +479,14 @@ fn curl_adapter_and_offline_fixture_packager_verify_and_reject_over_loopback_htt
         },
     )
     .expect_err("squatted wesley-bin must fail closed over HTTP");
-    assert!(matches!(err, VerificationError::UnauthorizedOwners { .. }));
+    assert_eq!(
+        err,
+        VerificationError::UnauthorizedOwners {
+            crate_name: "wesley-bin".to_owned(),
+            observed: vec!["attacker".to_owned()],
+            expected: vec!["flyingrobots".to_owned()],
+        }
+    );
 
     let utf8_err = verify_indexed_crate_with(
         &client,

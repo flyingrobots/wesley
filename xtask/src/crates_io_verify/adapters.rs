@@ -15,22 +15,40 @@ const MAX_RESPONSE_BYTES_ARG: &str = "16777216";
 /// Production HTTP adapter backed by `curl`.
 pub(crate) struct CurlCratesIoClient {
     https_only: bool,
+    #[cfg(test)]
+    curl_home: Option<PathBuf>,
 }
 
 impl CurlCratesIoClient {
     /// Creates an HTTPS-only client for production crates.io requests.
     pub(crate) fn crates_io() -> Self {
-        Self { https_only: true }
+        Self {
+            https_only: true,
+            #[cfg(test)]
+            curl_home: None,
+        }
     }
 
     #[cfg(test)]
     pub(crate) fn for_local_http_test() -> Self {
-        Self { https_only: false }
+        Self {
+            https_only: false,
+            curl_home: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_curl_home(mut self, dir: PathBuf) -> Self {
+        self.curl_home = Some(dir);
+        self
     }
 
     fn build_command(&self, url: &str, body_path: &Path) -> Command {
         let mut command = Command::new("curl");
+        // `-q` must be curl's first argument so ambient `~/.curlrc` / `$CURL_HOME/.curlrc`
+        // cannot inject `-k/--insecure`, `--fail`, `--include`, or `--write-out`.
         command.args([
+            "-q",
             "--silent",
             "--show-error",
             "--location",
@@ -47,6 +65,10 @@ impl CurlCratesIoClient {
         ]);
         if self.https_only {
             command.args(["--proto", "=https", "--proto-redir", "=https"]);
+        }
+        #[cfg(test)]
+        if let Some(dir) = &self.curl_home {
+            command.env("CURL_HOME", dir);
         }
         command
             .arg("--output")
