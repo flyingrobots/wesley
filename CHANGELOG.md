@@ -81,6 +81,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+- `wesley-core`: `OperationArgument` JSON deserialization now preserves explicit `"defaultValue": null` as `Some(Value::Null)` instead of folding it into `None`, matching `Field` and `FieldArgument` in `wesley-ir` so JSON round-trips of `SchemaOperation` (`wesley schema operations --json`) and `ExtensionGenerationInputV1` distinguish a `null` default from no default (#1144).
+
 - `xtask`: hardened development-history instrumentation and Windows compilation: gated Unix-only dev-history adapters cleanly so `x86_64-pc-windows-msvc` builds and passes `clippy --all-targets -- -D warnings` with zero warnings, moved `parley-vous` to `[target.'cfg(unix)'.dependencies]`, rejected path-traversal run specs in `history open` with usage exit `2`, skipped working-tree fingerprinting on `history query|open` and `WESLEY_DEV_HISTORY=off`, replaced panicking `eprintln!` in fail-open warning paths with ignored `writeln!`, preserved literal Unix backslashes in storage paths and raw Unix bytes in symlink target hashes, updated pre-launch interruption remedy copy, and promoted permanent integration tests for sidecar tamper (`digest_mismatch`), missing sidecar (`missing`), and traversal refusal (#1166).
 
 - `wesley-cli-canon`: `decode_strict_json` now decodes `serde_json`'s internal arbitrary-precision number token in `StrictVisitor::visit_map` so fractional, negative-zero, and out-of-range numbers still fail with `CanonError::InvalidNumber` when another crate enables `serde_json/arbitrary_precision` (#1163).

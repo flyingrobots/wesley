@@ -36,7 +36,11 @@ pub struct OperationArgument {
     /// Argument type reference.
     pub r#type: TypeReference,
     /// Default value, if the schema declares one.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub default_value: Option<serde_json::Value>,
     /// Generic map of directives attached to the argument.
     pub directives: IndexMap<String, serde_json::Value>,
@@ -69,6 +73,17 @@ impl SchemaOperation {
 }
 
 struct DirectiveObject<'a>(&'a IndexMap<String, serde_json::Value>);
+
+// Serde's Option decoder folds explicit JSON null into None. Only a missing
+// member means that the GraphQL argument declares no default.
+fn deserialize_present_default<'de, D>(
+    deserializer: D,
+) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
+}
 
 impl std::fmt::Display for DirectiveObject<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
