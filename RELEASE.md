@@ -12,6 +12,8 @@ A version with a hyphen (`0.3.0-alpha.2`) is a pre-release. It is published to c
 
 ## 1. Prepare
 
+Before cutting a release that introduces a crate not yet published on crates.io (such as `wesley-bin` and `wesley-cli-canon` prior to their first release), reserve each unclaimed crate namespace on crates.io under an authorized Wesley owner (`flyingrobots`). Do not tag the release while any crate in the published set is unclaimed, so an external account cannot squat the name ahead of the publish workflow.
+
 On a branch named `release/vX.Y.Z`:
 
 1. Set the version in each workspace crate manifest and in `package.json`. Set every sibling requirement to `=X.Y.Z`. Then run `cargo check`, which rewrites the workspace entries in `Cargo.lock`.
