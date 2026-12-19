@@ -13,12 +13,6 @@ pub(crate) struct RootBindings {
     pub(crate) subscription: Option<String>,
 }
 
-impl RootBindings {
-    pub(crate) const fn is_empty(&self) -> bool {
-        self.query.is_none() && self.mutation.is_none() && self.subscription.is_none()
-    }
-}
-
 /// How normalized SDL writes a schema's own definition.
 ///
 /// Two documents that mean the same get the same form, and two that differ in

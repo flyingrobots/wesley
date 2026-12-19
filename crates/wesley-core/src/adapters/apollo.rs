@@ -94,7 +94,9 @@ impl LoweringPort for ApolloLoweringAdapter {
 /// # Errors
 ///
 /// Returns a parse error for malformed SDL or a lowering error when a declaration cannot
-/// be represented in the IR, for example when a non-repeatable directive is applied twice.
+/// be represented in the IR, for example when a non-repeatable directive is applied twice,
+/// when a document contains more than one `schema` definition, or when a `schema`
+/// definition lists no root operation type.
 pub fn lower_schema_sdl(sdl: &str) -> Result<WesleyIR, WesleyError> {
     ApolloLoweringAdapter::new(0).parse_and_lower(sdl)
 }
@@ -127,14 +129,13 @@ pub(crate) fn lower_schema_and_directives(
 ///
 /// # Errors
 ///
-/// Propagates the parse and lowering errors from [`lower_schema_sdl`]. Rendering begins
-/// only after the schema has lowered successfully. Also returns a lowering error in the
-/// `schema` area for a document with more than one `schema` definition, or with a `schema`
-/// definition and no root operation binding: neither has a normal form.
-/// [`lower_schema_sdl`] itself accepts both. Returns a lowering error in the `directive`
-/// area when a schema-level directive repeats an argument name, when an object literal in
-/// one of its arguments repeats a field name, or when such an argument nests lists and
-/// objects more than 64 levels deep.
+/// Propagates the parse and lowering errors from [`lower_schema_sdl`], including a
+/// lowering error in the `schema` area for a document with more than one `schema`
+/// definition or with a `schema` definition that lists no root operation type. Rendering
+/// begins only after the schema has lowered successfully. Also returns a lowering error
+/// in the `directive` area when a schema-level directive repeats an argument name, when
+/// an object literal in one of its arguments repeats a field name, or when such an
+/// argument nests lists and objects more than 64 levels deep.
 pub fn normalize_schema_sdl(sdl: &str) -> Result<String, WesleyError> {
     let document = parse_document(sdl)?;
     let ir = ApolloLoweringAdapter::new(0).lower_document(&document)?;
