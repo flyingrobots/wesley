@@ -527,7 +527,14 @@ impl std::fmt::Display for IndexPollError {
     }
 }
 
-impl std::error::Error for IndexPollError {}
+impl std::error::Error for IndexPollError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NotIndexedYet { .. } => None,
+            Self::Transient(err) | Self::Fatal(err) => Some(err),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests;

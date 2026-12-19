@@ -63,6 +63,10 @@ pub(crate) enum VerificationError {
         url: String,
         detail: String,
     },
+    InvalidResponse {
+        url: String,
+        detail: String,
+    },
     UnexpectedHttpStatus {
         url: String,
         status: u16,
@@ -116,6 +120,7 @@ impl VerificationError {
                 *status == 429 || (500..=599).contains(status)
             }
             Self::InvalidCrateName { .. }
+            | Self::InvalidResponse { .. }
             | Self::MalformedIndex { .. }
             | Self::DuplicateIndexEntry { .. }
             | Self::YankedVersion { .. }
@@ -136,6 +141,9 @@ impl fmt::Display for VerificationError {
             }
             Self::HttpTransport { url, detail } => {
                 write!(f, "failed to fetch `{url}`: {detail}")
+            }
+            Self::InvalidResponse { url, detail } => {
+                write!(f, "invalid HTTP response from `{url}`: {detail}")
             }
             Self::UnexpectedHttpStatus {
                 url,
@@ -298,8 +306,7 @@ pub(crate) fn verify_indexed_crate_with(
     let crate_name = target.name;
     let version = target.version;
     let rel_path = sparse_index_path(crate_name)?;
-    let Some(indexed_cksum) =
-        fetch_sparse_index_checksum(http, endpoints, crate_name, version, &rel_path)?
+    let Some(indexed_cksum) = fetch_sparse_index_checksum(http, endpoints, target, &rel_path)?
     else {
         return Ok(IndexedCrateStatus::NotIndexed);
     };
@@ -334,7 +341,7 @@ pub(crate) fn verify_indexed_crate(
     version: &str,
 ) -> Result<IndexedCrateStatus, VerificationError> {
     let client = CurlCratesIoClient::crates_io();
-    let packager = CargoCratePackager;
+    let packager = CargoCratePackager::workspace();
     let endpoints = CratesIoEndpoints::crates_io();
     verify_indexed_crate_with(
         &client,
@@ -351,8 +358,7 @@ pub(crate) fn verify_indexed_crate(
 fn fetch_sparse_index_checksum(
     http: &dyn CratesIoHttpPort,
     endpoints: &CratesIoEndpoints,
-    crate_name: &str,
-    version: &str,
+    target: CrateTarget<'_>,
     rel_path: &str,
 ) -> Result<Option<String>, VerificationError> {
     let index_url = format!(
@@ -371,48 +377,66 @@ fn fetch_sparse_index_checksum(
             body_preview: preview_body(&response.body),
         });
     }
+    parse_sparse_index_checksum(&response.body, target)
+}
 
+fn parse_sparse_index_checksum(
+    body: &str,
+    target: CrateTarget<'_>,
+) -> Result<Option<String>, VerificationError> {
+    let mut non_empty_lines = 0_usize;
     let mut matched_entry: Option<SparseIndexEntry> = None;
-    for (line_idx, raw_line) in response.body.lines().enumerate() {
+    for (line_idx, raw_line) in body.lines().enumerate() {
         let line = raw_line.trim();
         if line.is_empty() {
             continue;
         }
+        non_empty_lines += 1;
         let entry: SparseIndexEntry =
             serde_json::from_str(line).map_err(|source| VerificationError::MalformedIndex {
-                crate_name: crate_name.to_owned(),
+                crate_name: target.name.to_owned(),
                 detail: format!("line {} failed JSON parse: {source}", line_idx + 1),
             })?;
-        if entry.name.eq_ignore_ascii_case(crate_name) && entry.vers == version {
+        if entry.name.eq_ignore_ascii_case(target.name) && entry.vers == target.version {
             if matched_entry.is_some() {
                 return Err(VerificationError::DuplicateIndexEntry {
-                    crate_name: crate_name.to_owned(),
-                    version: version.to_owned(),
+                    crate_name: target.name.to_owned(),
+                    version: target.version.to_owned(),
                 });
             }
             matched_entry = Some(entry);
         }
     }
-
+    if non_empty_lines == 0 {
+        return Err(VerificationError::MalformedIndex {
+            crate_name: target.name.to_owned(),
+            detail: "sparse index response body is empty".to_owned(),
+        });
+    }
     let Some(entry) = matched_entry else {
         return Ok(None);
     };
     if entry.yanked {
         return Err(VerificationError::YankedVersion {
-            crate_name: crate_name.to_owned(),
-            version: version.to_owned(),
+            crate_name: target.name.to_owned(),
+            version: target.version.to_owned(),
         });
     }
     if !is_valid_sha256_hex(&entry.cksum) {
         return Err(VerificationError::InvalidChecksum {
-            crate_name: crate_name.to_owned(),
-            version: version.to_owned(),
+            crate_name: target.name.to_owned(),
+            version: target.version.to_owned(),
             cksum: entry.cksum,
         });
     }
     Ok(Some(entry.cksum))
 }
 
+/// Fetches crates.io `/owners` and verifies at least one accepted owner matches `authorized_owners`.
+///
+/// crates.io only lists accepted owners (never pending invitations) and prefixes team logins with
+/// `github:<org>:<team>`, so matching against `authorized_owners` cannot be spoofed by an
+/// unauthorized squatter.
 fn fetch_and_verify_owners(
     http: &dyn CratesIoHttpPort,
     endpoints: &CratesIoEndpoints,
@@ -431,19 +455,37 @@ fn fetch_and_verify_owners(
             body_preview: preview_body(&response.body),
         });
     }
-    let parsed: OwnersResponse = serde_json::from_str(&response.body).map_err(|source| {
-        VerificationError::MalformedOwners {
+    let observed = parse_owner_logins(&response.body, crate_name)?;
+    let authorized = observed.iter().any(|login| {
+        authorized_owners
+            .iter()
+            .any(|expected| login.eq_ignore_ascii_case(expected))
+    });
+    if !authorized {
+        return Err(VerificationError::UnauthorizedOwners {
+            crate_name: crate_name.to_owned(),
+            observed,
+            expected: authorized_owners
+                .iter()
+                .map(|owner| (*owner).to_owned())
+                .collect(),
+        });
+    }
+    Ok(observed)
+}
+
+fn parse_owner_logins(body: &str, crate_name: &str) -> Result<Vec<String>, VerificationError> {
+    let parsed: OwnersResponse =
+        serde_json::from_str(body).map_err(|source| VerificationError::MalformedOwners {
             crate_name: crate_name.to_owned(),
             detail: format!("failed JSON parse: {source}"),
-        }
-    })?;
+        })?;
     if parsed.users.is_empty() {
         return Err(VerificationError::MalformedOwners {
             crate_name: crate_name.to_owned(),
             detail: "owners list is empty".to_owned(),
         });
     }
-
     let mut observed = Vec::with_capacity(parsed.users.len());
     for owner in parsed.users {
         if owner.kind != "user" && owner.kind != "team" {
@@ -461,23 +503,6 @@ fn fetch_and_verify_owners(
         }
         observed.push(login.to_owned());
     }
-
-    let authorized = observed.iter().any(|login| {
-        authorized_owners
-            .iter()
-            .any(|expected| login.eq_ignore_ascii_case(expected))
-    });
-    if !authorized {
-        return Err(VerificationError::UnauthorizedOwners {
-            crate_name: crate_name.to_owned(),
-            observed,
-            expected: authorized_owners
-                .iter()
-                .map(|owner| (*owner).to_owned())
-                .collect(),
-        });
-    }
-
     Ok(observed)
 }
 

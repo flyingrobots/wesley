@@ -119,4 +119,4 @@ For example, to trace an unexpected IR field, compare the declaration in `schema
 
 ## Automation
 
-`cargo xtask` is the entry point for everything a contributor or a workflow runs: `preflight`, `docs-check`, `docs-replay`, `built-cli`, `lean-core-check`, `release-prep-guard`, `release-check`, `release-guard`, `release-autotag-plan`, `package-crates`, and `publish-crates`. Run `cargo xtask help` for the list. [CI](ci.md) says which of them run where, and [RELEASE.md](../RELEASE.md) covers the release commands.
+`cargo xtask` is the entry point for everything a contributor or a workflow runs: `preflight`, `docs-check`, `docs-replay`, `built-cli`, `lean-core-check`, `release-prep-guard`, `release-check`, `release-guard`, `release-autotag-plan`, `package-crates`, `verify-published-crates`, and `publish-crates`. Run `cargo xtask help` for the list. [CI](ci.md) says which of them run where, and [RELEASE.md](../RELEASE.md) covers the release commands.

@@ -2,13 +2,15 @@
 
 use super::{CratesIoHttpPort, HttpResponse, LocalCratePackager, VerificationError};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use tempfile::{NamedTempFile, TempDir};
+use tempfile::TempDir;
 
 const USER_AGENT: &str = "wesley-xtask (https://github.com/flyingrobots/wesley)";
+const MAX_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_RESPONSE_BYTES_ARG: &str = "16777216";
 
 /// Production HTTP adapter backed by `curl`.
 pub(crate) struct CurlCratesIoClient {
@@ -25,15 +27,8 @@ impl CurlCratesIoClient {
     pub(crate) fn for_local_http_test() -> Self {
         Self { https_only: false }
     }
-}
 
-impl CratesIoHttpPort for CurlCratesIoClient {
-    fn get(&self, url: &str) -> Result<HttpResponse, VerificationError> {
-        let body_file =
-            NamedTempFile::new().map_err(|source| VerificationError::HttpTransport {
-                url: url.to_owned(),
-                detail: format!("failed to create response buffer: {source}"),
-            })?;
+    fn build_command(&self, url: &str, body_path: &Path) -> Command {
         let mut command = Command::new("curl");
         command.args([
             "--silent",
@@ -45,6 +40,8 @@ impl CratesIoHttpPort for CurlCratesIoClient {
             "15",
             "--max-time",
             "30",
+            "--max-filesize",
+            MAX_RESPONSE_BYTES_ARG,
             "--user-agent",
             USER_AGENT,
         ]);
@@ -53,11 +50,23 @@ impl CratesIoHttpPort for CurlCratesIoClient {
         }
         command
             .arg("--output")
-            .arg(body_file.path())
+            .arg(body_path)
             .args(["--write-out", "%{http_code}"])
+            .arg("--")
             .arg(url);
+        command
+    }
+}
 
-        let output = command
+impl CratesIoHttpPort for CurlCratesIoClient {
+    fn get(&self, url: &str) -> Result<HttpResponse, VerificationError> {
+        let response_dir = TempDir::new().map_err(|source| VerificationError::HttpTransport {
+            url: url.to_owned(),
+            detail: format!("failed to create response buffer directory: {source}"),
+        })?;
+        let body_path = response_dir.path().join("response.body");
+        let output = self
+            .build_command(url, &body_path)
             .output()
             .map_err(|source| VerificationError::HttpTransport {
                 url: url.to_owned(),
@@ -73,26 +82,62 @@ impl CratesIoHttpPort for CurlCratesIoClient {
         let status =
             status_text
                 .parse::<u16>()
-                .map_err(|source| VerificationError::HttpTransport {
+                .map_err(|source| VerificationError::InvalidResponse {
                     url: url.to_owned(),
                     detail: format!("invalid HTTP status `{status_text}` from curl: {source}"),
                 })?;
-        let body_bytes =
-            fs::read(body_file.path()).map_err(|source| VerificationError::HttpTransport {
-                url: url.to_owned(),
-                detail: format!("failed to read curl response body: {source}"),
-            })?;
-        let body =
-            String::from_utf8(body_bytes).map_err(|source| VerificationError::HttpTransport {
-                url: url.to_owned(),
-                detail: format!("response body is not valid UTF-8: {source}"),
-            })?;
+        let body = read_bounded_utf8(&body_path, url)?;
         Ok(HttpResponse { status, body })
     }
 }
 
-/// Production packager that builds `<crate>-<version>.crate` in a fresh target directory and hashes it.
-pub(crate) struct CargoCratePackager;
+fn read_bounded_utf8(path: &Path, url: &str) -> Result<String, VerificationError> {
+    let file = File::open(path).map_err(|source| VerificationError::HttpTransport {
+        url: url.to_owned(),
+        detail: format!("failed to open curl response body: {source}"),
+    })?;
+    let mut bytes = Vec::new();
+    file.take(MAX_RESPONSE_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|source| VerificationError::HttpTransport {
+            url: url.to_owned(),
+            detail: format!("failed to read curl response body: {source}"),
+        })?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_RESPONSE_BYTES {
+        return Err(VerificationError::InvalidResponse {
+            url: url.to_owned(),
+            detail: format!("response body exceeded {MAX_RESPONSE_BYTES} byte limit"),
+        });
+    }
+    String::from_utf8(bytes).map_err(|source| VerificationError::InvalidResponse {
+        url: url.to_owned(),
+        detail: format!("response body is not valid UTF-8: {source}"),
+    })
+}
+
+/// Production packager that builds `<crate>-<version>.crate` in a fresh scratch directory and hashes it.
+pub(crate) struct CargoCratePackager {
+    working_dir: Option<PathBuf>,
+    offline: bool,
+}
+
+impl CargoCratePackager {
+    /// Creates a production packager operating on the current workspace.
+    pub(crate) fn workspace() -> Self {
+        Self {
+            working_dir: None,
+            offline: false,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn in_dir_offline(dir: PathBuf) -> Self {
+        Self {
+            working_dir: Some(dir),
+            offline: true,
+        }
+    }
+}
 
 impl LocalCratePackager for CargoCratePackager {
     fn package_crate_sha256(
@@ -105,10 +150,21 @@ impl LocalCratePackager for CargoCratePackager {
             version: version.to_owned(),
             detail: format!("failed to create scratch target directory: {source}"),
         })?;
-        let output = Command::new("cargo")
-            .args(["package", "--no-verify", "--locked", "-p", crate_name])
+        let mut command = Command::new("cargo");
+        command.args(["package", "--no-verify", "--locked"]);
+        if self.offline {
+            command.arg("--offline");
+        }
+        command
+            .args(["-p", crate_name])
             .arg("--target-dir")
             .arg(scratch.path())
+            .env("CARGO_TARGET_DIR", scratch.path())
+            .env("CARGO_BUILD_BUILD_DIR", scratch.path());
+        if let Some(dir) = &self.working_dir {
+            command.current_dir(dir);
+        }
+        let output = command
             .output()
             .map_err(|source| VerificationError::LocalArchive {
                 crate_name: crate_name.to_owned(),

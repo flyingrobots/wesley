@@ -4,11 +4,12 @@ use super::{
     VerificationError, sparse_index_path, verify_indexed_crate_with,
 };
 use std::collections::HashMap;
+use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::Path;
 use std::sync::Arc;
 use std::thread;
+use tempfile::TempDir;
 
 const VALID_CKSUM: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const OTHER_CKSUM: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
@@ -71,8 +72,29 @@ fn owners_json(owners: &[(&str, &str)]) -> String {
     format!(r#"{{"users":[{}]}}"#, entries.join(","))
 }
 
+fn create_fixture_crate(crate_name: &str, version: &str) -> TempDir {
+    let dir = TempDir::new().expect("create fixture temp dir");
+    let src_dir = dir.path().join("src");
+    fs::create_dir_all(&src_dir).expect("create fixture src dir");
+    fs::write(
+        dir.path().join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"{crate_name}\"\nversion = \"{version}\"\nedition = \"2021\"\ndescription = \"fixture\"\nlicense = \"MIT\"\n"
+        ),
+    )
+    .expect("write fixture Cargo.toml");
+    fs::write(
+        dir.path().join("Cargo.lock"),
+        format!("version = 4\n\n[[package]]\nname = \"{crate_name}\"\nversion = \"{version}\"\n"),
+    )
+    .expect("write fixture Cargo.lock");
+    fs::write(src_dir.join("lib.rs"), "pub fn fixture() -> u8 { 1 }\n")
+        .expect("write fixture lib.rs");
+    dir
+}
+
 fn spawn_test_http_server(
-    routes: HashMap<String, (u16, String)>,
+    routes: HashMap<String, (u16, Vec<u8>)>,
     expected_requests: usize,
 ) -> (String, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback server");
@@ -92,20 +114,21 @@ fn spawn_test_http_server(
             let (status, body) = routes
                 .get(path)
                 .cloned()
-                .unwrap_or_else(|| (404, "not found".to_owned()));
+                .unwrap_or_else(|| (404, b"not found".to_vec()));
             let reason = match status {
                 200 => "OK",
                 404 => "Not Found",
                 500 => "Internal Server Error",
                 _ => "Status",
             };
-            let response = format!(
-                "HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            let header = format!(
+                "HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             );
             stream
-                .write_all(response.as_bytes())
-                .expect("write response");
+                .write_all(header.as_bytes())
+                .expect("write response header");
+            stream.write_all(&body).expect("write response body");
         }
     });
     (format!("http://{addr}"), handle)
@@ -365,31 +388,33 @@ fn malformed_owners_or_missing_archive_fails_closed() {
 }
 
 #[test]
-fn malformed_index_or_unreachable_registry_fails_closed() {
+fn malformed_index_empty_200_or_unreachable_registry_fails_closed() {
     let endpoints = test_endpoints();
     let packager = StubPackager {
         result: Ok(VALID_CKSUM.to_owned()),
     };
 
-    let bad_index = StubHttp::from_routes(vec![(
-        "https://index.example/we/sl/wesley-ir".to_owned(),
-        Ok(HttpResponse {
-            status: 200,
-            body: "{not-json".to_owned(),
-        }),
-    )]);
-    let err = verify_indexed_crate_with(
-        &bad_index,
-        &packager,
-        &endpoints,
-        AUTHORIZED_CRATES_IO_OWNERS,
-        CrateTarget {
-            name: "wesley-ir",
-            version: "0.4.0-alpha.3",
-        },
-    )
-    .expect_err("malformed sparse index must fail closed");
-    assert!(matches!(err, VerificationError::MalformedIndex { .. }));
+    for bad_body in ["{not-json", "   \n\t "] {
+        let bad_index = StubHttp::from_routes(vec![(
+            "https://index.example/we/sl/wesley-ir".to_owned(),
+            Ok(HttpResponse {
+                status: 200,
+                body: bad_body.to_owned(),
+            }),
+        )]);
+        let err = verify_indexed_crate_with(
+            &bad_index,
+            &packager,
+            &endpoints,
+            AUTHORIZED_CRATES_IO_OWNERS,
+            CrateTarget {
+                name: "wesley-ir",
+                version: "0.4.0-alpha.3",
+            },
+        )
+        .expect_err("malformed or empty 200 sparse index must fail closed");
+        assert!(matches!(err, VerificationError::MalformedIndex { .. }));
+    }
 
     let server_err = StubHttp::from_routes(vec![(
         "https://index.example/we/sl/wesley-ir".to_owned(),
@@ -413,46 +438,43 @@ fn malformed_index_or_unreachable_registry_fails_closed() {
 }
 
 #[test]
-fn curl_adapter_and_real_packager_verify_and_reject_over_loopback_http() {
-    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("crates/wesley-ir/Cargo.toml");
-    let manifest: toml::Table = std::fs::read_to_string(&manifest_path)
-        .expect("read wesley-ir Cargo.toml")
-        .parse()
-        .expect("parse wesley-ir Cargo.toml");
-    let version = manifest
-        .get("package")
-        .and_then(toml::Value::as_table)
-        .and_then(|pkg| pkg.get("version"))
-        .and_then(toml::Value::as_str)
-        .expect("wesley-ir version")
-        .to_owned();
-
-    let packager = CargoCratePackager;
+fn curl_adapter_and_offline_fixture_packager_verify_and_reject_over_loopback_http() {
+    let version = "0.4.0-alpha.3";
+    let fixture = create_fixture_crate("wesley-fixture", version);
+    let packager = CargoCratePackager::in_dir_offline(fixture.path().to_path_buf());
     let real_cksum = packager
-        .package_crate_sha256("wesley-ir", &version)
-        .expect("package real wesley-ir crate");
+        .package_crate_sha256("wesley-fixture", version)
+        .expect("package offline fixture crate");
 
     let mut routes = HashMap::new();
     routes.insert(
-        "/index/we/sl/wesley-ir".to_owned(),
-        (200, index_line("wesley-ir", &version, &real_cksum, false)),
+        "/index/we/sl/wesley-fixture".to_owned(),
+        (
+            200,
+            index_line("wesley-fixture", version, &real_cksum, false).into_bytes(),
+        ),
     );
     routes.insert(
-        "/api/crates/wesley-ir/owners".to_owned(),
-        (200, owners_json(&[("user", "flyingrobots")])),
+        "/api/crates/wesley-fixture/owners".to_owned(),
+        (200, owners_json(&[("user", "flyingrobots")]).into_bytes()),
     );
     routes.insert(
         "/index/we/sl/wesley-bin".to_owned(),
-        (200, index_line("wesley-bin", &version, &real_cksum, false)),
+        (
+            200,
+            index_line("wesley-bin", version, &real_cksum, false).into_bytes(),
+        ),
     );
     routes.insert(
         "/api/crates/wesley-bin/owners".to_owned(),
-        (200, owners_json(&[("user", "attacker")])),
+        (200, owners_json(&[("user", "attacker")]).into_bytes()),
+    );
+    routes.insert(
+        "/index/we/sl/wesley-bad-utf8".to_owned(),
+        (200, vec![0xff, 0xfe, 0xfd]),
     );
 
-    let (base, server) = spawn_test_http_server(routes, 4);
+    let (base, server) = spawn_test_http_server(routes, 5);
     let endpoints = CratesIoEndpoints {
         api_base: format!("{base}/api"),
         sparse_index_base: format!("{base}/index"),
@@ -465,11 +487,11 @@ fn curl_adapter_and_real_packager_verify_and_reject_over_loopback_http() {
         &endpoints,
         AUTHORIZED_CRATES_IO_OWNERS,
         CrateTarget {
-            name: "wesley-ir",
-            version: &version,
+            name: "wesley-fixture",
+            version,
         },
     )
-    .expect("real packaged wesley-ir should verify over HTTP");
+    .expect("offline fixture crate should verify over loopback HTTP");
     assert!(matches!(verified, IndexedCrateStatus::Verified(_)));
 
     let err = verify_indexed_crate_with(
@@ -479,11 +501,31 @@ fn curl_adapter_and_real_packager_verify_and_reject_over_loopback_http() {
         AUTHORIZED_CRATES_IO_OWNERS,
         CrateTarget {
             name: "wesley-bin",
-            version: &version,
+            version,
         },
     )
     .expect_err("squatted wesley-bin must fail closed over HTTP");
     assert!(matches!(err, VerificationError::UnauthorizedOwners { .. }));
+
+    let utf8_err = verify_indexed_crate_with(
+        &client,
+        &packager,
+        &endpoints,
+        AUTHORIZED_CRATES_IO_OWNERS,
+        CrateTarget {
+            name: "wesley-bad-utf8",
+            version,
+        },
+    )
+    .expect_err("non-UTF-8 response must fail closed");
+    assert!(matches!(
+        utf8_err,
+        VerificationError::InvalidResponse { .. }
+    ));
+    assert!(
+        !utf8_err.is_retryable(),
+        "non-UTF-8 response must not be retried"
+    );
 
     server.join().expect("join loopback server");
 }
