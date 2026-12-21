@@ -114,6 +114,14 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "generation-stage" => generation_inputs::ownership::stage::run(rest),
         #[cfg(not(unix))]
         "generation-stage" => Err(Error::Usage("generation-stage requires Unix".into())),
+        #[cfg(unix)]
+        "generation-recover" => generation_inputs::ownership::stage::recover(rest),
+        #[cfg(unix)]
+        "generation-read" => generation_inputs::ownership::stage::read_fixture(rest),
+        #[cfg(not(unix))]
+        "generation-recover" | "generation-read" => {
+            Err(Error::Usage("fixture recovery requires Unix".into()))
+        }
         "preflight" | "strict-preflight" => preflight::run(),
         "check" => dev_history::run_check_cli(rest),
         "history" => dev_history::run_history_cli(rest),
@@ -247,7 +255,11 @@ Commands:
   generation-ownership Compare a dedicated output tree with native generation (Unix)
                     ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH OUTPUT [PRIOR PRIOR_SHA256]
   generation-stage  Exercise staged generation in a fresh disposable fixture (Unix)
-                    WESLEY SHA256 REVISION LOCKFILE SCRATCH [--step] [--dry-run] [--new-metadata]
+                    WESLEY SHA256 REVISION LOCKFILE SCRATCH [--step|--trace] [--dry-run] [--new-metadata]
+  generation-recover Restart interrupted publication in its original fixture (Unix)
+                    WESLEY SHA256 REVISION LOCKFILE SCRATCH [--step|--trace] [--new-metadata]
+  generation-read   Read a complete, idle fixture vector (Unix)
+                    SCRATCH [--step]
   docs-check        Run Rust-native documentation hygiene checks
   rust-file-limits   Check Rust source line limits and forbidden file names
   lean-core-check   Lint and test wesley-core without default features and check its dependencies

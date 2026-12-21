@@ -78,7 +78,7 @@ impl Names {
     }
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Stamp {
     mode: u32,
     device: u64,
@@ -122,7 +122,7 @@ fn root(path: &Path) -> Result<File, Error> {
     Ok(dir)
 }
 
-#[derive(Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub(super) struct Snapshot {
     pub(super) files: BTreeMap<String, String>,
     entries: BTreeMap<String, Stamp>,
@@ -130,6 +130,39 @@ pub(super) struct Snapshot {
 }
 
 impl Snapshot {
+    pub(super) fn open_root(path: &Path) -> Result<File, Error> {
+        root(path)
+    }
+
+    // Persist the same expectations as reflects(). Only the parent and the
+    // moved object can change timestamps. A pending create has no inode yet.
+    pub(super) fn witness(
+        &self,
+        parent: Option<&str>,
+        moved: Option<&str>,
+        added: Option<&str>,
+    ) -> Result<String, Error> {
+        use serde_json::json;
+        let mut entries = Vec::new();
+        for (name, stamp) in &self.entries {
+            if Some(name.as_str()) == added {
+                continue;
+            }
+            let stable = Some(name.as_str()) != parent;
+            entries.push(json!([
+                name,
+                stamp.device,
+                stamp.inode,
+                stamp.mode,
+                stable.then_some(stamp.length),
+                (stable && Some(name.as_str()) != moved).then_some(stamp.change)
+            ]));
+        }
+        Ok(sha256(&super::canonical_bytes(&json!([
+            self.files, entries
+        ]))?))
+    }
+
     // Retain bounded bytes for direct equality without reopening a candidate path.
     pub(super) fn inspect(path: &Path, protected: &[&Path]) -> Result<Self, Error> {
         Self::capture(path, &Names(BTreeMap::new(), Scope::Complete), protected)

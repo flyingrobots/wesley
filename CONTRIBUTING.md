@@ -28,7 +28,9 @@ _Listing 1. Install the locked tooling and activate the repository hooks._
 
 You need stable Rust; Node `^22.13.0`, `^24.0.0`, or `>=26.0.0`, the range `package.json` declares; and `bats` (`brew install bats-core` or `apt install bats`) to run the shell suites. `pnpm` comes from Corepack at the version `package.json` names.
 
-`pnpm clean` removes generated state: `out/`, `.wesley-cache/`, coverage, and the contents of `.wesley/`. It keeps `.wesley/config.json`, because `wesley` discovers a project manifest there. If `.wesley/` or its `config.json` is a symbolic link, clean leaves that directory alone, says why, and exits non-zero, because following the link could delete files outside the workspace.
+`pnpm clean` normally removes `out/`, `.wesley-cache/`, coverage and the contents of `.wesley/`. It preserves the project manifest at `.wesley/config.json`. The cleaner refuses a symbolic link at either `.wesley/` or `.wesley/config.json`, explains why and exits nonzero.
+
+The cleaner checks for [managed generation state](docs/generation-stage.md#check-recovery-evidence) before it removes any workspace output. For example, if `.wesley/manifest.json` exists, the command exits 1 and leaves `out/generated.ts` in place. Preserve the state and its associated outputs for inspection. Use the recovery command only with the original disposable fixture and its pinned inputs.
 
 For [TOML conformance](docs/toml-bundles.md#compare-the-original-text-in-two-decoders), put Python 3.11–3.14 with `tomllib` on the test runner’s PATH. Use a versioned name such as `python3.13` when the default interpreter falls outside that range.
 
