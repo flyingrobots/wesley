@@ -6,6 +6,8 @@
     reason = "test fixture failures are fatal"
 )]
 
+#[path = "../examples/domain_collisions/cli.rs"]
+mod cli;
 #[path = "../examples/domain_collisions/scan.rs"]
 mod scan;
 
@@ -119,9 +121,51 @@ fn edited_disk_bytes_stay_visible_even_with_a_trusted_manifest() {
 }
 
 #[test]
+fn emitted_cli_records_obey_the_declared_schema() {
+    use std::process::ExitCode;
+    let schema: Value = serde_json::from_str(include_str!(
+        "../examples/domain_collisions/report.schema.json"
+    ))
+    .unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let temp = fixture();
+    write(temp.path(), "valid.rs", "struct Plan;");
+    let root = temp.path().to_str().unwrap();
+    for (args, event) in [
+        (vec![root, SCHEMA, REVISION], "coverage"),
+        (vec!["--help"], "schema"),
+        (vec!["--schema"], "schema"),
+        (vec![root, SCHEMA, REVISION, "--bad"], "error"),
+    ] {
+        let args = args.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let status = cli::emit(&args, &mut out, &mut err);
+        let bytes = if event == "error" {
+            assert_eq!(status, ExitCode::from(2));
+            assert!(out.is_empty());
+            err
+        } else {
+            assert_eq!(status, ExitCode::SUCCESS);
+            assert!(err.is_empty());
+            out
+        };
+        assert_eq!(bytes.iter().filter(|&&b| b == b'\n').count(), 1);
+        let mut line: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(line["event"], event);
+        if event == "schema" {
+            assert_eq!(line, schema);
+        }
+        validator.validate(&line).unwrap();
+        line.as_object_mut().unwrap().remove("_schema");
+        assert!(!validator.is_valid(&line));
+    }
+}
+
+#[test]
 fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
     let temp = fixture();
     write(temp.path(), "broken.rs", "struct Plan; pub enum Stage {");
+    write(temp.path(), "valid.rs", "struct Other;");
     let result = observe(temp.path(), Ownership::Unknown);
     let file = &result["files"][0];
     assert_eq!(
@@ -135,12 +179,11 @@ fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
             result["counts"]["declarations"],
             result["counts"]["findings"]
         ]),
-        json!([false, "failed", true, 1, 0, 0])
+        json!([false, "failed", true, 1, 1, 0])
     );
 }
 
 #[test]
-#[ignore = "WS02 syntax coverage review checkpoint"]
 fn coverage_limits_include_syntax_outside_top_level_declarations() {
     let temp = fixture();
     let cases = [
@@ -304,6 +347,7 @@ fn frozen_explicit_ignores_have_a_disposition_without_parsing() {
 #[test]
 fn links_do_not_extend_the_candidate_root() {
     let temp = fixture();
+    write(temp.path(), "valid.rs", "struct Other;");
     let outside = tempfile::tempdir().unwrap();
     write(outside.path(), "copy.rs", "struct Plan;");
     std::os::unix::fs::symlink(outside.path(), temp.path().join("escape")).unwrap();
@@ -314,7 +358,7 @@ fn links_do_not_extend_the_candidate_root() {
             result["counts"]["candidates"],
             result["syntax_complete"]
         ]),
-        json!([[{"path":"escape","reason":"link"}],0,false])
+        json!([[{"path":"escape","reason":"link"}],1,false])
     );
 }
 

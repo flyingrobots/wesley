@@ -6,7 +6,40 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ops::Range,
 };
-use syn::Item;
+use syn::{Item, visit::Visit};
+
+// Only top-level declarations are candidates, but syntax that limits the
+// report can occur anywhere, including in a type, field or initializer.
+#[derive(Default)]
+struct Limits(BTreeSet<&'static str>);
+
+impl<'ast> Visit<'ast> for Limits {
+    fn visit_attribute(&mut self, _: &'ast syn::Attribute) {
+        self.0.insert("unevaluated_attributes");
+    }
+
+    fn visit_macro(&mut self, _: &'ast syn::Macro) {
+        self.0.insert("unexpanded_macro");
+    }
+
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        self.0.insert("nested_scope");
+        syn::visit::visit_block(self, block);
+    }
+
+    fn visit_item(&mut self, item: &'ast Item) {
+        match item {
+            Item::Mod(_) | Item::Fn(_) | Item::Impl(_) | Item::Trait(_) | Item::ForeignMod(_) => {
+                self.0.insert("nested_scope");
+            }
+            Item::Verbatim(_) => {
+                self.0.insert("unresolved_item");
+            }
+            _ => {}
+        }
+        syn::visit::visit_item(self, item);
+    }
+}
 
 pub(super) type Spans = BTreeMap<String, Range<usize>>;
 
@@ -54,29 +87,15 @@ pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
         .map_or(0, |_| '\u{feff}'.len_utf8())
         .saturating_add(file.shebang.as_ref().map_or(0, String::len));
     let mut declarations = Vec::new();
-    let mut limits = BTreeSet::new();
+    let mut limits = Limits::default();
+    limits.visit_file(&file);
     for statement in file.items {
-        let (ident, kind, attrs) = match statement {
-            Item::Struct(node) => (node.ident, "struct", node.attrs),
-            Item::Enum(node) => (node.ident, "enum", node.attrs),
-            Item::Type(node) => (node.ident, "alias", node.attrs),
-            Item::Macro(_) => {
-                limits.insert("unexpanded_macro");
-                continue;
-            }
-            Item::Mod(_) | Item::Fn(_) | Item::Impl(_) | Item::Trait(_) | Item::ForeignMod(_) => {
-                limits.insert("nested_scope");
-                continue;
-            }
-            Item::Verbatim(_) => {
-                limits.insert("unresolved_item");
-                continue;
-            }
+        let (ident, kind) = match statement {
+            Item::Struct(node) => (node.ident, "struct"),
+            Item::Enum(node) => (node.ident, "enum"),
+            Item::Type(node) => (node.ident, "alias"),
             _ => continue,
         };
-        if !attrs.is_empty() {
-            limits.insert("unevaluated_attributes");
-        }
         let Some(declaration) = locate(source, prefix, &ident, kind, spans) else {
             return Coverage::Failed {
                 diagnostic: "unresolved identifier location".into(),
@@ -86,7 +105,7 @@ pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
     }
     Coverage::Parsed {
         declarations,
-        limits,
+        limits: limits.0,
     }
 }
 
