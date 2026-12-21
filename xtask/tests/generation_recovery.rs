@@ -27,6 +27,8 @@ const RECOVER: &str = "generation-recover";
 
 #[path = "generation_recovery/compiler.rs"]
 mod compiler;
+#[path = "generation_recovery/overrides.rs"]
+mod overrides;
 #[path = "generation_recovery/restart.rs"]
 mod restart;
 
