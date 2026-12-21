@@ -3,7 +3,7 @@ title: Native generation input vectors
 summary: Reproduce a native emission in private scratch and compare its inputs and outputs with a prior vector and a dedicated output directory.
 type: reference
 created: 2026-12-20T18:00:00-08:00
-updated: 2026-12-21T01:38:00-08:00
+updated: 2026-12-21T03:32:00-08:00
 ---
 
 # Native generation input vectors
@@ -42,7 +42,7 @@ Repeat from a relocated copy of the same fixture using the same build inputs. Th
 
 The seven positional arguments are the source root, recipe file, native Wesley executable, expected executable SHA-256, declared 40-digit Git revision, build lockfile and scratch directory. Use lowercase hex. The probe hashes the executable before and after use and records the SHA-256 of the supplied lockfile. Neither operation authenticates the supplied revision or establishes which dependency sources were built. The caller must prevent concurrent replacement. The probe runs trusted local tools, with an empty child environment.
 
-Use a UTF-8 JSON object up to 65,536 bytes. Omit optional keys to select their defaults. Unknown fields, duplicate keys and explicit nulls fail. The following fields define the entire profile.
+Use a UTF-8 JSON object up to 65,536 bytes. Omit optional keys to select their defaults. Unknown fields, duplicate keys and explicit nulls fail. The table defines the version 1 recipe. For the separate `toml` target, use the [version 2 recipe](toml-bundles.md#track-both-products).
 
 | Field         | Meaning                                                                                                                                                                             |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,7 +65,7 @@ A successful run exits 0 and prints a UTF-8 JSON object with one final LF, compa
 
 | Member          | Identity                                                                                                                                                                                                                                                                                                                                             |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vectorVersion` | Integer 1 identifies the developer vector. The [ownership experiment](#compare-ownership) accepts this format as its prior inventory. Publication remains proposed.                                                                                                                                                                                  |
+| `vectorVersion` | Integer 1 identifies the four original targets. The [ownership experiment](#compare-ownership) accepts this format as its prior inventory. Publication remains proposed.                                                                                                                                                                             |
 | `sdlDigest`     | SHA-256 of the sorted array of logical path and LF-normalized text pairs in the same encoding, including its final LF. Keep comments and all other whitespace.                                                                                                                                                                                       |
 | `inputs`        | Root, exact document hashes, ordered imports, merged SDL digest, build and emitter identities, native mode, target, options, profile, L1 version and exact human JSON digest, and registry hash. The executable digest covers compiled-in scalar mappings and templates as a unit. There are no transformations or CLI Canon inputs in this profile. |
 | `files`         | Each requested path maps to its target and SHA-256 of the final native bytes. All SHA-256 values in the vector use 64 lowercase hexadecimal digits.                                                                                                                                                                                                  |

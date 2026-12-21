@@ -291,7 +291,6 @@ fn recursion_fails_before_creating_a_bundle() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn regeneration_checks_both_digests_against_the_compiler() {
     let case = Case::new(SDL);
     let frozen = case.freeze();
@@ -333,7 +332,6 @@ fn regeneration_checks_both_digests_against_the_compiler() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until WG05 integration"]
 fn a_toml_recipe_cannot_grant_output_ownership() {
     let case = Case::new(SDL);
     let destination = case.0.path().join("new-output");
@@ -366,7 +364,6 @@ fn a_toml_recipe_cannot_grant_output_ownership() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until WG05 integration"]
 fn a_mixed_version_or_target_cannot_enter_verification() {
     let case = Case::new(SDL);
     let frozen = case.freeze();
@@ -428,4 +425,20 @@ fn repeated_descriptions_fail_at_the_rendered_byte_limit_before_output() {
     );
     assert!(!refused.status.success());
     assert!(!case.0.path().join("checkout/generated").exists());
+}
+
+// The schema layout uses one line per array of strings, including escaped values.
+#[test]
+fn empty_required_and_single_escaped_enum_arrays_are_inline() {
+    let case = Case::new(
+        r#"type VendorManifest { choice: Mode }
+        enum Mode { FLAG @wes_toml(value: "a\"b") }"#,
+    );
+    case.generated();
+    let schema = case.product(SCHEMA);
+    let json: Value = serde_json::from_str(&schema).unwrap();
+    assert_eq!(json["$defs"]["Mode"]["enum"], json!(["a\"b"]));
+    assert_eq!(json["required"], json!([]));
+    assert!(schema.contains(r#""enum": ["a\"b"]"#), "{schema}");
+    assert!(schema.contains(r#""required": []"#), "{schema}");
 }

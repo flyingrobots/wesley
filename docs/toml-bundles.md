@@ -46,3 +46,35 @@ With Neovim 0.12.6 the unmodified starter produced no diagnostics. Adding `extra
 ## Limits of structural validation
 
 Use reviewed local schemas. The checker parses TOML into a JSON value and applies the Rust `jsonschema` validator. Duplicate keys are TOML syntax errors. A consumer must independently check original token kinds, reject native date/time values and integral floats used as integers, and check Gregorian days and years 0001 through 9999. Validate relative paths component by component, including control characters, and check filesystem containment separately. Structural success grants no approval or release authority. [RFC 0004](rfc/0004-toml-contracts.md) separates decoder parity and vendor policy from emission.
+
+## Track both products
+
+On Unix, [generation verification](generation-verification.md) accepts a dedicated [version 2 vector](../schemas/xtask-generation-vector-v2.schema.json) for the `toml` target. The [recipe](../xtask/tests/toml_bundle/recipe.json) names the SDL entry document in `root` and the exact type in `typeRoot`. Use an ASCII GraphQL identifier up to 238 bytes for the type. Set `out` to `TYPE.toml.schema.json` and `templateOut` to `TYPE.template.toml`, replacing `TYPE` with the selected name. Omit `codecImport` and `metadataOut`. The verifier compares metadata privately and records both product digests, the `wesley.toml/v1` profile and the build and source identities. Version 1 remains the only format for ownership and staged publication.
+
+This runnable example requires Bash, Git, `shasum`, `jq` and cached Cargo dependencies. Start from a clean checkout. The example measures the local build. For an independent check, supply separately trusted build pins and sources.
+
+```bash
+set -euo pipefail
+export CARGO_NET_OFFLINE=true
+scratch=$(mktemp -d)
+scratch=$(cd "$scratch" && pwd -P)
+example=xtask/tests/toml_bundle
+checkout="$scratch/checkout"
+mkdir -p "$checkout/source" "$scratch/trusted" "$scratch/replay"
+cp "$example/vendor.graphql" "$checkout/source/"
+cp "$example/vendor.graphql" "$scratch/trusted/"
+compiler=$(cargo xtask built-cli)
+pin=$(shasum -a 256 "$compiler" | cut -d ' ' -f 1)
+revision=$(git rev-parse HEAD)
+"$compiler" emit toml --schema "$example/vendor.graphql" --root VendorManifest \
+  --out "$checkout/generated" --human > "$scratch/metadata.json"
+version=$(jq -er .generatorVersion "$scratch/metadata.json")
+cargo xtask generation-inputs "$scratch/trusted" "$example/recipe.json" \
+  "$compiler" "$pin" "$revision" Cargo.lock "$scratch/replay" > "$checkout/vector.json"
+cargo xtask generation-verify reproduce "$checkout" "$scratch/trusted" \
+  "$example/recipe.json" "$pin" "$version" "$revision" Cargo.lock "$compiler" "$scratch/replay"
+```
+
+_Listing 3. A clean report has two identical entries in `runs`, each containing the vector digest and both file digests._
+
+Compare the files with the [reviewed schema](../xtask/tests/toml_bundle/VendorManifest.toml.schema.json) and [reviewed starter](../xtask/tests/toml_bundle/VendorManifest.template.toml) before changing either golden. The Unix workspace test also replaces each file together with its digest and requires reproduction to report drift.

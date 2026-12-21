@@ -2,10 +2,20 @@
   "wesley.emit_toml.result": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["schemaHash", "schemaHashQualified", "generator", "generatorVersion", "executionMode"],
+    "required": [
+      "schemaHash",
+      "schemaHashQualified",
+      "generator",
+      "generatorVersion",
+      "executionMode"
+    ],
     "properties": {
       "schemaHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
-      "schemaHashQualified": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "maxLength": 71 },
+      "schemaHashQualified": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$",
+        "maxLength": 71
+      },
       "generator": { "const": "wesley-emit-toml" },
       "generatorVersion": { "type": "string", "minLength": 1 },
       "executionMode": { "const": "rust-native" }

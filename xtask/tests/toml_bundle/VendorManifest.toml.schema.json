@@ -7,16 +7,11 @@
           "type": "string"
         }
       },
-      "required": [
-        "http_server"
-      ],
+      "required": ["http_server"],
       "type": "object"
     },
     "License": {
-      "enum": [
-        "Apache-2.0",
-        "PUBLIC_DOMAIN"
-      ],
+      "enum": ["Apache-2.0", "PUBLIC_DOMAIN"],
       "type": "string"
     },
     "Package": {
@@ -60,13 +55,7 @@
           "type": "string"
         }
       },
-      "required": [
-        "contact",
-        "counts",
-        "license",
-        "mirrors",
-        "path"
-      ],
+      "required": ["contact", "counts", "license", "mirrors", "path"],
       "type": "object"
     }
   },
@@ -98,10 +87,6 @@
       "type": "string"
     }
   },
-  "required": [
-    "packages",
-    "tree_digest",
-    "vendor-id"
-  ],
+  "required": ["packages", "tree_digest", "vendor-id"],
   "type": "object"
 }

@@ -9,7 +9,15 @@ use crate::{
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs::Permissions, os::unix::fs::PermissionsExt, path::Path};
 
-const PRODUCTS: [&str; 3] = ["l1.json", "metadata", "product"];
+fn products(inputs: &Inputs) -> Vec<String> {
+    let mut paths = vec![
+        "l1.json".into(),
+        "metadata".into(),
+        inputs.recipe.primary_path(),
+    ];
+    paths.extend(inputs.recipe.template_path());
+    paths
+}
 
 fn in_private_root<T>(
     scratch: &Path,
@@ -35,9 +43,16 @@ impl Observation {
         let mut files = BTreeMap::new();
         let product = self
             .stage
-            .bytes("product")
+            .bytes(&inputs.recipe.primary_path())
             .ok_or_else(|| Error::Usage("missing staged product".into()))?;
         files.insert(inputs.recipe.out.as_str(), product);
+        if let Some((_, name)) = inputs.recipe.toml() {
+            let template = self
+                .stage
+                .bytes(&format!("bundle/{name}"))
+                .ok_or_else(|| Error::Usage("missing staged TOML starter".into()))?;
+            files.insert(name, template);
+        }
         if let Some(name) = &inputs.recipe.metadata_out {
             let metadata = self
                 .stage
@@ -48,9 +63,9 @@ impl Observation {
         Ok(files)
     }
 
-    fn same_generation(&self, other: &Self) -> bool {
+    fn same_generation(&self, other: &Self, inputs: &Inputs) -> bool {
         self.vector == other.vector
-            && PRODUCTS
+            && products(inputs)
                 .iter()
                 .all(|path| self.stage.bytes(path) == other.stage.bytes(path))
     }
@@ -81,16 +96,16 @@ impl Observation {
 
 fn staging(path: &Path, inputs: &Inputs) -> Result<Snapshot, Error> {
     let tree = Snapshot::inspect(path, &[])?;
+    let required = products(inputs);
     let mut receipts = 0_u8;
     for member in tree.members() {
         match member {
             ".parley-vous"
             | ".parley-vous/.gitignore"
             | ".parley-vous/receipts"
-            | "input.graphql"
-            | "product"
-            | "metadata"
-            | "l1.json" => (),
+            | "input.graphql" => (),
+            "bundle" if inputs.recipe.toml().is_some() => (),
+            name if required.iter().any(|p| p == name) => (),
             name if name
                 .strip_prefix(".parley-vous/receipts/")
                 .is_some_and(|file| file.ends_with(".jsonl") && !file.contains('/'))
@@ -104,7 +119,7 @@ fn staging(path: &Path, inputs: &Inputs) -> Result<Snapshot, Error> {
     if receipts != 2
         || tree.bytes(".parley-vous/.gitignore") != Some(b"*\n")
         || tree.bytes("input.graphql") != Some(inputs.source.sdl.as_bytes())
-        || PRODUCTS.iter().any(|path| tree.bytes(path).is_none())
+        || required.iter().any(|path| tree.bytes(path).is_none())
     {
         return Err(Error::Usage("incomplete staging inventory".into()));
     }
@@ -175,7 +190,7 @@ impl<'a> Replay<'a> {
                         "first regeneration changed during second run".into(),
                     ));
                 }
-                result.nondeterministic = !left.same_generation(&right);
+                result.nondeterministic = !left.same_generation(&right, self.inputs);
                 left.compare_checkout(self.inputs, disk, result)?;
                 right.compare_checkout(self.inputs, disk, result)
             })

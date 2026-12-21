@@ -1,7 +1,53 @@
 //! Structural constraints are independent of the example values.
 use super::{Atom, Model, Table, Value as ColumnValue};
 use crate::TomlError;
+use serde::Serialize;
+use serde_json::ser::{Formatter, PrettyFormatter};
 use serde_json::{Map, Value, json};
+use std::io::{self, Write};
+
+// Delegate object indentation and escaping to serde_json. Arrays contain only
+// wire strings and stay inline, independent of line width and installed tools.
+// The Formatter trait fixes the first-member flag on both callbacks.
+struct Layout(PrettyFormatter<'static>);
+
+impl Formatter for Layout {
+    fn begin_object<W: Write + ?Sized>(&mut self, writer: &mut W) -> io::Result<()> {
+        self.0.begin_object(writer)
+    }
+
+    fn end_object<W: Write + ?Sized>(&mut self, writer: &mut W) -> io::Result<()> {
+        self.0.end_object(writer)
+    }
+
+    fn begin_object_key<W: Write + ?Sized>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        self.0.begin_object_key(writer, first)
+    }
+
+    fn begin_object_value<W: Write + ?Sized>(&mut self, writer: &mut W) -> io::Result<()> {
+        self.0.begin_object_value(writer)
+    }
+
+    fn end_object_value<W: Write + ?Sized>(&mut self, writer: &mut W) -> io::Result<()> {
+        self.0.end_object_value(writer)
+    }
+
+    fn begin_array_value<W: Write + ?Sized>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        if first {
+            Ok(())
+        } else {
+            writer.write_all(b", ")
+        }
+    }
+}
 
 impl Atom {
     fn constraint(&self) -> Value {
@@ -56,8 +102,13 @@ impl Model {
         schema.sort_all_objects();
         // One declaration per definition, independent of the reference fanout.
         let mut bytes = super::Output::default();
-        serde_json::to_writer_pretty(&mut bytes, &schema).map_err(|_| TomlError::OutputLimit)?;
-        std::io::Write::write_all(&mut bytes, b"\n").map_err(|_| TomlError::OutputLimit)?;
+        let layout = Layout(PrettyFormatter::new());
+        schema
+            .serialize(&mut serde_json::Serializer::with_formatter(
+                &mut bytes, layout,
+            ))
+            .map_err(|_| TomlError::OutputLimit)?;
+        bytes.write_all(b"\n").map_err(|_| TomlError::OutputLimit)?;
         bytes.finish()
     }
 }
