@@ -27,6 +27,9 @@
       "ok": {
         "type": "boolean"
       },
+      "checked": {
+        "type": "boolean"
+      },
       "manifestPath": {
         "type": "string"
       },
@@ -43,6 +46,12 @@
         }
       },
       "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "drifted": {
         "type": "array",
         "items": {
           "type": "object"

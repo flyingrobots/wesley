@@ -1,9 +1,9 @@
-//! Reusable Stages 1–4 build planner and Stage 5 atomic publisher.
+//! Reusable Stages 1–4 build planner and Stage 5 publisher.
 //!
 //! Lowers each selected schema once, executes built-in emitters and external
 //! targets into staging, verifies zero cross-target output path collisions, and
-//! exposes [`StagedBuildPlan::publish`] for atomic publication (and staged
-//! bytes for `#1208` `wesley build --check`).
+//! exposes [`StagedBuildPlan::publish`] for prevalidated, per-file atomic
+//! publication (and staged bytes for `wesley build --check`).
 
 use super::resolve::{
     BuildFilter, PreparedTarget, manifest_workspace_root, normalize_workspace_path,
@@ -393,7 +393,7 @@ fn detect_output_collisions(artifacts: &[StagedBuildArtifact]) -> Vec<TargetVeri
     diagnostics
 }
 
-fn workspace_destination(workspace_root: &Path, artifact_path: &str) -> PathBuf {
+pub(super) fn workspace_destination(workspace_root: &Path, artifact_path: &str) -> PathBuf {
     let mut path = workspace_root.to_path_buf();
     for segment in artifact_path.split('/') {
         if !segment.is_empty() && segment != "." {

@@ -2,6 +2,8 @@
 
 #[path = "cli/build.rs"]
 mod build;
+#[path = "cli/build_check.rs"]
+mod build_check;
 #[path = "cli/cli_canon.rs"]
 mod cli_canon;
 #[path = "support/cli_command.rs"]

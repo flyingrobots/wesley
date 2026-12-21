@@ -570,3 +570,43 @@ printf '{{"apiVersion":"wesley.target-response/v1","requestId":"%s","status":"ok
     assert_eq!(stdout[1]["_schema"]["id"], "wesley.target_run.result");
     assert_eq!(stdout[1]["value"]["ok"], true);
 }
+
+#[test]
+fn build_check_machine_results_validate_against_advertised_schema() {
+    let work = fixture();
+    fs::write(
+        work.path().join("wesley.config.json"),
+        r#"{"apiVersion":"wesley.project-manifest/v1","schemaPaths":[{"id":"core","path":"s.graphql","targets":["rust"]}],"targets":[{"name":"rust","outputDir":"generated/rust"}]}"#,
+    )
+    .expect("manifest");
+
+    // Drifted (missing) --check emits a schema-valid result and exits 2.
+    let drifted = check(invoke(work.path(), &["build", "--check"]), 2);
+    assert_eq!(drifted[1]["_schema"]["id"], "wesley.build.result");
+    assert_eq!(drifted[1]["value"]["ok"], false);
+    assert_eq!(drifted[1]["value"]["checked"], true);
+    assert_eq!(
+        drifted[1]["value"]["drifted"]
+            .as_array()
+            .expect("drifted array")
+            .len(),
+        1
+    );
+
+    // Build, then clean --check emits a schema-valid result and exits 0.
+    let built = check(invoke(work.path(), &["build"]), 0);
+    assert_eq!(built[1]["_schema"]["id"], "wesley.build.result");
+    assert!(built[1]["value"]["checked"].is_null());
+
+    let clean = check(invoke(work.path(), &["build", "--check"]), 0);
+    assert_eq!(clean[1]["_schema"]["id"], "wesley.build.result");
+    assert_eq!(clean[1]["value"]["ok"], true);
+    assert_eq!(clean[1]["value"]["checked"], true);
+    assert_eq!(
+        clean[1]["value"]["drifted"]
+            .as_array()
+            .expect("drifted array")
+            .len(),
+        0
+    );
+}

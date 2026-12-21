@@ -58,12 +58,14 @@ Wesley multi-schema build
 
 Resolves a Wesley project manifest, lowers each selected schema once, executes
 bound built-in emitters and external targets, checks for cross-target output
-path collisions, and publishes artifacts atomically.
+path collisions, and publishes artifacts with prevalidated, per-file atomic
+writes (or verifies on-disk artifacts without writing when --check is set).
 
 Usage:
-  wesley build [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]
+  wesley build [--check] [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]
 
 Options:
+  --check                     Verify on-disk artifacts match staged output without writing
   --config <path>             Manifest path; defaults to upward discovery
   -s, --schema <id-or-path>   Filter by schema id or path; may be passed more than once
   --target <name>             Filter by declared target name; may be passed more than once
