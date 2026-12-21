@@ -260,7 +260,6 @@ fn refused(out: Output, reason: &str) {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn relocated_checkouts_reproduce_the_complete_inventory_twice() {
     let first = Case::new();
     let other = Case::new();
@@ -275,7 +274,6 @@ fn relocated_checkouts_reproduce_the_complete_inventory_twice() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn joint_product_and_digest_edit_passes_only_consistency() {
     for case in [Case::new(), Case::new()] {
         let path = case.checkout.join(PRODUCT);
@@ -298,7 +296,6 @@ fn joint_product_and_digest_edit_passes_only_consistency() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn consistency_checks_the_actual_metadata() {
     let case = Case::new();
     fs::write(case.checkout.join(META), "stale").unwrap();
@@ -309,7 +306,6 @@ fn consistency_checks_the_actual_metadata() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn missing_files_and_undeclared_directories_change_the_inventory() {
     let case = Case::new();
     fs::rename(
@@ -325,7 +321,6 @@ fn missing_files_and_undeclared_directories_change_the_inventory() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn raw_source_identity_matters_even_after_line_ending_normalization() {
     let case = Case::new();
     let source = "type Parcel { count: Int! }\r\n";
@@ -340,7 +335,6 @@ fn raw_source_identity_matters_even_after_line_ending_normalization() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn reproducibility_checks_intrinsic_inputs_even_when_outputs_match() {
     let case = Case::new();
     case.edit(|v| v["inputs"]["l1"]["sha256"] = json!("0".repeat(64)));
@@ -351,7 +345,6 @@ fn reproducibility_checks_intrinsic_inputs_even_when_outputs_match() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn duplicate_manifest_keys_fail_closed() {
     let case = Case::new();
     let path = case.checkout.join(VECTOR);
@@ -361,7 +354,6 @@ fn duplicate_manifest_keys_fail_closed() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn links_inside_the_checkout_are_refused() {
     let case = Case::new();
     symlink("meta.json", case.checkout.join("generated/alias")).unwrap();
@@ -369,7 +361,6 @@ fn links_inside_the_checkout_are_refused() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn a_missing_compiler_cannot_downgrade_verification() {
     let case = Case::new();
     refused(
@@ -383,7 +374,6 @@ fn a_missing_compiler_cannot_downgrade_verification() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn the_observed_version_must_match_an_independent_pin() {
     let mut case = Case::new();
     case.version = "9.9.9".into();
@@ -395,7 +385,6 @@ fn the_observed_version_must_match_an_independent_pin() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn scratch_inside_the_checkout_is_refused_before_receipt_reservation() {
     let case = Case::new();
     refused(
@@ -409,7 +398,6 @@ fn scratch_inside_the_checkout_is_refused_before_receipt_reservation() {
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn a_second_run_difference_is_distinct_from_checkout_drift() {
     let case = Case::new();
     let result = case.perturb_generator(
@@ -433,7 +421,6 @@ fi"#,
 }
 
 #[test]
-#[ignore = "WG05 red checkpoint for #1179"]
 fn undeclared_regeneration_outputs_stop_comparison() {
     let case = Case::new();
     refused(

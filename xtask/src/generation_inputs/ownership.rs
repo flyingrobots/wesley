@@ -2,6 +2,7 @@
 
 mod disk;
 mod vector;
+pub(crate) mod verify;
 
 use super::{Generation, canonical_bytes};
 use crate::Error;

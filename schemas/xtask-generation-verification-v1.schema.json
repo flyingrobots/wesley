@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/xtask-generation-verification-v1.schema.json",
+  "title": "Advisory verification of a complete native generation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["_schema", "event", "tier", "result", "differences", "runs"],
+  "properties": {
+    "_schema": { "const": { "id": "generation.verification", "version": "1.0.0" } },
+    "event": { "const": "generation.verification" },
+    "tier": { "enum": ["consistency", "reproduce"] },
+    "result": { "enum": ["clean", "drift", "nondeterministic"] },
+    "differences": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vectorSha256", "files"],
+        "properties": {
+          "vectorSha256": { "$ref": "#/$defs/digest" },
+          "files": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 2,
+            "additionalProperties": { "$ref": "#/$defs/digest" }
+          }
+        }
+      }
+    }
+  },
+  "if": { "properties": { "tier": { "const": "consistency" } } },
+  "then": {
+    "properties": {
+      "runs": { "maxItems": 0 },
+      "result": { "enum": ["clean", "drift"] }
+    }
+  },
+  "else": { "properties": { "runs": { "minItems": 2, "maxItems": 2 } } },
+  "$defs": { "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 } }
+}

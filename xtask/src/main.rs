@@ -94,6 +94,10 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
             &["test", "--workspace"],
         ),
         "bench-ir" => bench_ir::run(rest),
+        #[cfg(unix)]
+        "generation-verify" => generation_inputs::ownership::verify::run(rest),
+        #[cfg(not(unix))]
+        "generation-verify" => Err(Error::Usage("generation-verify requires Unix".into())),
         "generation-inputs" => generation_inputs::run(rest),
         #[cfg(unix)]
         "generation-ownership" => generation_inputs::ownership::run(rest),
@@ -222,6 +226,9 @@ Usage:
 Commands:
   test              Run Rust workspace tests
   bench-ir          Run advisory Rust-native IR lowering benchmarks
+  generation-verify Check a native checkout without writing to it (Unix)
+                    consistency CHECKOUT SOURCE RECIPE SHA256 VERSION REVISION LOCKFILE
+                    reproduce CHECKOUT SOURCE RECIPE SHA256 VERSION REVISION LOCKFILE WESLEY SCRATCH
   generation-inputs Print an advisory native generation input vector
                     ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH
   generation-ownership Compare a dedicated output tree with native generation (Unix)
