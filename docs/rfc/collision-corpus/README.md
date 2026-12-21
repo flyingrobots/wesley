@@ -21,14 +21,14 @@ Inspect the [classification](#1-classification), [blind review](#2-blind-review)
 
 The [protocol](protocol.txt) compares top-level Rust structs, enums and type aliases with the [schema](fixtures/domain.graphql) names `Plan` and `Stage`. An exact case-sensitive match predicts a duplicate. The [author labels](labels.tsv) separately record whether a declaration owns another representation of the same concept.
 
-| Outcome | Cases | Interpretation |
-| --- | --- | --- |
-| True positive | S05, S14 | [Plan](fixtures/copy.rs.txt) and [Stage](fixtures/variant.rs.txt) own separate definitions of the corresponding models. |
-| False positive | S01, S15 | An [alias](fixtures/alias.rs.txt) and a [generic wrapper](fixtures/wrapper.rs.txt) reuse the existing definitions. |
+| Outcome        | Cases    | Interpretation                                                                                                                                                 |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| True positive  | S05, S14 | [Plan](fixtures/copy.rs.txt) and [Stage](fixtures/variant.rs.txt) own separate definitions of the corresponding models.                                        |
+| False positive | S01, S15 | An [alias](fixtures/alias.rs.txt) and a [generic wrapper](fixtures/wrapper.rs.txt) reuse the existing definitions.                                             |
 | False positive | S09, S10 | The [canonical bindings](fixtures/generated.rs.txt) match their own schema names. Both stayed in scope because verified ownership exclusions were unavailable. |
-| False positive | S12, S13 | A [subscription plan](fixtures/subscription.rs.txt) and a [theater stage](fixtures/theater.rs.txt) are unrelated concepts. |
-| True negative | S08 | [PlanView](fixtures/display.rs.txt) holds display state. |
-| False negative | S11 | [Blueprint](fixtures/renamed.rs.txt) independently represents a plan under a different name. |
+| False positive | S12, S13 | A [subscription plan](fixtures/subscription.rs.txt) and a [theater stage](fixtures/theater.rs.txt) are unrelated concepts.                                     |
+| True negative  | S08      | [PlanView](fixtures/display.rs.txt) holds display state.                                                                                                       |
+| False negative | S11      | [Blueprint](fixtures/renamed.rs.txt) independently represents a plan under a different name.                                                                   |
 
 _Table 1.1. Ten eligible declarations yielded two true positives, six false positives, one true negative and one missed copy._
 
@@ -42,11 +42,11 @@ A separate Codex reviewer classified the same files manually using the [review s
 
 The [comparison](review/comparison.tsv) joins both sets of judgments by case and file digest. All fifteen cases agreed on exact spelling and duplication, including unresolved judgments. Keep the original labels with these qualifications.
 
-| Cases | Difference | Resolution |
-| --- | --- | --- |
-| S03, S04 | The reviewer used `unknown` for the target of the invocation and the incomplete file. The author used `-`. | Leave the target unassigned. Both classifications keep name and ownership unknown. |
-| S06, S07 | The author recorded the example tokens. The reviewer recorded no declaration name. | Both are nondeclarations. The reviewer also noted the containing constant E3 and the module B3 in the nested example. Neither kind is eligible. |
-| S11 | The reviewer judged the copy plausible with medium confidence. | The author deliberately copied the model. A matching title field alone cannot establish that intent in other code. |
+| Cases    | Difference                                                                                                 | Resolution                                                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| S03, S04 | The reviewer used `unknown` for the target of the invocation and the incomplete file. The author used `-`. | Leave the target unassigned. Both classifications keep name and ownership unknown.                                                              |
+| S06, S07 | The author recorded the example tokens. The reviewer recorded no declaration name.                         | Both are nondeclarations. The reviewer also noted the containing constant E3 and the module B3 in the nested example. Neither kind is eligible. |
+| S11      | The reviewer judged the copy plausible with medium confidence.                                             | The author deliberately copied the model. A matching title field alone cannot establish that intent in other code.                              |
 
 _Table 2.1. Differences in annotation and confidence leave the eligible cases and scores unchanged._
 
