@@ -65,6 +65,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - On Unix, `cargo xtask generation-ownership` [compares recorded, on-disk and regenerated outputs](docs/generation-inputs.md#compare-ownership) without publishing, adopting or removing files. It rejects prior vectors that use a document as a directory before inspecting the output directory (#1176).
 
+- On Unix, contributors can [verify native generation](docs/generation-verification.md) with `cargo xtask generation-verify`. Both modes report files outside the trusted recipe and reject malformed version pins as usage errors. The consistency check runs without a compiler. Two independent regenerations also detect an edit to both an output and its recorded digest (#1179).
+
 ### Changed
 
 - `wesley schema diff --profile` takes a value only when the next word does not start with `--`. `schema diff --profile --human json-wire` now reads `--human` as the flag it is, so output mode changes for that invocation. The other value-taking options are unchanged.

@@ -22,8 +22,16 @@ enum Kind {
     File,
 }
 
+#[derive(Clone, Copy, Default)]
+enum Scope {
+    #[default]
+    Output,
+    // Observe state and receipts as evidence. No such path becomes an output.
+    Complete,
+}
+
 #[derive(Clone, Default)]
-pub(super) struct Names(BTreeMap<String, (String, Kind)>);
+pub(super) struct Names(BTreeMap<String, (String, Kind)>, Scope);
 
 impl Names {
     pub(super) fn output(&mut self, path: &str) -> Result<(), Error> {
@@ -37,13 +45,14 @@ impl Names {
             return Err(Error::Usage("output exceeds 64 levels".into()));
         }
         for part in path.split('/') {
-            if !part
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-                || matches!(
-                    part.to_ascii_lowercase().as_str(),
-                    ".git" | ".wesley" | ".parley" | ".parley-vous"
-                )
+            if matches!(self.1, Scope::Output)
+                && (!part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+                    || matches!(
+                        part.to_ascii_lowercase().as_str(),
+                        ".git" | ".wesley" | ".parley" | ".parley-vous"
+                    ))
             {
                 return Err(Error::Usage("unsafe or reserved output path".into()));
             }
@@ -71,6 +80,7 @@ impl Names {
 
 #[derive(PartialEq, Eq)]
 struct Stamp {
+    mode: u32,
     device: u64,
     inode: u64,
     length: u64,
@@ -79,6 +89,7 @@ struct Stamp {
 
 fn stamp(meta: &Metadata) -> Stamp {
     Stamp {
+        mode: meta.mode(),
         device: meta.dev(),
         inode: meta.ino(),
         length: meta.len(),
@@ -115,9 +126,42 @@ fn root(path: &Path) -> Result<File, Error> {
 pub(super) struct Snapshot {
     pub(super) files: BTreeMap<String, String>,
     entries: BTreeMap<String, Stamp>,
+    contents: Option<BTreeMap<String, Vec<u8>>>,
 }
 
 impl Snapshot {
+    // Retain bounded bytes for direct equality without reopening a candidate path.
+    pub(super) fn inspect(path: &Path, protected: &[&Path]) -> Result<Self, Error> {
+        Self::capture(path, &Names(BTreeMap::new(), Scope::Complete), protected)
+    }
+
+    pub(super) fn members(&self) -> impl Iterator<Item = &str> {
+        self.entries
+            .keys()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+    }
+
+    pub(super) fn bytes(&self, path: &str) -> Option<&[u8]> {
+        self.contents.as_ref()?.get(path).map(Vec::as_slice)
+    }
+
+    // A filesystem may alias a checkout directory through another spelling.
+    // Compare identities before creating even an empty scratch child.
+    pub(super) fn require_external(&self, path: &Path) -> Result<(), Error> {
+        let meta = path.metadata().map_err(failure)?;
+        if self
+            .entries
+            .values()
+            .any(|entry| (entry.device, entry.inode) == (meta.dev(), meta.ino()))
+        {
+            return Err(Error::Usage(
+                "scratch must be separate from checkout".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn capture(path: &Path, names: &Names, protected: &[&Path]) -> Result<Self, Error> {
         let dir = root(path)?;
         let output = path.canonicalize().map_err(failure)?;
@@ -133,7 +177,10 @@ impl Snapshot {
                 ));
             }
         }
-        let mut tree = Self::default();
+        let mut tree = Self {
+            contents: matches!(names.1, Scope::Complete).then(BTreeMap::new),
+            ..Self::default()
+        };
         tree.entries.insert(String::new(), identity);
         let mut remaining = MAX_TREE;
         tree.walk(&dir, "", &mut names.clone(), &mut remaining)?;
@@ -219,6 +266,9 @@ impl Snapshot {
         }
         *left = left.saturating_sub(meta.len());
         self.files.insert(path.to_owned(), sha256(&bytes));
+        if let Some(contents) = &mut self.contents {
+            contents.insert(path.to_owned(), bytes);
+        }
         Ok(())
     }
 }
