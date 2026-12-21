@@ -1,7 +1,7 @@
 //! Whole-file syntax only. No expansion, type resolution or text fallback.
 
-use super::Coverage;
-use serde::Serialize;
+use super::{ApprovalRef, Coverage, DeclarationDigest, Symbol};
+use serde::{Serialize, Serializer, ser::SerializeStruct};
 use std::{
     collections::{BTreeMap, BTreeSet},
     ops::Range,
@@ -46,26 +46,79 @@ pub(super) type Spans = BTreeMap<String, Range<usize>>;
 
 #[derive(Serialize)]
 pub(super) struct Declaration {
-    symbol: String,
+    pub(super) symbol: Symbol,
     kind: &'static str,
     span: [usize; 2],
-    canonical: Option<Location>,
-    disposition: &'static str,
-    exception: Option<String>,
+    #[serde(flatten)]
+    finding: Finding,
+}
+
+enum Finding {
+    NoMatch,
+    Collision {
+        canonical: Location,
+        identity: Option<DeclarationDigest>,
+    },
+    Suppressed {
+        canonical: Location,
+        reference: ApprovalRef,
+    },
+}
+
+// Report v1 keeps these fields flat, including explicit nulls. The digest
+// used to check the transition stays private.
+impl Serialize for Finding {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let (canonical, disposition, exception) = match self {
+            Self::NoMatch => (None, "no_match", None),
+            Self::Collision { canonical, .. } => (Some(canonical), "collision", None),
+            Self::Suppressed {
+                canonical,
+                reference,
+            } => (Some(canonical), "suppressed", Some(reference)),
+        };
+        let mut fields = serializer.serialize_struct("Finding", 3)?;
+        fields.serialize_field("canonical", &canonical)?;
+        fields.serialize_field("disposition", disposition)?;
+        fields.serialize_field("exception", &exception)?;
+        fields.end()
+    }
 }
 
 impl Declaration {
     pub(super) fn matched(&self) -> bool {
-        self.canonical.is_some()
+        !matches!(self.finding, Finding::NoMatch)
+    }
+
+    pub(super) fn suppress(
+        &mut self,
+        reviewed_digest: &DeclarationDigest,
+        reference: &ApprovalRef,
+    ) -> bool {
+        let Finding::Collision {
+            canonical,
+            identity: Some(observed),
+        } = &self.finding
+        else {
+            return false;
+        };
+        if observed != reviewed_digest {
+            return false;
+        }
+        self.finding = Finding::Suppressed {
+            canonical: *canonical,
+            reference: reference.clone(),
+        };
+        true
     }
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Serialize)]
 struct Location {
     span: [usize; 2],
 }
 
-pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
+pub(super) fn inspect(bytes: &[u8], spans: &Spans, mode: super::ReviewMode) -> Coverage {
     let source = match std::str::from_utf8(bytes) {
         Ok(source) => source,
         Err(error) => {
@@ -91,13 +144,19 @@ pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
     let mut limits = Limits::default();
     limits.visit_file(&file);
     for statement in file.items {
-        let (ident, kind) = match statement {
-            Item::Struct(node) => (node.ident, "struct"),
-            Item::Enum(node) => (node.ident, "enum"),
-            Item::Type(node) => (node.ident, "alias"),
+        let (ident, kind, identity) = match &statement {
+            Item::Struct(node) => {
+                let digest = match mode {
+                    super::ReviewMode::Off => None,
+                    super::ReviewMode::Ws03 => struct_digest(node, bytes, prefix),
+                };
+                (&node.ident, "struct", digest)
+            }
+            Item::Enum(node) => (&node.ident, "enum", None),
+            Item::Type(node) => (&node.ident, "alias", None),
             _ => continue,
         };
-        let Some(declaration) = locate(source, prefix, &ident, kind, spans) else {
+        let Some(declaration) = locate(source, prefix, ident, (kind, identity), spans) else {
             return Coverage::Failed {
                 diagnostic: "unresolved identifier location".into(),
             };
@@ -110,11 +169,34 @@ pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
     }
 }
 
+// The only reviewed shape is an unattributed public struct with named fields.
+// Hash the original bytes, including trivia within the declaration. A new
+// attribute must not inherit a digest that starts at the old visibility token.
+fn struct_digest(node: &syn::ItemStruct, bytes: &[u8], prefix: usize) -> Option<DeclarationDigest> {
+    let ([], syn::Visibility::Public(vis), syn::Fields::Named(fields)) =
+        (node.attrs.as_slice(), &node.vis, &node.fields)
+    else {
+        return None;
+    };
+    let start = vis.span.byte_range().start.checked_add(prefix)?;
+    let end = fields
+        .brace_token
+        .span
+        .close()
+        .byte_range()
+        .end
+        .checked_add(prefix)?;
+    bytes
+        .get(start..end)
+        .map(super::digest)
+        .map(DeclarationDigest)
+}
+
 fn locate(
     source: &str,
     prefix: usize,
     ident: &syn::Ident,
-    kind: &'static str,
+    (kind, identity): (&'static str, Option<DeclarationDigest>),
     spans: &Spans,
 ) -> Option<Declaration> {
     let range = ident.span().byte_range();
@@ -125,19 +207,18 @@ fn locate(
         return None;
     }
     let symbol = token.strip_prefix("r#").unwrap_or(token);
-    let canonical = spans.get(symbol).map(|range| Location {
-        span: [range.start, range.end],
-    });
+    let finding = spans
+        .get(symbol)
+        .map_or(Finding::NoMatch, |range| Finding::Collision {
+            canonical: Location {
+                span: [range.start, range.end],
+            },
+            identity,
+        });
     Some(Declaration {
-        symbol: symbol.to_owned(),
+        symbol: Symbol(symbol.to_owned()),
         kind,
         span: [start, end],
-        disposition: if canonical.is_some() {
-            "collision"
-        } else {
-            "no_match"
-        },
-        canonical,
-        exception: None,
+        finding,
     })
 }
