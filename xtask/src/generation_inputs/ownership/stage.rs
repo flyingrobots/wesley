@@ -1,8 +1,13 @@
-//! WG03. Only a freshly seeded, private fixture can enter the writer.
+//! WG03 seeds a private fixture. WG04 reopens it under the same lock.
 //! No operation accepts a checkout, prior vector or destination from the caller.
 
 mod fixture;
+mod operation;
+mod progress;
+mod recovery;
 mod transaction;
+
+pub(crate) use recovery::{read_fixture, recover};
 
 use super::{Generation, Names, Snapshot, Vector, canonical_bytes, plan, report};
 use crate::{
@@ -41,13 +46,21 @@ enum Seed {
 enum Pace {
     Automatic,
     Step,
+    Trace,
 }
 
 impl Pace {
+    fn trace(self, phase: &str) -> Result<(), Error> {
+        if matches!(self, Self::Trace) {
+            Self::Step.barrier(phase)?;
+        }
+        Ok(())
+    }
+
     // The external observer can snapshot, edit or kill the process at a
     // deterministic boundary. It can never name an operation or a destination.
     fn barrier(self, phase: &str) -> Result<(), Error> {
-        if matches!(self, Self::Step) {
+        if matches!(self, Self::Step | Self::Trace) {
             writeln!(io::stderr().lock(), "{phase}")
                 .map_err(|error| Error::with_source("cannot announce fixture step", error))?;
             let mut byte = [0];
@@ -77,7 +90,7 @@ struct Trial<'a> {
 impl<'a> Trial<'a> {
     fn parse(args: &'a [OsString]) -> Result<Self, Error> {
         let [exe, pin, revision, lock, scratch, options @ ..] = args else {
-            return Err(Error::Usage("expected generation-stage WESLEY SHA256 REVISION LOCKFILE SCRATCH [--step] [--dry-run] [--new-metadata]".into()));
+            return Err(Error::Usage("expected generation-stage WESLEY SHA256 REVISION LOCKFILE SCRATCH [--step|--trace] [--dry-run] [--new-metadata]".into()));
         };
         let mut trial = Self {
             executable: Path::new(exe),
@@ -93,6 +106,9 @@ impl<'a> Trial<'a> {
         for option in options {
             match option.to_str() {
                 Some("--step") if matches!(trial.pace, Pace::Automatic) => trial.pace = Pace::Step,
+                Some("--trace") if matches!(trial.pace, Pace::Automatic) => {
+                    trial.pace = Pace::Trace
+                }
                 Some("--dry-run") if trial.mode == Mode::Apply => trial.mode = Mode::DryRun,
                 Some("--new-metadata") if matches!(trial.seed, Seed::Both) => {
                     trial.seed = Seed::ProductOnly
@@ -153,6 +169,7 @@ fn proposal(trial: &Trial<'_>, root: &Path) -> Result<Images, Error> {
 
 pub(crate) fn run(args: &[OsString]) -> Result<(), Error> {
     let trial = Trial::parse(args)?;
+    progress::require_idle(&Snapshot::open_root(&trial.scratch)?)?;
     let old = fixture::baseline(&trial)?;
     let fixture = Fixture::seed(&trial.scratch, &old)?;
     trial.pace.barrier("seeded")?;

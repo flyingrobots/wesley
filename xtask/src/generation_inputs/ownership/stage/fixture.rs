@@ -8,11 +8,12 @@ use crate::{
     Error,
     generation_inputs::ownership::{Names, Snapshot},
 };
-use rustix::fs::{Mode, OFlags, mkdirat, openat};
+use rustix::fs::{AtFlags, FileType, Mode, OFlags, mkdirat, openat, statat};
 use serde_json::json;
 use std::{
     fs::File,
     io::Write,
+    os::unix::fs::MetadataExt as _,
     path::{Path, PathBuf},
 };
 
@@ -89,12 +90,22 @@ fn directory(parent: &File, name: &str) -> Result<File, Error> {
 }
 
 pub(super) fn create(dir: &File, name: &str, bytes: &[u8]) -> Result<File, Error> {
+    write_sibling(dir, name, bytes, super::Pace::Automatic)
+}
+
+pub(super) fn write_sibling(
+    dir: &File,
+    name: &str,
+    bytes: &[u8],
+    pace: super::Pace,
+) -> Result<File, Error> {
     let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW;
     let mut file = File::from(
         openat(dir, name, flags, Mode::RUSR | Mode::WUSR)
             .map_err(|error| Error::with_source(format!("cannot create {name}"), error))?,
     );
     file.write_all(bytes).map_err(failure)?;
+    pace.trace("file-written")?;
     file.sync_all().map_err(failure)?;
     Ok(file)
 }
@@ -103,8 +114,17 @@ pub(super) fn sync(dir: &File) -> Result<(), Error> {
     rustix::fs::fsync(dir).map_err(failure)
 }
 
+pub(super) fn single_file(dir: &File, name: &str) -> Result<(), Error> {
+    let stat = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(|_| changed())?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile || stat.st_nlink != 1 {
+        return Err(changed());
+    }
+    Ok(())
+}
+
 pub(super) struct Fixture {
     pub(super) root: PathBuf,
+    pub(super) parent: File,
     dir: File,
     pub(super) output: File,
     pub(super) state: File,
@@ -112,6 +132,38 @@ pub(super) struct Fixture {
 }
 
 impl Fixture {
+    pub(super) fn reopen(scratch: &Path) -> Result<Self, Error> {
+        let parent = Snapshot::open_root(scratch)?;
+        let open = |dir: &File, name: &str, kind| {
+            let flags =
+                OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | kind;
+            openat(dir, name, flags, Mode::empty())
+                .map(File::from)
+                .map_err(failure)
+        };
+        let dir = open(&parent, "fixture", OFlags::DIRECTORY)?;
+        let output = open(&dir, "output", OFlags::DIRECTORY)?;
+        let state = open(&dir, "state", OFlags::DIRECTORY)?;
+        single_file(&state, "writer.lock")?;
+        let writer = open(&state, "writer.lock", OFlags::empty())?;
+        let metadata = writer.metadata().map_err(failure)?;
+        if !metadata.is_file()
+            || metadata.nlink() != 1
+            || metadata.len() != 0
+            || metadata.dev() != state.metadata().map_err(failure)?.dev()
+        {
+            return Err(changed());
+        }
+        Ok(Self {
+            root: scratch.join("fixture"),
+            parent,
+            dir,
+            output,
+            state,
+            writer,
+        })
+    }
+
     pub(super) fn seed(scratch: &Path, old: &Images) -> Result<Self, Error> {
         let parent = File::open(scratch).map_err(failure)?;
         let dir = directory(&parent, "fixture")?;
@@ -135,6 +187,7 @@ impl Fixture {
         }
         Ok(Self {
             root: scratch.join("fixture"),
+            parent,
             dir,
             state,
             output,
