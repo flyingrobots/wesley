@@ -26,7 +26,6 @@ fn site(coordinate: &str, line: u32, column: u32) -> Site {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn vendor_fields_and_enum_members_have_exact_wire_spellings() {
     let actual = envelope(VENDOR, "VendorManifest");
     let expected = json!({
@@ -52,7 +51,6 @@ fn vendor_fields_and_enum_members_have_exact_wire_spellings() {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn source_positions_do_not_enter_the_semantic_envelope() {
     let shape = lower_schema_sdl(VENDOR).expect("ordinary schema");
     let shape = serde_json::to_value(shape).expect("serializable shape");
@@ -66,7 +64,6 @@ fn source_positions_do_not_enter_the_semantic_envelope() {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn object_extensions_and_shared_children_form_closed_tables() {
     let sdl = r#"
         type Root { x2FAKey: Child! other: Child }
@@ -90,14 +87,12 @@ fn object_extensions_and_shared_children_form_closed_tables() {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn root_selection_is_case_sensitive() {
     let error = lower_toml_schema_sdl("type Root { id: ID }", "root").expect_err("missing root");
     assert_eq!(error, TomlError::MissingRoot("root".to_owned()));
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn identical_overrides_identify_both_declarations() {
     let sdl = r#"type Root {
   one: String @wes_toml(key: "wire")
@@ -115,7 +110,6 @@ fn identical_overrides_identify_both_declarations() {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn explicit_keys_can_collide_with_derived_keys_across_extensions() {
     let sdl = r#"type Root { treeDigest: String }
 extend type Root {
@@ -133,7 +127,6 @@ extend type Root {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn enum_values_are_unique_after_overrides() {
     let sdl = r#"type Root { license: License }
 enum License {
@@ -155,7 +148,6 @@ enum License {
 macro_rules! rejects {
     ($name:ident, $sdl:expr, $coordinate:literal, $line:literal, $column:literal, $problem:ident) => {
         #[test]
-        #[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
         fn $name() {
             let error = lower_toml_schema_sdl($sdl, "Root").expect_err($sdl);
             assert_eq!(
@@ -326,7 +318,6 @@ rejects!(
 );
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn table_depth_is_bounded_even_without_a_cycle() {
     let mut sdl = String::from("type Root { child: T1 }\n");
     for level in 1..=31 {
@@ -344,7 +335,6 @@ fn table_depth_is_bounded_even_without_a_cycle() {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) red checkpoint until TOML profile lowering is implemented"]
 fn repeated_table_references_count_toward_the_expansion_limit() {
     let mut sdl = String::from("type Root { a: T1 b: T1 }\n");
     for level in 1..=12 {

@@ -31,6 +31,7 @@ mod directive_usage;
 mod enum_values;
 mod executable_value;
 mod operation_document;
+pub(crate) mod profile_source;
 mod schema_directive_spelling;
 mod schema_directives;
 mod schema_fields;

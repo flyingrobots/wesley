@@ -1,10 +1,20 @@
 //! Opt-in TOML contract lowering.
 
-use wesley_core::WesleyError;
+use wesley_core::{
+    ProfileSource, SemanticIrV1, SemanticLoweringError, SemanticProfile, SemanticProfileId,
+    SemanticShapeError, WesleyError, WesleyIR,
+};
+
+mod declarations;
+mod diagnostics;
+mod model;
+
+use declarations::Names;
 
 /// An admitted TOML semantic envelope.
 #[derive(Debug, serde::Serialize)]
-pub struct TomlContract(());
+#[serde(transparent)]
+pub struct TomlContract(SemanticIrV1<model::Model>);
 
 /// The name and one-based position of a declaration in the original SDL.
 #[derive(Debug, PartialEq, Eq)]
@@ -53,6 +63,12 @@ pub enum Problem {
 pub enum TomlError {
     /// Ordinary SDL parsing or structural lowering failed.
     Shape(WesleyError),
+    /// The lowered shape violated the semantic envelope version contract.
+    Envelope(SemanticShapeError),
+    /// Profile metadata was unavailable or incompatible.
+    Profile,
+    /// A requested root exceeds the source name limit.
+    RootTooLong,
     /// No declaration matches the exact root.
     MissingRoot(String),
     /// A declaration violates the profile.
@@ -73,14 +89,64 @@ pub enum TomlError {
     },
 }
 
-/// Compiles the named TOML root in memory without writing files.
+struct Profile<'a> {
+    identity: SemanticProfileId,
+    root: &'a str,
+    names: Names<'a>,
+}
+
+impl SemanticProfile for Profile<'_> {
+    type Model = model::Model;
+    type Error = TomlError;
+
+    fn identity(&self) -> &SemanticProfileId {
+        &self.identity
+    }
+
+    fn normalize(&self, ir: &WesleyIR) -> Result<Self::Model, Self::Error> {
+        model::project(ir, self.root, &self.names)
+    }
+}
+
+/// Compiles the named root to a serializable `wesley.toml/v1` semantic envelope.
+///
+/// Allocates in proportion to the bounded SDL and its reachable declarations.
+/// Performs no I/O. Ordinary GraphQL lowering remains independent of this profile.
 ///
 /// # Errors
 ///
-/// The profile is unavailable at the WT01 test checkpoint.
-pub fn lower_toml_schema_sdl(_sdl: &str, _root: &str) -> Result<TomlContract, TomlError> {
-    Err(TomlError::Shape(WesleyError::LoweringError {
-        area: "TOML profile".to_owned(),
-        message: "TOML lowering is not implemented".to_owned(),
-    }))
+/// Refuses malformed SDL, invalid annotations, ambiguous names and unsupported
+/// shapes. Rejects more than 32 table levels or 4096 expanded fields.
+///
+/// # Examples
+///
+/// ```
+/// let result = wesley_bin::lower_toml_schema_sdl("type Root { treeDigest: String! }", "Root")?;
+/// let envelope = serde_json::to_value(result)?;
+/// assert_eq!(envelope.pointer("/model/tables/Root/tree_digest/field"),
+///            Some(&serde_json::json!("treeDigest")));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn lower_toml_schema_sdl(sdl: &str, root: &str) -> Result<TomlContract, TomlError> {
+    if root.len() > 256 {
+        return Err(TomlError::RootTooLong);
+    }
+    let parsed = ProfileSource::parse(sdl).map_err(TomlError::Shape)?;
+    let profile = Profile {
+        root,
+        identity: "wesley.toml/v1"
+            .to_owned()
+            .try_into()
+            .map_err(|_| TomlError::Profile)?,
+        names: Names::check(sdl, &parsed, root)?,
+    };
+    parsed
+        .lower(&profile)
+        .map(TomlContract)
+        .map_err(|error| match error {
+            SemanticLoweringError::Shape(error) => TomlError::Shape(error),
+            SemanticLoweringError::Profile { source, .. } => source,
+            SemanticLoweringError::ShapeContract(error) => TomlError::Envelope(error),
+            _ => TomlError::Profile,
+        })
 }
