@@ -125,9 +125,10 @@ impl<'a> Replay<'a> {
         if Snapshot::inspect(root, &[])?.members().next().is_some() {
             return Err(Error::Usage("expected empty verification root".into()));
         }
-        let mut value: Value =
-            self.generator
-                .observe(root, &self.inputs.recipe, &self.inputs.source)?;
+        let mut value: Value = self
+            .generator
+            .observe(root, &self.inputs.recipe, &self.inputs.source)?
+            .vector;
         if value
             .pointer("/inputs/generator/version")
             .and_then(Value::as_str)

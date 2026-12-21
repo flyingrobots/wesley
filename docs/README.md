@@ -9,6 +9,7 @@ Start with the [first schema](../README.md#compile-your-first-schema) to turn SD
 | Look up commands, flags and output options                                | [Generated CLI reference](cli.md)                                                                                              |
 | Check declared versions in a schema diff                                  | [Checking declared versions](schema-version-check.md)                                                                          |
 | Read compiler output in another tool                                      | [Compiler contract](topics/compiler/README.md) and [contract checks](topics/compiler/test-plan.md)                             |
+| Exercise staged generation in a disposable tree                           | [Generation staging](generation-stage.md)                                                                                      |
 | Compare native generation inputs and output bytes                         | [Generation input vectors](generation-inputs.md)                                                                               |
 | Reproduce native outputs in two independent directories                   | [Native generation verification](generation-verification.md)                                                                   |
 | Trace data through the workspace                                          | [Architecture](architecture.md)                                                                                                |

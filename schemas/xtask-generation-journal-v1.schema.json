@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/xtask-generation-journal-v1.schema.json",
+  "title": "Disposable native generation journal",
+  "type": "object",
+  "required": ["journalVersion", "operations"],
+  "additionalProperties": false,
+  "properties": {
+    "journalVersion": { "const": 1 },
+    "operations": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/change",
+          "properties": {
+            "path": { "const": "output/model.rs" },
+            "operation": { "enum": ["replace", "preserve"] },
+            "backup": { "enum": ["state/model.rs.old", null] },
+            "staged": { "enum": ["output/.model.rs.new", null] }
+          }
+        },
+        {
+          "$ref": "#/$defs/change",
+          "properties": {
+            "path": { "const": "output/model.sha.json" },
+            "backup": { "enum": ["state/model.sha.json.old", null] },
+            "staged": { "enum": ["output/.model.sha.json.new", null] }
+          }
+        },
+        {
+          "$ref": "#/$defs/change",
+          "properties": {
+            "path": { "const": "state/vector.json" },
+            "operation": { "const": "replace" },
+            "backup": { "const": "state/vector.json.old" },
+            "staged": { "const": "state/.vector.json.new" }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "operation", "backup", "staged", "oldSha256", "newSha256"],
+      "properties": {
+        "path": { "type": "string" },
+        "operation": { "enum": ["replace", "create", "preserve"] },
+        "backup": { "type": ["string", "null"] },
+        "staged": { "type": ["string", "null"] },
+        "oldSha256": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+        "newSha256": { "$ref": "#/$defs/digest" }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "operation": { "const": "replace" },
+            "oldSha256": { "type": "string" },
+            "backup": { "type": "string" },
+            "staged": { "type": "string" }
+          }
+        },
+        {
+          "properties": {
+            "operation": { "const": "create" },
+            "oldSha256": { "type": "null" },
+            "backup": { "type": "null" },
+            "staged": { "type": "string" }
+          }
+        },
+        {
+          "properties": {
+            "operation": { "const": "preserve" },
+            "oldSha256": { "type": "string" },
+            "backup": { "type": "null" },
+            "staged": { "type": "null" }
+          }
+        }
+      ]
+    }
+  }
+}
