@@ -325,6 +325,20 @@ fn the_recipe_excludes_ambient_inputs_and_unpinned_compilers() {
 }
 
 #[test]
+#[ignore = "WG01 review regression checkpoint"]
+fn a_target_must_be_a_string_even_when_the_tag_names_a_known_generator() {
+    let dir = fixture();
+    let mut input = recipe();
+    input["target"] = json!({"le-binary-rust": null});
+    let result = invoke(
+        dir.path(),
+        &serde_json::to_vec(&input).unwrap(),
+        &compiler().1,
+    );
+    refused(&result, "expected string for target");
+}
+
+#[test]
 fn invalid_documents_never_yield_partial_vectors() {
     let dir = fixture();
     for (source, reason) in [

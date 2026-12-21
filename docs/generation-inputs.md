@@ -43,13 +43,13 @@ The seven positional arguments are the source root, recipe file, native Wesley e
 
 Use a UTF-8 JSON object up to 65,536 bytes. Omit optional keys to select their defaults. Unknown fields, duplicate keys and explicit nulls fail. The following fields define the entire profile.
 
-| Field | Meaning |
-| --- | --- |
-| `root` | Logical name of the entry document under the supplied source root. |
-| `documents` | At most 64 objects with `path` and an ordered `imports` array of root-relative names. Declare exactly the reachable graph. |
-| `target` | `rust`, `typescript`, `le-binary-rust` or `le-binary-typescript`. |
-| `out` | Logical destination of the product. |
-| `metadataOut` | Optional logical metadata destination. The probe always measures native metadata in scratch. Only requested outputs enter the inventory. |
+| Field         | Meaning                                                                                                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | Logical name of the entry document under the supplied source root.                                                                                                                  |
+| `documents`   | At most 64 objects with `path` and an ordered `imports` array of root-relative names. Declare exactly the reachable graph.                                                          |
+| `target`      | `rust`, `typescript`, `le-binary-rust` or `le-binary-typescript`.                                                                                                                   |
+| `out`         | Logical destination of the product.                                                                                                                                                 |
+| `metadataOut` | Optional logical metadata destination. The probe always measures native metadata in scratch. Only requested outputs enter the inventory.                                            |
 | `codecImport` | Optional only on codec targets. Defaults to `crate::codec` for Rust and `../../codec.js` for TypeScript. Wesley prints this reference into the codec. It does not open that module. |
 
 _Table 1. The recipe cannot name an executable, add environment variables or select physical output locations._
@@ -62,12 +62,12 @@ The declared graph supplies composition order. SDL comments do not declare impor
 
 A successful run exits 0 and prints a UTF-8 JSON object with one final LF, compact separators and recursively sorted keys in unsigned UTF-8 order. Keep Unicode literal and escape quotes, backslashes and ASCII control characters with JSON short escapes where available and lowercase Unicode escapes otherwise. Compare the whole vector, including these four members.
 
-| Member | Identity |
-| --- | --- |
-| `vectorVersion` | Integer 1 identifies the developer vector. [Ownership and publication](rfc/0002-generation-integrity.md#2-wg02-ownership) remain proposed. |
-| `sdlDigest` | SHA-256 of the sorted array of logical path and LF-normalized text pairs in the same encoding, including its final LF. Keep comments and all other whitespace. |
-| `inputs` | Root, exact document hashes, ordered imports, merged SDL digest, build and emitter identities, native mode, target, options, profile, L1 version and exact human JSON digest, and registry hash. The executable digest covers compiled-in scalar mappings and templates as a unit. There are no transformations or CLI Canon inputs in this profile. |
-| `files` | Each requested path maps to its target and SHA-256 of the final native bytes. All SHA-256 values in the vector use 64 lowercase hexadecimal digits. |
+| Member          | Identity                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vectorVersion` | Integer 1 identifies the developer vector. [Ownership and publication](rfc/0002-generation-integrity.md#2-wg02-ownership) remain proposed.                                                                                                                                                                                                           |
+| `sdlDigest`     | SHA-256 of the sorted array of logical path and LF-normalized text pairs in the same encoding, including its final LF. Keep comments and all other whitespace.                                                                                                                                                                                       |
+| `inputs`        | Root, exact document hashes, ordered imports, merged SDL digest, build and emitter identities, native mode, target, options, profile, L1 version and exact human JSON digest, and registry hash. The executable digest covers compiled-in scalar mappings and templates as a unit. There are no transformations or CLI Canon inputs in this profile. |
+| `files`         | Each requested path maps to its target and SHA-256 of the final native bytes. All SHA-256 values in the vector use 64 lowercase hexadecimal digits.                                                                                                                                                                                                  |
 
 _Table 2. Input drift remains visible when native metadata and generated bytes happen to agree._
 
