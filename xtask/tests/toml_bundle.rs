@@ -268,6 +268,39 @@ fn repeated_sections_escape_overrides_and_description_lines() {
 }
 
 #[test]
+#[ignore = "WT02 #1186 F-1 red checkpoint until scalar guidance is emitted"]
+fn declared_scalar_guidance_precedes_each_value_and_list() {
+    let case = Case::new(
+        r#""Use a real calendar day.\n[Calendar guidance.]"
+        scalar IsoDate
+        input VendorManifest {
+            "First day."
+            day: IsoDate!
+            days: [IsoDate!]!
+            label: String!
+        }"#,
+    );
+    case.generated();
+    let starter = case.product(TEMPLATE);
+    let value: Value = toml::from_str(&starter).unwrap();
+    assert_eq!(
+        value,
+        json!({"day":"2000-01-01","days":["2000-01-01"],"label":"example"})
+    );
+    let guidance = "# Use a real calendar day.\n# [Calendar guidance.]\n";
+    assert_eq!(starter.matches(guidance).count(), 2, "{starter}");
+    assert!(
+        starter.contains(&format!("# First day.\n{guidance}day = ")),
+        "{starter}"
+    );
+    assert!(
+        starter.contains(&format!("{guidance}days = [")),
+        "{starter}"
+    );
+    assert!(starter.contains("]\nlabel = \"example\"\n"), "{starter}");
+}
+
+#[test]
 fn occupied_output_keeps_both_products() {
     let case = Case::new(SDL);
     case.generated();
