@@ -20,6 +20,51 @@
       }
     }
   },
+  "wesley.build.result": {
+    "type": "object",
+    "required": ["ok", "manifestPath", "schemas", "targets", "artifacts", "diagnostics"],
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      },
+      "checked": {
+        "type": "boolean"
+      },
+      "manifestPath": {
+        "type": "string"
+      },
+      "schemas": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "targets": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "drifted": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "diagnostics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  },
   "wesley.version.result": {
     "type": "string"
   },
@@ -56,6 +101,24 @@
         "items": {
           "type": "object"
         }
+      },
+      "resolvedTargets": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "schemaTargetBindings": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "diagnostics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
       }
     }
   },
@@ -73,6 +136,18 @@
         "type": "boolean"
       },
       "resolvedSchemaPaths": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "resolvedTargets": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "schemaTargetBindings": {
         "type": "array",
         "items": {
           "type": "object"
@@ -124,6 +199,39 @@
           "protocol": {
             "type": "string"
           }
+        }
+      },
+      "diagnostics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "wesley.target_run.result": {
+    "type": "object",
+    "required": ["ok", "target", "schemaPath", "outputDir", "artifacts", "diagnostics"],
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      },
+      "requestId": {
+        "type": "string"
+      },
+      "target": {
+        "type": "string"
+      },
+      "schemaPath": {
+        "type": "string"
+      },
+      "outputDir": {
+        "type": "string"
+      },
+      "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object"
         }
       },
       "diagnostics": {

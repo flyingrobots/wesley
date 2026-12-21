@@ -39,4 +39,8 @@ pub use domain::schema_directive::{SchemaDirectiveApplication, SchemaDirectiveAr
 pub use ports::lowering::*;
 #[cfg(feature = "resilience")]
 pub use resilience::*;
+pub use semantic_profile::source::{
+    DeclarationKind, ProfileSource, SourceDeclaration, SourceDirective,
+};
 pub use semantic_profile::{SemanticLoweringError, SemanticProfile, lower_schema_sdl_with_profile};
+pub use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError};

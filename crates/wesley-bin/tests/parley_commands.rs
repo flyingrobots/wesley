@@ -225,6 +225,7 @@ command!(
     "s.graphql"
 );
 command!(target, "target_verify", "target", "verify", "target.json");
+command!(build, "build", "build");
 
 #[test]
 fn nested_help_identifies_the_specific_command_and_lists_failure_schemas() {
@@ -528,4 +529,84 @@ fn breaking_diff_returns_a_result_and_end_status_one_without_an_error() {
     let stdout = check(output, 1);
     assert_eq!(stdout[1]["_schema"]["id"], "wesley.schema_diff.result");
     assert_eq!(stdout[1]["value"], "1 breaking, 1 safe");
+}
+
+#[cfg(unix)]
+#[test]
+fn target_run_machine_result_validates_against_advertised_schema() {
+    use sha2::{Digest, Sha256};
+    use std::os::unix::fs::PermissionsExt;
+
+    let work = fixture();
+    let payload = "parley-run-artifact\n";
+    let digest = format!("sha256:{}", hex::encode(Sha256::digest(payload.as_bytes())));
+    let bin_dir = work.path().join("bin");
+    fs::create_dir_all(&bin_dir).expect("bin dir");
+    let program = bin_dir.join("hello-wesley-target");
+    let script = format!(
+        r#"#!/bin/sh
+set -eu
+req=$(cat)
+req_id=$(printf '%s' "$req" | sed -n 's/.*"requestId":"\([^"]*\)".*/\1/p')
+staging_root=$(printf '%s' "$req" | sed -n 's/.*"stagingOutputRoot":"\([^"]*\)".*/\1/p')
+out_dir=$(printf '%s' "$req" | sed -n 's/.*"outputDir":"\([^"]*\)".*/\1/p')
+mkdir -p "$staging_root/$out_dir"
+printf '%s' '{payload}' > "$staging_root/$out_dir/out.txt"
+printf '{{"apiVersion":"wesley.target-response/v1","requestId":"%s","status":"ok","diagnostics":[],"artifacts":{{"apiVersion":"wesley.target-artifact-manifest/v1","items":[{{"path":"%s/out.txt","kind":"text","sha256":"{digest}"}}]}}}}' "$req_id" "$out_dir"
+"#
+    );
+    fs::write(&program, script).expect("write mock target");
+    let mut perms = fs::metadata(&program).expect("metadata").permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(&program, perms).expect("chmod");
+
+    let stdout = check(
+        invoke(
+            work.path(),
+            &["target", "run", "target.json", "--schema", "s.graphql"],
+        ),
+        0,
+    );
+    assert_eq!(stdout[1]["_schema"]["id"], "wesley.target_run.result");
+    assert_eq!(stdout[1]["value"]["ok"], true);
+}
+
+#[test]
+fn build_check_machine_results_validate_against_advertised_schema() {
+    let work = fixture();
+    fs::write(
+        work.path().join("wesley.config.json"),
+        r#"{"apiVersion":"wesley.project-manifest/v1","schemaPaths":[{"id":"core","path":"s.graphql","targets":["rust"]}],"targets":[{"name":"rust","outputDir":"generated/rust"}]}"#,
+    )
+    .expect("manifest");
+
+    // Drifted (missing) --check emits a schema-valid result and exits 2.
+    let drifted = check(invoke(work.path(), &["build", "--check"]), 2);
+    assert_eq!(drifted[1]["_schema"]["id"], "wesley.build.result");
+    assert_eq!(drifted[1]["value"]["ok"], false);
+    assert_eq!(drifted[1]["value"]["checked"], true);
+    assert_eq!(
+        drifted[1]["value"]["drifted"]
+            .as_array()
+            .expect("drifted array")
+            .len(),
+        1
+    );
+
+    // Build, then clean --check emits a schema-valid result and exits 0.
+    let built = check(invoke(work.path(), &["build"]), 0);
+    assert_eq!(built[1]["_schema"]["id"], "wesley.build.result");
+    assert!(built[1]["value"]["checked"].is_null());
+
+    let clean = check(invoke(work.path(), &["build", "--check"]), 0);
+    assert_eq!(clean[1]["_schema"]["id"], "wesley.build.result");
+    assert_eq!(clean[1]["value"]["ok"], true);
+    assert_eq!(clean[1]["value"]["checked"], true);
+    assert_eq!(
+        clean[1]["value"]["drifted"]
+            .as_array()
+            .expect("drifted array")
+            .len(),
+        0
+    );
 }
