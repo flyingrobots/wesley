@@ -212,3 +212,85 @@ fn newer_spelling_is_refused_without_rewriting_strings() {
 fn native_time_refusals_keep_different_parser_phases() {
     cases("native", 2);
 }
+
+// Temporary active checkpoint for #1187 F-1. Reuse all six original dispatch
+// paths. A newly detected group, a new observation or any other failure must
+// break this checkpoint. The seventh group is only a calibration marker.
+#[test]
+fn checkpoint_silently_omits_only_the_seventh_group() {
+    let corpus: Value = serde_json::from_str(CASES).unwrap();
+    assert_eq!(corpus.as_object().unwrap().len(), 7);
+    assert_eq!(corpus["unexpected_wt03"], json!(["count=13"]));
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "valid_text_preserves_exact_typed_values",
+            "malformed_text_fails_before_projection",
+            "tokens_must_match_the_closed_structure",
+            "custom_scalars_check_the_decoded_string",
+            "newer_spelling_is_refused_without_rewriting_strings",
+            "native_time_refusals_keep_different_parser_phases",
+            "--show-output",
+            "--test-threads=1",
+        ])
+        .output()
+        .unwrap();
+    assert!(child.status.success(), "{child:?}");
+    assert!(child.stderr.is_empty());
+    let stdout = String::from_utf8(child.stdout).unwrap();
+    let rows = stdout
+        .lines()
+        .filter_map(|line| line.strip_prefix("matrix "));
+    let mut count = 0;
+    for row in rows {
+        let observed: Value = serde_json::from_str(row).unwrap();
+        assert_ne!(observed["input"], "count=13");
+        assert_ne!(observed["group"], "unexpected_wt03");
+        count += 1;
+    }
+    assert_eq!(count, 142);
+}
+
+// Temporary active checkpoint for F-2. Only the exact operational error on
+// the first digit beyond the CPython default can satisfy this expectation.
+#[test]
+fn checkpoint_python_loses_the_range_refusal_above_4300_digits() {
+    assert!(compare(
+        "count = 9\n",
+        &json!({"phase":"accepted","value":{"count":9}}),
+        "accepted"
+    ));
+    let range = json!({"phase":"structural","kind":"integer","path":"/count","reason":"range"});
+    assert!(compare(
+        &format!("count = {}\n", "9".repeat(4300)),
+        &range,
+        "structural"
+    ));
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("sample.toml");
+    let text = format!("count = {}\n", "9".repeat(4301));
+    fs::write(&path, &text).unwrap();
+    let rust = Command::new(XTASK)
+        .env_clear()
+        .args(["toml-decode", SCHEMA])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let value: Value = serde_json::from_slice(&rust.stdout).unwrap();
+    assert_eq!(rust.status.code(), Some(1));
+    assert!(rust.stderr.is_empty());
+    assert!(valid_report(&value, &text));
+    assert_eq!(value["result"], range);
+    assert_eq!(value["inputSha256"], digest(text.as_bytes()));
+    assert_eq!(value["schemaSha256"], digest(&fs::read(SCHEMA).unwrap()));
+    let python = Command::new(python())
+        .env_clear()
+        .args(["-IB", "tests/toml_decode/decode.py", SCHEMA])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert_eq!(python.status.code(), Some(2));
+    assert!(python.stdout.is_empty());
+    assert_eq!(python.stderr, b"cannot evaluate fixture (ValueError)\n");
+    assert_eq!(fs::read(path).unwrap(), text.as_bytes());
+}
