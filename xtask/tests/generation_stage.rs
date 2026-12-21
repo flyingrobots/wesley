@@ -464,3 +464,110 @@ fn the_fixture_never_adopts_an_existing_write_root() {
     assert!(String::from_utf8_lossy(&result.stderr).contains("create fixture"));
     assert_eq!(snapshot(dir.path()), before);
 }
+
+// Oracle: RFC 0002 §3. A writer may publish only the file it flushed. A
+// byte-for-byte copy has a different identity even when its digest is equal.
+enum Substitution {
+    Copy,
+    CopyWithNewMode,
+    ModeOnly,
+}
+
+fn interrupt_after(boundaries: &[&str], relative: &str, action: Substitution) {
+    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+
+    let mut run = Run::start(&[]);
+    run.advance("planned");
+    run.advance("prepared");
+    for boundary in boundaries {
+        run.advance(boundary);
+    }
+    let path = run.root().join(relative);
+    let original = fs::metadata(&path).unwrap();
+    let contents = run.tree();
+    for name in [
+        JOURNAL,
+        "state/model.rs.old",
+        "state/model.sha.json.old",
+        "state/vector.json.old",
+        META,
+        VECTOR,
+    ] {
+        assert!(contents[&format!("fixture/{name}")].is_some(), "{name}");
+    }
+    let altered_mode = fs::Permissions::from_mode(original.permissions().mode() ^ 0o200);
+    match action {
+        Substitution::Copy | Substitution::CopyWithNewMode => {
+            let copy = path.with_extension("substitute");
+            fs::copy(&path, &copy).unwrap();
+            if matches!(action, Substitution::CopyWithNewMode) {
+                fs::set_permissions(&copy, altered_mode).unwrap();
+            }
+            fs::rename(copy, &path).unwrap();
+        }
+        Substitution::ModeOnly => fs::set_permissions(&path, altered_mode).unwrap(),
+    }
+    let swapped = fs::metadata(&path).unwrap();
+    assert_eq!(
+        original.ino() == swapped.ino(),
+        matches!(action, Substitution::ModeOnly)
+    );
+    assert_eq!(
+        original.mode() == swapped.mode(),
+        matches!(action, Substitution::Copy)
+    );
+    assert_eq!(
+        run.tree(),
+        contents,
+        "only identity or mode changed at {relative}"
+    );
+    run.finish(2, "changed");
+    assert_eq!(
+        run.tree(),
+        contents,
+        "retain every byte after substitution at {relative}"
+    );
+    let retained = fs::metadata(&path).unwrap();
+    assert_eq!(
+        (retained.ino(), retained.mode()),
+        (swapped.ino(), swapped.mode())
+    );
+}
+
+#[test]
+#[ignore = "WG03 review F-1 red checkpoint"]
+fn substituting_a_flushed_sibling_after_the_first_rename_stops_publication() {
+    interrupt_after(
+        &[PRODUCT],
+        "output/.model.sha.json.new",
+        Substitution::CopyWithNewMode,
+    );
+}
+
+#[test]
+#[ignore = "WG03 review F-1 red checkpoint"]
+fn a_same_byte_replacement_of_an_already_published_file_stops_the_next_step() {
+    interrupt_after(&[PRODUCT], PRODUCT, Substitution::Copy);
+    interrupt_after(&[PRODUCT, META], PRODUCT, Substitution::Copy);
+    interrupt_after(&[PRODUCT, META, VECTOR], VECTOR, Substitution::Copy);
+}
+
+#[test]
+#[ignore = "WG03 review F-1 red checkpoint"]
+fn same_byte_substitutions_of_recovery_material_prevent_cleanup() {
+    for path in ["state/model.rs.old", "state/vector.json.old", JOURNAL] {
+        interrupt_after(&[PRODUCT, META, VECTOR], path, Substitution::Copy);
+    }
+}
+
+#[test]
+#[ignore = "WG03 review F-1 red checkpoint"]
+fn mode_changes_on_the_same_inode_invalidate_publication() {
+    for path in [
+        PRODUCT,
+        "output/.model.sha.json.new",
+        "state/.vector.json.new",
+    ] {
+        interrupt_after(&[PRODUCT], path, Substitution::ModeOnly);
+    }
+}
