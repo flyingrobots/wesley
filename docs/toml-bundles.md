@@ -27,7 +27,9 @@ _Listing 1. Both commands exit 0 for the unmodified starter. The checker reports
 
 The default machine result `wesley.emit_toml.result` carries the generator, version, execution mode and registry hash. With `--human`, the command prints the metadata object as formatted JSON. The registry hash covers the lowered shape. Output names are `TYPE.toml.schema.json` and `TYPE.template.toml`. A failure after directory creation can leave a partial set. Keep the directory private, discard incomplete results and retry in a fresh directory. This command makes no publication or recovery guarantee.
 
-The library entry point [`wesley_bin::emit_toml`](../crates/wesley-bin/src/toml_profile.rs) renders the same strings in memory. Input is limited to 1 MiB, each output to 4 MiB. Both use UTF-8 with LF and a single final newline. The schema uses Draft 2020-12, sorted properties and required keys, closed tables and local references to shared definitions. The starter includes optional fields and one item per array. It orders values and ordinary arrays by wire name, followed by child tables and then arrays of tables, completing each subtree before its next sibling. Descriptions appear in comments. Enum examples use the first wire string in lexical order. All examples are placeholders.
+The library entry point [`wesley_bin::emit_toml`](../crates/wesley-bin/src/toml_profile.rs) renders the same strings in memory. The [profile parser](architecture.md#semantic-profiles) accepts at most 256 KiB of SDL. The CLI reader and library reject inputs over 1 MiB before parsing. Each output is limited to 4 MiB and uses UTF-8 with LF and a single final newline.
+
+The schema uses Draft 2020-12, sorted properties and required keys, closed tables and local references to shared definitions. The starter includes optional fields and one item per array. It orders values and ordinary arrays by wire name, followed by child tables and then arrays of tables, completing each subtree before its next sibling. Descriptions appear in comments. Enum examples use the first wire string in lexical order. All examples are placeholders.
 
 ## Check in Neovim
 
