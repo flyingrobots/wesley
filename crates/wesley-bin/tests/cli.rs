@@ -1,11 +1,17 @@
 //! CLI help, diagnostics, and command-family integration tests.
 
+#[path = "cli/build.rs"]
+mod build;
+#[path = "cli/build_check.rs"]
+mod build_check;
 #[path = "cli/cli_canon.rs"]
 mod cli_canon;
 #[path = "support/cli_command.rs"]
 mod cli_command;
 #[path = "cli/config.rs"]
 mod config;
+#[path = "cli/config_bindings.rs"]
+mod config_bindings;
 #[path = "cli/emit.rs"]
 mod emit;
 #[path = "cli/operation.rs"]
@@ -18,6 +24,8 @@ mod schema_diff;
 mod scratch;
 #[path = "cli/target.rs"]
 mod target;
+#[path = "cli/target_run.rs"]
+mod target_run;
 
 use cli_command::wesley;
 use scratch::temp_dir;

@@ -3,9 +3,13 @@
 use crate::error::CliError;
 use crate::help::print_config_help;
 use crate::parley::Output;
-use crate::{EXIT_OK, ParsedOptions, command_and_args, parse_options, read_file, wants_help};
+use crate::target::{TargetVerifyDiagnostic, load_and_validate_target_descriptor};
+use crate::{
+    EXIT_FAILURE, EXIT_OK, ParsedOptions, command_and_args, parse_options, read_file, wants_help,
+};
+use std::collections::BTreeMap;
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use wesley_core::{
     DetailedSchemaPathConfig, ProjectManifest, ResolvedSchemaPath, SchemaPathConfig,
     SelectedSchemaPath, load_project_manifest, select_changed_schema_paths,
@@ -34,30 +38,36 @@ pub(super) fn run_config_command(args: &[String], output: &mut Output) -> Result
 fn validate(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "config validate")?;
     let (manifest_path, manifest) = load_manifest_from_options(output, &options)?;
-    let report = ConfigInspectReport {
-        valid: true,
-        manifest_path: manifest_path.display().to_string(),
-        resolved_schema_paths: manifest.resolved_schema_paths(),
-        manifest,
-    };
+    let diagnostics = validate_manifest_target_descriptors(output, &manifest_path, &manifest)?;
+    let valid = diagnostics.is_empty();
+    let report = build_config_inspect_report(valid, &manifest_path, manifest, diagnostics);
 
     if options.json || output.machine {
         output.json(&report)?;
-    } else {
+    } else if valid {
         output.text(format!("Manifest valid: {}", report.manifest_path));
     }
-    Ok(EXIT_OK)
+    for diagnostic in &report.diagnostics {
+        let message = match &diagnostic.subject {
+            Some(subject) => format!(
+                "target '{}' descriptor '{}': {}: {} ({subject})",
+                diagnostic.target, diagnostic.descriptor_path, diagnostic.code, diagnostic.message
+            ),
+            None => format!(
+                "target '{}' descriptor '{}': {}: {}",
+                diagnostic.target, diagnostic.descriptor_path, diagnostic.code, diagnostic.message
+            ),
+        };
+        output.diagnostic(&diagnostic.code, message);
+    }
+
+    if valid { Ok(EXIT_OK) } else { Ok(EXIT_FAILURE) }
 }
 
 fn inspect(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let options = parse_options(args, "config inspect")?;
     let (manifest_path, manifest) = load_manifest_from_options(output, &options)?;
-    let report = ConfigInspectReport {
-        valid: true,
-        manifest_path: manifest_path.display().to_string(),
-        resolved_schema_paths: manifest.resolved_schema_paths(),
-        manifest,
-    };
+    let report = build_config_inspect_report(true, &manifest_path, manifest, Vec::new());
 
     if options.json || output.machine {
         output.json(&report)?;
@@ -65,10 +75,26 @@ fn inspect(args: &[String], output: &mut Output) -> Result<u8, CliError> {
         output.text(format!("Manifest: {}", report.manifest_path));
         output.text(format!("Bundle dir: {}", report.manifest.bundle_dir));
         for schema in &report.resolved_schema_paths {
-            output.text(format!("Schema {}: {}", schema.id, schema.path));
+            if schema.targets.is_empty() {
+                output.text(format!(
+                    "Schema {}: {} (targets: none)",
+                    schema.id, schema.path
+                ));
+            } else {
+                output.text(format!(
+                    "Schema {}: {} (targets: {})",
+                    schema.id,
+                    schema.path,
+                    schema.targets.join(", ")
+                ));
+            }
         }
-        for target in &report.manifest.targets {
-            output.text(format!("Target: {}", target.name));
+        for target in &report.resolved_targets {
+            if let Some(descriptor) = &target.descriptor {
+                output.text(format!("Target {}: descriptor={descriptor}", target.name));
+            } else {
+                output.text(format!("Target: {}", target.name));
+            }
         }
     }
     Ok(EXIT_OK)
@@ -118,7 +144,7 @@ pub(super) fn schema_path_or_manifest_default(
     }
 }
 
-fn load_manifest_from_options(
+pub(crate) fn load_manifest_from_options(
     output: &mut Output,
     options: &ParsedOptions,
 ) -> Result<(PathBuf, ProjectManifest), CliError> {
@@ -160,7 +186,7 @@ fn discover_manifest_path() -> Result<PathBuf, CliError> {
     ))
 }
 
-fn resolve_manifest_relative_path(manifest_path: &Path, path: &str) -> PathBuf {
+pub(crate) fn resolve_manifest_relative_path(manifest_path: &Path, path: &str) -> PathBuf {
     let path = PathBuf::from(path);
     if path.is_absolute() {
         path
@@ -199,6 +225,7 @@ fn manifest_with_paths_relative_to_cwd(
                         .iter()
                         .map(|glob| manifest_path_relative_string(manifest_path, glob))
                         .collect::<Result<Vec<_>, _>>()?,
+                    targets: config.targets.clone(),
                 }))
             }
         })
@@ -242,13 +269,183 @@ fn changed_files_from_options(
     Ok(changed)
 }
 
+fn validate_manifest_target_descriptors(
+    output: &mut Output,
+    manifest_path: &Path,
+    manifest: &ProjectManifest,
+) -> Result<Vec<ConfigTargetDiagnostic>, CliError> {
+    let mut diagnostics = Vec::new();
+    for target in &manifest.targets {
+        let Some(descriptor_rel) = &target.descriptor else {
+            continue;
+        };
+        let resolved_path = resolve_manifest_relative_path(manifest_path, descriptor_rel);
+        let display_path = normalize_display_path(&resolved_path);
+        let (descriptor, target_diagnostics) =
+            load_and_validate_target_descriptor(output, &resolved_path)?;
+        for diagnostic in target_diagnostics {
+            diagnostics.push(ConfigTargetDiagnostic::from_verify(
+                &target.name,
+                &display_path,
+                diagnostic,
+            ));
+        }
+        if descriptor.name != target.name {
+            diagnostics.push(ConfigTargetDiagnostic {
+                target: target.name.clone(),
+                descriptor_path: display_path,
+                severity: "error".to_string(),
+                code: "target.name.mismatch".to_string(),
+                message: format!(
+                    "target descriptor name '{}' does not match manifest target '{}'",
+                    descriptor.name, target.name
+                ),
+                subject: Some(descriptor.name),
+            });
+        }
+    }
+    Ok(diagnostics)
+}
+
+fn build_config_inspect_report(
+    valid: bool,
+    manifest_path: &Path,
+    manifest: ProjectManifest,
+    diagnostics: Vec<ConfigTargetDiagnostic>,
+) -> ConfigInspectReport {
+    let resolved_schema_paths = manifest.resolved_schema_paths();
+    let resolved_targets: Vec<ResolvedManifestTarget> = manifest
+        .targets
+        .iter()
+        .map(|target| ResolvedManifestTarget {
+            name: target.name.clone(),
+            module: target.module.clone(),
+            descriptor: target.descriptor.as_deref().map(|path| {
+                normalize_display_path(&resolve_manifest_relative_path(manifest_path, path))
+            }),
+            output_dir: target.output_dir.clone(),
+            is_default: target.is_default,
+        })
+        .collect();
+    let targets_by_name: BTreeMap<&str, &ResolvedManifestTarget> = resolved_targets
+        .iter()
+        .map(|target| (target.name.as_str(), target))
+        .collect();
+    let schema_target_bindings = resolved_schema_paths
+        .iter()
+        .map(|schema| ResolvedSchemaTargetBinding {
+            schema_id: schema.id.clone(),
+            schema_path: schema.path.clone(),
+            targets: schema
+                .targets
+                .iter()
+                .map(|target_name| {
+                    let target = targets_by_name.get(target_name.as_str());
+                    ResolvedBoundTarget {
+                        name: target_name.clone(),
+                        descriptor: target.and_then(|entry| entry.descriptor.clone()),
+                        output_dir: target.and_then(|entry| entry.output_dir.clone()),
+                    }
+                })
+                .collect(),
+        })
+        .collect();
+
+    ConfigInspectReport {
+        valid,
+        manifest_path: manifest_path.display().to_string(),
+        resolved_schema_paths,
+        resolved_targets,
+        schema_target_bindings,
+        diagnostics,
+        manifest,
+    }
+}
+
+fn normalize_display_path(path: &Path) -> String {
+    let normalized: PathBuf = path
+        .components()
+        .filter(|component| !matches!(component, Component::CurDir))
+        .collect();
+    if normalized.as_os_str().is_empty() {
+        ".".to_string()
+    } else {
+        normalized.to_string_lossy().replace('\\', "/")
+    }
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ConfigInspectReport {
     valid: bool,
     manifest_path: String,
     resolved_schema_paths: Vec<ResolvedSchemaPath>,
+    resolved_targets: Vec<ResolvedManifestTarget>,
+    schema_target_bindings: Vec<ResolvedSchemaTargetBinding>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    diagnostics: Vec<ConfigTargetDiagnostic>,
     manifest: ProjectManifest,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResolvedManifestTarget {
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    module: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    descriptor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_dir: Option<String>,
+    #[serde(rename = "default")]
+    is_default: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResolvedSchemaTargetBinding {
+    schema_id: String,
+    schema_path: String,
+    targets: Vec<ResolvedBoundTarget>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResolvedBoundTarget {
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    descriptor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_dir: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ConfigTargetDiagnostic {
+    target: String,
+    descriptor_path: String,
+    severity: String,
+    code: String,
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    subject: Option<String>,
+}
+
+impl ConfigTargetDiagnostic {
+    fn from_verify(
+        target: &str,
+        descriptor_path: &str,
+        diagnostic: TargetVerifyDiagnostic,
+    ) -> Self {
+        Self {
+            target: target.to_string(),
+            descriptor_path: descriptor_path.to_string(),
+            severity: diagnostic.severity,
+            code: diagnostic.code,
+            message: diagnostic.message,
+            subject: diagnostic.subject,
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
