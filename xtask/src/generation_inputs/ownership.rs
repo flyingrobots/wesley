@@ -132,6 +132,9 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), Error> {
         return Err(usage());
     };
     let generation = Generation::parse(native)?;
+    if generation.recipe.toml().is_some() {
+        return Err(Error::Usage("ownership requires a native v1 vector".into()));
+    }
     let recipe_path = native.get(1).ok_or_else(usage)?;
     let mut protected = vec![
         generation.root.as_path(),

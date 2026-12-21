@@ -15,6 +15,7 @@ fn takes_value(flag: &str) -> bool {
             | "--new"
             | "--out"
             | "--out-dir"
+            | "--root"
             | "--metadata-out"
             | "--format"
             | "--profile"

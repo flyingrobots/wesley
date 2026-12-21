@@ -121,18 +121,7 @@ impl<'a> Generator<'a> {
         let merged = sha256(source.sdl.as_bytes());
         let compiler_version = receipt(cwd, "schema lower", &merged)?;
         let target = recipe.target.command();
-        let mut args = vec![
-            "emit",
-            target,
-            "--out",
-            "product",
-            "--metadata-out",
-            "metadata",
-        ];
-        if let Some(import) = recipe.codec_import() {
-            args.extend(["--codec-import", import]);
-        }
-        self.execute(cwd, &args, Stdio::null())?;
+        self.emit(cwd, recipe)?;
         let emitter_version = receipt(cwd, &format!("emit {target}"), &merged)?;
         check_binary(&self.executable, self.pin)?;
         let observations = Observations::collect(cwd, recipe)?;
@@ -150,6 +139,31 @@ impl<'a> Generator<'a> {
         })
     }
 
+    fn emit(&self, cwd: &Path, recipe: &Recipe) -> Result<(), Error> {
+        if let Some((root, _)) = recipe.toml() {
+            // The TOML command prints its metadata object in human mode.
+            let meta = File::create_new(cwd.join("metadata"))
+                .map_err(|e| Error::with_source("cannot reserve TOML metadata", e))?;
+            return self.execute(
+                cwd,
+                &["emit", "toml", "--root", root, "--out", "bundle"],
+                meta.into(),
+            );
+        }
+        let mut args = vec![
+            "emit",
+            recipe.target.command(),
+            "--out",
+            "product",
+            "--metadata-out",
+            "metadata",
+        ];
+        if let Some(import) = recipe.codec_import() {
+            args.extend(["--codec-import", import]);
+        }
+        self.execute(cwd, &args, Stdio::null())
+    }
+
     fn vector(
         &self,
         recipe: &Recipe,
@@ -159,8 +173,13 @@ impl<'a> Generator<'a> {
     ) -> Value {
         let compiled = json!({"kind":"compiled-in", "sha256":self.pin});
         let meta = &observed.meta;
+        let (version, profile) = if recipe.toml().is_some() {
+            (2, "wesley.toml/v1")
+        } else {
+            (1, "wesley-native/v1")
+        };
         json!({
-            "vectorVersion": 1,
+            "vectorVersion": version,
             "sdlDigest": source.digest,
             "files": observed.files,
             "inputs": {
@@ -173,7 +192,7 @@ impl<'a> Generator<'a> {
                     "name":meta.generator, "version":meta.generator_version, "sha256":self.pin
                 },
                 "target":recipe.target.command(), "options":recipe.options(), "mode":meta.execution_mode,
-                "profile":"wesley-native/v1", "l1":observed.l1, "registryHash":meta.schema_hash,
+                "profile":profile, "l1":observed.l1, "registryHash":meta.schema_hash,
                 "scalarMappings":compiled, "templates":compiled, "transforms":[]
             }
         })
@@ -198,7 +217,7 @@ impl Observations {
         let Some(version) = shape.get("version").and_then(Value::as_str) else {
             return Err(Error::Usage("missing L1 version".into()));
         };
-        let product = read(&cwd.join("product"), PRODUCT_LIMIT, "product")?;
+        let product = read(&cwd.join(recipe.primary_path()), PRODUCT_LIMIT, "product")?;
         let metadata = read(&cwd.join("metadata"), 65_536, "metadata")?;
         let meta: Metadata = serde_json::from_slice(&metadata)
             .map_err(|error| Error::with_source("invalid native metadata", error))?;
@@ -221,6 +240,23 @@ impl Observations {
                 json!({"target":target,"sha256":sha256(&metadata)}),
             );
         }
+        if let Some((_, template)) = recipe.toml() {
+            let starter = read(
+                &cwd.join("bundle").join(template),
+                4_194_304,
+                "TOML starter",
+            )?;
+            if meta.generator != "wesley-emit-toml"
+                || !valid_toml_product(&product)
+                || !valid_toml_product(&starter)
+            {
+                return Err(Error::Usage("invalid TOML emission".into()));
+            }
+            files.insert(
+                template.to_owned(),
+                json!({"target":target, "sha256":sha256(&starter)}),
+            );
+        }
         Ok(Self {
             l1: json!({"version":version,"sha256":sha256(&ir),"format":"schema lower --json --human"}),
             files: Value::Object(files),
@@ -231,6 +267,15 @@ impl Observations {
             meta,
         })
     }
+}
+
+fn valid_toml_product(bytes: &[u8]) -> bool {
+    bytes.len() <= 4_194_304
+        && bytes.len() > 1
+        && bytes.ends_with(b"\n")
+        && !bytes.ends_with(b"\n\n")
+        && !bytes.contains(&b'\r')
+        && std::str::from_utf8(bytes).is_ok()
 }
 
 fn receipt(cwd: &Path, command: &str, merged: &str) -> Result<String, Error> {

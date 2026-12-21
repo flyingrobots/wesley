@@ -3,7 +3,7 @@ title: Native generation verification
 summary: Check a native fixture offline or regenerate it twice to detect coordinated changes to an output and its recorded digest.
 type: reference
 created: 2026-12-21T02:25:00-08:00
-updated: 2026-12-21T02:43:00-08:00
+updated: 2026-12-21T03:32:00-08:00
 ---
 
 # Native generation verification
@@ -23,12 +23,12 @@ _Listing 1. Only the second mode needs a compiler and an existing private scratc
 
 Use this layout for `CHECKOUT`. Keep the source and generated subtrees dedicated to this recipe.
 
-| Entry         | Required content                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `source/`     | Exact bytes of every reachable document under its logical name.                                                                 |
-| `generated/`  | Every requested output, including metadata when requested. Only their parent directories may accompany them.                    |
-| `vector.json` | The complete canonical [WG01 vector](../schemas/xtask-generation-vector-v1.schema.json), including its final LF, up to 256 KiB. |
-| Other entries | Included in snapshots, even if ignored, untracked or empty. They supply no trusted inputs.                                      |
+| Entry         | Required content                                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source/`     | Exact bytes of every reachable document under its logical name.                                                                                          |
+| `generated/`  | Every requested output, including metadata when requested. Only their parent directories may accompany them.                                             |
+| `vector.json` | Canonical [v1](../schemas/xtask-generation-vector-v1.schema.json) or [TOML v2](toml-bundles.md#track-both-products) vector, up to 256 KiB with final LF. |
+| Other entries | Included in snapshots, even if ignored, untracked or empty. They supply no trusted inputs.                                                               |
 
 _Table 1. Dedicated roots make an extra file or empty directory observable as drift._
 

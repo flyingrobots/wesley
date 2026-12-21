@@ -1,0 +1,36 @@
+directive @wes_toml(key: String, value: String) on FIELD_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE
+scalar Sha256
+scalar IsoDate
+scalar RelativePosixPath
+
+"""A placeholder inventory.
+Review each package."""
+input VendorManifest {
+  owner: Contact
+  packages: [Package!]!
+  treeDigest: Sha256!
+  """A quoted identifier.
+  [this is not a table]"""
+  id: ID! @wes_toml(key: "vendor-id")
+  tags: [String!]
+}
+
+input Package {
+  path: RelativePosixPath!
+  contact: Contact!
+  mirrors: [Contact!]!
+  publishedOn: IsoDate
+  enabled: Boolean
+  counts: [Int!]!
+  license: License!
+}
+
+"Package contact"
+input Contact {
+  HTTPServer: String!
+}
+
+enum License {
+  APACHE_2 @wes_toml(value: "Apache-2.0")
+  publicDomain
+}

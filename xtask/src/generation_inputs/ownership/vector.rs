@@ -18,6 +18,8 @@ use std::{
 
 const VECTOR_LIMIT: u64 = 262_144;
 const SCHEMA: &str = include_str!("../../../../schemas/xtask-generation-vector-v1.schema.json");
+const TOML_SCHEMA: &str =
+    include_str!("../../../../schemas/xtask-generation-vector-v2.schema.json");
 
 #[derive(Deserialize, Serialize)]
 pub(super) struct Record {
@@ -43,7 +45,11 @@ impl Vector {
         if digest != expected {
             return Err(Error::Usage("prior digest mismatch".into()));
         }
-        Self::canonical(&bytes, names)
+        let admitted = Self::canonical(&bytes, names)?;
+        if admitted.inputs.get("profile") != Some(&json!("wesley-native/v1")) {
+            return Err(Error::Usage("ownership requires a native v1 vector".into()));
+        }
+        Ok(admitted)
     }
 
     // Admission establishes shape and internal consistency only. The ownership
@@ -71,9 +77,14 @@ impl Vector {
     }
 
     fn validate(mut value: Value, digest: String) -> Result<Self, Error> {
-        let schema: Value = serde_json::from_str(SCHEMA).map_err(|_| invalid())?;
+        let source = match value.get("vectorVersion").and_then(Value::as_u64) {
+            Some(1) => SCHEMA,
+            Some(2) => TOML_SCHEMA,
+            _ => return Err(invalid()),
+        };
+        let schema: Value = serde_json::from_str(source).map_err(|_| invalid())?;
         let validator = jsonschema::validator_for(&schema).map_err(|_| invalid())?;
-        if !validator.is_valid(&value) || value.get("vectorVersion") != Some(&json!(1)) {
+        if !validator.is_valid(&value) {
             return Err(invalid());
         }
         let input = value.get("inputs").ok_or_else(invalid)?;
@@ -82,8 +93,7 @@ impl Vector {
         let files: BTreeMap<String, Record> =
             serde_json::from_value(value.get_mut("files").ok_or_else(invalid)?.take())
                 .map_err(|_| invalid())?;
-        let mut expected = BTreeSet::from([&recipe.out]);
-        expected.extend(recipe.metadata_out.iter());
+        let expected = recipe.products().collect::<BTreeSet<_>>();
         if files.keys().ne(expected) || files.values().any(|f| f.target != recipe.target.command())
         {
             return Err(Error::Usage(
@@ -148,6 +158,7 @@ fn recorded_recipe(input: &Value) -> Result<Recipe, Error> {
 
 fn check_build(input: &Value, target: Target) -> Result<(), Error> {
     let emitter = match target {
+        Target::Toml => "wesley-emit-toml",
         Target::Rust => "wesley-emit-rust",
         Target::Typescript => "wesley-emit-typescript",
         Target::LeBinaryRust => "wesley-emit-rust:le-binary",

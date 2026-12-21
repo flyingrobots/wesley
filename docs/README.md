@@ -5,6 +5,7 @@ Start with the [first schema](../README.md#compile-your-first-schema) to turn SD
 | Reader task                                                               | Guide                                                                                                                          |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Install Wesley, inspect a schema and catch a breaking change              | [Getting started](getting-started.md)                                                                                          |
+| Emit and validate a TOML starter                                          | [TOML contract bundles](toml-bundles.md)                                                                                       |
 | Look up commands, flags and output options                                | [Generated CLI reference](cli.md)                                                                                              |
 | Check declared versions in a schema diff                                  | [Checking declared versions](schema-version-check.md)                                                                          |
 | Read compiler output in another tool                                      | [Compiler contract](topics/compiler/README.md) and [contract checks](topics/compiler/test-plan.md)                             |
