@@ -296,6 +296,76 @@ fn joint_product_and_digest_edit_passes_only_consistency() {
 }
 
 #[test]
+#[ignore = "WG05 review regressions for #1179"]
+fn a_matching_candidate_cannot_hide_an_undeclared_metadata_file() {
+    let case = Case::new();
+    // Establish the product-only recipe independently of the candidate.
+    let recipe = json!({"root":"parcel.graphql","documents":[{"path":"parcel.graphql","imports":[]}],
+        "target":"rust","out":"src/parcel.rs"});
+    fs::write(case.root.path().join("recipe.json"), recipe.to_string()).unwrap();
+    let meta = case.root.path().join("observed.json");
+    fs::rename(case.checkout.join(META), &meta).unwrap();
+    case.edit(|v| {
+        v["inputs"]["options"]["metadataOut"] = Value::Null;
+        v["files"]
+            .as_object_mut()
+            .unwrap()
+            .remove("meta.json")
+            .unwrap();
+    });
+    for out in [case.check(), case.reproduce()] {
+        assert_eq!(report(out, 0, "clean")["differences"], json!([]));
+    }
+
+    let extra = "generated/extra.json";
+    let hash = digest(&fs::read(&meta).unwrap());
+    fs::rename(meta, case.checkout.join(extra)).unwrap();
+    case.edit(|v| {
+        v["inputs"]["options"]["metadataOut"] = json!("extra.json");
+        v["files"]["extra.json"] = json!({"target":"rust","sha256":hash});
+    });
+    for out in [case.check(), case.reproduce()] {
+        assert_eq!(
+            report(out, 1, "drift")["differences"],
+            json!([extra, VECTOR])
+        );
+    }
+}
+
+#[test]
+#[ignore = "WG05 review regressions for #1179"]
+fn a_candidate_file_cannot_replace_a_required_parent_directory() {
+    let case = Case::new();
+    let parent = case.checkout.join("generated/src");
+    let moved = case.checkout.join("untracked/src");
+    fs::rename(&parent, &moved).unwrap();
+    fs::rename(moved.join("parcel.rs"), parent).unwrap();
+    case.edit(|v| {
+        v["inputs"]["options"]["out"] = json!("src");
+        let files = v["files"].as_object_mut().unwrap();
+        let product = files.remove("src/parcel.rs").unwrap();
+        files.insert("src".into(), product);
+    });
+    for out in [case.check(), case.reproduce()] {
+        assert_eq!(
+            report(out, 1, "drift")["differences"],
+            json!(["generated/src", PRODUCT, VECTOR])
+        );
+    }
+}
+
+#[test]
+#[ignore = "WG05 review regressions for #1179"]
+fn malformed_generator_version_is_a_usage_error() {
+    let mut case = Case::new();
+    case.version = "oops".into();
+    for out in [case.check(), case.reproduce()] {
+        assert_eq!(out.status.code(), Some(2), "{out:?}");
+        refused(out, "invalid generator version pin");
+    }
+}
+
+#[test]
 fn consistency_checks_the_actual_metadata() {
     let case = Case::new();
     fs::write(case.checkout.join(META), "stale").unwrap();
