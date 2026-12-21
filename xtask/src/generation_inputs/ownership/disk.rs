@@ -222,3 +222,42 @@ impl Snapshot {
         Ok(())
     }
 }
+
+impl Snapshot {
+    pub(super) fn paths(&self) -> impl Iterator<Item = &str> {
+        self.entries.keys().map(String::as_str)
+    }
+
+    pub(super) fn owns(&self, name: &str, file: &File) -> Result<bool, Error> {
+        let meta = file.metadata().map_err(failure)?;
+        Ok(self
+            .entries
+            .get(name)
+            .is_some_and(|entry| entry.device == meta.dev() && entry.inode == meta.ino()))
+    }
+
+    // Compare with an exact projection of our own writes. Only their immediate
+    // parent directories may change stamps. File keys alone miss empty dirs.
+    pub(super) fn reflects(
+        &self,
+        observed: &Self,
+        files: &BTreeMap<String, String>,
+        parents: &[&str],
+    ) -> bool {
+        observed.files == *files
+            && self.entries.len().saturating_sub(self.files.len())
+                == observed.entries.len().saturating_sub(observed.files.len())
+            && self.entries.iter().all(|(path, before)| {
+                if self.files.contains_key(path) && self.files.get(path) != files.get(path) {
+                    return true;
+                }
+                observed.entries.get(path).is_some_and(|after| {
+                    if parents.contains(&path.as_str()) {
+                        before.device == after.device && before.inode == after.inode
+                    } else {
+                        before == after
+                    }
+                })
+            })
+    }
+}

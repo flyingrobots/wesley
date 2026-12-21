@@ -224,8 +224,20 @@ fn assert_reasons(bytes: &[u8], last: &str) {
     );
 }
 
+fn observed_journal(run: &Run) -> Value {
+    let schema: Value = serde_json::from_str(include_str!(
+        "../../schemas/xtask-generation-journal-v1.schema.json"
+    ))
+    .unwrap();
+    let value = serde_json::from_slice(&fs::read(run.root().join(JOURNAL)).unwrap()).unwrap();
+    jsonschema::validator_for(&schema)
+        .unwrap()
+        .validate(&value)
+        .unwrap();
+    value
+}
+
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn two_replacements_match_native_emission_and_preview_in_fresh_roots() {
     let old = expected(OLD);
     let new = expected(NEW);
@@ -250,7 +262,6 @@ fn two_replacements_match_native_emission_and_preview_in_fresh_roots() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn a_last_target_conflict_preserves_every_byte() {
     for options in [&[][..], &["--dry-run"][..]] {
         let mut run = Run::start(options);
@@ -264,7 +275,6 @@ fn a_last_target_conflict_preserves_every_byte() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn creating_metadata_requires_an_unowned_destination_to_be_absent() {
     let mut clean = Run::start(&["--new-metadata"]);
     let mut after = clean.tree();
@@ -272,7 +282,15 @@ fn creating_metadata_requires_an_unowned_destination_to_be_absent() {
     for (path, bytes) in expected(NEW) {
         after.insert(format!("fixture/{path}"), bytes);
     }
-    assert_reasons(&clean.finish(0, "prepared"), "create");
+    clean.advance("planned");
+    clean.advance("prepared");
+    let journal = observed_journal(&clean);
+    assert_eq!(
+        journal.pointer("/operations/1/oldSha256"),
+        Some(&Value::Null)
+    );
+    assert_eq!(journal.pointer("/operations/1/backup"), Some(&Value::Null));
+    assert_reasons(&clean.finish(0, VECTOR), "create");
     assert_eq!(clean.tree(), after);
     let mut collision = Run::start(&["--new-metadata"]);
     fs::write(collision.root().join(META), b"unowned").unwrap();
@@ -282,7 +300,6 @@ fn creating_metadata_requires_an_unowned_destination_to_be_absent() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn writer_admission_is_exclusive_before_staging() {
     let mut run = Run::start(&[]);
     let competitor = File::open(run.root().join("state/writer.lock")).unwrap();
@@ -294,7 +311,6 @@ fn writer_admission_is_exclusive_before_staging() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn every_changed_fact_after_planning_invalidates_admission() {
     for path in [
         "fixture/source/input.graphql",
@@ -313,7 +329,6 @@ fn every_changed_fact_after_planning_invalidates_admission() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn an_empty_directory_added_under_lock_blocks_the_first_rename() {
     let mut run = Run::start(&[]);
     run.advance("planned");
@@ -325,7 +340,6 @@ fn an_empty_directory_added_under_lock_blocks_the_first_rename() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn a_last_minute_edit_after_staging_blocks_the_first_rename() {
     for path in [META, "output/.model.rs.new", "state/model.rs.old", JOURNAL] {
         let mut run = Run::start(&[]);
@@ -339,7 +353,6 @@ fn a_last_minute_edit_after_staging_blocks_the_first_rename() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn unfinished_recovery_material_blocks_new_staging() {
     let mut run = Run::start(&[]);
     fs::write(run.root().join(JOURNAL), "{}\n").unwrap();
@@ -351,7 +364,6 @@ fn unfinished_recovery_material_blocks_new_staging() {
 // Golden WG03 operation layout. Build identities from independent emissions.
 // A process killed at a barrier cannot run any Drop-based recovery.
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn an_interruption_retains_backups_until_after_manifest_replacement() {
     let old = expected(OLD);
     let new = expected(NEW);
@@ -375,6 +387,7 @@ fn an_interruption_retains_backups_until_after_manifest_replacement() {
         wanted.extend(prepared.clone());
         run.advance("planned");
         run.advance("prepared");
+        assert_eq!(observed_journal(&run), journal);
         let competitor = File::open(run.root().join("state/writer.lock")).unwrap();
         assert!(matches!(
             competitor.try_lock(),
@@ -394,7 +407,6 @@ fn an_interruption_retains_backups_until_after_manifest_replacement() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn a_local_edit_to_unchanged_metadata_also_blocks_replacement() {
     let mut run = Run::start(&[]);
     fs::write(run.root().join("source/input.graphql"), OLD).unwrap();
@@ -409,7 +421,6 @@ fn a_local_edit_to_unchanged_metadata_also_blocks_replacement() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn an_unexpected_empty_output_directory_blocks_the_plan() {
     let mut run = Run::start(&[]);
     fs::create_dir(run.root().join("output/empty")).unwrap();
@@ -419,7 +430,6 @@ fn an_unexpected_empty_output_directory_blocks_the_plan() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn a_replaced_directory_with_identical_files_invalidates_the_plan() {
     let mut run = Run::start(&[]);
     run.advance("planned");
@@ -435,7 +445,6 @@ fn a_replaced_directory_with_identical_files_invalidates_the_plan() {
 }
 
 #[test]
-#[ignore = "WG03 red checkpoint for #1177"]
 fn the_fixture_never_adopts_an_existing_write_root() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("fixture")).unwrap();

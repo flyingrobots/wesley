@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- On Unix, contributors can [stage two native outputs in a disposable fixture](docs/generation-stage.md) with `cargo xtask generation-stage`. A conflict at either destination preserves both outputs and the prior vector (#1177).
+
 - `wesley-bin` (`wesley build --check [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]`): added read-only CI drift verification over `StagedBuildPlan` without calling `publish()`, comparing every planned built-in and external-target artifact byte-for-byte against `workspaceRoot/<artifact.path>` via `symlink_metadata`, exiting `0` when all artifacts exist as regular files and match or exiting `2` with a deterministic drifted-path report (`missing`, `modified`, `not_regular_file`) in both human text and `--json` / `wesley.build.result` (`checked`, `drifted`), while cleaning up RAII staging directories on both success and failure (#1208).
 
 - `wesley-bin` (`wesley build [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]`): added multi-schema build orchestration over `ProjectManifest` with upward manifest discovery, `--schema` (id or path) and `--target` filtering that fails closed before invoking any target on unknown selectors, pre-execution validation of all selected external target descriptors (`descriptor.name == target.name`), single-pass schema lowering per unique schema (`lower_schema_sdl`, `compute_registry_hash`, `list_schema_operations_sdl`), staged execution of bound built-in emitters (`rust`, `typescript`, `le-binary-rust`, `le-binary-typescript`) and external targets, cross-target output path collision detection before writing, and atomic Stage 5 publication (#1204).

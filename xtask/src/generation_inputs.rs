@@ -65,6 +65,10 @@ impl<'a> Generation<'a> {
     }
 
     fn freeze(&self) -> Result<Value, Error> {
+        Ok(self.capture()?.vector)
+    }
+
+    fn capture(&self) -> Result<native::Emission, Error> {
         let closure = closure::capture(&self.root, &self.recipe)?;
         let generator = native::Generator::pinned(
             self.executable,
@@ -78,10 +82,10 @@ impl<'a> Generation<'a> {
         staging
             .close()
             .map_err(|error| Error::with_source("cannot remove scratch directory", error))?;
-        let mut vector = result?;
+        let mut emission = result?;
         // Independent of serde_json's map backing and the workspace's feature selection.
-        vector.sort_all_objects();
-        Ok(vector)
+        emission.vector.sort_all_objects();
+        Ok(emission)
     }
 }
 

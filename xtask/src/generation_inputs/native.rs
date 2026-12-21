@@ -15,6 +15,14 @@ use std::{
 const PRODUCT_LIMIT: u64 = 32 * 1024 * 1024;
 const SOURCE: &str = "input.graphql";
 
+pub(super) struct Emission {
+    pub(super) vector: Value,
+    #[cfg(unix)]
+    pub(super) product: Vec<u8>,
+    #[cfg(unix)]
+    pub(super) metadata: Vec<u8>,
+}
+
 pub(super) struct Generator<'a> {
     executable: PathBuf,
     pin: &'a str,
@@ -32,7 +40,7 @@ struct Metadata {
     execution_mode: String,
 }
 
-fn check_binary(path: &Path, pin: &str) -> Result<(), Error> {
+pub(super) fn check_binary(path: &Path, pin: &str) -> Result<(), Error> {
     let file =
         File::open(path).map_err(|error| Error::with_source("cannot open generator", error))?;
     let mut hash = Sha256::new();
@@ -100,7 +108,7 @@ impl<'a> Generator<'a> {
         cwd: &Path,
         recipe: &Recipe,
         source: &Closure,
-    ) -> Result<Value, Error> {
+    ) -> Result<Emission, Error> {
         let mut input = File::create_new(cwd.join(SOURCE))
             .map_err(|error| Error::with_source("cannot create captured SDL", error))?;
         input
@@ -133,7 +141,13 @@ impl<'a> Generator<'a> {
         {
             return Err(Error::Usage("generator versions disagree".into()));
         }
-        Ok(self.vector(recipe, source, &observations, &merged))
+        Ok(Emission {
+            vector: self.vector(recipe, source, &observations, &merged),
+            #[cfg(unix)]
+            product: observations.product,
+            #[cfg(unix)]
+            metadata: observations.metadata,
+        })
     }
 
     fn vector(
@@ -167,6 +181,10 @@ impl<'a> Generator<'a> {
 }
 
 struct Observations {
+    #[cfg(unix)]
+    product: Vec<u8>,
+    #[cfg(unix)]
+    metadata: Vec<u8>,
     l1: Value,
     files: Value,
     meta: Metadata,
@@ -206,6 +224,10 @@ impl Observations {
         Ok(Self {
             l1: json!({"version":version,"sha256":sha256(&ir),"format":"schema lower --json --human"}),
             files: Value::Object(files),
+            #[cfg(unix)]
+            product,
+            #[cfg(unix)]
+            metadata,
             meta,
         })
     }
