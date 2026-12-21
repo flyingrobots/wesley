@@ -167,7 +167,6 @@ impl Case {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn clean_emissions_match_both_reviewed_products() {
     for sdl in [SDL.to_owned(), format!("# shifted source\n{SDL}")] {
         let case = Case::new(&sdl);
@@ -193,7 +192,6 @@ fn clean_emissions_match_both_reviewed_products() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn explicit_association_rejects_a_syntactically_valid_extra_package_key() {
     let case = Case::new(SDL);
     case.generated();
@@ -217,7 +215,6 @@ fn explicit_association_rejects_a_syntactically_valid_extra_package_key() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn schema_closes_each_table_and_checks_present_values() {
     let case = Case::new(SDL);
     case.generated();
@@ -259,7 +256,6 @@ fn schema_closes_each_table_and_checks_present_values() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn repeated_sections_escape_overrides_and_description_lines() {
     let sdl = SDL.replace("Apache-2.0", r#"A\"\\\n\u007f"#);
     let case = Case::new(&sdl);
@@ -272,7 +268,6 @@ fn repeated_sections_escape_overrides_and_description_lines() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn occupied_output_keeps_both_products() {
     let case = Case::new(SDL);
     case.generated();
@@ -284,7 +279,6 @@ fn occupied_output_keeps_both_products() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 red checkpoint until native TOML emission"]
 fn recursion_fails_before_creating_a_bundle() {
     let case = Case::new("type VendorManifest { nested: VendorManifest }");
     let refusal = case.emit();
@@ -336,4 +330,102 @@ fn regeneration_checks_both_digests_against_the_compiler() {
         );
         fs::write(&file, original).unwrap();
     }
+}
+
+#[test]
+#[ignore = "WT02 #1186 red checkpoint until WG05 integration"]
+fn a_toml_recipe_cannot_grant_output_ownership() {
+    let case = Case::new(SDL);
+    let destination = case.0.path().join("new-output");
+    let out = Command::new(XTASK)
+        .env_clear()
+        .current_dir(case.0.path())
+        .args([
+            "generation-ownership",
+            "trusted",
+            "recipe.json",
+            "wesley",
+            &compiler().1,
+            REVISION,
+            "lock",
+            "scratch",
+            "new-output",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("ownership requires a native v1 vector"),
+        "{out:?}"
+    );
+    assert!(!destination.exists());
+    assert_eq!(
+        fs::read_dir(case.0.path().join("scratch")).unwrap().count(),
+        0
+    );
+}
+
+#[test]
+#[ignore = "WT02 #1186 red checkpoint until WG05 integration"]
+fn a_mixed_version_or_target_cannot_enter_verification() {
+    let case = Case::new(SDL);
+    let frozen = case.freeze();
+    assert!(frozen.status.success(), "{frozen:?}");
+    let vector: Value = serde_json::from_slice(&frozen.stdout).unwrap();
+    let meta = case.generated();
+    let version = meta["generatorVersion"].as_str().unwrap();
+    for (pointer, wrong) in [
+        ("/vectorVersion", json!(1)),
+        ("/inputs/target", json!("rust")),
+        ("/inputs/profile", json!("wesley-native/v1")),
+        ("/inputs/options/typeRoot", json!("Package")),
+        ("/inputs/options/templateOut", json!(SCHEMA)),
+        ("/inputs/emitter/name", json!("wesley-emit-rust")),
+    ] {
+        let mut edited = vector.clone();
+        *edited.pointer_mut(pointer).unwrap() = wrong;
+        edited.sort_all_objects();
+        fs::write(
+            case.0.path().join("checkout/vector.json"),
+            format!("{edited}\n"),
+        )
+        .unwrap();
+        let output = Command::new(XTASK)
+            .env_clear()
+            .current_dir(case.0.path())
+            .args([
+                "generation-verify",
+                "consistency",
+                "checkout",
+                "trusted",
+                "recipe.json",
+                &compiler().1,
+                version,
+                REVISION,
+                "lock",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{pointer}: {output:?}");
+        assert!(output.stdout.is_empty(), "{pointer}: {output:?}");
+    }
+}
+
+#[test]
+fn repeated_descriptions_fail_at_the_rendered_byte_limit_before_output() {
+    let children = (0..65)
+        .map(|i| format!("c{i}: Child!"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let description = "x".repeat(65_536);
+    let case = Case::new(&format!(
+        "type VendorManifest {{ {children} }} \"{description}\" type Child {{ a: Int }}"
+    ));
+    let refused = case.emit();
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("TOML product exceeds 4 MiB"),
+        "{refused:?}"
+    );
+    assert!(!refused.status.success());
+    assert!(!case.0.path().join("checkout/generated").exists());
 }

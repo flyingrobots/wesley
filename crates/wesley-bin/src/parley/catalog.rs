@@ -23,6 +23,10 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("schema hash", "Compute the Wesley registry hash"),
     ("schema operations", "List schema root operations"),
     ("schema diff", "Compare the two schema states"),
+    (
+        "emit toml",
+        "Write a TOML schema and starter in a new directory",
+    ),
     ("emit rust", "Write Rust bindings"),
     ("emit typescript", "Write TypeScript bindings"),
     ("emit le-binary-rust", "Write Rust binary codecs"),
@@ -43,7 +47,9 @@ pub(super) fn effects(cmd: &str, discovery: bool) -> Value {
     } else {
         &["command inputs and project configuration"]
     };
-    let writes: &[&str] = if !discovery && cmd.starts_with("emit ") {
+    let writes: &[&str] = if !discovery && cmd == "emit toml" {
+        &["--out (new directory with schema and starter)"]
+    } else if !discovery && cmd.starts_with("emit ") {
         &["--out", "--metadata-out (when supplied)"]
     } else if !discovery && cmd == "target run" {
         &["--out-dir (or descriptor defaultOutDir)"]
@@ -52,7 +58,7 @@ pub(super) fn effects(cmd: &str, discovery: bool) -> Value {
     } else {
         &[]
     };
-    json!({"reads":reads,"writes":writes,"network":false,"idempotent":true,"bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]})
+    json!({"reads":reads,"writes":writes,"network":false,"idempotent":discovery || cmd != "emit toml","bookkeeping":[{"op":"create","scope":"receipt and local ignore file"}]})
 }
 
 pub(super) fn result_id(cmd: &str) -> String {

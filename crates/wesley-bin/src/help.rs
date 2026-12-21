@@ -21,6 +21,7 @@ Commands:
   schema hash               Print the Wesley L1 registry hash for GraphQL SDL
   schema operations         List Query/Mutation/Subscription root operations
   schema diff               Compare GraphQL SDL states as Wesley L1 IR
+  emit toml                 Write a closed JSON Schema and a TOML starter
   emit rust                 Emit Rust models and operation bindings from GraphQL SDL
   emit typescript           Emit TypeScript declarations and operation bindings from GraphQL SDL
   emit le-binary-typescript Emit TypeScript LE binary codecs from GraphQL SDL
@@ -165,6 +166,7 @@ Emits model declarations and root operation bindings when the schema declares
 Query, Mutation, or Subscription fields.
 
 Usage:
+  wesley emit toml --schema <path> --root <type> --out <new-directory>
   wesley emit rust --schema <path> --out <path> [--metadata-out <path>]
   wesley emit typescript --schema <path> --out <path> [--metadata-out <path>]
   wesley emit le-binary-typescript --schema <path> --out <path> [--metadata-out <path>] [--codec-import <path>]
@@ -172,7 +174,8 @@ Usage:
 
 Options:
   -s, --schema <path>    GraphQL SDL file, or - for stdin; pass only once
-  --out <path>           Output file
+  --out <path>           Output file, or a new directory for TOML
+  --root <type>          Exact object or input object name (TOML only)
   --metadata-out <path>  Deterministic metadata JSON sidecar
   --codec-import <path>  Module specifier for Writer/Reader/CodecError (le-binary-* only)"
 }

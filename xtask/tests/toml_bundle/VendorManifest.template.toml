@@ -1,0 +1,27 @@
+# Placeholder values only. Review and replace before use.
+# A placeholder inventory.
+# Review each package.
+tags = ["example"]
+tree_digest = "0000000000000000000000000000000000000000000000000000000000000000"
+# A quoted identifier.
+# [this is not a table]
+vendor-id = "example"
+
+# Package contact
+[owner]
+http_server = "example"
+
+[[packages]]
+counts = [0]
+enabled = false
+license = "Apache-2.0"
+path = "example/file"
+published_on = "2000-01-01"
+
+# Package contact
+[packages.contact]
+http_server = "example"
+
+# Package contact
+[[packages.mirrors]]
+http_server = "example"

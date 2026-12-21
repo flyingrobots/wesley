@@ -610,3 +610,17 @@ fn build_check_machine_results_validate_against_advertised_schema() {
         0
     );
 }
+
+// Medium. Both the machine result and the stored receipt must satisfy discovery.
+command!(
+    emit_toml,
+    "emit_toml",
+    "emit",
+    "toml",
+    "--schema",
+    "s.graphql",
+    "--root",
+    "Query",
+    "--out",
+    "bundle"
+);

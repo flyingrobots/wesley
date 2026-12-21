@@ -6,4 +6,6 @@
 pub mod target_protocol;
 mod toml_profile;
 
-pub use toml_profile::{Problem, Site, TomlContract, TomlError, lower_toml_schema_sdl};
+pub use toml_profile::{
+    Problem, Site, TomlBundle, TomlContract, TomlError, emit_toml, lower_toml_schema_sdl,
+};
