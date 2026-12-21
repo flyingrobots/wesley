@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-bin` (`wesley_bin::target_protocol`): added typed `wesley-target-v1` request/response/artifact-manifest/diagnostic codecs with strict `additionalProperties: false` deserialization, `apiVersion` and `requestId` checks, duplicate-path and path-safety enforcement against `allowedOutputDirs`, and staged-file SHA-256 verification rejecting symlinks escaping `stagingOutputRoot` (#1202).
+
 - `wesley-core` (`ProjectManifest`, `DetailedSchemaPathConfig`, `ResolvedSchemaPath`, `ManifestTargetConfig`) now supports optional per-schema `schemaPaths[].targets` bindings (inheriting the `default: true` target when omitted, keeping explicit `targets: []` empty, and scoping `exclusiveGroup`/`conflictsWith` per resolved schema target set when any schema declares `targets`) and purely syntactic relative path-safety validation for `targets[].descriptor` (#1203).
 
 - Recorded [ADR 0005](docs/adr/ADR-0005-project-manifest-target-binding.md) specifying backward-compatible `ProjectManifest` per-schema target bindings (`schemaPaths[].targets`, `targets[].descriptor`), rejecting in-file comment hints for v1, and defining the `wesley-target-v1` execution handshake (#1201).
