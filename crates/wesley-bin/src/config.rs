@@ -199,6 +199,7 @@ fn manifest_with_paths_relative_to_cwd(
                         .iter()
                         .map(|glob| manifest_path_relative_string(manifest_path, glob))
                         .collect::<Result<Vec<_>, _>>()?,
+                    targets: config.targets.clone(),
                 }))
             }
         })
