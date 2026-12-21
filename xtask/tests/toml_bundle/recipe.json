@@ -1,0 +1,8 @@
+{
+  "root": "vendor.graphql",
+  "documents": [{ "path": "vendor.graphql", "imports": [] }],
+  "target": "toml",
+  "typeRoot": "VendorManifest",
+  "out": "VendorManifest.toml.schema.json",
+  "templateOut": "VendorManifest.template.toml"
+}
