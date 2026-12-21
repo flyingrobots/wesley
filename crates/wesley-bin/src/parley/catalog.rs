@@ -4,6 +4,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("wesley", "Compile a GraphQL schema"),
     ("normalize-sdl", "Normalize SDL or hash its normalized text"),
     ("doctor", "Run native health checks"),
+    ("build", "Compile project schemas across bound targets"),
     ("version", "Report the Wesley CLI version"),
     ("config", "Inspect project configuration"),
     ("target", "Validate and run external target descriptors"),
@@ -46,6 +47,8 @@ pub(super) fn effects(cmd: &str, discovery: bool) -> Value {
         &["--out", "--metadata-out (when supplied)"]
     } else if !discovery && cmd == "target run" {
         &["--out-dir (or descriptor defaultOutDir)"]
+    } else if !discovery && cmd == "build" {
+        &["manifest target outputDirs (or descriptor defaultOutDir)"]
     } else {
         &[]
     };

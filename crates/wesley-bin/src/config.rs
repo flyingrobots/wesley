@@ -144,7 +144,7 @@ pub(super) fn schema_path_or_manifest_default(
     }
 }
 
-fn load_manifest_from_options(
+pub(crate) fn load_manifest_from_options(
     output: &mut Output,
     options: &ParsedOptions,
 ) -> Result<(PathBuf, ProjectManifest), CliError> {
@@ -186,7 +186,7 @@ fn discover_manifest_path() -> Result<PathBuf, CliError> {
     ))
 }
 
-fn resolve_manifest_relative_path(manifest_path: &Path, path: &str) -> PathBuf {
+pub(crate) fn resolve_manifest_relative_path(manifest_path: &Path, path: &str) -> PathBuf {
     let path = PathBuf::from(path);
     if path.is_absolute() {
         path

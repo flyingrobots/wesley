@@ -1,6 +1,7 @@
 //! Native Wesley CLI entry point.
 
 mod artifact;
+mod build;
 mod config;
 mod doctor;
 mod emit;
@@ -47,6 +48,7 @@ fn run(args: &[String], output: &mut Output) -> Result<u8, CliError> {
             Ok(EXIT_OK)
         }
         Some("doctor") => doctor::run_doctor_command(args, output),
+        Some("build") => build::run_build_command(args, output),
         Some("config") => config::run_config_command(args, output),
         Some("target") => target::run_target_command(args, output),
         Some("schema") => schema::run_schema_command(args, output),

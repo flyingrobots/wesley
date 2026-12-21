@@ -225,6 +225,7 @@ command!(
     "s.graphql"
 );
 command!(target, "target_verify", "target", "verify", "target.json");
+command!(build, "build", "build");
 
 #[test]
 fn nested_help_identifies_the_specific_command_and_lists_failure_schemas() {

@@ -15,6 +15,7 @@ Usage:
 Commands:
   normalize-sdl            Print the Rust-core normalized SDL view
   doctor                   Run Rust-native health checks
+  build                    Compile project schemas across bound targets
   config validate          Validate a Wesley project manifest
   config inspect           Print resolved manifest schema paths and targets
   config changed-schemas   Select schema sets affected by changed files
@@ -79,6 +80,29 @@ Options:
 
 _Listing 3. Usage and options for `doctor`._
 
+## build
+
+Run `wesley --human build --help` to display this help in your terminal.
+
+```text
+Wesley multi-schema build
+
+Resolves a Wesley project manifest, lowers each selected schema once, executes
+bound built-in emitters and external targets, checks for cross-target output
+path collisions, and publishes artifacts atomically.
+
+Usage:
+  wesley build [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]
+
+Options:
+  --config <path>             Manifest path; defaults to upward discovery
+  -s, --schema <id-or-path>   Filter by schema id or path; may be passed more than once
+  --target <name>             Filter by declared target name; may be passed more than once
+  --json                      Emit JSON output
+```
+
+_Listing 4. Usage and options for `build`._
+
 ## config
 
 Run `wesley --human config validate --help` to display this help in your terminal.
@@ -103,7 +127,7 @@ Options:
   --json                 Emit JSON output
 ```
 
-_Listing 4. Usage and options for `config`._
+_Listing 5. Usage and options for `config`._
 
 ## target
 
@@ -125,7 +149,7 @@ Options:
   --json               Emit JSON output
 ```
 
-_Listing 5. Usage and options for `target`._
+_Listing 6. Usage and options for `target`._
 
 ## schema
 
@@ -165,7 +189,7 @@ Options:
   --json               Emit JSON output
 ```
 
-_Listing 6. Usage and options for `schema`._
+_Listing 7. Usage and options for `schema`._
 
 ## emit
 
@@ -190,7 +214,7 @@ Options:
   --codec-import <path>  Module specifier for Writer/Reader/CodecError (le-binary-* only)
 ```
 
-_Listing 7. Usage and options for `emit`._
+_Listing 8. Usage and options for `emit`._
 
 ## operation
 
@@ -210,7 +234,7 @@ Options:
   --json                  Emit JSON output
 ```
 
-_Listing 8. Usage and options for `operation`._
+_Listing 9. Usage and options for `operation`._
 
 ## Exit status
 

@@ -11,6 +11,7 @@ Usage:
 Commands:
   normalize-sdl            Print the Rust-core normalized SDL view
   doctor                   Run Rust-native health checks
+  build                    Compile project schemas across bound targets
   config validate          Validate a Wesley project manifest
   config inspect           Print resolved manifest schema paths and targets
   config changed-schemas   Select schema sets affected by changed files
@@ -49,6 +50,24 @@ Usage:
 Options:
   --json                 Emit JSON output
   --format text|json     Output format"
+}
+
+pub(crate) fn print_build_help() -> &'static str {
+    "\
+Wesley multi-schema build
+
+Resolves a Wesley project manifest, lowers each selected schema once, executes
+bound built-in emitters and external targets, checks for cross-target output
+path collisions, and publishes artifacts atomically.
+
+Usage:
+  wesley build [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]
+
+Options:
+  --config <path>             Manifest path; defaults to upward discovery
+  -s, --schema <id-or-path>   Filter by schema id or path; may be passed more than once
+  --target <name>             Filter by declared target name; may be passed more than once
+  --json                      Emit JSON output"
 }
 
 pub(crate) fn print_config_help() -> &'static str {
