@@ -1,6 +1,10 @@
 //! Filesystem SHA-256 verification for staged target artifacts.
 
+use crate::target_protocol::path_safety::normalize_workspace_relative_path;
 use crate::target_protocol::{TargetArtifactManifestV1, TargetArtifactV1, TargetProtocolError};
+use sha2::{Digest, Sha256};
+use std::fs::{self, File};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 /// Metadata proving a staged artifact exists as a regular file inside
@@ -51,13 +55,11 @@ impl VerifiedStagedArtifact {
 ///
 /// This function does not intentionally panic.
 pub fn verify_staged_artifact(
-    _staging_output_root: &Path,
-    _artifact: &TargetArtifactV1,
+    staging_output_root: &Path,
+    artifact: &TargetArtifactV1,
 ) -> Result<VerifiedStagedArtifact, TargetProtocolError> {
-    Err(TargetProtocolError::InvalidField {
-        field: "stagingOutputRoot",
-        reason: "not implemented",
-    })
+    let canonical_root = canonical_staging_root(staging_output_root)?;
+    verify_with_canonical_root(&canonical_root, artifact)
 }
 
 /// Verifies every artifact in `manifest` inside `staging_output_root` in declared order.
@@ -73,11 +75,162 @@ pub fn verify_staged_artifact(
 ///
 /// This function does not intentionally panic.
 pub fn verify_staged_manifest(
-    _staging_output_root: &Path,
-    _manifest: &TargetArtifactManifestV1,
+    staging_output_root: &Path,
+    manifest: &TargetArtifactManifestV1,
 ) -> Result<Vec<VerifiedStagedArtifact>, TargetProtocolError> {
-    Err(TargetProtocolError::InvalidField {
-        field: "stagingOutputRoot",
-        reason: "not implemented",
+    let canonical_root = canonical_staging_root(staging_output_root)?;
+    let mut verified = Vec::with_capacity(manifest.items().len());
+    for artifact in manifest.items() {
+        verified.push(verify_with_canonical_root(&canonical_root, artifact)?);
+    }
+    Ok(verified)
+}
+
+fn verify_with_canonical_root(
+    canonical_root: &Path,
+    artifact: &TargetArtifactV1,
+) -> Result<VerifiedStagedArtifact, TargetProtocolError> {
+    let canonical_staged = resolve_staged_regular_file(canonical_root, artifact.path())?;
+    let (actual_sha256, size_bytes) = hash_staged_file(&canonical_staged, artifact.path())?;
+
+    if actual_sha256 != artifact.sha256() {
+        return Err(TargetProtocolError::ArtifactDigestMismatch {
+            artifact_path: artifact.path().to_owned(),
+            expected: artifact.sha256().to_owned(),
+            actual: actual_sha256,
+        });
+    }
+
+    Ok(VerifiedStagedArtifact {
+        artifact_path: artifact.path().to_owned(),
+        staged_path: canonical_staged,
+        size_bytes,
+        sha256: actual_sha256,
     })
+}
+
+fn canonical_staging_root(staging_output_root: &Path) -> Result<PathBuf, TargetProtocolError> {
+    let canonical_root = fs::canonicalize(staging_output_root).map_err(|source| {
+        TargetProtocolError::InvalidStagingRoot {
+            path: staging_output_root.to_path_buf(),
+            source: Some(source),
+        }
+    })?;
+    if !canonical_root.is_dir() {
+        return Err(TargetProtocolError::InvalidStagingRoot {
+            path: staging_output_root.to_path_buf(),
+            source: None,
+        });
+    }
+    Ok(canonical_root)
+}
+
+fn resolve_staged_regular_file(
+    canonical_root: &Path,
+    artifact_path: &str,
+) -> Result<PathBuf, TargetProtocolError> {
+    let Some(segments) = normalize_workspace_relative_path(artifact_path) else {
+        return Err(TargetProtocolError::UnsafeArtifactPath {
+            path: artifact_path.to_owned(),
+        });
+    };
+
+    let mut current = canonical_root.to_path_buf();
+    for (index, segment) in segments.iter().enumerate() {
+        current.push(segment);
+        let is_leaf = index.saturating_add(1) == segments.len();
+        let metadata = fs::symlink_metadata(&current).map_err(|source| {
+            if source.kind() == io::ErrorKind::NotFound {
+                TargetProtocolError::StagedArtifactMissing {
+                    artifact_path: artifact_path.to_owned(),
+                }
+            } else {
+                TargetProtocolError::Io {
+                    artifact_path: artifact_path.to_owned(),
+                    source,
+                }
+            }
+        })?;
+
+        if metadata.file_type().is_symlink() {
+            let resolved = fs::canonicalize(&current).map_err(|_| {
+                TargetProtocolError::StagedArtifactSymlinkEscape {
+                    artifact_path: artifact_path.to_owned(),
+                }
+            })?;
+            if !resolved.starts_with(canonical_root) {
+                return Err(TargetProtocolError::StagedArtifactSymlinkEscape {
+                    artifact_path: artifact_path.to_owned(),
+                });
+            }
+            if is_leaf {
+                return Err(TargetProtocolError::StagedArtifactNotRegularFile {
+                    artifact_path: artifact_path.to_owned(),
+                });
+            }
+        } else if is_leaf && !metadata.is_file() {
+            return Err(TargetProtocolError::StagedArtifactNotRegularFile {
+                artifact_path: artifact_path.to_owned(),
+            });
+        }
+    }
+
+    let canonical_staged =
+        fs::canonicalize(&current).map_err(|source| TargetProtocolError::Io {
+            artifact_path: artifact_path.to_owned(),
+            source,
+        })?;
+    if !canonical_staged.starts_with(canonical_root) {
+        return Err(TargetProtocolError::StagedArtifactSymlinkEscape {
+            artifact_path: artifact_path.to_owned(),
+        });
+    }
+
+    Ok(canonical_staged)
+}
+
+fn hash_staged_file(
+    canonical_staged: &Path,
+    artifact_path: &str,
+) -> Result<(String, u64), TargetProtocolError> {
+    let mut file = File::open(canonical_staged).map_err(|source| TargetProtocolError::Io {
+        artifact_path: artifact_path.to_owned(),
+        source,
+    })?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 8192];
+    let mut total_bytes: u64 = 0;
+
+    loop {
+        let bytes_read = file
+            .read(&mut buffer)
+            .map_err(|source| TargetProtocolError::Io {
+                artifact_path: artifact_path.to_owned(),
+                source,
+            })?;
+        if bytes_read == 0 {
+            break;
+        }
+        let Some(chunk) = buffer.get(..bytes_read) else {
+            return Err(TargetProtocolError::Io {
+                artifact_path: artifact_path.to_owned(),
+                source: io::Error::other("read length exceeded buffer size"),
+            });
+        };
+        hasher.update(chunk);
+        let chunk_len = u64::try_from(bytes_read).map_err(|_| TargetProtocolError::Io {
+            artifact_path: artifact_path.to_owned(),
+            source: io::Error::other("staged artifact byte count overflow"),
+        })?;
+        total_bytes =
+            total_bytes
+                .checked_add(chunk_len)
+                .ok_or_else(|| TargetProtocolError::Io {
+                    artifact_path: artifact_path.to_owned(),
+                    source: io::Error::other("staged artifact byte count overflow"),
+                })?;
+    }
+
+    let digest = format!("sha256:{}", hex::encode(hasher.finalize()));
+    Ok((digest, total_bytes))
 }

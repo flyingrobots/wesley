@@ -16,8 +16,6 @@ pub enum TargetProtocolError {
         /// Underlying `serde_json` error.
         source: serde_json::Error,
     },
-    /// Failed to compute a registry hash from a `WesleyIR`.
-    Core(wesley_core::WesleyError),
     /// A serialized IR or operation payload was not a JSON object as required by schema.
     ExpectedJsonObject {
         /// Field or payload name expected to be a JSON object.
@@ -122,7 +120,6 @@ impl fmt::Display for TargetProtocolError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Json { context, source } => write!(f, "failed to process {context}: {source}"),
-            Self::Core(source) => write!(f, "core lowering or hashing failed: {source}"),
             Self::ExpectedJsonObject { field } => {
                 write!(f, "expected JSON object for `{field}`")
             }
@@ -209,7 +206,6 @@ impl std::error::Error for TargetProtocolError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Json { source, .. } => Some(source),
-            Self::Core(source) => Some(source),
             Self::InvalidStagingRoot {
                 source: Some(source),
                 ..

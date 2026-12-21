@@ -8,6 +8,52 @@
 //! - `schemas/wesley-target-response-v1.schema.json`
 //! - `schemas/wesley-target-artifact-manifest-v1.schema.json`
 //! - `schemas/wesley-target-diagnostic-v1.schema.json`
+//!
+//! # Example
+//!
+//! ```
+//! use wesley_bin::target_protocol::{
+//!     TargetCapabilityContextInput, TargetRequestInput, TargetRequestIr,
+//!     TargetRequestOperations, TargetRequestSchemaInput, TargetRequestTargetInput,
+//!     TargetRequestV1, TargetResponseStatus, parse_and_validate_response,
+//! };
+//! use wesley_core::{list_schema_operations_sdl, lower_schema_sdl};
+//!
+//! let sdl = "type Query { hello: String! }";
+//! let ir = lower_schema_sdl(sdl)?;
+//! let operations = list_schema_operations_sdl(sdl)?;
+//!
+//! let request = TargetRequestV1::new(TargetRequestInput {
+//!     request_id: "req-1".to_owned(),
+//!     workspace_root: "/workspace".to_owned(),
+//!     schema: TargetRequestSchemaInput::from_ir("hello", "schema.graphql", &ir)?,
+//!     ir: TargetRequestIr::from_ir(&ir)?,
+//!     operations: TargetRequestOperations::from_operations(&operations)?,
+//!     target: TargetRequestTargetInput {
+//!         name: "sample".to_owned(),
+//!         module: None,
+//!         output_dir: "generated/sample".to_owned(),
+//!     },
+//!     capability_context: TargetCapabilityContextInput {
+//!         allowed_output_dirs: vec!["generated/sample".to_owned()],
+//!         staging_output_root: "/tmp/staging/req-1".to_owned(),
+//!     },
+//! })?;
+//!
+//! let response_json = r#"{
+//!     "apiVersion": "wesley.target-response/v1",
+//!     "requestId": "req-1",
+//!     "status": "error",
+//!     "diagnostics": []
+//! }"#;
+//! let response = parse_and_validate_response(
+//!     response_json,
+//!     request.request_id(),
+//!     request.capability_context().allowed_output_dirs(),
+//! )?;
+//! assert_eq!(response.status(), TargetResponseStatus::Error);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 mod error;
 mod path_safety;
