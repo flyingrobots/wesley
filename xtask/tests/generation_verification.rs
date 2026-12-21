@@ -9,13 +9,17 @@
     reason = "test setup fails loudly"
 )]
 
+#[path = "support/fixture_process.rs"]
+mod fixture_process;
+
+use fixture_process::{FixtureCommand, write_executable};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fmt::Write as _,
     fs,
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+    os::unix::fs::{MetadataExt, symlink},
     path::{Path, PathBuf},
     process::{Command, Output},
     sync::OnceLock,
@@ -42,7 +46,7 @@ fn compiler() -> &'static (Vec<u8>, String) {
             .arg("built-cli")
             .env("CARGO_NET_OFFLINE", "true")
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-            .output()
+            .fixture_output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");
         let path = PathBuf::from(String::from_utf8(out.stdout).unwrap().trim_end());
@@ -119,8 +123,7 @@ impl Case {
         // replay. Give each fixture its own copy of the pinned bytes.
         let (bytes, pin) = compiler();
         let exe = cwd.join("wesley");
-        fs::write(&exe, bytes).unwrap();
-        fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
+        write_executable(&exe, bytes).unwrap();
         let version = Self::emit(cwd);
         let frozen = Command::new(XTASK)
             .current_dir(cwd)
@@ -128,7 +131,7 @@ impl Case {
             .args(["generation-inputs", "trusted", "recipe.json"])
             .arg(exe)
             .args([pin, REVISION, "lock", "scratch"])
-            .output()
+            .fixture_output()
             .unwrap();
         assert!(frozen.status.success(), "{frozen:?}");
         fs::write(checkout.join(VECTOR), frozen.stdout).unwrap();
@@ -154,7 +157,7 @@ impl Case {
                 "checkout/generated/meta.json",
                 "--human",
             ])
-            .output()
+            .fixture_output()
             .unwrap();
         assert!(emit.status.success(), "{emit:?}");
         let meta: Value =
@@ -188,7 +191,7 @@ impl Case {
                 "lock",
             ])
             .args(tail)
-            .output()
+            .fixture_output()
             .unwrap();
         assert_eq!(
             before,
@@ -229,8 +232,7 @@ impl Case {
         let probe = self.root.path().join("probe");
         symlink("wesley", self.root.path().join("real")).unwrap();
         let script = format!("#!/bin/bash\nset -euo pipefail\n../../real \"$@\"\n{body}\n");
-        fs::write(&probe, &script).unwrap();
-        fs::set_permissions(&probe, fs::Permissions::from_mode(0o700)).unwrap();
+        write_executable(&probe, script.as_bytes()).unwrap();
         let pin = digest(script.as_bytes());
         self.edit(|vector| {
             for field in ["generator", "emitter", "scalarMappings", "templates"] {
