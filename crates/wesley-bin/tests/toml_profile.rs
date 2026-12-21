@@ -359,3 +359,28 @@ fn repeated_table_references_count_toward_the_expansion_limit() {
         "{error:?}"
     );
 }
+
+rejects!(
+    extensions_cannot_stand_in_for_missing_field_types,
+    "type Root { x: Child } extend type Child { x: String }",
+    "Root.x",
+    1,
+    13,
+    UnsupportedType
+);
+rejects!(
+    builtin_scalars_cannot_be_shadowed_by_tables,
+    "type Root { x: Float } type Float { x: String }",
+    "Root.x",
+    1,
+    13,
+    UnsupportedType
+);
+rejects!(
+    an_undefined_field_type_names_the_reference_site,
+    "type Root { x: Unknown }",
+    "Root.x",
+    1,
+    13,
+    UnsupportedType
+);
