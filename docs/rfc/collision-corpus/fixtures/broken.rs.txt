@@ -1,0 +1,2 @@
+pub struct Plan {
+    pub title: String,

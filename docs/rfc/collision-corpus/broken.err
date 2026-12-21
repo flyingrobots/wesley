@@ -1,0 +1,7 @@
+error: this file contains an unclosed delimiter
+ --> corpus/broken.rs:2:24
+  |
+1 | pub struct Plan {
+  |                 - unclosed delimiter
+2 |     pub title: String,
+  |                       ^

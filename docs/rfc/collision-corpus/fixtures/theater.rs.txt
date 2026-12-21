@@ -1,0 +1,4 @@
+pub struct Stage {
+    pub width_mm: u32,
+    pub depth_mm: u32,
+}

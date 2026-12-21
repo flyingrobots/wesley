@@ -1,0 +1,4 @@
+population	files	fully_parsed_files	eligible_declarations	exact_matches	TP	FP	TN	FN	precision	recall
+original_subset	10	9	8	6	2	4	1	1	2/6	2/3
+added_homonyms	2	2	2	2	0	2	0	0	0/2	undefined
+expanded_total	12	11	10	8	2	6	1	1	2/8	2/3

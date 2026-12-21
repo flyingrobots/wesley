@@ -1,0 +1,13 @@
+path	rustfmt_exit	coverage	eligible	leads	limits
+alias.rs	0	parsed	1	1	References inside aliases are not separate declarations.
+boundary.rs	0	parsed	0	0	One nested struct. One macro invocation without expansion.
+broken.rs	1	failed	0	0	Unclosed delimiter. See broken.err.
+copy.rs	0	parsed	1	1	-
+decoy.rs	0	parsed	0	0	One comment and one string containing declaration text.
+display.rs	0	parsed	1	0	-
+generated.rs	0	parsed	2	2	Ownership unknown for exclusion.
+renamed.rs	0	parsed	1	0	-
+subscription.rs	0	parsed	1	1	-
+theater.rs	0	parsed	1	1	-
+variant.rs	0	parsed	1	1	-
+wrapper.rs	0	parsed	1	1	No type checking or dependency resolution.
