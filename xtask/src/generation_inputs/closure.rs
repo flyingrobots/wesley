@@ -44,7 +44,25 @@ fn resolve(recipe: &Recipe) -> Result<Graph<'_>, Error> {
         }
         graph.insert(&doc.path, &doc.imports);
     }
+    check_ancestors(&names)?;
     Ok(graph)
+}
+
+// A prior vector has no source tree to consult. Each document must be able
+// to exist as a regular file beside all the others, in any declaration order.
+fn check_ancestors(names: &BTreeSet<String>) -> Result<(), Error> {
+    for name in names {
+        let mut path = name.as_str();
+        while let Some((parent, _)) = path.rsplit_once('/') {
+            if names.contains(parent) {
+                return Err(Error::Usage(format!(
+                    "document path collision: {parent} is a directory in {name}"
+                )));
+            }
+            path = parent;
+        }
+    }
+    Ok(())
 }
 
 // Depth is bounded by the number of distinct declared nodes. Shared imports

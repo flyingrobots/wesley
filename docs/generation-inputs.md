@@ -3,7 +3,7 @@ title: Native generation input vectors
 summary: Reproduce a native emission in private scratch and compare its inputs and outputs with a prior vector and a dedicated output directory.
 type: reference
 created: 2026-12-20T18:00:00-08:00
-updated: 2026-12-20T19:37:00-08:00
+updated: 2026-12-21T01:38:00-08:00
 ---
 
 # Native generation input vectors
@@ -55,7 +55,7 @@ Use a UTF-8 JSON object up to 65,536 bytes. Omit optional keys to select their d
 
 _Table 1. The recipe cannot name an executable, add environment variables or select physical output locations._
 
-Use relative slash paths of at most 1,024 UTF-8 bytes without empty components, dot segments, colons, backslashes, controls or trailing dots or spaces in a component. Document names must be unique after lowercasing. The two destinations must be distinct after lowercasing and neither can be an ancestor of the other. Use nonempty portable import strings up to 1,024 bytes without controls, quotes, backticks, backslashes, a leading slash or dash, or `:/`.
+Use relative slash paths of at most 1,024 UTF-8 bytes without empty components, dot segments, colons, backslashes, controls or trailing dots or spaces in a component. After lowercasing, document paths must be unique and no document may be a directory for another. The same rule applies to the two destinations. Use nonempty portable import strings up to 1,024 bytes without controls, quotes, backticks, backslashes, a leading slash or dash, or `:/`.
 
 The declared graph supplies composition order. SDL comments do not declare imports. Resolve dependencies depth first in import order and include each document once before its importer. A missing document, cycle, duplicate edge, link in a document path, undeclared edge or unreachable declaration stops the run. Read at most 1 MiB of UTF-8 SDL in total without a byte order mark. Normalize CRLF and CR to LF and join documents with one additional LF. Check the logical read set against the graph. Require both native receipts to report the merged document as the sole input with its exact digest. Receipts describe instrumented reads and cannot detect arbitrary operating system access.
 
@@ -92,6 +92,8 @@ cargo xtask generation-ownership test/fixtures/typescript-emitter "$scratch/reci
 _Listing 2. With no prior vector, this exits 0 and reports `create` for `parcel.json` and `parcel.rs`. Both directories remain empty._
 
 For an existing generation, append two positional arguments after the output directory, the prior [WG01 vector](../schemas/xtask-generation-vector-v1.schema.json) file and its independently recorded lowercase SHA-256. Pin the complete canonical bytes, including the LF. The reader checks the digest, encoding, 256 KiB limit, input graph, compiler identities, resolved options, targets and exact output inventory. A digest calculated from an unreviewed candidate gives no assurance about ownership. Omit both arguments on first use. Every existing file then starts unowned.
+
+The reader checks document paths before inspecting the output directory. A prior vector that declares both `input.graphql` and `input.graphql/child` fails with `document path collision` and exit status 2, even if the output bytes match. Siblings such as `input.graphql` and `input.graphql-extra` are valid.
 
 ### Read the comparison
 

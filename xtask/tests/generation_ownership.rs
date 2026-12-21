@@ -327,7 +327,6 @@ fn prior_with_import(root: &Path, import: &str) -> String {
 
 // RFC 0002 §2 requires a verifiable prior even when all three products agree.
 #[test]
-#[ignore = "WG02 #1176 F-1 until the graph validation fix"]
 fn a_prior_document_used_as_a_directory_cannot_authorize_matching_output() {
     let dir = fixture();
     let root = dir.path();
@@ -337,7 +336,6 @@ fn a_prior_document_used_as_a_directory_cannot_authorize_matching_output() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 F-1 until the graph validation fix"]
 fn a_prior_document_used_as_a_directory_is_refused_before_output_access() {
     let dir = fixture();
     let root = dir.path();

@@ -61,7 +61,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - The experimental Rust API `wesley_bin::lower_toml_schema_sdl` lowers one named object or input object to an in-memory TOML contract. It rejects unsupported shapes and reports both declarations on wire-name collisions. Profiles can inspect source positions and string literals with `wesley_core::ProfileSource` without changing the L1 wire format or registry hash (#1185).
 
-- On Unix, `cargo xtask generation-ownership` [compares recorded, on-disk and regenerated outputs](docs/generation-inputs.md#compare-ownership) without publishing, adopting or removing files (#1176).
+- On Unix, `cargo xtask generation-ownership` [compares recorded, on-disk and regenerated outputs](docs/generation-inputs.md#compare-ownership) without publishing, adopting or removing files. It rejects prior vectors that use a document as a directory before inspecting the output directory (#1176).
 
 ### Changed
 
