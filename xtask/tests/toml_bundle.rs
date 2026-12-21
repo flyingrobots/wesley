@@ -7,11 +7,14 @@
     reason = "fixture failures identify the missing precondition"
 )]
 
+#[path = "support/fixture_process.rs"]
+mod fixture_process;
+
+use fixture_process::{FixtureCommand, write_executable};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::Path,
     process::{Command, Output},
     sync::OnceLock,
@@ -40,7 +43,7 @@ fn compiler() -> &'static (Vec<u8>, String) {
             .arg("built-cli")
             .env("CARGO_NET_OFFLINE", "true")
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-            .output()
+            .fixture_output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");
         let bytes = fs::read(String::from_utf8(out.stdout).unwrap().trim_end()).unwrap();
@@ -64,8 +67,8 @@ impl Case {
         fs::write(cwd.join("recipe.json"), RECIPE).unwrap();
         fs::write(cwd.join("lock"), "version = 4\n").unwrap();
         let exe = cwd.join("wesley");
-        fs::write(&exe, &compiler().0).unwrap();
-        fs::set_permissions(exe, fs::Permissions::from_mode(0o700)).unwrap();
+        let (bytes, _) = compiler();
+        write_executable(&exe, bytes).unwrap();
         Self(root)
     }
 
@@ -83,7 +86,7 @@ impl Case {
                 "--out",
                 "checkout/generated",
             ])
-            .output()
+            .fixture_output()
             .unwrap()
     }
 
@@ -118,7 +121,7 @@ impl Case {
             .env_clear()
             .current_dir(self.0.path().join("checkout/generated"))
             .args(["toml-check", SCHEMA, TEMPLATE])
-            .output()
+            .fixture_output()
             .unwrap()
     }
 
@@ -136,7 +139,7 @@ impl Case {
                 "lock",
                 "scratch",
             ])
-            .output()
+            .fixture_output()
             .unwrap()
     }
 
@@ -156,7 +159,7 @@ impl Case {
         if tier == "reproduce" {
             command.args(["wesley", "scratch"]);
         }
-        let out = command.output().unwrap();
+        let out = command.fixture_output().unwrap();
         assert_eq!(out.status.code(), Some(code), "{out:?}");
         assert_eq!(
             fs::read_dir(self.0.path().join("scratch")).unwrap().count(),
@@ -381,7 +384,7 @@ fn a_toml_recipe_cannot_grant_output_ownership() {
             "scratch",
             "new-output",
         ])
-        .output()
+        .fixture_output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2), "{out:?}");
     assert!(
@@ -433,7 +436,7 @@ fn a_mixed_version_or_target_cannot_enter_verification() {
                 REVISION,
                 "lock",
             ])
-            .output()
+            .fixture_output()
             .unwrap();
         assert_eq!(output.status.code(), Some(2), "{pointer}: {output:?}");
         assert!(output.stdout.is_empty(), "{pointer}: {output:?}");
