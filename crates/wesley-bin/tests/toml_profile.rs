@@ -374,3 +374,47 @@ rejects!(
     13,
     UnsupportedType
 );
+
+// The structural directive checker uses GraphQL argument coordinates. A
+// same-named field is a distinct site even when both names occur on one line.
+fn invalid_argument(sdl: &str, expected: Site) {
+    let error = lower_toml_schema_sdl(sdl, "Root").expect_err(sdl);
+    assert_eq!(
+        error,
+        TomlError::Rejected {
+            site: expected,
+            problem: Problem::InvalidOverride,
+        },
+        "{sdl}"
+    );
+}
+
+#[test]
+#[ignore = "WT01 (#1185) argument coordinates pending repair"]
+fn an_argument_diagnostic_cannot_identify_a_sibling_field() {
+    invalid_argument(
+        r#"type Root { x: Int f(x: String @wes_toml(key: "bad")): String }"#,
+        site("Root.f(x:)", 1, 22),
+    );
+}
+
+#[test]
+#[ignore = "WT01 (#1185) argument coordinates pending repair"]
+fn a_directive_argument_identifies_its_directive() {
+    invalid_argument(
+        r#"directive @d(x: String @wes_toml(key: "bad")) on FIELD_DEFINITION
+type Root { x: Int }"#,
+        site("@d(x:)", 1, 14),
+    );
+}
+
+#[test]
+#[ignore = "WT01 (#1185) argument coordinates pending repair"]
+fn an_interface_extension_argument_identifies_its_field() {
+    invalid_argument(
+        r#"type Root { x: Int }
+interface I { x: Int }
+extend interface I { search(from: Int, x: Int @wes_toml(value: "bad")): Int }"#,
+        site("I.search(x:)", 3, 40),
+    );
+}
