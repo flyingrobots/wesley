@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "Color": {
+      "enum": ["DARK", "LIGHT_BLUE"],
+      "type": "string"
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "items": {
+            "maxLength": 10,
+            "minLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "not": {
+            "pattern": "[:\\\\\\u0000-\\u001f\\u007f-\\u009f]|(^|/)\\.{1,2}(/|$)"
+          },
+          "pattern": "^[^/]+(/[^/]+)*$",
+          "type": "string"
+        }
+      },
+      "required": ["key"],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "children": {
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "type": "array"
+    },
+    "color": {
+      "$ref": "#/$defs/Color"
+    },
+    "count": {
+      "maximum": 2147483647,
+      "minimum": -2147483648,
+      "type": "integer"
+    },
+    "counts": {
+      "items": {
+        "maximum": 2147483647,
+        "minimum": -2147483648,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "days": {
+      "items": {
+        "maxLength": 10,
+        "minLength": 10,
+        "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "digest": {
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "entry": {
+      "$ref": "#/$defs/Entry"
+    },
+    "flag": {
+      "type": "boolean"
+    },
+    "id": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "path": {
+      "minLength": 1,
+      "not": {
+        "pattern": "[:\\\\\\u0000-\\u001f\\u007f-\\u009f]|(^|/)\\.{1,2}(/|$)"
+      },
+      "pattern": "^[^/]+(/[^/]+)*$",
+      "type": "string"
+    },
+    "when": {
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "type": "string"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
