@@ -14,8 +14,9 @@ use syn::{Item, visit::Visit};
 struct Limits(BTreeSet<&'static str>);
 
 impl<'ast> Visit<'ast> for Limits {
-    fn visit_attribute(&mut self, _: &'ast syn::Attribute) {
+    fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
         self.0.insert("unevaluated_attributes");
+        syn::visit::visit_attribute(self, attribute);
     }
 
     fn visit_macro(&mut self, _: &'ast syn::Macro) {

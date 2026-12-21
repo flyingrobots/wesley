@@ -184,7 +184,6 @@ fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
 }
 
 #[test]
-#[ignore = "WS02 attribute traversal checkpoint"]
 fn doc_attribute_distinguishes_a_macro_from_literal_text() {
     let temp = fixture();
     for (value, limits) in [
