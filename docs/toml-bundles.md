@@ -29,7 +29,7 @@ The default machine result `wesley.emit_toml.result` carries the generator, vers
 
 The library entry point [`wesley_bin::emit_toml`](../crates/wesley-bin/src/toml_profile.rs) renders the same strings in memory. The [profile parser](architecture.md#semantic-profiles) accepts at most 256 KiB of SDL. The CLI reader and library reject inputs over 1 MiB before parsing. Each output is limited to 4 MiB and uses UTF-8 with LF and a single final newline.
 
-The schema uses Draft 2020-12, sorted properties and required keys, closed tables and local references to shared definitions. The starter includes optional fields and one item per array. It orders values and ordinary arrays by wire name, followed by child tables and then arrays of tables, completing each subtree before its next sibling. Descriptions appear in comments. Enum examples use the first wire string in lexical order. All examples are placeholders.
+The schema uses Draft 2020-12, sorted properties and required keys, closed tables and local references to shared definitions. The starter includes optional fields and one item per array. It orders values and ordinary arrays by wire name, followed by child tables and then arrays of tables, completing each subtree before its next sibling. Descriptions appear in comments. Each use of a declared scalar or enum includes its description after any field description, including uses in lists. Enum examples use the first wire string in lexical order. All examples are placeholders.
 
 ## Check in Neovim
 

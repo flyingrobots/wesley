@@ -113,6 +113,13 @@ impl<'a> Starter<'a> {
                     self.path.pop();
                 }
                 Value::Single(atom) | Value::Array { array: atom } => {
+                    // The base name covers both a scalar and its list elements.
+                    // Built-ins may have no declaration in the input.
+                    let description = self
+                        .types
+                        .get(field.r#type.base.as_str())
+                        .and_then(|ty| ty.description.as_deref());
+                    comment(&mut self.output, description).map_err(|_| TomlError::OutputLimit)?;
                     self.scalar(key, atom, &column.value)?;
                 }
             }
@@ -128,16 +135,12 @@ impl<'a> Starter<'a> {
             Atom::IsoDate => "2000-01-01",
             Atom::Sha256 => "0000000000000000000000000000000000000000000000000000000000000000",
             Atom::RelativePosixPath => "example/file",
-            Atom::Enum(name) => {
-                let ty = self.types.get(name.as_str()).ok_or(TomlError::Profile)?;
-                comment(&mut self.output, ty.description.as_deref())
-                    .map_err(|_| TomlError::OutputLimit)?;
-                self.model
-                    .enums
-                    .get(name)
-                    .and_then(|e| e.keys().next())
-                    .ok_or(TomlError::Profile)?
-            }
+            Atom::Enum(name) => self
+                .model
+                .enums
+                .get(name)
+                .and_then(|e| e.keys().next())
+                .ok_or(TomlError::Profile)?,
             Atom::Table(_) => return Err(TomlError::Profile),
         };
         let (open, close) = match value {

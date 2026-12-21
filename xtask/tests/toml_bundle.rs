@@ -268,7 +268,6 @@ fn repeated_sections_escape_overrides_and_description_lines() {
 }
 
 #[test]
-#[ignore = "WT02 #1186 F-1 red checkpoint until scalar guidance is emitted"]
 fn declared_scalar_guidance_precedes_each_value_and_list() {
     let case = Case::new(
         r#""Use a real calendar day.\n[Calendar guidance.]"
