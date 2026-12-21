@@ -30,17 +30,17 @@ Apply `@wes_toml(key: "...")` only to fields and `@wes_toml(value: "...")` only 
 
 Apply explicit overrides verbatim before checking uniqueness within each table or enum. Require keys to match `^[A-Za-z0-9_-]+$`. Enum values are quoted strings. Illustratively, `treeDigest` becomes `tree_digest`, `HTTPServer` becomes `http_server` and `APACHE_2 @wes_toml(value: "Apache-2.0")` yields `"Apache-2.0"`. Report both declarations on collision.
 
-| Shape | TOML profile v1 |
-| --- | --- |
-| Non-null field | Key required |
-| Nullable field | Omit when absent |
-| Int | Native integer in the signed 32-bit range |
-| String, ID, enum | String with exact wire spelling for enums |
-| Boolean | Native boolean |
-| Object or input object | Closed table at every depth |
-| List of non-null elements | Homogeneous array, using arrays of tables for object elements |
-| Empty list | Explicit empty array |
-| Nullable elements, nested lists, Float, union or interface | Refuse at compilation |
+| Shape                                                      | TOML profile v1                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------- |
+| Non-null field                                             | Key required                                                  |
+| Nullable field                                             | Omit when absent                                              |
+| Int                                                        | Native integer in the signed 32-bit range                     |
+| String, ID, enum                                           | String with exact wire spelling for enums                     |
+| Boolean                                                    | Native boolean                                                |
+| Object or input object                                     | Closed table at every depth                                   |
+| List of non-null elements                                  | Homogeneous array, using arrays of tables for object elements |
+| Empty list                                                 | Explicit empty array                                          |
+| Nullable elements, nested lists, Float, union or interface | Refuse at compilation                                         |
 
 _Table 1.1. Requiredness governs key presence. Each present value must satisfy its own wire type._
 

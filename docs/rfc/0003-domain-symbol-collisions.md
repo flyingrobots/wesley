@@ -34,12 +34,12 @@ Every inspected or skipped candidate MUST receive a disposition. Freeze the root
 
 Parse top-level Rust structs, enums and type aliases, including public and generic declarations. Match exact case-sensitive names. Exclude strings and comments. Report nested scopes, macros and unresolved expansions as limits. A deterministic textual fallback may suggest leads only. Record the failed parser outcome even if fallback returns a match.
 
-| Report v1 axis | Required evidence |
-| --- | --- |
-| Candidate | Relative path, language, parser identity and version, ownership status, ignore or exclusion reason and input identity |
-| Coverage | Parsed, fallback, unsupported, failed or excluded, with limitations and parser diagnostics |
-| Finding | Symbol, declaration kind, local span, canonical declaration location, disposition and exception reference when applicable |
-| Accounting | Total candidates per language, counts by coverage class, analyzed declarations, skipped files and findings with their own denominators |
+| Report v1 axis | Required evidence                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate      | Relative path, language, parser identity and version, ownership status, ignore or exclusion reason and input identity                  |
+| Coverage       | Parsed, fallback, unsupported, failed or excluded, with limitations and parser diagnostics                                             |
+| Finding        | Symbol, declaration kind, local span, canonical declaration location, disposition and exception reference when applicable              |
+| Accounting     | Total candidates per language, counts by coverage class, analyzed declarations, skipped files and findings with their own denominators |
 
 _Table 2.1. A file with no finding still contributes a coverage observation._
 

@@ -30,12 +30,12 @@ Generation MUST account for every material input. Wesley alone compiles first-pa
 
 Write `.wesley/manifest.json` as a closed JSON object with four members. Publish a versioned JSON Schema, limits and independent canonical vectors under the [format rules](../rust-standard.md#14-formats-are-protocols) before admitting v1. Reject duplicate keys at any level, unsupported versions, malformed or noncanonical encodings and over-limit inputs.
 
-| Member | Required value |
-| --- | --- |
-| `manifestVersion` | Integer 1 |
-| `sdlDigest` | SHA-256 of the canonical array of pairs of logical path and normalized text, sorted by unique path, including every imported document |
-| `inputs` | Generator, build revision, emitters, dependencies, templates, formatters and other processing steps with versions and content identities. Include selected roots, declared imports and exact source identities, targets, normalized options including defaults, scalar mappings, modes, profiles, formats and applicable L1, Canon and corpus identities. |
-| `files` | Map from unique project-relative slash paths to records containing `target` and `sha256` over final bytes. Include generated metadata and transformed copies. Exclude the manifest itself. |
+| Member            | Required value                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifestVersion` | Integer 1                                                                                                                                                                                                                                                                                                                                                 |
+| `sdlDigest`       | SHA-256 of the canonical array of pairs of logical path and normalized text, sorted by unique path, including every imported document                                                                                                                                                                                                                     |
+| `inputs`          | Generator, build revision, emitters, dependencies, templates, formatters and other processing steps with versions and content identities. Include selected roots, declared imports and exact source identities, targets, normalized options including defaults, scalar mappings, modes, profiles, formats and applicable L1, Canon and corpus identities. |
+| `files`           | Map from unique project-relative slash paths to records containing `target` and `sha256` over final bytes. Include generated metadata and transformed copies. Exclude the manifest itself.                                                                                                                                                                |
 
 _Table 1.1. Input identity survives even if new options happen to produce the same files._
 
@@ -49,22 +49,22 @@ Planning MUST compare three independently obtained sets. M is the prior manifest
 
 Treat M as untrusted. Validate against independent ownership policy before accessing a destination. Reject absolute paths, empty or dot segments, traversal, separator ambiguities, links, special files, aliases, case collisions and duplicate destinations. Check each ancestor without following links. Reserve state, input and journal paths. A candidate manifest cannot grant ownership of an arbitrary local file. Stop on an unverifiable prior record or unstable snapshot.
 
-| Present paths | Relation | Disposition |
-| --- | --- | --- |
-| M D R | M = D = R | Preserve clean content. |
-| M D R | M = D ≠ R | Replace stale content. |
-| M D R | M = R ≠ D | Stop on local edit. |
-| M D R | D = R ≠ M | Reconcile the stale record only after explicit review. |
-| M D R | All differ | Stop on conflict. |
-| D R | D = R | Require explicit adoption. |
-| D R | D ≠ R | Refuse the unowned overwrite. |
-| M R | Any | Require explicit restoration of the missing tracked file. |
-| M D | M = D | Report obsolete and require explicit prune to delete. |
-| M D | M ≠ D | Stop on an edited retired file. |
-| M | Only the record remains | Retire the record. |
-| D | Unexpected entry | Leave untouched and block verification of the dedicated root. |
-| R | New path | Create after the whole plan is admitted. |
-| None | Outside the union | Take no action. |
+| Present paths | Relation                | Disposition                                                   |
+| ------------- | ----------------------- | ------------------------------------------------------------- |
+| M D R         | M = D = R               | Preserve clean content.                                       |
+| M D R         | M = D ≠ R               | Replace stale content.                                        |
+| M D R         | M = R ≠ D               | Stop on local edit.                                           |
+| M D R         | D = R ≠ M               | Reconcile the stale record only after explicit review.        |
+| M D R         | All differ              | Stop on conflict.                                             |
+| D R           | D = R                   | Require explicit adoption.                                    |
+| D R           | D ≠ R                   | Refuse the unowned overwrite.                                 |
+| M R           | Any                     | Require explicit restoration of the missing tracked file.     |
+| M D           | M = D                   | Report obsolete and require explicit prune to delete.         |
+| M D           | M ≠ D                   | Stop on an edited retired file.                               |
+| M             | Only the record remains | Retire the record.                                            |
+| D             | Unexpected entry        | Leave untouched and block verification of the dedicated root. |
+| R             | New path                | Create after the whole plan is admitted.                      |
+| None          | Outside the union       | Take no action.                                               |
 
 _Table 2.1. Absence is a separate observation. A missing manifest on first use leaves every existing file unowned._
 
