@@ -13,7 +13,7 @@ use crate::{
 };
 use rustix::fs::{AtFlags, renameat, unlinkat};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs::File};
+use std::fs::File;
 
 struct Change<'a> {
     directory: &'a File,
@@ -48,29 +48,27 @@ impl Change<'_> {
         })
     }
 
-    fn stage(&self, state: &File, expected: &mut BTreeMap<String, String>) -> Result<(), Error> {
+    fn stage(&self, state: &File, expected: &mut Snapshot) -> Result<(), Error> {
         if matches!(self.action, Reason::Preserve) {
             return Ok(());
         }
         if let Some(bytes) = self.old {
-            create(state, &self.backup(), bytes)?;
-            expected.insert(format!("state/{}", self.backup()), sha256(bytes));
+            let backup = create(state, &self.backup(), bytes)?;
+            expected.created(format!("state/{}", self.backup()), &backup, sha256(bytes))?;
         }
-        create(self.directory, &self.staged(), self.new)?;
-        expected.insert(
+        let sibling = create(self.directory, &self.staged(), self.new)?;
+        expected.created(
             format!("{}/{}", self.folder, self.staged()),
+            &sibling,
             sha256(self.new),
-        );
-        Ok(())
+        )
     }
 
-    fn publish(&self, expected: &mut BTreeMap<String, String>) -> Result<(), Error> {
+    fn publish(&self, expected: &mut Snapshot) -> Result<(), Error> {
         renameat(self.directory, self.staged(), self.directory, self.name)
             .map_err(|error| Error::with_source(format!("cannot publish {}", self.name), error))?;
         sync(self.directory)?;
-        expected.remove(&format!("{}/{}", self.folder, self.staged()));
-        expected.insert(self.path(), sha256(self.new));
-        Ok(())
+        expected.renamed(&format!("{}/{}", self.folder, self.staged()), &self.path())
     }
 }
 
@@ -128,54 +126,61 @@ impl<'a> Transaction<'a> {
     // Single local advisory writer lock. Never wait or nest. Hold the open
     // descriptor across I/O, all flushes and journal removal. Process death
     // releases the lock but cannot authorize discarding unfinished material.
-    pub(super) fn commit(self, trial: &Trial<'_>, before: Snapshot) -> Result<(), Error> {
+    pub(super) fn commit(self, trial: &Trial<'_>, mut expected: Snapshot) -> Result<(), Error> {
         let lock = &self.fixture.writer;
         lock.try_lock()
             .map_err(|error| Error::with_source("cannot take writer lock", error))?;
-        trial.check_build()?;
-        if before != self.fixture.snapshot()? {
-            return Err(changed());
-        }
-        let mut expected = before.files.clone();
+        self.recheck(trial, &expected)?;
         self.prepare(&mut expected)?;
-        let prepared = self.fixture.snapshot()?;
-        if !before.reflects(&prepared, &expected, &["state", "output"]) {
-            return Err(changed());
-        }
+        expected = self.verify(&expected, &["state", "output"], None)?;
         trial.pace.barrier("prepared")?;
-        trial.check_build()?;
-        if self.fixture.snapshot()? != prepared {
-            return Err(changed());
-        }
+        self.recheck(trial, &expected)?;
         for change in &self.changes {
             if !matches!(change.action, Reason::Preserve) {
                 change.publish(&mut expected)?;
-                trial.pace.barrier(&change.path())?;
-                trial.check_build()?;
-                self.verify(&before, &expected)?;
+                let path = change.path();
+                expected = self.verify(&expected, &[change.folder], Some(&path))?;
+                trial.pace.barrier(&path)?;
+                self.recheck(trial, &expected)?;
             }
         }
-        self.clear(&before, &mut expected)?;
+        self.clear(expected)?;
         lock.unlock()
             .map_err(|error| Error::with_source("cannot release writer lock", error))
     }
 
-    fn verify(&self, before: &Snapshot, files: &BTreeMap<String, String>) -> Result<(), Error> {
-        if !before.reflects(&self.fixture.snapshot()?, files, &["state", "output"]) {
+    // After every pause require an exact match, even for the just-moved
+    // object. Only a writer operation can justify a metadata change.
+    fn recheck(&self, trial: &Trial<'_>, expected: &Snapshot) -> Result<(), Error> {
+        trial.check_build()?;
+        if &self.fixture.snapshot()? != expected {
             return Err(changed());
         }
         Ok(())
     }
 
-    fn prepare(&self, expected: &mut BTreeMap<String, String>) -> Result<(), Error> {
+    fn verify(
+        &self,
+        expected: &Snapshot,
+        parents: &[&str],
+        renamed: Option<&str>,
+    ) -> Result<Snapshot, Error> {
+        let observed = self.fixture.snapshot()?;
+        if !expected.reflects(&observed, parents, renamed) {
+            return Err(changed());
+        }
+        Ok(observed)
+    }
+
+    fn prepare(&self, expected: &mut Snapshot) -> Result<(), Error> {
         let mut journal =
             json!({"journalVersion":1,"operations":self.changes.each_ref().map(Change::entry)});
         journal.sort_all_objects();
         let bytes = canonical_bytes(&journal)?;
         let state = &self.fixture.state;
-        create(state, JOURNAL, &bytes)?;
+        let journal = create(state, JOURNAL, &bytes)?;
         sync(state)?;
-        expected.insert(format!("state/{JOURNAL}"), sha256(&bytes));
+        expected.created(format!("state/{JOURNAL}"), &journal, sha256(&bytes))?;
         for change in &self.changes {
             change.stage(state, expected)?;
         }
@@ -183,23 +188,22 @@ impl<'a> Transaction<'a> {
         sync(&self.fixture.output)
     }
 
-    fn clear(
-        &self,
-        before: &Snapshot,
-        expected: &mut BTreeMap<String, String>,
-    ) -> Result<(), Error> {
+    fn clear(&self, mut expected: Snapshot) -> Result<(), Error> {
         let state = &self.fixture.state;
         for change in &self.changes {
             if matches!(change.action, Reason::Replace) {
                 unlinkat(state, change.backup(), AtFlags::empty())
                     .map_err(|error| Error::with_source("cannot remove verified backup", error))?;
-                expected.remove(&format!("state/{}", change.backup()));
+                sync(state)?;
+                expected.removed(&format!("state/{}", change.backup()));
+                expected = self.verify(&expected, &["state"], None)?;
             }
         }
-        sync(state)?;
-        self.verify(before, expected)?;
         unlinkat(state, JOURNAL, AtFlags::empty())
             .map_err(|error| Error::with_source("cannot clear verified journal", error))?;
-        sync(state)
+        sync(state)?;
+        expected.removed(&format!("state/{JOURNAL}"));
+        self.verify(&expected, &["state"], None)?;
+        Ok(())
     }
 }

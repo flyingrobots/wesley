@@ -535,7 +535,6 @@ fn interrupt_after(boundaries: &[&str], relative: &str, action: Substitution) {
 }
 
 #[test]
-#[ignore = "WG03 review F-1 red checkpoint"]
 fn substituting_a_flushed_sibling_after_the_first_rename_stops_publication() {
     interrupt_after(
         &[PRODUCT],
@@ -545,7 +544,6 @@ fn substituting_a_flushed_sibling_after_the_first_rename_stops_publication() {
 }
 
 #[test]
-#[ignore = "WG03 review F-1 red checkpoint"]
 fn a_same_byte_replacement_of_an_already_published_file_stops_the_next_step() {
     interrupt_after(&[PRODUCT], PRODUCT, Substitution::Copy);
     interrupt_after(&[PRODUCT, META], PRODUCT, Substitution::Copy);
@@ -553,7 +551,6 @@ fn a_same_byte_replacement_of_an_already_published_file_stops_the_next_step() {
 }
 
 #[test]
-#[ignore = "WG03 review F-1 red checkpoint"]
 fn same_byte_substitutions_of_recovery_material_prevent_cleanup() {
     for path in ["state/model.rs.old", "state/vector.json.old", JOURNAL] {
         interrupt_after(&[PRODUCT, META, VECTOR], path, Substitution::Copy);
@@ -561,7 +558,6 @@ fn same_byte_substitutions_of_recovery_material_prevent_cleanup() {
 }
 
 #[test]
-#[ignore = "WG03 review F-1 red checkpoint"]
 fn mode_changes_on_the_same_inode_invalidate_publication() {
     for path in [
         PRODUCT,

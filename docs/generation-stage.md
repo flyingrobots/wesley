@@ -3,7 +3,7 @@ title: Generation staging
 summary: Exercise the proposed native generation writer in a fresh private fixture and observe when it refuses a change.
 type: reference
 created: 2026-12-21T02:25:00-08:00
-updated: 2026-12-21T02:25:00-08:00
+updated: 2026-12-21T02:46:00-08:00
 ---
 
 # Generation staging
@@ -45,6 +45,8 @@ With `--step`, edit `fixture/output/model.sha.json` at `seeded`, then press Ente
 An eligible change pauses at `planned` before admission. An exclusive, nonblocking advisory lock on `state/writer.lock` serializes cooperating local writers. The writer verifies the compiler digest, lockfile, source, recipe, prior vector, tree membership and destination identities under that lock. The [directory bounds](generation-inputs.md#prepare-the-output-directory) apply to the whole fixture. Unexpected output directories, even empty ones, and unknown entries under `state` stop admission.
 
 At `prepared`, all backups, staged siblings and their directories have been flushed. The writer rechecks the tree and external inputs before replacing any destination. Subsequent pauses identify each replacement by its relative path, with `state/vector.json` last. A reader outside this protocol could see an intermediate set.
+
+After each pause the writer checks file identities, permissions and bytes across the tree. Replacing a staged file, published destination, backup or journal with an identical copy stops the run. During cleanup the writer checks the remaining entries after removing each backup.
 
 ## Inspect an interruption
 
