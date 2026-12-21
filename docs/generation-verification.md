@@ -3,6 +3,7 @@ title: Native generation verification
 summary: Check a native fixture offline or regenerate it twice to detect coordinated changes to an output and its recorded digest.
 type: reference
 created: 2026-12-21T02:25:00-08:00
+updated: 2026-12-21T02:43:00-08:00
 ---
 
 # Native generation verification
@@ -46,7 +47,9 @@ A completed comparison prints one [JSON report](../schemas/xtask-generation-veri
 
 _Table 2. The second mode uses the trusted source and recipe for both runs. The candidate vector cannot choose what to execute._
 
-A `clean` result exits 0. A completed `drift` or `nondeterministic` comparison exits 1. The latter takes precedence if the runs disagree. The sorted `differences` list identifies checkout paths that differ. Each entry in `runs` records the vector digest and requested output digests for one regeneration. A missing compiler, version mismatch, invalid vector, unstable observation or child failure stops verification without a complete report. Treat that as incomplete even when the exit code is also 1. Usage errors exit 2.
+A `clean` result exits 0. A completed `drift` or `nondeterministic` comparison exits 1. The latter takes precedence if the runs disagree. The sorted `differences` list identifies checkout paths that differ. Both modes check output files and their parent directories against the trusted recipe independently of the candidate vector. An extra file still appears in the list when its digest matches an extra record. Each entry in `runs` records the vector digest and requested output digests for one regeneration.
+
+A missing compiler, observed version mismatch, invalid vector, unstable observation or child failure stops verification without a complete report. Treat that as incomplete even when the exit code is also 1. Usage errors exit 2. A malformed semantic version in `VERSION` exits 2 with an invalid pin diagnostic and empty standard output.
 
 The child processes start with an empty environment and create receipts and ignore files in their private working directories. Supply network isolation and resource limits externally. An empty environment cannot enforce either. Use a read-only mount for the checkout when available.
 

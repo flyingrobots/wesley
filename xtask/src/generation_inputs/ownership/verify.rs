@@ -74,7 +74,7 @@ impl<'a> Request<'a> {
             .filter(|v| v.len() <= 128)
             .ok_or_else(usage)?;
         semver::Version::parse(version)
-            .map_err(|error| Error::with_source("invalid generator version pin", error))?;
+            .map_err(|error| Error::Usage(format!("invalid generator version pin: {error}")))?;
         Ok(Self {
             checkout: Path::new(checkout),
             source: Path::new(source),
@@ -183,7 +183,9 @@ impl Comparison {
         let bytes = disk
             .bytes(VECTOR)
             .ok_or_else(|| Error::Usage("missing vector.json".into()))?;
-        let vector = Vector::canonical(bytes, &mut names)?;
+        // A file in one inventory may replace a directory in the other. Validate
+        // them separately so a cross-inventory change is reported as drift.
+        let vector = Vector::canonical(bytes, &mut Names::default())?;
         let mut result = Self::default();
         if !inputs.agrees(req, &vector) {
             result.differences.insert(VECTOR.into());
@@ -203,8 +205,33 @@ impl Comparison {
                 doc.get("sha256").and_then(Value::as_str),
             );
         }
-        // Include each required directory. A directory and an absent entry are
-        // distinct, even if neither has a digest.
+        let actual: BTreeMap<_, _> = disk
+            .members()
+            .filter(|p| matches!(p.split('/').next(), Some("source" | "generated")))
+            .map(|p| (p.to_owned(), disk.files.get(p).map(String::as_str)))
+            .collect();
+        self.compare_entries(expected, &actual);
+
+        // The trusted recipe fixes membership and kinds independently of any
+        // candidate digest. Some(()) means a required file of unknown content.
+        let required = std::iter::once(&inputs.recipe.out)
+            .chain(inputs.recipe.metadata_out.iter())
+            .map(|name| (format!("generated/{name}"), Some(())))
+            .collect();
+        let observed = actual
+            .into_iter()
+            .filter(|(path, _)| path == "generated" || path.starts_with("generated/"))
+            .map(|(path, digest)| (path, digest.map(|_| ())))
+            .collect();
+        self.compare_entries(required, &observed);
+    }
+
+    fn compare_entries<T: PartialEq>(
+        &mut self,
+        mut expected: BTreeMap<String, Option<T>>,
+        actual: &BTreeMap<String, Option<T>>,
+    ) {
+        // A directory and an absent entry are distinct, even if neither has a digest.
         let mut parents = BTreeSet::new();
         for path in expected.keys() {
             parents.extend(
@@ -213,11 +240,6 @@ impl Comparison {
             );
         }
         expected.extend(parents.into_iter().map(|p| (p, None)));
-        let actual: BTreeMap<_, _> = disk
-            .members()
-            .filter(|p| matches!(p.split('/').next(), Some("source" | "generated")))
-            .map(|p| (p.to_owned(), disk.files.get(p).map(String::as_str)))
-            .collect();
         for path in actual.keys().chain(expected.keys()) {
             if actual.get(path) != expected.get(path) {
                 self.differences.insert(path.clone());

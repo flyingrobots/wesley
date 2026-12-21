@@ -35,8 +35,8 @@ fn digest(bytes: &[u8]) -> String {
     hex
 }
 
-fn compiler() -> &'static (PathBuf, String) {
-    static WESLEY: OnceLock<(PathBuf, String)> = OnceLock::new();
+fn compiler() -> &'static (Vec<u8>, String) {
+    static WESLEY: OnceLock<(Vec<u8>, String)> = OnceLock::new();
     WESLEY.get_or_init(|| {
         let out = Command::new(XTASK)
             .arg("built-cli")
@@ -46,8 +46,9 @@ fn compiler() -> &'static (PathBuf, String) {
             .unwrap();
         assert!(out.status.success(), "{out:?}");
         let path = PathBuf::from(String::from_utf8(out.stdout).unwrap().trim_end());
-        let pin = digest(&fs::read(&path).unwrap());
-        (path, pin)
+        let bytes = fs::read(path).unwrap();
+        let pin = digest(&bytes);
+        (bytes, pin)
     })
 }
 
@@ -114,8 +115,13 @@ impl Case {
             "target":"rust","out":"src/parcel.rs","metadataOut":"meta.json"});
         fs::write(cwd.join("recipe.json"), recipe.to_string()).unwrap();
         fs::write(cwd.join("lock"), "version = 4\n").unwrap();
+        // Parallel test processes can relink Cargo's shared binary during a
+        // replay. Give each fixture its own copy of the pinned bytes.
+        let (bytes, pin) = compiler();
+        let exe = cwd.join("wesley");
+        fs::write(&exe, bytes).unwrap();
+        fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
         let version = Self::emit(cwd);
-        let (exe, pin) = compiler();
         let frozen = Command::new(XTASK)
             .current_dir(cwd)
             .env_clear()
@@ -134,8 +140,7 @@ impl Case {
     }
 
     fn emit(cwd: &Path) -> String {
-        let (exe, _) = compiler();
-        let emit = Command::new(exe)
+        let emit = Command::new(cwd.join("wesley"))
             .current_dir(cwd)
             .env_clear()
             .args([
@@ -214,7 +219,7 @@ impl Case {
         self.invoke(
             "reproduce",
             &compiler().1,
-            &[&compiler().0, Path::new("scratch")],
+            &[Path::new("wesley"), Path::new("scratch")],
         )
     }
 
@@ -222,7 +227,7 @@ impl Case {
         // Fault injection around the real compiler. The private roots must
         // coexist. The second emitter can see the first only via this probe.
         let probe = self.root.path().join("probe");
-        symlink(&compiler().0, self.root.path().join("real")).unwrap();
+        symlink("wesley", self.root.path().join("real")).unwrap();
         let script = format!("#!/bin/bash\nset -euo pipefail\n../../real \"$@\"\n{body}\n");
         fs::write(&probe, &script).unwrap();
         fs::set_permissions(&probe, fs::Permissions::from_mode(0o700)).unwrap();
@@ -296,7 +301,6 @@ fn joint_product_and_digest_edit_passes_only_consistency() {
 }
 
 #[test]
-#[ignore = "WG05 review regressions for #1179"]
 fn a_matching_candidate_cannot_hide_an_undeclared_metadata_file() {
     let case = Case::new();
     // Establish the product-only recipe independently of the candidate.
@@ -333,7 +337,6 @@ fn a_matching_candidate_cannot_hide_an_undeclared_metadata_file() {
 }
 
 #[test]
-#[ignore = "WG05 review regressions for #1179"]
 fn a_candidate_file_cannot_replace_a_required_parent_directory() {
     let case = Case::new();
     let parent = case.checkout.join("generated/src");
@@ -355,7 +358,6 @@ fn a_candidate_file_cannot_replace_a_required_parent_directory() {
 }
 
 #[test]
-#[ignore = "WG05 review regressions for #1179"]
 fn malformed_generator_version_is_a_usage_error() {
     let mut case = Case::new();
     case.version = "oops".into();
@@ -461,7 +463,7 @@ fn scratch_inside_the_checkout_is_refused_before_receipt_reservation() {
         case.invoke(
             "reproduce",
             &compiler().1,
-            &[&compiler().0, Path::new("checkout/untracked")],
+            &[Path::new("wesley"), Path::new("checkout/untracked")],
         ),
         "separate",
     );
