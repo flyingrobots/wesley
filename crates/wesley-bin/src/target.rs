@@ -30,18 +30,26 @@ pub(super) fn run_target_command(args: &[String], output: &mut Output) -> Result
     }
 }
 
-fn run_target_verify_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
-    let (descriptor_path, json) = parse_target_verify_args(args)?;
-    let descriptor_source = read_file(output, &descriptor_path, "target descriptor")?;
+pub(crate) fn load_and_validate_target_descriptor(
+    output: &mut Output,
+    descriptor_path: &Path,
+) -> Result<(ExternalTargetDescriptor, Vec<TargetVerifyDiagnostic>), CliError> {
+    let descriptor_source = read_file(output, descriptor_path, "target descriptor")?;
     let descriptor =
         serde_json::from_str::<ExternalTargetDescriptor>(&descriptor_source).map_err(|source| {
             CliError::JsonInput {
                 label: "target descriptor".to_string(),
-                path: descriptor_path.clone(),
+                path: descriptor_path.to_path_buf(),
                 source: source.to_string(),
             }
         })?;
     let diagnostics = validate_external_target_descriptor(&descriptor);
+    Ok((descriptor, diagnostics))
+}
+
+fn run_target_verify_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
+    let (descriptor_path, json) = parse_target_verify_args(args)?;
+    let (descriptor, diagnostics) = load_and_validate_target_descriptor(output, &descriptor_path)?;
     let valid = diagnostics.is_empty();
     let report = TargetVerifyReport {
         valid,
@@ -327,9 +335,9 @@ fn is_safe_relative_path(value: &str, require_nested: bool) -> bool {
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ExternalTargetDescriptor {
+pub(crate) struct ExternalTargetDescriptor {
     api_version: String,
-    name: String,
+    pub(crate) name: String,
     protocol: ExternalTargetProtocol,
     command: ExternalTargetCommand,
     execution: ExternalTargetExecution,
@@ -396,10 +404,10 @@ struct TargetDescriptorIdentity {
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct TargetVerifyDiagnostic {
-    severity: String,
-    code: String,
-    message: String,
+pub(crate) struct TargetVerifyDiagnostic {
+    pub(crate) severity: String,
+    pub(crate) code: String,
+    pub(crate) message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    subject: Option<String>,
+    pub(crate) subject: Option<String>,
 }

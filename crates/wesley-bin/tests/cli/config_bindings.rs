@@ -191,7 +191,12 @@ fn config_validate_and_inspect_resolve_manifest_relative_descriptors_and_binding
     // Human text output also prints per-schema targets and resolved descriptor paths.
     let inspect_text_output = wesley()
         .current_dir(&dir)
-        .args(["config", "inspect", "--config", "project/wesley.config.json"])
+        .args([
+            "config",
+            "inspect",
+            "--config",
+            "project/wesley.config.json",
+        ])
         .output()
         .expect("wesley config inspect should run");
     assert_success(&inspect_text_output);
