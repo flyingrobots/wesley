@@ -1,5 +1,7 @@
 //! Generate a target artifact and report its destination after the writes succeed.
 
+mod toml;
+
 use crate::artifact::{ensure_distinct_output_entries, write_file, write_file_checked};
 use crate::error::{CliError, at_input_path};
 use crate::help::print_emit_help;
@@ -31,12 +33,13 @@ pub(super) fn run_emit_command(args: &[String], output: &mut Output) -> Result<u
             output.text(print_emit_help());
             Ok(EXIT_OK)
         }
-        Some("rust" | "typescript" | "le-binary-typescript" | "le-binary-rust")
+        Some("toml" | "rust" | "typescript" | "le-binary-typescript" | "le-binary-rust")
             if wants_help(args) =>
         {
             output.text(print_emit_help());
             Ok(EXIT_OK)
         }
+        Some("toml") => toml::emit(args, output),
         Some("rust") => emit_rust_command(args, output),
         Some("typescript") => emit_typescript_command(args, output),
         Some("le-binary-typescript") => emit_le_binary_typescript_command(args, output),

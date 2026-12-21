@@ -176,8 +176,7 @@ struct Comparison {
 impl Comparison {
     fn consistency(req: &Request<'_>, inputs: &Inputs, disk: &Snapshot) -> Result<Self, Error> {
         let mut names = Names::default();
-        names.output(&inputs.recipe.out)?;
-        if let Some(path) = &inputs.recipe.metadata_out {
+        for path in inputs.recipe.products() {
             names.output(path)?;
         }
         let bytes = disk
@@ -214,8 +213,9 @@ impl Comparison {
 
         // The trusted recipe fixes membership and kinds independently of any
         // candidate digest. Some(()) means a required file of unknown content.
-        let required = std::iter::once(&inputs.recipe.out)
-            .chain(inputs.recipe.metadata_out.iter())
+        let required = inputs
+            .recipe
+            .products()
             .map(|name| (format!("generated/{name}"), Some(())))
             .collect();
         let observed = actual

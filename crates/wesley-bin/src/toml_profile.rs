@@ -61,6 +61,10 @@ pub enum Problem {
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
 pub enum TomlError {
+    /// The bundle input exceeds 1 MiB.
+    SourceLimit,
+    /// A rendered product exceeds 4 MiB.
+    OutputLimit,
     /// Ordinary SDL parsing or structural lowering failed.
     Shape(WesleyError),
     /// The lowered shape violated the semantic envelope version contract.
@@ -149,4 +153,50 @@ pub fn lower_toml_schema_sdl(sdl: &str, root: &str) -> Result<TomlContract, Toml
             SemanticLoweringError::ShapeContract(error) => TomlError::Envelope(error),
             _ => TomlError::Profile,
         })
+}
+
+/// Two UTF-8 products and the registry hash of their lowered schema.
+pub struct TomlBundle {
+    /// Closed JSON Schema draft 2020-12, ending in LF.
+    pub schema: String,
+    /// A commented TOML example, ending in LF.
+    pub starter: String,
+    /// Registry identity of the structural IR, independent of wire rendering.
+    pub registry_hash: String,
+}
+
+/// Emit a schema and starter from one admitted TOML root, without I/O.
+///
+/// Allocates in proportion to the bounded SDL and rendered output.
+///
+/// # Errors
+///
+/// Refuses SDL over 1 MiB, any lowering failure and products over 4 MiB each.
+///
+/// # Examples
+///
+/// ```
+/// let bundle = wesley_bin::emit_toml("input Config { enabled: Boolean! }", "Config")?;
+/// assert!(bundle.starter.ends_with("enabled = false\n"));
+/// # Ok::<(), wesley_bin::TomlError>(())
+/// ```
+pub fn emit_toml(sdl: &str, root: &str) -> Result<TomlBundle, TomlError> {
+    if sdl.len() > 1_048_576 {
+        return Err(TomlError::SourceLimit);
+    }
+    let contract = lower_toml_schema_sdl(sdl, root)?;
+    let profile = "wesley.toml/v1"
+        .to_owned()
+        .try_into()
+        .map_err(|_| TomlError::Profile)?;
+    let model = contract
+        .0
+        .model_for(&profile)
+        .map_err(|_| TomlError::Profile)?;
+    let shape = contract.0.shape_ir();
+    Ok(TomlBundle {
+        schema: model.schema()?,
+        starter: model.starter(shape)?,
+        registry_hash: wesley_core::compute_registry_hash(shape).map_err(|_| TomlError::Profile)?,
+    })
 }

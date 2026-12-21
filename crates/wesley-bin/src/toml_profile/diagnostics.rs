@@ -37,6 +37,8 @@ impl fmt::Display for TomlError {
             Self::Shape(error) => error.fmt(f),
             Self::Envelope(error) => error.fmt(f),
             Self::Profile => f.write_str("incompatible TOML profile metadata"),
+            Self::SourceLimit => f.write_str("TOML source exceeds 1 MiB"),
+            Self::OutputLimit => f.write_str("TOML product exceeds 4 MiB"),
             Self::RootTooLong => f.write_str("root name exceeds 256 bytes"),
             Self::MissingRoot(root) => write!(f, "no type definition named {root:?}"),
             Self::Rejected { site, problem } => write!(f, "{site}: {problem}"),

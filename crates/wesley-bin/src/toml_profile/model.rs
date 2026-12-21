@@ -219,3 +219,33 @@ fn scalar(name: &str) -> Option<Atom> {
         _ => None,
     }
 }
+
+mod schema;
+mod starter;
+
+const OUTPUT_LIMIT: usize = 4 * 1024 * 1024;
+
+// Bound each write, including repeated descriptions, escaped enum samples and
+// each segment of a dotted path. Never allocate the fully expanded string first.
+#[derive(Default)]
+struct Output(Vec<u8>);
+
+impl std::io::Write for Output {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if bytes.len() > OUTPUT_LIMIT.saturating_sub(self.0.len()) {
+            return Err(std::io::ErrorKind::FileTooLarge.into());
+        }
+        self.0.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Output {
+    fn finish(self) -> Result<String, TomlError> {
+        String::from_utf8(self.0).map_err(|_| TomlError::Profile)
+    }
+}
