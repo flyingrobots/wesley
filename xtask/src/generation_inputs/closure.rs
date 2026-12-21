@@ -90,7 +90,7 @@ fn document(root: &Path, name: &str, remaining: u64) -> Result<String, Error> {
     Ok(text)
 }
 
-pub(super) fn capture(root: &Path, recipe: &Recipe) -> Result<Closure, Error> {
+pub(super) fn ordered(recipe: &Recipe) -> Result<(Graph<'_>, Vec<&str>), Error> {
     let graph = resolve(recipe)?;
     let mut order = Vec::new();
     visit(&recipe.root, &graph, &mut BTreeSet::new(), &mut order)?;
@@ -99,6 +99,11 @@ pub(super) fn capture(root: &Path, recipe: &Recipe) -> Result<Closure, Error> {
             "unreachable document in declared graph".into(),
         ));
     }
+    Ok((graph, order))
+}
+
+pub(super) fn capture(root: &Path, recipe: &Recipe) -> Result<Closure, Error> {
+    let (graph, order) = ordered(recipe)?;
     let mut documents = BTreeMap::new();
     let mut normalized = BTreeMap::new();
     let mut remaining = MAX_BYTES;

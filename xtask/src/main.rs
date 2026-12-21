@@ -95,6 +95,10 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         ),
         "bench-ir" => bench_ir::run(rest),
         "generation-inputs" => generation_inputs::run(rest),
+        #[cfg(unix)]
+        "generation-ownership" => generation_inputs::ownership::run(rest),
+        #[cfg(not(unix))]
+        "generation-ownership" => Err(Error::Usage("generation-ownership requires Unix".into())),
         "preflight" | "strict-preflight" => preflight::run(),
         "check" => dev_history::run_check_cli(rest),
         "history" => dev_history::run_history_cli(rest),
@@ -220,6 +224,8 @@ Commands:
   bench-ir          Run advisory Rust-native IR lowering benchmarks
   generation-inputs Print an advisory native generation input vector
                     ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH
+  generation-ownership Compare a dedicated output tree with native generation (Unix)
+                    ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH OUTPUT [PRIOR PRIOR_SHA256]
   docs-check        Run Rust-native documentation hygiene checks
   rust-file-limits   Check Rust source line limits and forbidden file names
   lean-core-check   Lint and test wesley-core without default features and check its dependencies

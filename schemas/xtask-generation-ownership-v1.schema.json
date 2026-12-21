@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/xtask-generation-ownership-v1.schema.json",
+  "title": "Read-only generation ownership comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_schema",
+    "event",
+    "priorSha256",
+    "proposedSha256",
+    "inputChanges",
+    "targetChanges",
+    "paths",
+    "blocked"
+  ],
+  "properties": {
+    "_schema": { "const": { "id": "generation.ownership", "version": "1.0.0" } },
+    "event": { "const": "generation.ownership" },
+    "priorSha256": { "$ref": "#/$defs/optionalDigest" },
+    "proposedSha256": { "$ref": "#/$defs/digest" },
+    "blocked": { "type": "boolean" },
+    "inputChanges": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "targetChanges": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason", "recorded", "diskSha256", "regenerated"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "reason": {
+            "enum": [
+              "preserve",
+              "replace",
+              "local-edit",
+              "review",
+              "conflict",
+              "adopt",
+              "unowned",
+              "restore",
+              "prune",
+              "edited-retired",
+              "retire",
+              "unexpected",
+              "create"
+            ]
+          },
+          "recorded": { "$ref": "#/$defs/record" },
+          "diskSha256": { "$ref": "#/$defs/optionalDigest" },
+          "regenerated": { "$ref": "#/$defs/record" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+    "optionalDigest": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/digest" }] },
+    "record": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["sha256", "target"],
+      "properties": {
+        "sha256": { "$ref": "#/$defs/digest" },
+        "target": { "enum": ["rust", "typescript", "le-binary-rust", "le-binary-typescript"] }
+      }
+    }
+  }
+}

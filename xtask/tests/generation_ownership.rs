@@ -1,6 +1,7 @@
 //! Medium. Keep while native ownership planning consumes WG01 vectors.
 //! Oracle: RFC 0002 §2 table 2.1. Generate each side independently and compare
 //! the complete fixture before and after each invocation, including refusals.
+#![cfg(unix)]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -173,8 +174,15 @@ fn plan(root: &Path, pin: Option<&str>) -> Output {
 }
 
 fn report(result: &Output, code: i32) -> Value {
+    static REPORT: OnceLock<jsonschema::Validator> = OnceLock::new();
     assert_eq!(result.status.code(), Some(code), "{result:?}");
     let value: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let validator = REPORT.get_or_init(|| {
+        let schema = include_str!("../../schemas/xtask-generation-ownership-v1.schema.json");
+        jsonschema::validator_for(&serde_json::from_str(schema).unwrap()).unwrap()
+    });
+    validator.validate(&value).unwrap();
+    assert_eq!(value["blocked"], code == 1);
     assert_eq!(value["event"], "generation.ownership");
     value
 }
@@ -217,7 +225,6 @@ macro_rules! comparisons {
     ($($case:ident, $path:expr, $m:expr, $d:expr, $reason:literal, $code:literal;)+) => {
         $(
             #[test]
-            #[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
             fn $case() {
                 compare($path, $m, $d, $reason, $code);
             }
@@ -244,7 +251,6 @@ comparisons! {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn lockfile_drift_is_visible_across_fresh_roots_even_when_every_byte_matches() {
     let run = || {
         let dir = fixture();
@@ -266,7 +272,6 @@ fn lockfile_drift_is_visible_across_fresh_roots_even_when_every_byte_matches() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn the_report_includes_nested_disk_only_files_in_sorted_order() {
     let dir = fixture();
     let root = dir.path();
@@ -306,7 +311,6 @@ fn forged(root: &Path, change: impl FnOnce(&mut Value)) -> String {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn escaped_prior_paths_are_rejected_before_destination_access() {
     let dir = fixture();
     let root = dir.path();
@@ -320,7 +324,6 @@ fn escaped_prior_paths_are_rejected_before_destination_access() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn the_prior_digest_must_match_independent_evidence() {
     let dir = fixture();
     prior(dir.path(), PRODUCT, NEW);
@@ -328,7 +331,6 @@ fn the_prior_digest_must_match_independent_evidence() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn prior_records_must_agree_with_their_declared_target() {
     let dir = fixture();
     let pin = forged(dir.path(), |vector| {
@@ -338,7 +340,6 @@ fn prior_records_must_agree_with_their_declared_target() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn an_incomplete_input_identity_cannot_grant_ownership() {
     let dir = fixture();
     let pin = forged(dir.path(), |vector| {
@@ -351,7 +352,6 @@ fn an_incomplete_input_identity_cannot_grant_ownership() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn case_collisions_across_disk_and_recipe_are_refused() {
     let dir = fixture();
     fs::write(dir.path().join("output/src/PRODUCT.rs"), "mine").unwrap();
@@ -359,16 +359,13 @@ fn case_collisions_across_disk_and_recipe_are_refused() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn a_directory_in_place_of_a_file_is_not_absence() {
     let dir = fixture();
     fs::create_dir(dir.path().join("output").join(PRODUCT)).unwrap();
     refused(&plan(dir.path(), None), "collision");
 }
 
-#[cfg(unix)]
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn linked_output_ancestors_are_refused() {
     let dir = fixture();
     let root = dir.path();
@@ -377,9 +374,7 @@ fn linked_output_ancestors_are_refused() {
     refused(&plan(root, None), "link");
 }
 
-#[cfg(unix)]
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn hard_linked_files_cannot_be_admitted_as_outputs() {
     let dir = fixture();
     let root = dir.path();
@@ -388,7 +383,6 @@ fn hard_linked_files_cannot_be_admitted_as_outputs() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn edited_metadata_blocks_a_safe_product_replacement() {
     let dir = fixture();
     let root = dir.path();
@@ -422,7 +416,6 @@ fn edited_metadata_blocks_a_safe_product_replacement() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn repeated_keys_in_a_pinned_prior_are_refused() {
     let dir = fixture();
     let root = dir.path();
@@ -433,7 +426,6 @@ fn repeated_keys_in_a_pinned_prior_are_refused() {
 }
 
 #[test]
-#[ignore = "WG02 #1176 RED until generation-ownership is implemented"]
 fn an_escaped_recipe_is_refused_before_destination_access() {
     let dir = fixture();
     let root = dir.path();
