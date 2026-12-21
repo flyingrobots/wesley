@@ -16,6 +16,8 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+const WITNESS: &str = ".generation-cleanup";
+
 struct Change<'a> {
     folder: &'static str,
     name: &'static str,
@@ -133,9 +135,17 @@ impl<'a> Transaction<'a> {
             steps.push(Step::new(item.folder, item.name, Effect::Publish));
         }
         let published = steps.len();
+        // Linearize commitment by renaming the synced vector backup. The
+        // decision is visible in both the checked directory and the log.
+        steps.push(Step::new("state", WITNESS, Effect::Commit));
         for item in &self.changes {
             if matches!(item.action, Reason::Replace) {
-                steps.push(Step::new("state", item.backup(), Effect::Remove));
+                let path = if item.name == VECTOR {
+                    WITNESS.to_owned()
+                } else {
+                    item.backup()
+                };
+                steps.push(Step::new("state", path, Effect::Remove));
             }
         }
         steps.push(Step::new("state", JOURNAL, Effect::Remove));
@@ -251,37 +261,51 @@ impl<'a> Transaction<'a> {
             None => self.forward()?,
             Some(cut) => self.rollback(cut)?,
         };
-        // An intent without a checkpoint may have taken effect. The only
-        // permitted difference is the operation just announced by the writer.
-        let keep_new = cursor.0.is_none()
-            && (cursor.1 > route.published || (cursor.1 == route.published && after.is_some()));
         let mut completed = None;
+        // Detect a completed rename even before the first directory sync.
+        // A recorded intent without its physical effect cannot commit.
         if tree.witness(None, None, None)? != before {
             let step = route.steps.get(cursor.1).ok_or_else(changed)?;
-            if after != Some(step.result(&tree)?) {
+            if after.as_ref() != Some(&step.result(&tree)?) {
                 return Err(changed());
             }
             completed = Some(step);
             cursor = cursor.next()?;
+        } else if let Some(expected) = &after {
+            let step = route.steps.get(cursor.1).ok_or_else(changed)?;
+            if *expected != step.forecast(&tree)? {
+                return Err(changed());
+            }
         }
         self.verify(&tree, cursor, &route)?;
         self.recheck(trial, &tree)?;
         if let Some(step) = completed {
             step.resync(self.fixture, &tree, trial.pace)?;
         }
-        // The killed process may have renamed but not synced its directory.
-        sync(&self.fixture.output)?;
-        sync(&self.fixture.state)?;
-        sync(&self.fixture.parent)?;
-        if !keep_new {
+        log.resync(trial.pace)?;
+        self.sync_restart(trial)?;
+        if cursor.0.is_some() || cursor.1 <= route.published {
+            let pending = cursor.0.is_some() && completed.is_none() && after.is_some();
             if cursor.0.is_none() {
                 route = self.rollback(cursor.1)?;
                 cursor = Cursor(Some(cursor.1), 0);
             }
-            log.append(exact(cursor, &tree)?, trial.pace)?;
+            if !pending {
+                log.append(exact(cursor, &tree)?, trial.pace)?;
+            }
             trial.pace.barrier("rollback")?;
         }
         self.execute(trial, log, route, (cursor, tree))
+    }
+
+    // A killed writer may have renamed but not synced its directory.
+    fn sync_restart(&self, trial: &Trial<'_>) -> Result<(), Error> {
+        sync(&self.fixture.output)?;
+        trial.pace.trace("restart-output-synced")?;
+        sync(&self.fixture.state)?;
+        trial.pace.trace("restart-state-synced")?;
+        sync(&self.fixture.parent)?;
+        trial.pace.trace("restart-parent-synced")
     }
 
     fn execute(
@@ -299,13 +323,22 @@ impl<'a> Transaction<'a> {
                 tree.witness(None, None, None)?,
                 Some(step.forecast(&tree)?),
             );
-            log.append(intent, pace)?;
+            let decision = matches!(step.effect, Effect::Commit);
+            if decision {
+                log.persist(intent, pace, "cleanup-intent-synced")?;
+            } else {
+                log.append(intent, pace)?;
+            }
             if matches!(pace, super::Pace::Trace) {
                 self.recheck(trial, &tree)?;
             }
             tree = step.apply(self.fixture, &tree, pace)?;
             cursor = cursor.next()?;
             self.verify(&tree, cursor, &route)?;
+            if decision {
+                pace.trace("record-synced")?;
+                self.recheck(trial, &tree)?;
+            }
             log.append(exact(cursor, &tree)?, pace)?;
             if cursor.0.is_none() && cursor.1 == route.prepared {
                 pace.barrier("prepared")?;

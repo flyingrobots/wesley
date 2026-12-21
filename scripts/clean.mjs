@@ -98,7 +98,13 @@ async function cleanStateDirectory(path, log) {
 // Node does not participate in the Unix writer lock. Leave managed workspaces
 // alone even between transactions, and inspect every root before any removal.
 async function generationGuard(root) {
-  const markers = ['writer.lock', 'journal.json', 'manifest.json', 'vector.json'];
+  const markers = [
+    'writer.lock',
+    'journal.json',
+    'manifest.json',
+    'vector.json',
+    '.generation-cleanup'
+  ];
   const paths = [
     '.generation-recovery',
     ...[...stateDirectories, 'state', 'fixture/state'].flatMap((dir) =>

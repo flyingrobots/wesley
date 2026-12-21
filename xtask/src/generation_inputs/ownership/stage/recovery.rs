@@ -125,5 +125,6 @@ pub(crate) fn recover(args: &[OsString]) -> Result<(), Error> {
     }
     trial.check_build()?;
     fixture::sync(&fixture.parent)?;
+    trial.pace.trace("recovery-parent-synced")?;
     finish(&fixture, &bytes)
 }

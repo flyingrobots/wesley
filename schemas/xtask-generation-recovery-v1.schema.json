@@ -28,7 +28,7 @@
               "description": "Completed operations on the selected route.",
               "type": "integer",
               "minimum": 0,
-              "maximum": 14
+              "maximum": 15
             }
           ]
         },

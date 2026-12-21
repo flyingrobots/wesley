@@ -46,7 +46,7 @@ impl Cursor {
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub(super) struct Record(
     pub(super) Cursor,
     pub(super) String,
@@ -62,7 +62,7 @@ impl Record {
                     .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
         };
         if cut.is_some_and(|n| n > 10)
-            || *index > 14
+            || *index > 15
             || !digest(before)
             || after.as_deref().is_some_and(|s| !digest(s))
         {
@@ -79,6 +79,7 @@ pub(super) struct Progress<'a> {
     mode: u32,
     prefix: Vec<u8>,
     chain: String,
+    last: Option<Record>,
 }
 
 impl<'a> Progress<'a> {
@@ -113,6 +114,7 @@ impl<'a> Progress<'a> {
             mode: meta.mode(),
             prefix: Vec::new(),
             chain,
+            last: None,
         })
     }
 
@@ -164,24 +166,46 @@ impl<'a> Progress<'a> {
         }
         log.prefix = bytes;
         log.check()?;
+        log.last.clone_from(&last);
         Ok((log, last.ok_or_else(changed)?))
     }
 
+    pub(super) fn resync(&self, pace: Pace) -> Result<(), Error> {
+        self.file.sync_all().map_err(failure)?;
+        pace.trace("restart-log-synced")?;
+        self.check()
+    }
+
     pub(super) fn append(&mut self, record: Record, pace: Pace) -> Result<(), Error> {
+        self.persist(record, pace, "record-synced")
+    }
+
+    pub(super) fn persist(
+        &mut self,
+        record: Record,
+        pace: Pace,
+        synced: &str,
+    ) -> Result<(), Error> {
         self.check()?;
-        let row = self.encode(&record)?;
-        if row.len() > LIMIT.saturating_sub(self.prefix.len()) {
-            return Err(changed());
-        }
         let first = self.prefix.is_empty();
-        self.file.write_all(&row).map_err(failure)?;
-        self.prefix.extend(row);
-        pace.trace("record-written")?;
+        // An interrupted retry must not consume log capacity merely for
+        // re-observing the same exact checkpoint or pending operation.
+        if self.last.as_ref() != Some(&record) {
+            let row = self.encode(&record)?;
+            if row.len() > LIMIT.saturating_sub(self.prefix.len()) {
+                return Err(changed());
+            }
+            self.file.write_all(&row).map_err(failure)?;
+            self.prefix.extend(row);
+            self.last = Some(record);
+            pace.trace("record-written")?;
+        }
         self.file.sync_all().map_err(failure)?;
         if first {
+            pace.trace("record-file-synced")?;
             sync(self.parent)?;
         }
-        pace.trace("record-synced")?;
+        pace.trace(synced)?;
         self.check()
     }
 

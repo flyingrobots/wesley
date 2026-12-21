@@ -115,22 +115,30 @@ test('clean refuses managed state before removing any workspace output', async (
     'fixture/state/journal.json',
     '.generation-recovery'
   ]) {
-    const root = await workspace({ [marker]: 'keep', 'out/generated.ts': 'prior' });
-    try {
-      const { refused } = await cleanWorkspace(root, { log: () => {} });
-      assert.equal(refused.length, 1, marker);
-      assert.match(refused[0], /generation/);
-      assert.equal(await readFile(join(root, marker), 'utf8'), 'keep');
-      assert.equal(await readFile(join(root, 'out/generated.ts'), 'utf8'), 'prior');
-    } finally {
-      for (const name of [marker, 'out/generated.ts']) {
-        const file = join(root, name);
-        if (existsSync(file)) await unlink(file);
-        for (let dir = dirname(file); dir !== root; dir = dirname(dir)) {
-          if (existsSync(dir)) await rmdir(dir);
-        }
-      }
-      await rmdir(root);
-    }
+    await checkMarker(marker);
   }
 });
+
+test('clean refuses a surviving generation cleanup witness', async () => {
+  await checkMarker('fixture/state/.generation-cleanup');
+});
+
+async function checkMarker(marker) {
+  const root = await workspace({ [marker]: 'keep', 'out/generated.ts': 'prior' });
+  try {
+    const { refused } = await cleanWorkspace(root, { log: () => {} });
+    assert.equal(refused.length, 1, marker);
+    assert.match(refused[0], /generation/);
+    assert.equal(await readFile(join(root, marker), 'utf8'), 'keep');
+    assert.equal(await readFile(join(root, 'out/generated.ts'), 'utf8'), 'prior');
+  } finally {
+    for (const name of [marker, 'out/generated.ts']) {
+      const file = join(root, name);
+      if (existsSync(file)) await unlink(file);
+      for (let dir = dirname(file); dir !== root; dir = dirname(dir)) {
+        if (existsSync(dir)) await rmdir(dir);
+      }
+    }
+    await rmdir(root);
+  }
+}

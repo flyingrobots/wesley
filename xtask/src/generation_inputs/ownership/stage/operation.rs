@@ -23,6 +23,9 @@ pub(super) enum Effect {
     Create(Vec<u8>),
     Restore(String, Vec<u8>),
     Publish,
+    // Rename an existing, checked backup. Its inode is known before the
+    // commit, including across a kill before the following checkpoint.
+    Commit,
     Remove,
 }
 
@@ -46,7 +49,11 @@ impl Step {
     }
 
     fn sibling(&self) -> String {
-        format!(".{}.new", self.name)
+        if matches!(self.effect, Effect::Commit) {
+            format!("{}.old", super::VECTOR)
+        } else {
+            format!(".{}.new", self.name)
+        }
     }
 
     pub(super) fn visible(&self) -> bool {
@@ -61,7 +68,7 @@ impl Step {
                     return Err(changed());
                 }
             }
-            Effect::Publish => {
+            Effect::Publish | Effect::Commit => {
                 let from = format!("{}/{}", self.folder, self.sibling());
                 let hash = files.remove(&from).ok_or_else(changed)?;
                 files.insert(path, hash);
@@ -78,7 +85,7 @@ impl Step {
         match self.effect {
             Effect::Create(_) | Effect::Restore(_, _) => self.project(&mut next.files)?,
             Effect::Remove => next.removed(&self.path()),
-            Effect::Publish => {
+            Effect::Publish | Effect::Commit => {
                 next.renamed(&format!("{}/{}", self.folder, self.sibling()), &self.path())?
             }
         }
@@ -87,7 +94,8 @@ impl Step {
 
     pub(super) fn result(&self, tree: &Snapshot) -> Result<String, Error> {
         let path = self.path();
-        let moved = matches!(self.effect, Effect::Publish).then_some(path.as_str());
+        let moved =
+            matches!(self.effect, Effect::Publish | Effect::Commit).then_some(path.as_str());
         let created = matches!(self.effect, Effect::Create(_) | Effect::Restore(_, _))
             .then_some(path.as_str());
         tree.witness(Some(self.folder), moved, created)
@@ -153,7 +161,7 @@ impl Step {
                 expected.created(path.clone(), &file, sha256(bytes))?;
                 pace.trace("file-synced")?;
             }
-            Effect::Publish => {
+            Effect::Publish | Effect::Commit => {
                 renameat(dir, self.sibling(), dir, &self.name)
                     .map_err(|error| Error::with_source(format!("cannot publish {path}"), error))?;
                 expected.renamed(&format!("{}/{}", self.folder, self.sibling()), &path)?;

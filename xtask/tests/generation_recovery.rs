@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStderr, Command, Output, Stdio},
     sync::OnceLock,
@@ -25,6 +25,9 @@ const META: &str = "output/model.sha.json";
 const VECTOR: &str = "state/vector.json";
 const STAGE: &str = "generation-stage";
 const RECOVER: &str = "generation-recover";
+
+#[path = "generation_recovery/restart.rs"]
+mod restart;
 
 type Tree = BTreeMap<PathBuf, Option<Vec<u8>>>;
 
@@ -49,6 +52,15 @@ fn snapshot(root: &Path) -> Tree {
     tree
 }
 
+fn digest(path: &Path) -> String {
+    use std::fmt::Write as _;
+    let mut pin = String::new();
+    for byte in Sha256::digest(fs::read(path).unwrap()) {
+        write!(pin, "{byte:02x}").unwrap();
+    }
+    pin
+}
+
 fn build() -> &'static (PathBuf, String) {
     static COMPILER: OnceLock<(PathBuf, String)> = OnceLock::new();
     COMPILER.get_or_init(|| {
@@ -60,17 +72,14 @@ fn build() -> &'static (PathBuf, String) {
             .unwrap();
         assert!(result.status.success(), "{result:?}");
         let binary = PathBuf::from(String::from_utf8(result.stdout).unwrap().trim_end());
-        use std::fmt::Write as _;
-        let mut pin = String::new();
-        for byte in Sha256::digest(fs::read(&binary).unwrap()) {
-            write!(pin, "{byte:02x}").unwrap();
-        }
+        let pin = digest(&binary);
         (binary, pin)
     })
 }
 
 struct Site {
     dir: tempfile::TempDir,
+    compiler: tempfile::TempDir,
     seed: &'static [&'static str],
 }
 
@@ -78,7 +87,19 @@ impl Site {
     fn new(seed: &'static [&'static str]) -> Self {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("Cargo.lock"), "version = 4\n").unwrap();
-        Self { dir, seed }
+        // Cargo can relink its returned path during another built-cli call.
+        // Keep a private name for this inode on the same filesystem. Never
+        // open an executable for writing while another test can be spawning.
+        let (binary, pin) = build();
+        let compiler = tempfile::tempdir_in(binary.parent().unwrap()).unwrap();
+        let path = compiler.path().join("wesley");
+        fs::hard_link(binary, &path).unwrap();
+        assert_eq!(&digest(&path), pin);
+        Self {
+            dir,
+            compiler,
+            seed,
+        }
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -95,9 +116,9 @@ impl Site {
         if command == "generation-read" {
             child.arg(".");
         } else {
-            let (binary, pin) = build();
+            let (_, pin) = build();
             child
-                .arg(binary)
+                .arg(self.compiler.path().join("wesley"))
                 .args([pin.as_str(), REVISION, "Cargo.lock", "."])
                 .args(self.seed);
         }
@@ -133,10 +154,13 @@ impl Site {
 struct Paused {
     child: Child,
     signal: BufReader<ChildStderr>,
+    command: String,
+    transcript: String,
 }
 
 impl Paused {
     fn start(mut command: Command, option: &str) -> Self {
+        let label = format!("{command:?} {option}");
         let mut child = command
             .arg(option)
             .stdin(Stdio::piped())
@@ -145,17 +169,20 @@ impl Paused {
             .spawn()
             .unwrap();
         let signal = BufReader::new(child.stderr.take().unwrap());
-        Self { child, signal }
+        Self {
+            child,
+            signal,
+            command: label,
+            transcript: String::new(),
+        }
     }
 
     fn expect(&mut self, phase: &str) {
-        let mut line = String::new();
-        self.signal.read_line(&mut line).unwrap();
-        assert_eq!(line, format!("{phase}\n"), "expected barrier {phase}");
+        self.observe(phase, 1).unwrap();
     }
 
     fn advance(&mut self, phase: &str) {
-        self.child.stdin.as_mut().unwrap().write_all(b"\n").unwrap();
+        self.release(phase).unwrap();
         self.expect(phase);
     }
 
@@ -246,18 +273,88 @@ fn rollback_itself_can_be_interrupted_after_each_restoration() {
 }
 
 impl Paused {
-    fn until(&mut self, label: &str) {
-        let mut line = String::new();
-        for _ in 0..160 {
-            line.clear();
-            self.signal.read_line(&mut line).unwrap();
-            assert!(!line.is_empty(), "missing boundary {label}");
-            if line.trim_end() == label {
+    // Closing input also releases a live child paused at an unexpected step.
+    fn failure(&mut self, label: &str) -> String {
+        drop(self.child.stdin.take());
+        let mut tail = Vec::new();
+        self.signal
+            .by_ref()
+            .take(32 * 1024)
+            .read_to_end(&mut tail)
+            .unwrap();
+        self.transcript.push_str(&String::from_utf8_lossy(&tail));
+        if std::io::copy(&mut self.signal, &mut std::io::sink()).unwrap() > 0 {
+            self.transcript.push_str("\n[diagnostic truncated]\n");
+        }
+        let status = self.child.wait().unwrap();
+        format!(
+            "{} expected {label}, {status}\nstderr:\n{}",
+            self.command, self.transcript
+        )
+    }
+
+    fn release(&mut self, label: &str) -> Result<(), String> {
+        self.child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(b"\n")
+            .map_err(|error| format!("{error}\n{}", self.failure(label)))
+    }
+
+    fn observe(&mut self, label: &str, budget: usize) -> Result<(), String> {
+        for index in 0..budget {
+            let mut bytes = Vec::new();
+            self.signal
+                .by_ref()
+                .take(512)
+                .read_until(b'\n', &mut bytes)
+                .unwrap();
+            let line = String::from_utf8_lossy(&bytes);
+            self.transcript.push_str(&line);
+            if line == format!("{label}\n") {
+                return Ok(());
+            }
+            if index + 1 == budget
+                || !matches!(
+                    line.strip_suffix('\n'),
+                    Some(
+                        "seeded"
+                            | "planned"
+                            | "prepared"
+                            | "rollback"
+                            | PRODUCT
+                            | META
+                            | VECTOR
+                            | "record-written"
+                            | "record-synced"
+                            | "record-file-synced"
+                            | "cleanup-intent-synced"
+                            | "restart-log-synced"
+                            | "restart-output-synced"
+                            | "restart-state-synced"
+                            | "restart-parent-synced"
+                            | "recovery-parent-synced"
+                            | "file-written"
+                            | "file-synced"
+                            | "resumed-file-synced"
+                            | "renamed"
+                            | "removed"
+                            | "directory-synced"
+                            | "progress-removed"
+                            | "parent-synced"
+                    )
+                )
+            {
                 break;
             }
-            self.child.stdin.as_mut().unwrap().write_all(b"\n").unwrap();
+            self.release(label)?;
         }
-        assert_eq!(line.trim_end(), label, "trace exceeded 160 events");
+        Err(self.failure(label))
+    }
+
+    fn until(&mut self, label: &str) {
+        self.observe(label, 160).unwrap();
     }
 }
 
@@ -424,4 +521,53 @@ fn a_changed_mode_on_an_unsealed_restore_blocks_its_publication() {
         fs::metadata(sibling).unwrap().permissions().mode() & 0o777,
         0o644
     );
+}
+
+#[test]
+fn trace_failures_preserve_the_child_status_and_entire_diagnostic() {
+    let site = Site::new(&[]);
+    let mut reader = Paused::start(site.command("generation-read"), "--trace");
+    let message = reader.observe("removed", 160).unwrap_err();
+    assert!(message.contains("exit status: 2"), "{message}");
+    assert!(
+        message.contains(
+            "expected generation-read SCRATCH [--step]\nRun `cargo xtask --help` for usage.\n"
+        ),
+        "{message}"
+    );
+}
+
+#[test]
+fn an_unexpected_step_reports_the_observed_barrier_and_child_exit() {
+    let site = Site::new(&[]);
+    let mut stage = Paused::start(site.command(STAGE), "--step");
+    let message = stage.observe("planned", 1).unwrap_err();
+    assert!(message.contains("exit status: 1"), "{message}");
+    assert!(message.contains("seeded\n"), "{message}");
+    assert!(message.contains("fixture step interrupted"), "{message}");
+}
+
+#[test]
+fn distinct_sites_keep_the_compiler_outside_the_fixture_at_distinct_paths() {
+    use std::os::unix::fs::MetadataExt as _;
+    let first = Site::new(&[]);
+    let second = Site::new(&[]);
+    let compiler = |site: &Site| {
+        let command = site.command(STAGE);
+        let path = PathBuf::from(command.get_args().nth(1).unwrap());
+        assert!(!path.starts_with(site.dir.path()));
+        assert_ne!(path, build().0);
+        assert_eq!(
+            fs::metadata(&path).unwrap().dev(),
+            fs::metadata(build().0.parent().unwrap()).unwrap().dev()
+        );
+        path
+    };
+    let owned = compiler(&first);
+    let other = compiler(&second);
+    assert_ne!(owned, other);
+    drop(second);
+    assert!(!other.exists());
+    assert_eq!(digest(&owned), build().1);
+    first.run(STAGE, 0, "");
 }
