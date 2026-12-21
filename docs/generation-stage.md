@@ -3,7 +3,7 @@ title: Generation staging
 summary: Exercise the proposed native generation writer in a fresh private fixture and observe when it refuses a change.
 type: reference
 created: 2026-12-21T02:25:00-08:00
-updated: 2026-12-21T02:46:00-08:00
+updated: 2026-12-21T03:55:00-08:00
 ---
 
 # Generation staging
@@ -18,6 +18,7 @@ Use a fresh private scratch directory outside your checkout. Keep the compiler, 
 set -euo pipefail
 export CARGO_NET_OFFLINE=true
 scratch=$(mktemp -d)
+scratch=$(cd "$scratch" && pwd -P)
 compiler=$(cargo xtask built-cli)
 pin=$(shasum -a 256 "$compiler" | cut -d ' ' -f 1)
 revision=$(git rev-parse HEAD)
@@ -33,6 +34,7 @@ Every invocation exclusively creates `SCRATCH/fixture` and refuses an existing e
 | `--dry-run`       | Perform the same setup, then print the same ownership plan without taking the writer lock or modifying the seeded tree.      |
 | `--new-metadata`  | Omit metadata from both the prior vector and the seeded output. Creating the new file requires its destination to be absent. |
 | `--step`          | Pause for one LF on standard input at each boundary printed on standard error. EOF stops the run and retains the fixture.    |
+| `--trace`         | Pause at those boundaries and at each recorded write, flush, rename and removal. Use this instead of `--step`.               |
 
 _Table 1. Combine the options after the five positional arguments. Use a new scratch directory for each run._
 
@@ -46,12 +48,42 @@ An eligible change pauses at `planned` before admission. An exclusive, nonblocki
 
 At `prepared`, all backups, staged siblings and their directories have been flushed. The writer rechecks the tree and external inputs before replacing any destination. Subsequent pauses identify each replacement by its relative path, with `state/vector.json` last. A reader outside this protocol could see an intermediate set.
 
-After each pause the writer checks file identities, permissions and bytes across the tree. Replacing a staged file, published destination, backup or journal with an identical copy stops the run. During cleanup the writer checks the remaining entries after removing each backup.
+After each `--step` pause the writer checks file identities, permissions and bytes across the tree. Replacing a staged file, published destination, backup or journal with an identical copy stops the run. During cleanup the writer checks the remaining entries after removing each backup.
 
 ## Inspect an interruption
 
 The [journal schema](../schemas/xtask-generation-journal-v1.schema.json) fixes three entries in publication order. `state/journal.json` uses the [canonical JSON encoding](generation-inputs.md#compare-vectors) and records old and new SHA-256 values. A creation has a null prior digest and no backup. A preserved file has neither a backup nor a staged sibling. All other material has fixed names. The writer flushes the journal before creating those names, syncs each replacement directory, verifies the resulting set and removes the journal last.
 
-Retain any interrupted fixture for inspection, including partial staging and any unfamiliar material. A new run refuses that root. Automatic recovery, cooperating readers and power-loss testing remain [WG04 work](rfc/0002-generation-integrity.md#4-wg04-recovery). This experiment requires local Unix locking, same-directory rename and working file and directory sync. A failed operation stops the run. The lock cannot exclude an uncooperative process racing a filesystem operation.
+Keep the entire original scratch directory, including its hidden files. A new staging run refuses an existing fixture. The [WG04 recovery protocol](rfc/0002-generation-integrity.md#4-wg04-recovery) uses the same local advisory lock. Only cooperating processes on a Unix filesystem with same-directory rename and working file and directory sync participate.
 
-Run `cargo test --locked --offline -p xtask --test generation_stage` for the [snapshot and process interruption controls](../xtask/tests/generation_stage.rs). Seeds 0 through 3 stop the process after staging or after the corresponding number of replacements.
+## Restart or read a fixture
+
+Use the original compiler, digest, revision, build lockfile and physical scratch path. If staging used `--new-metadata`, include that option on every recovery attempt. The recovery command accepts `--step` or `--trace` for observation. To exercise an interruption, start Listing 1 in a fresh directory with `--step` added to the last command. At `output/model.rs`, stop the writer with EOF. Then run these commands in the same shell.
+
+```bash
+set -euo pipefail
+cargo xtask generation-recover "$compiler" "$pin" "$revision" Cargo.lock "$scratch"
+cargo xtask generation-read "$scratch"
+```
+
+_Listing 2. Both commands print the complete prior vector for this interruption. Recovery also restores the prior output bytes._
+
+To observe the restart, append `--step` to the recovery command. When reversing publication it pauses at `rollback` and then at each restored destination or removed creation. Append `--step` to the reader command to pause at `reading` while it holds a shared lock. The writer and recovery command also accept `--trace` in place of `--step`. Trace adds pauses inside an operation, including between a file write and its sync. These are observation points for process interruption. An operation can still be awaiting verification at a trace pause.
+
+Recovery takes the exclusive lock, regenerates the original and proposed images outside the fixture and checks the entire observed tree against the expected operation prefix. Each journal path comes from the fixed fixture policy. A missing required backup, intervening edit, unexplained identity change, partial record or unrecognized layout stops recovery for inspection. Preserve that directory. A v1 journal alone lacks the evidence to resume automatically.
+
+Before cleanup starts, recovery restores replacements through synced siblings copied from verified backups, removes a published creation only when it matches the recorded object and restores the prior vector last. It leaves the proposed source and recipe in place. Once the new set is independently checked against the plan and cleanup intent is recorded, recovery finishes cleanup of that new set. A further interruption can be restarted with the same command.
+
+The reader takes a shared lock without creating files, refuses unfinished state, checks output digests against the vector and repeats the tree observation before returning it. This check does not regenerate outputs. A valid old vector can describe an earlier input. Both commands report success with exit 0 and a canonical vector on standard output. Invalid state or usage returns 2. Lock contention and I/O failures can return 1. Use the exit status even when output is present.
+
+## Check recovery evidence
+
+The [recovery record schema](../schemas/xtask-generation-recovery-v1.schema.json) describes one line of `SCRATCH/.generation-recovery`. This append-only file has a 32 KiB limit. Each line is a canonical JSON array with version 1, a transition and a lowercase SHA-256 checksum. The transition contains a pair of counters, the preceding tree digest and either the projected next digest or null for a completed observation. The first counter is null for forward publication or the frozen prefix being reversed. The second counts completed operations on that route.
+
+The checksum chain starts with the digest of the canonical array containing `WG04`, the v1 journal digest and the recovery file’s device, inode and mode. Each subsequent digest covers the canonical pair of previous checksum and transition, including the final LF. The tree digest binds file hashes and ordered entry identities, modes, lengths and change times. An intent allows the changing parent’s length and change time, a renamed object’s change time and the identity of a file yet to be created to vary. The subsequent checkpoint records exact observations. Checksums establish consistency within the original private directory. They do not authenticate who created it.
+
+The writer retires recovery records only after verification, directory sync and removal of the fixture journal. The workspace cleaner refuses recognized managed roots before removing other outputs. Keep scratch outside any tree subject to recursive cleanup. The cleaner cannot exclude a new unrelated writer racing its initial inspection.
+
+To check refusal in the disposable fixture from Listing 1, set `cleaner="$PWD/scripts/clean.mjs"` at the checkout root and run `(cd "$scratch" && node "$cleaner")`. Expect exit 1 and a message identifying managed generation state. The cleaner targets its current directory. Only use this check inside disposable scratch. It checks the recovery record at that root and generation markers directly under `state`, `fixture/state`, `.wesley` and `test/fixtures/examples/.wesley`. It does not discover arbitrary nested fixtures.
+
+Run `cargo test --locked --offline -p xtask --test generation_stage --test generation_recovery` for the [staging](../xtask/tests/generation_stage.rs) and [restart](../xtask/tests/generation_recovery.rs) checks. Seeds 0 through 3 stop the process after preparation or after the corresponding number of replacements. These controls exercise process death on a local filesystem. Power loss, torn device writes and uncooperative filesystem races remain unverified.

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/xtask-generation-recovery-v1.schema.json",
+  "title": "One private generation recovery record",
+  "description": "Each canonical JSON line carries the version, a checked transition and its chained SHA-256. The bounded file holds at most 32768 bytes including line feeds.",
+  "type": "array",
+  "minItems": 3,
+  "maxItems": 3,
+  "prefixItems": [
+    { "const": 1 },
+    {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "description": "Null when moving forward, otherwise the prefix length being rolled back.",
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "maximum": 10
+            },
+            {
+              "description": "Completed operations on the selected route.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 14
+            }
+          ]
+        },
+        { "$ref": "#/$defs/digest" },
+        { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
+      ]
+    },
+    { "$ref": "#/$defs/digest" }
+  ],
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 }
+  }
+}

@@ -1,22 +1,22 @@
 //! Forward protocol for one fixed native product, its metadata and the vector.
 //! A durable journal declares every provisional name before any staging.
-//! Interruption leaves that evidence in place for WG04.
+//! Forward and recovery paths share the same checked sequence of effects.
 
 use super::{
     Fixture, Images, JOURNAL, META, PRODUCT, Snapshot, Trial, VECTOR, canonical_bytes, changed,
-    fixture::{create, sync},
+    fixture::sync,
+    operation::{Effect, Step},
+    progress::{Cursor, Progress, Record},
     sha256,
 };
 use crate::{
     Error,
     generation_inputs::ownership::{Plan, Reason},
 };
-use rustix::fs::{AtFlags, renameat, unlinkat};
 use serde_json::{Value, json};
-use std::fs::File;
+use std::collections::BTreeMap;
 
 struct Change<'a> {
-    directory: &'a File,
     folder: &'static str,
     name: &'static str,
     old: Option<&'a [u8]>,
@@ -47,29 +47,6 @@ impl Change<'_> {
             "oldSha256":self.old.map(sha256), "newSha256":sha256(self.new)
         })
     }
-
-    fn stage(&self, state: &File, expected: &mut Snapshot) -> Result<(), Error> {
-        if matches!(self.action, Reason::Preserve) {
-            return Ok(());
-        }
-        if let Some(bytes) = self.old {
-            let backup = create(state, &self.backup(), bytes)?;
-            expected.created(format!("state/{}", self.backup()), &backup, sha256(bytes))?;
-        }
-        let sibling = create(self.directory, &self.staged(), self.new)?;
-        expected.created(
-            format!("{}/{}", self.folder, self.staged()),
-            &sibling,
-            sha256(self.new),
-        )
-    }
-
-    fn publish(&self, expected: &mut Snapshot) -> Result<(), Error> {
-        renameat(self.directory, self.staged(), self.directory, self.name)
-            .map_err(|error| Error::with_source(format!("cannot publish {}", self.name), error))?;
-        sync(self.directory)?;
-        expected.renamed(&format!("{}/{}", self.folder, self.staged()), &self.path())
-    }
 }
 
 #[must_use]
@@ -96,7 +73,6 @@ impl<'a> Transaction<'a> {
         }
         let changes = [
             Change {
-                directory: &fixture.output,
                 folder: "output",
                 name: PRODUCT,
                 old: Some(&old.product),
@@ -104,7 +80,6 @@ impl<'a> Transaction<'a> {
                 action: action(PRODUCT)?,
             },
             Change {
-                directory: &fixture.output,
                 folder: "output",
                 name: META,
                 old: old.metadata.as_deref(),
@@ -112,7 +87,6 @@ impl<'a> Transaction<'a> {
                 action: action(META)?,
             },
             Change {
-                directory: &fixture.state,
                 folder: "state",
                 name: VECTOR,
                 old: Some(&old.vector),
@@ -123,87 +97,243 @@ impl<'a> Transaction<'a> {
         Ok(Self { fixture, changes })
     }
 
-    // Single local advisory writer lock. Never wait or nest. Hold the open
-    // descriptor across I/O, all flushes and journal removal. Process death
-    // releases the lock but cannot authorize discarding unfinished material.
-    pub(super) fn commit(self, trial: &Trial<'_>, mut expected: Snapshot) -> Result<(), Error> {
+    fn journal(&self) -> Result<Vec<u8>, Error> {
+        let mut journal =
+            json!({"journalVersion":1,"operations":self.changes.each_ref().map(Change::entry)});
+        journal.sort_all_objects();
+        canonical_bytes(&journal)
+    }
+
+    fn forward(&self) -> Result<Route, Error> {
+        let mut steps = vec![Step::new("state", JOURNAL, Effect::Create(self.journal()?))];
+        for item in self
+            .changes
+            .iter()
+            .filter(|v| !matches!(v.action, Reason::Preserve))
+        {
+            if let Some(bytes) = item.old {
+                steps.push(Step::new(
+                    "state",
+                    item.backup(),
+                    Effect::Create(bytes.to_vec()),
+                ));
+            }
+            steps.push(Step::new(
+                item.folder,
+                item.staged(),
+                Effect::Create(item.new.to_vec()),
+            ));
+        }
+        let prepared = steps.len();
+        for item in self
+            .changes
+            .iter()
+            .filter(|v| !matches!(v.action, Reason::Preserve))
+        {
+            steps.push(Step::new(item.folder, item.name, Effect::Publish));
+        }
+        let published = steps.len();
+        for item in &self.changes {
+            if matches!(item.action, Reason::Replace) {
+                steps.push(Step::new("state", item.backup(), Effect::Remove));
+            }
+        }
+        steps.push(Step::new("state", JOURNAL, Effect::Remove));
+        Ok(Route {
+            steps,
+            prepared,
+            published,
+        })
+    }
+
+    // Reverse only the published prefix. The same two output names precede
+    // the vector even on rollback. Backups survive until that set is durable.
+    fn rollback(&self, cut: usize) -> Result<Route, Error> {
+        let route = self.forward()?;
+        if cut > route.published {
+            return Err(changed());
+        }
+        let completed = route.steps.get(..cut).ok_or_else(changed)?;
+        let mut steps = Vec::new();
+        for item in &self.changes {
+            if completed.iter().any(|s| s.path() == item.path()) {
+                if let Some(old) = item.old {
+                    let restore = Effect::Restore(item.backup(), old.to_vec());
+                    steps.push(Step::new(item.folder, item.staged(), restore));
+                    steps.push(Step::new(item.folder, item.name, Effect::Publish));
+                } else {
+                    steps.push(Step::new(item.folder, item.name, Effect::Remove));
+                }
+            } else if completed
+                .iter()
+                .any(|s| s.folder == item.folder && s.name == item.staged())
+            {
+                steps.push(Step::new(item.folder, item.staged(), Effect::Remove));
+            }
+        }
+        let published = steps.len();
+        for item in &self.changes {
+            if completed
+                .iter()
+                .any(|s| s.folder == "state" && s.name == item.backup())
+            {
+                steps.push(Step::new("state", item.backup(), Effect::Remove));
+            }
+        }
+        if cut > 0 {
+            steps.push(Step::new("state", JOURNAL, Effect::Remove));
+        }
+        Ok(Route {
+            steps,
+            prepared: 0,
+            published,
+        })
+    }
+
+    // Reconstruct every expected output from trusted generation, independent
+    // of the cursor checksum. No stored path is interpreted as a destination.
+    fn verify(&self, tree: &Snapshot, cursor: Cursor, route: &Route) -> Result<(), Error> {
+        let mut expected = BTreeMap::from([("state/writer.lock".to_owned(), sha256(b""))]);
+        for item in &self.changes {
+            if let Some(bytes) = item.old {
+                expected.insert(item.path(), sha256(bytes));
+            }
+        }
+        if let Some(cut) = cursor.0 {
+            self.forward()?.project(&mut expected, cut)?;
+        }
+        route.project(&mut expected, cursor.1)?;
+        for name in ["source/input.graphql", "recipe.json"] {
+            expected.insert(
+                name.to_owned(),
+                tree.files.get(name).ok_or_else(changed)?.clone(),
+            );
+        }
+        if tree.files != expected
+            || tree.paths().any(|p| {
+                !matches!(p, "" | "output" | "source" | "state") && !expected.contains_key(p)
+            })
+        {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
+    fn recheck(&self, trial: &Trial<'_>, tree: &Snapshot) -> Result<(), Error> {
+        trial.check_build()?;
+        if self.fixture.snapshot()? != *tree {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
+    // Nonblocking local advisory lock covers every descriptor, including
+    // recovery metadata in the private scratch parent. No nested locking.
+    pub(super) fn commit(self, trial: &Trial<'_>, tree: Snapshot) -> Result<(), Error> {
         let lock = &self.fixture.writer;
         lock.try_lock()
             .map_err(|error| Error::with_source("cannot take writer lock", error))?;
-        self.recheck(trial, &expected)?;
-        self.prepare(&mut expected)?;
-        expected = self.verify(&expected, &["state", "output"], None)?;
-        trial.pace.barrier("prepared")?;
-        self.recheck(trial, &expected)?;
-        for change in &self.changes {
-            if !matches!(change.action, Reason::Preserve) {
-                change.publish(&mut expected)?;
-                let path = change.path();
-                expected = self.verify(&expected, &[change.folder], Some(&path))?;
-                trial.pace.barrier(&path)?;
-                self.recheck(trial, &expected)?;
-            }
-        }
-        self.clear(expected)?;
+        self.recheck(trial, &tree)?;
+        let route = self.forward()?;
+        let cursor = Cursor::default();
+        self.verify(&tree, cursor, &route)?;
+        let mut log = Progress::begin(self.fixture, &sha256(&self.journal()?))?;
+        log.append(exact(cursor, &tree)?, trial.pace)?;
+        self.execute(trial, log, route, (cursor, tree))?;
         lock.unlock()
             .map_err(|error| Error::with_source("cannot release writer lock", error))
     }
 
-    // After every pause require an exact match, even for the just-moved
-    // object. Only a writer operation can justify a metadata change.
-    fn recheck(&self, trial: &Trial<'_>, expected: &Snapshot) -> Result<(), Error> {
-        trial.check_build()?;
-        if &self.fixture.snapshot()? != expected {
-            return Err(changed());
+    pub(super) fn restart(&self, trial: &Trial<'_>, tree: Snapshot) -> Result<(), Error> {
+        let (mut log, Record(mut cursor, before, after)) =
+            Progress::resume(self.fixture, &sha256(&self.journal()?))?;
+        let mut route = match cursor.0 {
+            None => self.forward()?,
+            Some(cut) => self.rollback(cut)?,
+        };
+        // An intent without a checkpoint may have taken effect. The only
+        // permitted difference is the operation just announced by the writer.
+        let keep_new = cursor.0.is_none()
+            && (cursor.1 > route.published || (cursor.1 == route.published && after.is_some()));
+        let mut completed = None;
+        if tree.witness(None, None, None)? != before {
+            let step = route.steps.get(cursor.1).ok_or_else(changed)?;
+            if after != Some(step.result(&tree)?) {
+                return Err(changed());
+            }
+            completed = Some(step);
+            cursor = cursor.next()?;
         }
-        Ok(())
+        self.verify(&tree, cursor, &route)?;
+        self.recheck(trial, &tree)?;
+        if let Some(step) = completed {
+            step.resync(self.fixture, &tree, trial.pace)?;
+        }
+        // The killed process may have renamed but not synced its directory.
+        sync(&self.fixture.output)?;
+        sync(&self.fixture.state)?;
+        sync(&self.fixture.parent)?;
+        if !keep_new {
+            if cursor.0.is_none() {
+                route = self.rollback(cursor.1)?;
+                cursor = Cursor(Some(cursor.1), 0);
+            }
+            log.append(exact(cursor, &tree)?, trial.pace)?;
+            trial.pace.barrier("rollback")?;
+        }
+        self.execute(trial, log, route, (cursor, tree))
     }
 
-    fn verify(
+    fn execute(
         &self,
-        expected: &Snapshot,
-        parents: &[&str],
-        renamed: Option<&str>,
-    ) -> Result<Snapshot, Error> {
-        let observed = self.fixture.snapshot()?;
-        if !expected.reflects(&observed, parents, renamed) {
-            return Err(changed());
-        }
-        Ok(observed)
-    }
-
-    fn prepare(&self, expected: &mut Snapshot) -> Result<(), Error> {
-        let mut journal =
-            json!({"journalVersion":1,"operations":self.changes.each_ref().map(Change::entry)});
-        journal.sort_all_objects();
-        let bytes = canonical_bytes(&journal)?;
-        let state = &self.fixture.state;
-        let journal = create(state, JOURNAL, &bytes)?;
-        sync(state)?;
-        expected.created(format!("state/{JOURNAL}"), &journal, sha256(&bytes))?;
-        for change in &self.changes {
-            change.stage(state, expected)?;
-        }
-        sync(state)?;
-        sync(&self.fixture.output)
-    }
-
-    fn clear(&self, mut expected: Snapshot) -> Result<(), Error> {
-        let state = &self.fixture.state;
-        for change in &self.changes {
-            if matches!(change.action, Reason::Replace) {
-                unlinkat(state, change.backup(), AtFlags::empty())
-                    .map_err(|error| Error::with_source("cannot remove verified backup", error))?;
-                sync(state)?;
-                expected.removed(&format!("state/{}", change.backup()));
-                expected = self.verify(&expected, &["state"], None)?;
+        trial: &Trial<'_>,
+        mut log: Progress<'_>,
+        route: Route,
+        (mut cursor, mut tree): (Cursor, Snapshot),
+    ) -> Result<(), Error> {
+        let pace = trial.pace;
+        for step in route.steps.get(cursor.1..).ok_or_else(changed)? {
+            self.recheck(trial, &tree)?;
+            let intent = Record(
+                cursor,
+                tree.witness(None, None, None)?,
+                Some(step.forecast(&tree)?),
+            );
+            log.append(intent, pace)?;
+            if matches!(pace, super::Pace::Trace) {
+                self.recheck(trial, &tree)?;
+            }
+            tree = step.apply(self.fixture, &tree, pace)?;
+            cursor = cursor.next()?;
+            self.verify(&tree, cursor, &route)?;
+            log.append(exact(cursor, &tree)?, pace)?;
+            if cursor.0.is_none() && cursor.1 == route.prepared {
+                pace.barrier("prepared")?;
+            }
+            if step.visible() {
+                pace.barrier(&step.path())?;
             }
         }
-        unlinkat(state, JOURNAL, AtFlags::empty())
-            .map_err(|error| Error::with_source("cannot clear verified journal", error))?;
-        sync(state)?;
-        expected.removed(&format!("state/{JOURNAL}"));
-        self.verify(&expected, &["state"], None)?;
+        self.recheck(trial, &tree)?;
+        log.finish(pace)
+    }
+}
+
+struct Route {
+    steps: Vec<Step>,
+    prepared: usize,
+    published: usize,
+}
+
+impl Route {
+    fn project(&self, files: &mut BTreeMap<String, String>, count: usize) -> Result<(), Error> {
+        for step in self.steps.get(..count).ok_or_else(changed)? {
+            step.project(files)?;
+        }
         Ok(())
     }
+}
+
+fn exact(cursor: Cursor, tree: &Snapshot) -> Result<Record, Error> {
+    Ok(Record(cursor, tree.witness(None, None, None)?, None))
 }

@@ -167,7 +167,6 @@ impl Paused {
 }
 
 #[test]
-#[ignore = "WG04 #1178 recovery implementation follows"]
 fn restart_restores_the_prior_set_at_each_replacement_boundary() {
     for seed in 0..=3 {
         for options in [&[][..], &["--new-metadata"][..]] {
@@ -184,7 +183,6 @@ fn restart_restores_the_prior_set_at_each_replacement_boundary() {
 }
 
 #[test]
-#[ignore = "WG04 #1178 recovery implementation follows"]
 fn an_intervening_edit_blocks_recovery_before_the_first_effect() {
     for name in [
         PRODUCT,
@@ -206,7 +204,6 @@ fn an_intervening_edit_blocks_recovery_before_the_first_effect() {
 }
 
 #[test]
-#[ignore = "WG04 #1178 recovery implementation follows"]
 fn recovery_respects_the_original_writer_lock() {
     let site = Site::new(&[]);
     site.interrupted(2);
@@ -220,7 +217,6 @@ fn recovery_respects_the_original_writer_lock() {
 }
 
 #[test]
-#[ignore = "WG04 #1178 recovery implementation follows"]
 fn a_reader_refuses_an_unfinished_transaction_after_process_death() {
     let site = Site::new(&[]);
     site.interrupted(1);
@@ -234,7 +230,6 @@ fn a_reader_refuses_an_unfinished_transaction_after_process_death() {
 }
 
 #[test]
-#[ignore = "WG04 #1178 recovery implementation follows"]
 fn rollback_itself_can_be_interrupted_after_each_restoration() {
     for seed in 0..=3 {
         let site = Site::new(&["--new-metadata"]);
@@ -248,4 +243,185 @@ fn rollback_itself_can_be_interrupted_after_each_restoration() {
         site.run(RECOVER, 0, "");
         assert_eq!(site.tree(), before, "stacked fault {seed}");
     }
+}
+
+impl Paused {
+    fn until(&mut self, label: &str) {
+        let mut line = String::new();
+        for _ in 0..160 {
+            line.clear();
+            self.signal.read_line(&mut line).unwrap();
+            assert!(!line.is_empty(), "missing boundary {label}");
+            if line.trim_end() == label {
+                break;
+            }
+            self.child.stdin.as_mut().unwrap().write_all(b"\n").unwrap();
+        }
+        assert_eq!(line.trim_end(), label, "trace exceeded 160 events");
+    }
+}
+
+#[test]
+fn a_restore_interrupted_before_sync_requires_a_new_file_flush() {
+    let site = Site::new(&[]);
+    let before = site.interrupted(2);
+    let mut first = Paused::start(site.command(RECOVER), "--trace");
+    first.until("file-written");
+    first.kill();
+    let interrupted = site.tree();
+    let mut second = Paused::start(site.command(RECOVER), "--trace");
+    second.expect("resumed-file-synced");
+    assert_eq!(site.tree(), interrupted);
+    second.kill();
+    site.run(RECOVER, 0, "");
+    assert_eq!(site.tree(), before);
+}
+
+#[test]
+fn an_interrupted_cleanup_can_only_retain_the_complete_new_set() {
+    let expected = Site::new(&[]);
+    expected.run(STAGE, 0, "");
+    let site = Site::new(&[]);
+    let mut stage = Paused::start(site.command(STAGE), "--trace");
+    stage.until("removed");
+    stage.kill();
+    assert!(!site.path("state/model.rs.old").exists());
+    assert!(site.path("state/journal.json").is_file());
+    let mut recovery = Paused::start(site.command(RECOVER), "--trace");
+    recovery.until("removed");
+    recovery.kill();
+    assert!(!site.path("state/model.sha.json.old").exists());
+    assert!(site.path("state/journal.json").is_file());
+    site.run(RECOVER, 0, "");
+    assert_eq!(site.tree(), expected.tree());
+}
+
+#[test]
+fn a_missing_backup_is_not_a_cleanup_receipt() {
+    let site = Site::new(&[]);
+    site.interrupted(3);
+    fs::rename(
+        site.path("state/model.rs.old"),
+        site.dir.path().join("displaced"),
+    )
+    .unwrap();
+    let edited = site.tree();
+    site.run(RECOVER, 2, "changed");
+    assert_eq!(site.tree(), edited);
+}
+
+#[test]
+fn a_new_inode_with_identical_content_is_an_intervening_edit() {
+    use std::os::unix::fs::MetadataExt as _;
+    for path in [
+        "fixture/output/model.rs",
+        "fixture/state/model.rs.old",
+        ".generation-recovery",
+    ] {
+        let site = Site::new(&[]);
+        site.interrupted(1);
+        let prior = site.tree();
+        let file = site.dir.path().join(path);
+        let inode = fs::metadata(&file).unwrap().ino();
+        let swap = site.dir.path().join("swap");
+        fs::copy(&file, &swap).unwrap();
+        fs::rename(&swap, &file).unwrap();
+        let replacement = fs::metadata(&file).unwrap().ino();
+        assert_ne!(replacement, inode);
+        assert_eq!(site.tree(), prior);
+        site.run(RECOVER, 2, "changed");
+        assert_eq!(site.tree(), prior);
+        assert_eq!(fs::metadata(&file).unwrap().ino(), replacement);
+    }
+}
+
+#[test]
+fn a_reader_holds_a_shared_lock_and_discards_a_changed_snapshot() {
+    let site = Site::new(&[]);
+    site.run(STAGE, 0, "");
+    let mut reader = Paused::start(site.command("generation-read"), "--step");
+    reader.expect("reading");
+    let parallel = site.run("generation-read", 0, "");
+    assert_eq!(parallel.stdout, fs::read(site.path(VECTOR)).unwrap());
+    site.run(RECOVER, 1, "writer lock");
+    fs::write(site.path(META), "concurrent edit").unwrap();
+    let edited = site.tree();
+    reader
+        .child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"\n")
+        .unwrap();
+    let result = reader.child.wait_with_output().unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert_eq!(site.tree(), edited);
+}
+
+#[test]
+fn an_aliased_writer_is_refused_before_lock_admission() {
+    let site = Site::new(&[]);
+    site.interrupted(1);
+    let alias = site.dir.path().join("other");
+    fs::hard_link(site.path("state/writer.lock"), &alias).unwrap();
+    let foreign = File::open(alias).unwrap();
+    foreign.try_lock().unwrap();
+    let before = site.tree();
+    site.run(RECOVER, 2, "changed");
+    assert_eq!(site.tree(), before);
+}
+
+#[test]
+fn a_torn_recovery_record_never_authorizes_cleanup() {
+    let site = Site::new(&[]);
+    site.interrupted(3);
+    let progress = site.dir.path().join(".generation-recovery");
+    let mut bytes = fs::read(&progress).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(include_str!(
+        "../../schemas/xtask-generation-recovery-v1.schema.json"
+    ))
+    .unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let records: Vec<serde_json::Value> = bytes
+        .split_inclusive(|b| *b == b'\n')
+        .map(|line| {
+            let row = serde_json::from_slice(line).unwrap();
+            validator.validate(&row).unwrap();
+            assert_eq!(line, format!("{row}\n").as_bytes());
+            row
+        })
+        .collect();
+    // The normal seed has 7 provisional creations then 3 replacements.
+    // Each gets an intent and a checkpoint in addition to the initial seal.
+    assert_eq!(records.len(), 21);
+    assert_eq!(
+        records.last().unwrap().pointer("/1/0"),
+        Some(&serde_json::json!([null, 10]))
+    );
+    assert_eq!(bytes.pop(), Some(b'\n'));
+    fs::write(progress, bytes).unwrap();
+    let edited = site.tree();
+    site.run(RECOVER, 2, "changed");
+    assert_eq!(site.tree(), edited);
+}
+
+#[test]
+fn a_changed_mode_on_an_unsealed_restore_blocks_its_publication() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let site = Site::new(&[]);
+    site.interrupted(1);
+    let mut worker = Paused::start(site.command(RECOVER), "--trace");
+    worker.until("file-written");
+    worker.kill();
+    let sibling = site.path("output/.model.rs.new");
+    let mode = fs::Permissions::from_mode(0o644);
+    fs::set_permissions(&sibling, mode).unwrap();
+    let before = site.tree();
+    site.run(RECOVER, 2, "changed");
+    assert_eq!(site.tree(), before);
+    assert_eq!(
+        fs::metadata(sibling).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
 }

@@ -95,6 +95,35 @@ async function cleanStateDirectory(path, log) {
   return null;
 }
 
+// Node does not participate in the Unix writer lock. Leave managed workspaces
+// alone even between transactions, and inspect every root before any removal.
+async function generationGuard(root) {
+  const markers = ['writer.lock', 'journal.json', 'manifest.json', 'vector.json'];
+  const paths = [
+    '.generation-recovery',
+    ...[...stateDirectories, 'state', 'fixture/state'].flatMap((dir) =>
+      markers.map((name) => `${dir}/${name}`)
+    )
+  ];
+  for (const candidate of paths) {
+    let path = root;
+    for (const part of candidate.split('/')) {
+      path = join(path, part);
+      try {
+        const status = await lstat(path);
+        if (status.isSymbolicLink()) {
+          return `${path}: ${part} is a symbolic link, cannot check generation state`;
+        }
+        if (path === join(root, candidate)) return `${path}: managed generation state`;
+      } catch (error) {
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') break;
+        return `${path}: cannot check generation state (${error.code})`;
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Removes generated state under `root`. An authored `.wesley/config.json` is
  * kept, and a `.wesley/` that involves a symbolic link is left alone.
@@ -104,6 +133,8 @@ async function cleanStateDirectory(path, log) {
  * @returns {Promise<{ refused: string[] }>} paths left untouched, with reasons
  */
 export async function cleanWorkspace(root, { log = console.log } = {}) {
+  const reason = await generationGuard(root);
+  if (reason) return { refused: [reason] };
   await Promise.all(directories.map((directory) => removePath(join(root, directory), log)));
   const outcomes = await Promise.all(
     stateDirectories.map((directory) => cleanStateDirectory(join(root, directory), log))

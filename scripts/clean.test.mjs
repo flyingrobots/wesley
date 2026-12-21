@@ -107,7 +107,7 @@ test('clean refuses a .wesley whose config.json is a symbolic link', async () =>
   }
 });
 
-test.skip('clean refuses managed state before removing any workspace output', async () => {
+test('clean refuses managed state before removing any workspace output', async () => {
   for (const marker of [
     '.wesley/manifest.json',
     'test/fixtures/examples/.wesley/journal.json',
