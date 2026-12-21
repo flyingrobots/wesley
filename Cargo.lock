@@ -1698,6 +1698,8 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml",
+ "wesley-core",
+ "wesley-emit-rust",
 ]
 
 [[package]]
