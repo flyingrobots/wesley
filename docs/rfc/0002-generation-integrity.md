@@ -8,7 +8,7 @@ visibility: public
 audience: Wesley maintainers and downstream tool authors
 authors: [OpenAI Codex]
 created: 2026-12-20T15:37:00-08:00
-updated: 2026-12-20T15:41:00-08:00
+updated: 2026-12-20T16:35:00-08:00
 related: [../README.md, rc3-plan.md, ../adr/ADR-0002-generation-integrity.md]
 ---
 
@@ -86,7 +86,11 @@ Amend [cleanup](../../scripts/clean.mjs) to preserve ownership state and refuse 
 
 ## 5. WG05 Verification
 
-Verification MUST regenerate from trusted inputs without modifying the inspected checkout. Preserve [RFC 0001 §8.4](0001-wesley-cli.md#84-bootstrap-stale-generation-and-pilot). Tier 1 checks inventory, sources and manifest offline without a generator. Tier 2 pins the entire toolchain, regenerates twice offline in separate clean roots and compares both complete sets, canonical manifests and observed disk. An unavailable or mismatched tool fails the applicable gate. A coordinated change to output and ledger must still be detected.
+Both verification tiers MUST leave the inspected checkout unchanged. Keep the distinction in [RFC 0001 §8.4](0001-wesley-cli.md#84-bootstrap-stale-generation-and-pilot).
+
+**Tier 1** checks inventory, sources and manifest consistency offline without invoking a generator. A coordinated edit to an output and its recorded digest can pass this check.
+
+**Tier 2** MUST detect that coordinated edit. Pin the entire toolchain, regenerate twice offline from trusted inputs in separate clean roots and compare both complete output sets and canonical manifests with each other and with the checkout. Fail this gate if the generator is unavailable or its version differs from the pin.
 
 The illustrative new modes `verify` and `generate --dry-run` inspect the same plan as publication. Route receipts, local ignore files, locks, caches and staging outside the inspected tree before [receipt reservation](../../crates/wesley-bin/src/parley/storage.rs). Verify the tree including ignored bookkeeping before and after each run. Register modes and effects in the [command catalog](../../crates/wesley-bin/src/parley/catalog.rs). Existing [target verification](../../crates/wesley-bin/src/target.rs) checks a descriptor.
 

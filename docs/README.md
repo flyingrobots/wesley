@@ -17,9 +17,9 @@ _Table 1. Guides organized by the outcome you need._
 
 Library users can go directly to the [IR types](../crates/wesley-ir/README.md), [CLI Canon](../crates/wesley-cli-canon/README.md), [compiler kernel](../crates/wesley-core/README.md), [CLI](../crates/wesley-bin/README.md), [codec planner](../crates/wesley-emit-codec/README.md), [Rust emitter](../crates/wesley-emit-rust/README.md) or [TypeScript emitter](../crates/wesley-emit-typescript/README.md). Contributors adding a schema or test consumer should consult the [fixture guide](../test/fixtures/README.md).
 
-## Design decisions
+## Current specifications and proposals
 
-Use the request for comments (RFC) to inspect a design and the architecture decision record (ADR) to check its adoption status.
+Read the active request for comments (RFC) alongside its architecture decision record (ADR). Git preserves earlier versions and review history. [Taskalisk issues](https://github.com/flyingrobots/wesley/issues/1195) track the RC-3 backlog, dependencies and delivery status.
 
 | Design                        | Specification                                    | Decision                                                  |
 | ----------------------------- | ------------------------------------------------ | --------------------------------------------------------- |

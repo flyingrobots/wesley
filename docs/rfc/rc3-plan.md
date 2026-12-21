@@ -8,19 +8,19 @@ visibility: public
 audience: Wesley maintainers and downstream tool authors
 authors: [OpenAI Codex]
 created: 2026-12-20T15:37:00-08:00
-updated: 2026-12-20T15:37:00-08:00
+updated: 2026-12-20T16:35:00-08:00
 related: [../README.md, 0002-generation-integrity.md, 0003-domain-symbol-collisions.md, 0004-toml-contracts.md]
 ---
 
 # Wesley delivery plan for RC-3
 
-**Proposed backlog · 2026-12-20.**
+**Proposed acceptance criteria · 2026-12-20.**
 
-Use this table to draft one Taskalisk task per stable ID in `flyingrobots/wesley`. The three workstreams have separate adoption decisions. Each row inherits the requirements of its linked proposal. The evidence named here is due when the task closes.
+Use the [RC-3 initiative](https://github.com/flyingrobots/wesley/issues/1195) for current tasks, blockers and scheduling. This table maps the stable IDs in the proposals to the evidence required at closure. Each workstream has its own adoption decision.
 
 ## 1. Delivery order
 
-Create all task nodes before wiring dependencies. Keep a mapping from each stable ID to its assigned repository issue, verify the qualified blockers and container membership by reading them back, then compile the graph. A dash means no incoming scheduling edge.
+The proposed prerequisites explain which evidence each task needs. A dash means it needs no prior task. Consult the [generation](https://github.com/flyingrobots/wesley/issues/1189), [diagnostics](https://github.com/flyingrobots/wesley/issues/1190) and [TOML](https://github.com/flyingrobots/wesley/issues/1191) milestones for the live graph.
 
 | ID   | Task                      | Depends on | Done when                                                                                                                                    |
 | ---- | ------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
