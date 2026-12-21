@@ -140,6 +140,38 @@ fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
 }
 
 #[test]
+#[ignore = "WS02 syntax coverage review checkpoint"]
+fn coverage_limits_include_syntax_outside_top_level_declarations() {
+    let temp = fixture();
+    let cases = [
+        ("const _: () = { struct Plan; };", json!(["nested_scope"])),
+        ("type Alias = model!();", json!(["unexpanded_macro"])),
+        (
+            "#[cfg(test)] use crate::Plan;",
+            json!(["unevaluated_attributes"]),
+        ),
+        ("#![cfg(test)]", json!(["unevaluated_attributes"])),
+        (
+            "struct Holder { field: model!() }",
+            json!(["unexpanded_macro"]),
+        ),
+        ("const TEXT: &str = \"{ model!() }\";", json!([])),
+    ];
+    let mut missed = Vec::new();
+    for (source, expected) in cases {
+        write(temp.path(), "sample.rs", source);
+        let result = observe(temp.path(), Ownership::Unknown);
+        let file = &result["files"][0];
+        assert_eq!(file["coverage"], "parsed");
+        assert_eq!(result["counts"]["findings"], 0);
+        if file["limits"] != expected {
+            missed.push((source, expected, file["limits"].clone()));
+        }
+    }
+    assert!(missed.is_empty(), "source, expected, seen: {missed:?}");
+}
+
+#[test]
 fn unresolved_scopes_are_limits_in_a_parsed_file() {
     let temp = fixture();
     write(
