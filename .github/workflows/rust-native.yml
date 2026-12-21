@@ -68,6 +68,8 @@ jobs:
         env:
           WESLEY_FILE_LIMITS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: cargo xtask preflight
+      - name: Record the original-text TOML matrix
+        run: cargo test --locked -p xtask --test toml_decode -- --show-output
       - name: Install Bats
         uses: ./.github/actions/install-bats
       - name: Repo Bats tests (every suite)

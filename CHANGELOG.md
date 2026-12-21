@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- Contributors can [compare Rust and Python TOML decoding](docs/toml-bundles.md#compare-the-original-text-in-two-decoders) against the same generated schema and original text. The suite flags unknown groups and reports out-of-range decimal integers even beyond the default Python digit limit. Workspace tests require Python 3.11–3.14 with `tomllib` (#1187).
+
 - On Unix, contributors can [stage two native outputs in a disposable fixture](docs/generation-stage.md) with `cargo xtask generation-stage`. A conflict at either destination preserves both outputs and the prior vector (#1177).
 
 - On Unix, contributors can [restart interrupted fixture publication](docs/generation-stage.md#restart-or-read-a-fixture) with `cargo xtask generation-recover` and inspect a complete set with `cargo xtask generation-read`. The trace distinguishes verification of the cleanup rename from the subsequent checkpoint sync. The workspace cleaner refuses recognized generation state before removing outputs (#1178).

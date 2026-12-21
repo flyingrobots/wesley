@@ -14,6 +14,8 @@ _Listing 1. Run the native checks used by the product job._
 
 Preflight checks the Git identity, runs `cargo fmt --check`, checks Rust file sizes, then runs `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, `cargo xtask packaged-tests`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
 
+The [TOML comparison](toml-bundles.md#compare-the-original-text-in-two-decoders) in the workspace tests also requires Python 3.11–3.14 with the standard-library `tomllib` module. The native Linux job also prints the full differential matrix after preflight with the same interpreter selection.
+
 ## On a pull request
 
 The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.

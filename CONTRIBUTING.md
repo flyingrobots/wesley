@@ -32,6 +32,8 @@ You need stable Rust; Node `^22.13.0`, `^24.0.0`, or `>=26.0.0`, the range `pack
 
 The cleaner checks for [managed generation state](docs/generation-stage.md#check-recovery-evidence) before it removes any workspace output. For example, if `.wesley/manifest.json` exists, the command exits 1 and leaves `out/generated.ts` in place. Preserve the state and its associated outputs for inspection. Use the recovery command only with the original disposable fixture and its pinned inputs.
 
+For [TOML conformance](docs/toml-bundles.md#compare-the-original-text-in-two-decoders), put Python 3.11–3.14 with `tomllib` on the test runner’s PATH. Use a versioned name such as `python3.13` when the default interpreter falls outside that range.
+
 The development container installs Rust, Clippy, rustfmt, Node, pnpm and Bats. Open the checkout in the container and run `cargo xtask preflight`. The compiler requires no database credentials or environment file.
 
 ## Make the change

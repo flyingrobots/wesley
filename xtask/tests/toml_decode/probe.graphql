@@ -1,0 +1,26 @@
+scalar IsoDate
+scalar Sha256
+scalar RelativePosixPath
+
+enum Color { lightBlue dark }
+
+input Probe {
+  label: String
+  id: ID
+  count: Int
+  flag: Boolean
+  when: IsoDate
+  digest: Sha256
+  path: RelativePosixPath
+  days: [IsoDate!]
+  color: Color
+  counts: [Int!]
+  entry: Entry
+  children: [Entry!]
+}
+
+input Entry {
+  key: String!
+  path: RelativePosixPath
+  days: [IsoDate!]
+}
