@@ -8,6 +8,7 @@ Start with the [first schema](../README.md#compile-your-first-schema) to turn SD
 | Look up commands, flags and output options                                | [Generated CLI reference](cli.md)                                                                                              |
 | Check declared versions in a schema diff                                  | [Checking declared versions](schema-version-check.md)                                                                          |
 | Read compiler output in another tool                                      | [Compiler contract](topics/compiler/README.md) and [contract checks](topics/compiler/test-plan.md)                             |
+| Compare native generation inputs and output bytes                         | [Generation input vectors](generation-inputs.md)                                                                               |
 | Trace data through the workspace                                          | [Architecture](architecture.md)                                                                                                |
 | Set up a contributor checkout and verify a change                         | [Contributing](../CONTRIBUTING.md), [CI](ci.md), [Rust standard](rust-standard.md) and [testing standard](testing-standard.md) |
 | Publish a release or inspect release history                              | [Release procedure](../RELEASE.md) and [changelog](../CHANGELOG.md)                                                            |
