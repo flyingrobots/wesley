@@ -1,0 +1,4 @@
+pub struct Plan<T> {
+    pub view: T,
+    pub inner: crate::generated::Plan,
+}

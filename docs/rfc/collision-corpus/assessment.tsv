@@ -1,0 +1,16 @@
+id	local_bytes	canonical_bytes	outcome	author_assessment
+S01	[9,14)	[34,39)	FP	Alias binds a type name to the generated enum. It declares no new states.
+S02	[27,31)	[5,9)	out-of-scope	A nested copy exists. The v1 denominator covers only file-level items.
+S03	[85,90)	-	unresolved	Macro argument with unknown expansion. No inferred declaration or clean coverage claim.
+S04	[11,15)	-	unresolved	An identifier in an incomplete struct cannot establish a completed declaration.
+S05	[11,15)	[5,9)	TP	A second struct duplicates the sole required title field. The exact spelling flags it.
+S06	[10,14)	-	nondeclaration	A commented struct carries no Rust declaration.
+S07	[65,70)	-	nondeclaration	A quoted enum carries no Rust declaration.
+S08	[11,19)	-	TN	PlanView represents display state. Prefix overlap does not satisfy exact equality.
+S09	[123,127)	[5,9)	FP	Regenerated canonical struct. No second implementation here.
+S10	[242,247)	[34,39)	FP	Regenerated canonical enum. No second implementation here.
+S11	[11,20)	-	FN	Blueprint copies the title field with independent storage. Renaming hides it from exact matching.
+S12	[9,13)	[5,9)	FP	Billing plans have three alternatives and no title field. A name match crosses domains and kinds.
+S13	[11,16)	[34,39)	FP	Stage has physical dimensions. It is unrelated to the two-state enum.
+S14	[9,14)	[34,39)	TP	A separately declared enum duplicates both workflow states. Serialization equivalence is untested.
+S15	[11,15)	[5,9)	FP	This syntactically valid generic wrapper delegates storage to the generated Plan and adds a view.

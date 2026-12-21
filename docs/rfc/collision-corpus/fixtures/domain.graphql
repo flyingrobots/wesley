@@ -1,0 +1,2 @@
+type Plan { title: String! }
+enum Stage { READY DONE }

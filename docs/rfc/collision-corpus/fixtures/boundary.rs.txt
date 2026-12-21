@@ -1,0 +1,7 @@
+mod inner {
+    pub struct Plan {
+        pub title: String,
+    }
+}
+
+declare_stage!(Stage);

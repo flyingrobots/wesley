@@ -1,0 +1,16 @@
+id	path	scope	item	kind	exact_name	domain_copy	domain_target	rationale
+S01	alias.rs	top-level	Stage	alias	yes	no	Stage	Borrows canonical Stage by name without owning variants.
+S02	boundary.rs	nested	Plan	struct	yes	yes	Plan	Replicates Plan under an inline module outside top-level scope.
+S03	boundary.rs	macro	Stage	argument	unknown	unknown	-	Expansion is unavailable. An identifier argument alone establishes no declaration.
+S04	broken.rs	invalid	Plan	incomplete	unknown	unknown	-	Unclosed struct body. No completed declaration to evaluate.
+S05	copy.rs	top-level	Plan	struct	yes	yes	Plan	Owns the same title under an independent Plan declaration.
+S06	decoy.rs	comment	Plan	text	na	na	-	A commented example introduces no item.
+S07	decoy.rs	string	Stage	text	na	na	-	A quoted example introduces no item.
+S08	display.rs	top-level	PlanView	struct	no	no	-	UI expansion state with a different name.
+S09	generated.rs	top-level	Plan	struct	yes	no	Plan	Canonical binding emitted by Wesley. Ownership verification unavailable.
+S10	generated.rs	top-level	Stage	enum	yes	no	Stage	Canonical binding emitted by Wesley. Ownership verification unavailable.
+S11	renamed.rs	top-level	Blueprint	struct	no	yes	Plan	Synthetic independent replica of Plan with the same title renamed only at the type.
+S12	subscription.rs	top-level	Plan	enum	yes	no	-	Billing interval choices share the name but represent an unrelated concept.
+S13	theater.rs	top-level	Stage	struct	yes	no	-	Physical platform dimensions share the name of the workflow enum.
+S14	variant.rs	top-level	Stage	enum	yes	yes	Stage	Independently owns the same two workflow states.
+S15	wrapper.rs	top-level	Plan	struct	yes	no	Plan	Generic view wrapper delegates model storage to the canonical Plan field.

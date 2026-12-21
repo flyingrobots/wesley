@@ -1,0 +1,2 @@
+// struct Plan { title: String }
+const EXAMPLE: &str = "pub enum Stage { Ready, Done }";

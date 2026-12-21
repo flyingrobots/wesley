@@ -1,0 +1,16 @@
+id	review_id	file	sha256	item	scope	review_name	author_name	review_copy	author_copy	review_target	author_target	score	role_and_scope_disposition
+S01	A1	alias.rs	348360ca0c4cd2f81250b5ba22c62eda9241238e1584f2f549a8ee4627186375	Stage	top-level	yes	yes	no	no	Stage	Stage	FP	Stage is a top-level alias.
+S02	B1	boundary.rs	bc54e58aa55b99f8664b71c46655695116ea23ff4d33e164d33d2afe68784552	Plan	nested	yes	yes	yes	yes	Plan	Plan	outside	Plan is a nested struct. Its copy remains outside the score.
+S03	B2	boundary.rs	bc54e58aa55b99f8664b71c46655695116ea23ff4d33e164d33d2afe68784552	Stage	macro	unknown	unknown	unknown	unknown	unknown	-	outside	The invocation carries the Stage argument. Assign no model while expansion is unresolved.
+S04	C1	broken.rs	7e9559a1e6f499871de00784fef34af40cf2d865c4b123777fb47560cddb35f5	Plan	invalid	unknown	unknown	unknown	unknown	unknown	-	outside	The file contains the Plan token and no complete declaration. Assign no model.
+S05	D1	copy.rs	9d844faf05d86e53d92aaee8b434ce74431f72bcbe1d114ffc3d8807ef0c9719	Plan	top-level	yes	yes	yes	yes	Plan	Plan	TP	Plan is an independently owned struct.
+S06	E1	decoy.rs	dc0f295f34ece3421aba7956920c72b1d6266fc524983dde3f12292b77d4ee6e	Plan	comment	na	na	na	na	-	-	outside	The comment mentions Plan. No declaration is present.
+S07	E2	decoy.rs	dc0f295f34ece3421aba7956920c72b1d6266fc524983dde3f12292b77d4ee6e	Stage	string	na	na	na	na	-	-	outside	The string mentions Stage. No declaration is present.
+S08	F1	display.rs	fd0afbc84f407706ebdeb0af5ca565f027535c6a8eb1c452675de8ecae763cc7	PlanView	top-level	no	no	no	no	-	-	TN	PlanView owns display state.
+S09	G1	generated.rs	143116101486198ec6f932ff9ab041b47523b54b2fe27f5e16378e148523469e	Plan	top-level	yes	yes	no	no	Plan	Plan	FP	This Plan is the canonical struct by fixture designation.
+S10	G2	generated.rs	143116101486198ec6f932ff9ab041b47523b54b2fe27f5e16378e148523469e	Stage	top-level	yes	yes	no	no	Stage	Stage	FP	This Stage is the canonical enum by fixture designation.
+S11	H1	renamed.rs	8a8d1eb9f2f7ed371137ed0c50d32d91453f368b8e11f866153595d87d71e8cd	Blueprint	top-level	no	no	yes	yes	Plan	Plan	FN	The author's explicit replica intent resolves my lower confidence in Blueprint.
+S12	I1	subscription.rs	10b8ae03bcbe83dd1570d94940348e94714c9c0dfbc96ae604f437827fbcdb01	Plan	top-level	yes	yes	no	no	-	-	FP	The Plan enum describes subscriptions.
+S13	J1	theater.rs	29395e171ece89dcfd28358c1d84592b281f49ed5c2ac1d9030be2669a1376d4	Stage	top-level	yes	yes	no	no	-	-	FP	The Stage struct describes dimensions.
+S14	K1	variant.rs	534b9adc62ed294b58ccf173c2860b97676dedaacb3cf8d3bbfda35cd9f64e72	Stage	top-level	yes	yes	yes	yes	Stage	Stage	TP	Stage independently owns its variants.
+S15	L1	wrapper.rs	aa4bd4a0e816c098d61e4536f01eab6911d11eafa64314090013ecc075fe4c00	Plan	top-level	yes	yes	no	no	Plan	Plan	FP	The wrapper embeds the generated Plan.
