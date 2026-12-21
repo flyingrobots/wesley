@@ -74,13 +74,13 @@ The [synthetic approval](../../../xtask/examples/domain_collisions/ws03-review.t
 
 Read `exceptions.input` first. Missing, unreadable or invalid input leaves every finding visible. Supply a regular file containing only the `allow` array, up to 64 KiB and 256 entries. For parsed input, `exceptions.entries` follows request order. The report includes SHA-256 digests of the compiled review and the allowlist when read. Inspect each entry alongside the matching request.
 
-| Status    | Meaning                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------- |
-| applied   | One reviewed declaration matched and retains the approval reference.                          |
-| invalid   | The request, authority or reference failed validation, or the request or match was ambiguous. |
-| expired   | The supplied revision falls outside the fixture approval.                                     |
-| stale     | The schema or declaration changed.                                                            |
-| unused    | No parsed collision matched the approved path and symbol.                                     |
+| Status  | Meaning                                                                                       |
+| ------- | --------------------------------------------------------------------------------------------- |
+| applied | One reviewed declaration matched and retains the approval reference.                          |
+| invalid | The request, authority or reference failed validation, or the request or match was ambiguous. |
+| expired | The supplied revision falls outside the fixture approval.                                     |
+| stale   | The schema or declaration changed.                                                            |
+| unused  | No parsed collision matched the approved path and symbol.                                     |
 
 _Table 2. Only an applied entry reduces `exceptions.visible`. The original `counts.findings` includes every collision._
 
@@ -90,10 +90,10 @@ The [integration tests](../../../xtask/tests/collision_exceptions.rs) cover a ch
 
 We joined each emitted declaration to the [WS01 review](review/comparison.tsv) by file path, file digest and symbol. A visible collision predicts a duplicate. Ten top-level declarations qualified in both runs of Listing 2.
 
-| Run          | True positives | False positives | False negatives | True negatives |
-| ------------ | -------------- | --------------- | --------------- | -------------- |
-| Baseline     | 2              | 6               | 1               | 1              |
-| With WS03    | 2              | 5               | 1               | 2              |
+| Run       | True positives | False positives | False negatives | True negatives |
+| --------- | -------------- | --------------- | --------------- | -------------- |
+| Baseline  | 2              | 6               | 1               | 1              |
+| With WS03 | 2              | 5               | 1               | 2              |
 
 _Table 3. Suppression removed one false alarm, the S15 wrapper. The two actual copies S05 and S14 remained visible. Both runs missed the renamed copy S11._
 
