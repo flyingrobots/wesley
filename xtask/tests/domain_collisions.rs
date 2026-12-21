@@ -184,6 +184,29 @@ fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
 }
 
 #[test]
+#[ignore = "WS02 attribute traversal checkpoint"]
+fn doc_attribute_distinguishes_a_macro_from_literal_text() {
+    let temp = fixture();
+    for (value, limits) in [
+        (
+            r#"include_str!("intro.md")"#,
+            json!(["unevaluated_attributes", "unexpanded_macro"]),
+        ),
+        (
+            r#""include_str!(intro)""#,
+            json!(["unevaluated_attributes"]),
+        ),
+    ] {
+        let source = format!("#[doc = {value}] struct Holder;");
+        write(temp.path(), "sample.rs", &source);
+        let result = observe(temp.path(), Ownership::Unknown);
+        assert_eq!(result["counts"]["declarations"], 1);
+        assert_eq!(result["counts"]["findings"], 0);
+        assert_eq!(result["files"][0]["limits"], limits, "{source}");
+    }
+}
+
+#[test]
 fn coverage_limits_include_syntax_outside_top_level_declarations() {
     let temp = fixture();
     let cases = [
