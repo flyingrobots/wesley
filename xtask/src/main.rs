@@ -218,6 +218,8 @@ Usage:
 Commands:
   test              Run Rust workspace tests
   bench-ir          Run advisory Rust-native IR lowering benchmarks
+  generation-inputs Print an advisory native generation input vector
+                    ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH
   docs-check        Run Rust-native documentation hygiene checks
   rust-file-limits   Check Rust source line limits and forbidden file names
   lean-core-check   Lint and test wesley-core without default features and check its dependencies

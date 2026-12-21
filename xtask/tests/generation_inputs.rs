@@ -99,7 +99,6 @@ fn freeze(dir: &Path, input: &Value) -> Value {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn relocation_preserves_the_complete_vector_for_a_pinned_native_build() {
     // Specified and derived. Independently encoded [[path,text]] + LF, SHA-256.
     let a = fixture();
@@ -133,7 +132,6 @@ fn relocation_preserves_the_complete_vector_for_a_pinned_native_build() {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn imported_documents_are_lowered_once_and_bound_even_when_only_comments_change() {
     // Specified. Pair digest sorts paths by UTF-8, separate from dependency order.
     let dir = fixture();
@@ -167,7 +165,6 @@ fn imported_documents_are_lowered_once_and_bound_even_when_only_comments_change(
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn both_codec_imports_resolve_defaults_and_detect_option_only_drift() {
     // Relational. A changed import affects the product, never the registry metadata.
     let dir = fixture();
@@ -194,7 +191,6 @@ fn both_codec_imports_resolve_defaults_and_detect_option_only_drift() {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn metadata_destination_drift_is_visible_even_with_identical_emitted_bytes() {
     // Differential. Compare every observed digest with a direct native emission.
     for target in [
@@ -257,7 +253,6 @@ fn refused(result: &Output, reason: &str) {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn the_declared_import_closure_must_match_the_read_set() {
     let dir = fixture();
     let mut input = recipe();
@@ -300,7 +295,6 @@ fn the_declared_import_closure_must_match_the_read_set() {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn the_recipe_excludes_ambient_inputs_and_unpinned_compilers() {
     let dir = fixture();
     let bytes = serde_json::to_vec(&recipe()).unwrap();
@@ -322,10 +316,15 @@ fn the_recipe_excludes_ambient_inputs_and_unpinned_compilers() {
         &invoke(dir.path(), br#"{"root":"x","root":"y"}"#, &compiler().1),
         "duplicate field",
     );
+    for bytes in [
+        br#"["input.graphql",[{"path":"input.graphql","imports":[]}],"rust","out"]"#.as_slice(),
+        br#"{"root":"input.graphql","documents":[["input.graphql",[]]],"target":"rust","out":"out"}"#,
+    ] {
+        refused(&invoke(dir.path(), bytes, &compiler().1), "expected object");
+    }
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn invalid_documents_never_yield_partial_vectors() {
     let dir = fixture();
     for (source, reason) in [
@@ -349,7 +348,6 @@ fn invalid_documents_never_yield_partial_vectors() {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn optional_metadata_is_absent_from_the_inventory_when_omitted() {
     // Specified. Only requested files belong to the candidate set.
     let dir = fixture();
@@ -366,7 +364,6 @@ fn optional_metadata_is_absent_from_the_inventory_when_omitted() {
 
 #[cfg(unix)]
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn a_logical_path_cannot_read_through_a_linked_directory() {
     // Specified. The root is independently supplied, even for a valid document.
     let dir = fixture();
@@ -385,12 +382,14 @@ fn a_logical_path_cannot_read_through_a_linked_directory() {
 }
 
 #[test]
-#[ignore = "WG01 (#1175) red checkpoint until the input freeze is implemented"]
 fn a_recipe_cannot_redirect_generation_or_expand_the_supported_profile() {
     let dir = fixture();
     for (field, value, reason) in [
         ("out", "../product", "unsafe logical path"),
         ("metadataOut", "PRODUCT", "duplicate destination"),
+        ("metadataOut", "product/meta.json", "duplicate destination"),
+        ("codecImport", "/tmp/ambient.js", "codecImport"),
+        ("codecImport", "C:/tmp/ambient.js", "codecImport"),
         ("target", "unknown", "unknown variant"),
         ("target", "typescript", "codecImport"),
         ("codecImport", "x\ry", "codecImport"),
