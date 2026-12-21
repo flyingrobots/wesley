@@ -12,6 +12,8 @@ mod schema;
 mod schema_diff_format;
 mod schema_sdl_input;
 mod target;
+mod target_descriptor;
+mod target_executor;
 
 use error::CliError;
 use help::{print_doctor_help, print_help, print_normalize_sdl_help};

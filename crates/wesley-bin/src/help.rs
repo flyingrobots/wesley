@@ -15,6 +15,7 @@ Commands:
   config inspect           Print resolved manifest schema paths and targets
   config changed-schemas   Select schema sets affected by changed files
   target verify            Validate an external target descriptor
+  target run               Execute an external target descriptor
   schema lower              Lower GraphQL SDL to Wesley L1 IR JSON
   schema hash               Print the Wesley L1 registry hash for GraphQL SDL
   schema operations         List Query/Mutation/Subscription root operations
@@ -75,14 +76,17 @@ pub(crate) fn print_target_help() -> &'static str {
     "\
 Wesley target commands
 
-External target commands validate descriptor metadata without assigning product
-or runtime meaning to Wesley core.
+External target commands validate descriptors and execute external target
+processes without assigning product or runtime meaning to Wesley core.
 
 Usage:
   wesley target verify <descriptor> [--json]
+  wesley target run <descriptor> --schema <path> [--out-dir <dir>] [--json]
 
 Options:
-  --json  Emit JSON output"
+  -s, --schema <path>  GraphQL SDL file
+  --out-dir <dir>      Workspace-relative output directory (alias --out)
+  --json               Emit JSON output"
 }
 
 pub(crate) fn print_normalize_sdl_help() -> &'static str {

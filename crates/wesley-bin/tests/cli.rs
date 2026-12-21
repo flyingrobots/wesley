@@ -20,6 +20,8 @@ mod schema_diff;
 mod scratch;
 #[path = "cli/target.rs"]
 mod target;
+#[path = "cli/target_run.rs"]
+mod target_run;
 
 use cli_command::wesley;
 use scratch::temp_dir;

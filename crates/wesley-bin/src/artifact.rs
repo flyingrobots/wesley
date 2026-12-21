@@ -155,9 +155,22 @@ pub(crate) fn write_file(path: &Path, content: &str, label: &str) -> Result<(), 
     write_file_checked(path, content, label, || Ok(()))
 }
 
+pub(crate) fn write_bytes(path: &Path, content: &[u8], label: &str) -> Result<(), CliError> {
+    write_bytes_checked(path, content, label, || Ok(()))
+}
+
 pub(crate) fn write_file_checked(
     path: &Path,
     content: &str,
+    label: &str,
+    check: impl FnOnce() -> Result<(), CliError>,
+) -> Result<(), CliError> {
+    write_bytes_checked(path, content.as_bytes(), label, check)
+}
+
+fn write_bytes_checked(
+    path: &Path,
+    content: &[u8],
     label: &str,
     check: impl FnOnce() -> Result<(), CliError>,
 ) -> Result<(), CliError> {
@@ -172,10 +185,7 @@ pub(crate) fn write_file_checked(
     }
 
     check()?;
-    replace(path, |file| {
-        std::io::Write::write_all(file, content.as_bytes())
-    })
-    .map_err(|source| CliError::Io {
+    replace(path, |file| std::io::Write::write_all(file, content)).map_err(|source| CliError::Io {
         label: label.to_string(),
         path: path.to_path_buf(),
         source: source.to_string(),

@@ -6,7 +6,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("doctor", "Run native health checks"),
     ("version", "Report the Wesley CLI version"),
     ("config", "Inspect project configuration"),
-    ("target", "Inspect external target descriptors"),
+    ("target", "Validate and run external target descriptors"),
     ("schema", "Lower and compare schemas"),
     ("emit", "Generate language artifacts"),
     ("operation", "Inspect GraphQL operations"),
@@ -17,6 +17,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
         "Select schema sets affected by changed files",
     ),
     ("target verify", "Validate an external target descriptor"),
+    ("target run", "Execute an external target process"),
     ("schema lower", "Lower SDL to Wesley L1 IR"),
     ("schema hash", "Compute the Wesley registry hash"),
     ("schema operations", "List schema root operations"),
@@ -43,6 +44,8 @@ pub(super) fn effects(cmd: &str, discovery: bool) -> Value {
     };
     let writes: &[&str] = if !discovery && cmd.starts_with("emit ") {
         &["--out", "--metadata-out (when supplied)"]
+    } else if !discovery && cmd == "target run" {
+        &["--out-dir (or descriptor defaultOutDir)"]
     } else {
         &[]
     };

@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-bin` (`wesley target run <descriptor> --schema <path> [--out-dir <dir>] [--json]`): added the external-process target executor and reusable internal five-stage execution engine (`execute_external_target` / `run_external_target`), gating execution on `validate_external_target_descriptor` before spawn, resolving `command.program` strictly relative to the descriptor directory without shell invocation or bare `PATH` lookup, piping `wesley.target-request/v1` over stdin with RAII-cleaned `stagingOutputRoot`, enforcing `execution.timeoutMs` (killing and reaping on expiry), failing closed on non-zero exit or protocol/digest mismatches, and publishing verified artifacts atomically (#1206).
+
 - `wesley config validate` now resolves each declared `targets[].descriptor` path relative to the manifest directory, validates it with `validate_external_target_descriptor` (failing closed on missing/unreadable files, malformed JSON, unsafe or bare command programs, capability/protocol/output violations, and `descriptor.name != target.name` mismatches), and `wesley config inspect` (text and `--json`) additively reports resolved per-schema target bindings (`resolvedTargets`, `schemaTargetBindings`) alongside existing fields (#1207).
 
 - `wesley-bin` (`wesley_bin::target_protocol`): added typed `wesley-target-v1` request/response/artifact-manifest/diagnostic codecs with strict `additionalProperties: false` deserialization, `apiVersion` and `requestId` checks, duplicate-path and path-safety enforcement against `allowedOutputDirs`, and staged-file SHA-256 verification rejecting symlinks escaping `stagingOutputRoot` (#1202).

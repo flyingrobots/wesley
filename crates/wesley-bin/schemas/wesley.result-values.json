@@ -164,6 +164,39 @@
       }
     }
   },
+  "wesley.target_run.result": {
+    "type": "object",
+    "required": ["ok", "target", "schemaPath", "outputDir", "artifacts", "diagnostics"],
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      },
+      "requestId": {
+        "type": "string"
+      },
+      "target": {
+        "type": "string"
+      },
+      "schemaPath": {
+        "type": "string"
+      },
+      "outputDir": {
+        "type": "string"
+      },
+      "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "diagnostics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  },
   "wesley.schema_lower.result": {
     "type": "object",
     "required": ["version", "types"],
