@@ -28,5 +28,9 @@ toml = "1.2"
 [target.'cfg(unix)'.dependencies]
 parley-vous = { git = "https://github.com/flyingrobots/parley-vous", rev = "7007ee0f46297e7b167f7492f0eca37185c2e78a" }
 
+[dev-dependencies]
+wesley-core = { path = "../crates/wesley-core", default-features = false }
+wesley-emit-rust = { path = "../crates/wesley-emit-rust", default-features = false }
+
 [lints]
 workspace = true

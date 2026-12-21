@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/examples/domain-collisions/v1",
+  "_schema": { "id": "wesley.domain_collisions", "version": "1.0.0" },
+  "event": "schema",
+  "description": "domain_collisions ROOT SCHEMA REVISION [--ws01] [--ignore PATH]... reports exact Rust name matches. SCHEMA and ignores are root-relative. Only --ws01 enables the frozen WS01 witness.",
+  "type": "object",
+  "required": ["_schema", "event"],
+  "properties": {
+    "_schema": { "const": { "id": "wesley.domain_collisions", "version": "1.0.0" } },
+    "event": { "enum": ["coverage", "error", "schema"] },
+    "problem": { "type": "string" },
+    "root": { "const": "." },
+    "revision": { "type": "string", "minLength": 1 },
+    "language": { "const": "rust" },
+    "ownership_policy": { "enum": ["unknown", "ws01"] },
+    "ignored": { "type": "array", "items": { "type": "string" } },
+    "skipped_subtrees": {
+      "type": "array",
+      "items": { "type": "object", "required": ["path", "reason"] }
+    },
+    "source": { "type": "object", "required": ["path", "sha256", "definitions"] },
+    "syntax_complete": { "type": "boolean" },
+    "counts": {
+      "type": "object",
+      "required": [
+        "candidates",
+        "parsed",
+        "failed",
+        "unsupported",
+        "fallback",
+        "excluded",
+        "skipped",
+        "declarations",
+        "findings"
+      ],
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "files": { "type": "array", "items": { "$ref": "#/$defs/file" } }
+  },
+  "oneOf": [
+    { "properties": { "event": { "const": "schema" } }, "required": ["$schema", "description"] },
+    { "properties": { "event": { "const": "error" } }, "required": ["problem"] },
+    {
+      "properties": { "event": { "const": "coverage" } },
+      "required": [
+        "root",
+        "revision",
+        "language",
+        "ownership_policy",
+        "ignored",
+        "skipped_subtrees",
+        "source",
+        "syntax_complete",
+        "counts",
+        "files"
+      ]
+    }
+  ],
+  "$defs": {
+    "span": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "file": {
+      "type": "object",
+      "required": ["path", "language", "parser", "ownership", "coverage", "reason", "sha256"],
+      "properties": {
+        "path": { "type": "string" },
+        "language": { "const": "rust" },
+        "parser": { "type": "string" },
+        "ownership": { "enum": ["verified", "unknown"] },
+        "reason": { "type": "string" },
+        "sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "limits": { "type": "array", "items": { "type": "string" } },
+        "diagnostic": { "type": "string", "minLength": 1 },
+        "declarations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "symbol", "span", "canonical", "disposition", "exception"],
+            "properties": {
+              "kind": { "enum": ["struct", "enum", "alias"] },
+              "symbol": { "type": "string" },
+              "span": { "$ref": "#/$defs/span" },
+              "canonical": {
+                "type": ["object", "null"],
+                "required": ["span"],
+                "properties": { "span": { "$ref": "#/$defs/span" } }
+              },
+              "disposition": { "enum": ["collision", "no_match"] },
+              "exception": { "type": "null" }
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "properties": { "coverage": { "const": "parsed" } },
+          "required": ["limits", "declarations"]
+        },
+        { "properties": { "coverage": { "const": "failed" } }, "required": ["diagnostic"] },
+        { "properties": { "coverage": { "enum": ["unsupported", "excluded"] } } }
+      ]
+    }
+  }
+}

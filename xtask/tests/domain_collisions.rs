@@ -40,7 +40,6 @@ fn observe(root: &Path, policy: Ownership) -> Value {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn verified_witness_excludes_only_the_frozen_generated_destination() {
     let temp = fixture();
     let root = temp.path();
@@ -63,7 +62,6 @@ fn verified_witness_excludes_only_the_frozen_generated_destination() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn missing_manifest_keeps_generated_code_in_scope() {
     let temp = fixture();
     write(temp.path(), GENERATED, BINDINGS);
@@ -81,7 +79,6 @@ fn missing_manifest_keeps_generated_code_in_scope() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn coordinated_output_and_manifest_edit_loses_the_exclusion() {
     let temp = fixture();
     let changed = "pub struct Plan;";
@@ -104,7 +101,6 @@ fn coordinated_output_and_manifest_edit_loses_the_exclusion() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn edited_disk_bytes_stay_visible_even_with_a_trusted_manifest() {
     let temp = fixture();
     write(temp.path(), GENERATED, "pub enum Stage { Done }");
@@ -123,7 +119,6 @@ fn edited_disk_bytes_stay_visible_even_with_a_trusted_manifest() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
     let temp = fixture();
     write(temp.path(), "broken.rs", "struct Plan; pub enum Stage {");
@@ -145,7 +140,6 @@ fn a_failed_whole_file_parse_cannot_claim_complete_syntax_coverage() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn unresolved_scopes_are_limits_in_a_parsed_file() {
     let temp = fixture();
     write(
@@ -167,7 +161,6 @@ fn unresolved_scopes_are_limits_in_a_parsed_file() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn exact_names_use_utf8_token_ranges_in_both_sources() {
     let temp = fixture();
     write(
@@ -205,7 +198,6 @@ fn exact_names_use_utf8_token_ranges_in_both_sources() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn decoys_and_renames_are_not_collisions() {
     let temp = fixture();
     write(
@@ -227,7 +219,6 @@ struct Blueprint; enum STAGE {}"#,
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn input_and_interface_names_are_eligible_but_scalar_names_are_not() {
     let temp = fixture();
     write(
@@ -253,7 +244,6 @@ fn input_and_interface_names_are_eligible_but_scalar_names_are_not() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn frozen_explicit_ignores_have_a_disposition_without_parsing() {
     let temp = fixture();
     write(temp.path(), "ignored.rs", "struct Bad {");
@@ -280,7 +270,6 @@ fn frozen_explicit_ignores_have_a_disposition_without_parsing() {
 
 #[cfg(unix)]
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn links_do_not_extend_the_candidate_root() {
     let temp = fixture();
     let outside = tempfile::tempdir().unwrap();
@@ -298,7 +287,6 @@ fn links_do_not_extend_the_candidate_root() {
 }
 
 #[test]
-#[ignore = "WS02 red checkpoint for #1182 pending the advisory scanner"]
 fn separate_roots_and_directory_order_do_not_change_the_report() {
     let first = fixture();
     let second = fixture();
