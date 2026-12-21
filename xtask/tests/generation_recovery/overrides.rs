@@ -294,3 +294,65 @@ fn only_the_cleanup_rename_commits_a_reviewed_edit() {
         }
     }
 }
+
+#[test]
+#[should_panic(expected = "WG06 checkpoint matched the exact absent-command response")]
+fn a_different_pin_or_rewritten_review_authorizes_nothing() {
+    let case = Edited::new(&[PRODUCT]);
+    let mut review = case.review(&[PRODUCT]);
+    let mut wrong = case.site.command(OVERRIDE);
+    wrong
+        .arg("--force")
+        .arg("f".repeat(64))
+        .arg(case.retained.path().canonicalize().unwrap());
+    case.refused(wrong);
+    review["replacements"][0]["path"] = json!("output/extra");
+    fs::write(
+        case.retained.path().join("review.json"),
+        serde_json::to_vec(&review).unwrap(),
+    )
+    .unwrap();
+    case.refused(case.command("--force"));
+}
+
+#[test]
+#[should_panic(expected = "WG06 checkpoint matched the exact absent-command response")]
+fn a_changed_approval_during_publication_preserves_the_interrupted_state() {
+    let case = Edited::new(&[PRODUCT, META]);
+    case.review(&[PRODUCT, META]);
+    let mut writer = Paused::start(case.command("--force"), "--step");
+    writer.until(PRODUCT);
+    let approval = case.retained.path().join("review.json");
+    let bytes = fs::read(&approval).unwrap();
+    fs::write(&approval, b"{}\n").unwrap();
+    let interrupted = case.site.tree();
+    writer.release(PRODUCT).unwrap();
+    assert_eq!(
+        writer.finish_with_diagnostics().code(),
+        Some(2),
+        "{}",
+        writer.transcript
+    );
+    assert!(writer.transcript.contains("changed"));
+    assert_eq!(case.site.tree(), interrupted);
+    case.refused(case.command("recover"));
+    fs::write(&approval, bytes).unwrap();
+    case.finish("recover", "restored-edits");
+}
+
+#[test]
+#[should_panic(expected = "WG06 checkpoint matched the exact absent-command response")]
+fn a_link_to_identical_retained_bytes_is_not_a_tracked_destination() {
+    let case = Edited::new(&[PRODUCT]);
+    case.review(&[PRODUCT]);
+    let path = case.site.path(PRODUCT);
+    let saved = case.retained.path().join("model.rs");
+    let outside = tempfile::tempdir().unwrap();
+    fs::rename(&path, outside.path().join("old")).unwrap();
+    std::os::unix::fs::symlink(&saved, &path).unwrap();
+    let original = identity(&path);
+    checked(case.command("--force").output().unwrap(), 2, "");
+    assert_eq!(original, identity(&path));
+    assert_eq!(fs::read_link(path).unwrap(), saved);
+    assert_eq!(fs::read(saved).unwrap(), EDIT);
+}
