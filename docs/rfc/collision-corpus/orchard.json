@@ -1,0 +1,18 @@
+{
+  "sdl": "interface Named { name: String! }\ntype Orchard implements Named { name: String! }\ninput Filter { prefix: String! }\nenum Pick { FIRST LAST }\ntype Query { harvest(filter: Filter): Orchard }\n",
+  "ignore": "src/absent.rs\n",
+  "src": {
+    "alias.rs": "pub type Named<'a> = &'a str;\n",
+    "copy.rs": "pub struct Orchard { pub name: String }\n",
+    "enum.rs": "pub enum Pick { First, Last }\n",
+    "wrapper.rs": "pub struct Filter<T>(pub T);\n",
+    "rename.rs": "pub struct Grove { pub name: String }\n",
+    "case.rs": "pub struct ORCHARD;\n",
+    "decoy.rs": "// pub enum Pick { First }\nconst TEXT: &str = r#\"struct Filter;\"#;\n",
+    "nested.rs": "mod inner { pub type Named = String; }\n",
+    "macro.rs": "macro_rules! record { () => { struct Orchard; } }\nrecord!();\n",
+    "failed.rs": "pub struct Filter<T { bad\n",
+    "absent.rs": "struct Pick;\n",
+    "note.qzx": "pub enum Pick { First }\n"
+  }
+}
