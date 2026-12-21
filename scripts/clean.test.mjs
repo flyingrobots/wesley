@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, rmdir, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { cleanWorkspace } from './clean.mjs';
 
@@ -104,5 +104,33 @@ test('clean refuses a .wesley whose config.json is a symbolic link', async () =>
     assert.match(refused[0], /config\.json is a symbolic link/);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test.skip('clean refuses managed state before removing any workspace output', async () => {
+  for (const marker of [
+    '.wesley/manifest.json',
+    'test/fixtures/examples/.wesley/journal.json',
+    'state/writer.lock',
+    'fixture/state/journal.json',
+    '.generation-recovery'
+  ]) {
+    const root = await workspace({ [marker]: 'keep', 'out/generated.ts': 'prior' });
+    try {
+      const { refused } = await cleanWorkspace(root, { log: () => {} });
+      assert.equal(refused.length, 1, marker);
+      assert.match(refused[0], /generation/);
+      assert.equal(await readFile(join(root, marker), 'utf8'), 'keep');
+      assert.equal(await readFile(join(root, 'out/generated.ts'), 'utf8'), 'prior');
+    } finally {
+      for (const name of [marker, 'out/generated.ts']) {
+        const file = join(root, name);
+        if (existsSync(file)) await unlink(file);
+        for (let dir = dirname(file); dir !== root; dir = dirname(dir)) {
+          if (existsSync(dir)) await rmdir(dir);
+        }
+      }
+      await rmdir(root);
+    }
   }
 });
