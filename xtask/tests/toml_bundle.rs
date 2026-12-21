@@ -7,6 +7,8 @@
     reason = "fixture failures identify the missing precondition"
 )]
 
+#[path = "toml_bundle/diagnostics.rs"]
+mod diagnostics;
 #[path = "support/fixture_process.rs"]
 mod fixture_process;
 

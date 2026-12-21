@@ -1,5 +1,6 @@
 //! Opt-in TOML bundle emission. The destination must be a fresh directory.
 use super::{CliError, EXIT_OK, EmitMetadata, Output, RUST_NATIVE_EXECUTION_MODE, write_file};
+use crate::error::at_toml_path;
 use std::{
     fs,
     io::{self, Read},
@@ -36,15 +37,18 @@ impl<'a> Request<'a> {
         Ok(Self { schema, root, out })
     }
 
-    fn source(&self, output: &mut Output) -> Result<String, CliError> {
-        let stdin = self.schema == Path::new("-");
-        let path = if stdin {
+    fn input_path(&self) -> &Path {
+        if self.schema == Path::new("-") {
             Path::new("<stdin>")
         } else {
             self.schema
-        };
+        }
+    }
+
+    fn source(&self, output: &mut Output) -> Result<String, CliError> {
+        let path = self.input_path();
         let mut sdl = String::new();
-        let result = if stdin {
+        let result = if self.schema == Path::new("-") {
             io::stdin().lock().take(1_048_577).read_to_string(&mut sdl)
         } else {
             fs::File::open(path).and_then(|file| file.take(1_048_577).read_to_string(&mut sdl))
@@ -56,7 +60,7 @@ impl<'a> Request<'a> {
         })
         .and_then(|_| {
             if sdl.len() > 1_048_576 {
-                Err(CliError::usage("TOML source exceeds 1 MiB"))
+                Err(at_toml_path(path, wesley_bin::TomlError::SourceLimit))
             } else {
                 Ok(sdl)
             }
@@ -70,7 +74,7 @@ pub(super) fn emit(args: &[String], output: &mut Output) -> Result<u8, CliError>
     let req = Request::parse(args)?;
     let sdl = req.source(output)?;
     let bundle = wesley_bin::emit_toml(&sdl, req.root)
-        .map_err(|error| CliError::usage(format!("{}: {error}", req.schema.display())))?;
+        .map_err(|error| at_toml_path(req.input_path(), error))?;
     fs::create_dir(req.out).map_err(|error| CliError::Io {
         label: "new TOML bundle directory".into(),
         path: req.out.to_owned(),

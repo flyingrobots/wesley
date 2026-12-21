@@ -1,6 +1,7 @@
 //! CLI error surface: usage, I/O, and core errors attributed to an input path.
 
 use std::path::{Path, PathBuf};
+use wesley_bin::TomlError;
 use wesley_core::{ProjectManifestError, WesleyError};
 
 #[derive(Debug)]
@@ -16,6 +17,10 @@ pub(crate) enum CliError {
     AtInputPath {
         path: PathBuf,
         error: WesleyError,
+    },
+    Toml {
+        path: PathBuf,
+        error: Box<TomlError>,
     },
     Config(ProjectManifestError),
     Git(String),
@@ -34,6 +39,16 @@ pub(crate) fn at_input_path(path: &Path, error: WesleyError) -> CliError {
     }
 }
 
+pub(crate) fn at_toml_path(path: &Path, error: TomlError) -> CliError {
+    match error {
+        TomlError::Shape(source) => at_input_path(path, source),
+        other => CliError::Toml {
+            path: path.to_path_buf(),
+            error: Box::new(other),
+        },
+    }
+}
+
 impl CliError {
     pub(crate) fn usage(message: impl Into<String>) -> Self {
         Self::Usage(message.into())
@@ -43,7 +58,7 @@ impl CliError {
         match self {
             Self::Usage(_) => "command.usage",
             Self::Io { .. } => "file.access",
-            Self::Core(_) | Self::AtInputPath { .. } => "compiler.invalid",
+            Self::Core(_) | Self::AtInputPath { .. } | Self::Toml { .. } => "compiler.invalid",
             Self::Config(_) => "config.invalid",
             Self::Git(_) => "git.failed",
             Self::Json(_) => "output.serialization",
@@ -69,6 +84,18 @@ impl std::fmt::Display for CliError {
                 path.display()
             ),
             Self::Core(error) => write!(formatter, "{error}"),
+            Self::Toml { path, error } => {
+                write!(formatter, "{}: ", path.display())?;
+                match error.as_ref() {
+                    // A wire override is an arbitrary string literal. Both
+                    // declaration sites identify the collision without it.
+                    TomlError::Collision { first, second, .. } => write!(
+                        formatter,
+                        "{second}: duplicate wire name, first declared at {first}"
+                    ),
+                    other => other.fmt(formatter),
+                }
+            }
             Self::AtInputPath { path, error } => match error {
                 WesleyError::ParseError {
                     message,

@@ -50,6 +50,10 @@ fn main() -> ExitCode {
             eprintln!("Run `cargo xtask --help` for usage.");
             ExitCode::from(EXIT_USAGE)
         }
+        Err(Error::TomlInput(error)) => {
+            eprintln!("xtask: {error}");
+            ExitCode::from(EXIT_USAGE)
+        }
         Err(Error::WithSource { message, source }) => {
             eprintln!("xtask: {message}: {source}");
             ExitCode::from(EXIT_FAILURE)
@@ -285,6 +289,7 @@ Publish options:
 #[derive(Debug)]
 enum Error {
     Usage(String),
+    TomlInput(Box<toml_check::InputError>),
     WithSource {
         message: String,
         source: Box<dyn std::error::Error + Send + Sync>,
@@ -315,6 +320,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Usage(message) => f.write_str(message),
+            Self::TomlInput(error) => error.fmt(f),
             Self::WithSource { message, source } => write!(f, "{message}: {source}"),
             Self::CommandFailed { command, code } => {
                 write!(f, "`{command}` failed with exit code {code}")
@@ -330,6 +336,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::WithSource { source, .. } => Some(source.as_ref()),
+            Self::TomlInput(error) => Some(error.as_ref()),
             Self::Usage(_) | Self::CommandFailed { .. } | Self::CheckFailed { .. } => None,
         }
     }
