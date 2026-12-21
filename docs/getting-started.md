@@ -298,6 +298,6 @@ Use the two-file comparison for local experiments and the revision comparison wh
 
 Choose the guide that fits the next question you want to answer.
 
-- [CLI reference](cli.md) for every command, including project manifests (`wesley config validate` to validate manifests and external target descriptors, `wesley config inspect` to view resolved per-schema target bindings, `wesley build` to compile all bound schemas across built-in and external targets) and the binary codec emitters.
+- [CLI reference](cli.md) for every command, including project manifests (`wesley config validate` to validate manifests and external target descriptors, `wesley config inspect` to view resolved per-schema target bindings, `wesley build` to compile all bound schemas across built-in and external targets, and `wesley build --check` to verify on-disk artifacts without writing) and the binary codec emitters.
 - [ADR 0005](adr/ADR-0005-project-manifest-target-binding.md) for binding multiple schemas to external target descriptors in `wesley.config.json` or `wesley.config.yaml`.
 - [Architecture](architecture.md) for how the crates fit together.
