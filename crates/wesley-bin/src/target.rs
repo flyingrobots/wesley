@@ -3,8 +3,9 @@
 use crate::error::CliError;
 use crate::help::print_target_help;
 use crate::parley::Output;
+pub(crate) use crate::target_descriptor::TargetVerifyDiagnostic;
 use crate::target_descriptor::{
-    TargetDescriptorIdentity, TargetVerifyDiagnostic, is_path_safe_name, is_safe_relative_path,
+    ExternalTargetDescriptor, TargetDescriptorIdentity, is_path_safe_name, is_safe_relative_path,
     parse_external_target_descriptor, validate_external_target_descriptor,
 };
 use crate::target_executor::{ExternalTargetRunSpec, run_external_target};
@@ -34,11 +35,19 @@ pub(super) fn run_target_command(args: &[String], output: &mut Output) -> Result
     }
 }
 
+pub(crate) fn load_and_validate_target_descriptor(
+    output: &mut Output,
+    descriptor_path: &Path,
+) -> Result<(ExternalTargetDescriptor, Vec<TargetVerifyDiagnostic>), CliError> {
+    let descriptor_source = read_file(output, descriptor_path, "target descriptor")?;
+    let descriptor = parse_external_target_descriptor(&descriptor_source, descriptor_path)?;
+    let diagnostics = validate_external_target_descriptor(&descriptor);
+    Ok((descriptor, diagnostics))
+}
+
 fn run_target_verify_command(args: &[String], output: &mut Output) -> Result<u8, CliError> {
     let (descriptor_path, json) = parse_target_verify_args(args)?;
-    let descriptor_source = read_file(output, &descriptor_path, "target descriptor")?;
-    let descriptor = parse_external_target_descriptor(&descriptor_source, &descriptor_path)?;
-    let diagnostics = validate_external_target_descriptor(&descriptor);
+    let (descriptor, diagnostics) = load_and_validate_target_descriptor(output, &descriptor_path)?;
     let valid = diagnostics.is_empty();
     let report = TargetVerifyReport {
         valid,

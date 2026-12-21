@@ -6,6 +6,8 @@ mod cli_canon;
 mod cli_command;
 #[path = "cli/config.rs"]
 mod config;
+#[path = "cli/config_bindings.rs"]
+mod config_bindings;
 #[path = "cli/emit.rs"]
 mod emit;
 #[path = "cli/operation.rs"]
