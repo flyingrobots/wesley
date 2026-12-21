@@ -344,7 +344,7 @@ fn target_run_enforces_timeout_and_reaps_child() {
         "slow-target",
         "./bin/slow-target",
         &[],
-        150,
+        350,
     );
 
     let start = std::time::Instant::now();
@@ -366,6 +366,56 @@ fn target_run_enforces_timeout_and_reaps_child() {
     assert!(
         elapsed < std::time::Duration::from_secs(5),
         "timed-out child took too long to terminate: {elapsed:?}"
+    );
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");
+    assert_eq!(report["ok"], false);
+    assert_eq!(report["diagnostics"][0]["code"], "target.execution.timeout");
+}
+
+#[cfg(unix)]
+#[test]
+fn target_run_timeout_returns_promptly_when_grandchild_inherits_pipes() {
+    let dir = temp_dir("target-run-timeout-grandchild");
+    std::fs::write(
+        dir.path().join("schema.graphql"),
+        "type Query { ping: String! }\n",
+    )
+    .expect("schema should write");
+
+    // Spawn a background grandchild that inherits stdout/stderr; killing only
+    // the wrapper shell leaves the grandchild holding the pipes open.
+    write_executable(
+        &dir.path().join("targets/slow/bin/slow-wrapper"),
+        "#!/bin/sh\nsleep 5\necho after\n",
+    );
+    write_descriptor(
+        &dir.path().join("targets/slow/target.json"),
+        "slow-wrapper",
+        "./bin/slow-wrapper",
+        &[],
+        350,
+    );
+
+    let start = std::time::Instant::now();
+    let output = wesley()
+        .current_dir(&dir)
+        .args([
+            "target",
+            "run",
+            "targets/slow/target.json",
+            "--schema",
+            "schema.graphql",
+            "--json",
+        ])
+        .output()
+        .expect("wesley should run");
+    let elapsed = start.elapsed();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        elapsed < std::time::Duration::from_secs(2),
+        "timed-out wrapper with grandchild pipe holder blocked for {elapsed:?}"
     );
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf8");
     let report: serde_json::Value = serde_json::from_str(&stdout).expect("stdout should be json");

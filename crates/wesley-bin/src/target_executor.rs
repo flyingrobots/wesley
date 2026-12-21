@@ -307,17 +307,21 @@ fn run_stage_three_process(
     let timeout = Duration::from_millis(descriptor.execution.timeout_ms);
     let wait_outcome = wait_with_timeout(&mut child, timeout);
 
-    let _ = stdin_handle.join();
-    let stdout_bytes = stdout_handle.join().unwrap_or_default();
-    let stderr_bytes = stderr_handle.join().unwrap_or_default();
-
     match wait_outcome {
-        WaitOutcome::Exited(status) if status.success() => Ok(stdout_bytes),
-        WaitOutcome::Exited(status) => Err(ctx.fail(
-            "target.execution.nonzero_exit",
-            format_nonzero_exit_message(&descriptor.name, status, &stderr_bytes),
-            Some(&descriptor.name),
-        )),
+        WaitOutcome::Exited(status) => {
+            let _ = stdin_handle.join();
+            let stdout_bytes = stdout_handle.join().unwrap_or_default();
+            let stderr_bytes = stderr_handle.join().unwrap_or_default();
+            if status.success() {
+                Ok(stdout_bytes)
+            } else {
+                Err(ctx.fail(
+                    "target.execution.nonzero_exit",
+                    format_nonzero_exit_message(&descriptor.name, status, &stderr_bytes),
+                    Some(&descriptor.name),
+                ))
+            }
+        }
         WaitOutcome::TimedOut => Err(ctx.fail(
             "target.execution.timeout",
             format!(
