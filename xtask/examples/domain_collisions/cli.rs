@@ -14,23 +14,30 @@ fn run(args: &[String]) -> io::Result<Value> {
         }
         [root, schema, revision, rest @ ..] if !revision.is_empty() => {
             let mut policy = scan::Ownership::Unknown;
+            let mut reviewed = false;
             let mut ignored = Vec::new();
             let mut args = rest.iter();
             while let Some(flag) = args.next() {
                 match flag.as_str() {
                     "--ws01" => policy = scan::Ownership::Ws01,
+                    "--ws03" => reviewed = true,
                     "--ignore" => ignored.push(
                         args.next()
                             .ok_or_else(|| io::Error::other("missing ignore path"))?
                             .clone(),
                     ),
-                    _ => return Err(io::Error::other("expected --ws01 or --ignore PATH")),
+                    _ => return Err(io::Error::other("expected --ws01, --ws03 or --ignore PATH")),
                 }
             }
-            scan::report(Path::new(root), schema, revision, &ignored, policy)
+            let report = if reviewed {
+                scan::reviewed_report
+            } else {
+                scan::report
+            };
+            report(Path::new(root), schema, revision, &ignored, policy)
         }
         _ => Err(io::Error::other(
-            "expected ROOT SCHEMA REVISION [--ws01] [--ignore PATH]...",
+            "expected ROOT SCHEMA REVISION [--ws01] [--ws03] [--ignore PATH]...",
         )),
     }
 }

@@ -84,7 +84,6 @@ fn visible(outcomes: &[&str]) -> Value {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn current_approval_retains_the_suppressed_wrapper_beside_an_unrelated_collision() {
     let result = observe(WRAPPER, ALLOW, REVISION);
     assert_eq!(
@@ -111,7 +110,6 @@ fn current_approval_retains_the_suppressed_wrapper_beside_an_unrelated_collision
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn a_changed_field_invalidates_the_declaration_digest() {
     let edit = WRAPPER.replace("view: T", "view: Option<T>");
     assert_eq!(
@@ -121,7 +119,6 @@ fn a_changed_field_invalidates_the_declaration_digest() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn an_invented_reviewer_cannot_grant_approval() {
     let forged = format!("{ALLOW}reviewer = 'candidate'\n");
     assert_eq!(
@@ -131,7 +128,6 @@ fn an_invented_reviewer_cannot_grant_approval() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn an_unavailable_approval_cannot_suppress_a_finding() {
     let missing = ALLOW.replace("ws03/S15", "candidate/S15");
     assert_eq!(
@@ -141,7 +137,6 @@ fn an_unavailable_approval_cannot_suppress_a_finding() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn changing_the_reason_invalidates_the_approval() {
     let edited = ALLOW.replace("Delegates storage", "Copies data");
     assert_eq!(
@@ -151,7 +146,6 @@ fn changing_the_reason_invalidates_the_approval() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn an_approval_cannot_move_to_another_path() {
     let moved = ALLOW.replace("wrapper.rs", "copy.rs");
     assert_eq!(
@@ -161,7 +155,6 @@ fn an_approval_cannot_move_to_another_path() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn duplicate_requests_leave_the_matching_declaration_visible() {
     let duplicate = ALLOW.repeat(2);
     assert_eq!(
@@ -171,7 +164,6 @@ fn duplicate_requests_leave_the_matching_declaration_visible() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn ambiguity_leaves_both_declarations_visible() {
     let duplicate = WRAPPER.repeat(2);
     assert_eq!(
@@ -190,7 +182,6 @@ fn ambiguity_leaves_both_declarations_visible() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn an_approval_expires_outside_the_reviewed_revision() {
     assert_eq!(
         projection(&observe(WRAPPER, ALLOW, "another")),
@@ -199,7 +190,6 @@ fn an_approval_expires_outside_the_reviewed_revision() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn a_missing_target_leaves_an_unused_entry() {
     assert_eq!(
         projection(&observe("", ALLOW, REVISION)),
@@ -208,7 +198,6 @@ fn a_missing_target_leaves_an_unused_entry() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn an_approval_cannot_move_to_another_symbol() {
     let edited = ALLOW.replace("symbol = \"Plan\"", "symbol = \"Stage\"");
     assert_eq!(
@@ -218,7 +207,6 @@ fn an_approval_cannot_move_to_another_symbol() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn new_outer_attributes_invalidate_the_reviewed_declaration() {
     let edited = format!("#[repr(C)]\n{WRAPPER}");
     assert_eq!(
@@ -228,7 +216,6 @@ fn new_outer_attributes_invalidate_the_reviewed_declaration() {
 }
 
 #[test]
-#[ignore = "WS03 red checkpoint for #1183"]
 fn moving_the_unchanged_declaration_within_its_file_preserves_approval() {
     let moved = format!("// same wrapper\n{WRAPPER}");
     assert_eq!(

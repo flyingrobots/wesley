@@ -46,17 +46,28 @@ pub(super) type Spans = BTreeMap<String, Range<usize>>;
 
 #[derive(Serialize)]
 pub(super) struct Declaration {
-    symbol: String,
+    pub(super) symbol: String,
     kind: &'static str,
     span: [usize; 2],
     canonical: Option<Location>,
     disposition: &'static str,
     exception: Option<String>,
+    #[serde(skip)]
+    declaration_sha256: Option<String>,
 }
 
 impl Declaration {
     pub(super) fn matched(&self) -> bool {
         self.canonical.is_some()
+    }
+
+    pub(super) fn suppress(&mut self, reviewed_digest: &str, reference: &str) -> bool {
+        if !self.matched() || self.declaration_sha256.as_deref() != Some(reviewed_digest) {
+            return false;
+        }
+        self.disposition = "suppressed";
+        self.exception = Some(reference.to_owned());
+        true
     }
 }
 
@@ -65,7 +76,7 @@ struct Location {
     span: [usize; 2],
 }
 
-pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
+pub(super) fn inspect(bytes: &[u8], spans: &Spans, mode: super::ReviewMode) -> Coverage {
     let source = match std::str::from_utf8(bytes) {
         Ok(source) => source,
         Err(error) => {
@@ -91,23 +102,50 @@ pub(super) fn inspect(bytes: &[u8], spans: &Spans) -> Coverage {
     let mut limits = Limits::default();
     limits.visit_file(&file);
     for statement in file.items {
-        let (ident, kind) = match statement {
-            Item::Struct(node) => (node.ident, "struct"),
-            Item::Enum(node) => (node.ident, "enum"),
-            Item::Type(node) => (node.ident, "alias"),
+        let (ident, kind, identity) = match &statement {
+            Item::Struct(node) => {
+                let digest = match mode {
+                    super::ReviewMode::Off => None,
+                    super::ReviewMode::Ws03 => struct_digest(node, bytes, prefix),
+                };
+                (&node.ident, "struct", digest)
+            }
+            Item::Enum(node) => (&node.ident, "enum", None),
+            Item::Type(node) => (&node.ident, "alias", None),
             _ => continue,
         };
-        let Some(declaration) = locate(source, prefix, &ident, kind, spans) else {
+        let Some(mut declaration) = locate(source, prefix, ident, kind, spans) else {
             return Coverage::Failed {
                 diagnostic: "unresolved identifier location".into(),
             };
         };
+        declaration.declaration_sha256 = identity;
         declarations.push(declaration);
     }
     Coverage::Parsed {
         declarations,
         limits: limits.0,
     }
+}
+
+// The only reviewed shape is an unattributed public struct with named fields.
+// Hash the original bytes, including trivia within the declaration. A new
+// attribute must not inherit a digest that starts at the old visibility token.
+fn struct_digest(node: &syn::ItemStruct, bytes: &[u8], prefix: usize) -> Option<String> {
+    let ([], syn::Visibility::Public(vis), syn::Fields::Named(fields)) =
+        (node.attrs.as_slice(), &node.vis, &node.fields)
+    else {
+        return None;
+    };
+    let start = vis.span.byte_range().start.checked_add(prefix)?;
+    let end = fields
+        .brace_token
+        .span
+        .close()
+        .byte_range()
+        .end
+        .checked_add(prefix)?;
+    bytes.get(start..end).map(super::digest)
 }
 
 fn locate(
@@ -139,5 +177,6 @@ fn locate(
         },
         canonical,
         exception: None,
+        declaration_sha256: None,
     })
 }

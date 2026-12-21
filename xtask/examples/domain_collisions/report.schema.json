@@ -3,7 +3,7 @@
   "$id": "https://wesley.dev/examples/domain-collisions/v1",
   "_schema": { "id": "wesley.domain_collisions", "version": "1.0.0" },
   "event": "schema",
-  "description": "domain_collisions ROOT SCHEMA REVISION [--ws01] [--ignore PATH]... reports exact Rust name matches. SCHEMA and ignores are root-relative. Only --ws01 enables the frozen WS01 witness.",
+  "description": "domain_collisions ROOT SCHEMA REVISION [--ws01] [--ws03] [--ignore PATH]... reports exact Rust name matches. SCHEMA and ignores are root-relative. --ws01 enables the frozen binding witness. --ws03 checks .wesley-allowlist.toml against one synthetic review.",
   "type": "object",
   "required": ["_schema", "event"],
   "properties": {
@@ -21,6 +21,28 @@
     },
     "source": { "type": "object", "required": ["path", "sha256", "definitions"] },
     "syntax_complete": { "type": "boolean" },
+    "exceptions": {
+      "type": "object",
+      "required": ["input", "review_sha256", "allowlist_sha256", "entries", "visible"],
+      "properties": {
+        "input": { "enum": ["missing", "invalid", "unreadable", "parsed"] },
+        "review_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "allowlist_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "visible": { "type": "integer", "minimum": 0 },
+        "entries": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "required": ["status", "approval_ref"],
+            "properties": {
+              "status": { "enum": ["applied", "invalid", "unused", "expired", "stale"] },
+              "approval_ref": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
     "counts": {
       "type": "object",
       "required": [
@@ -90,9 +112,16 @@
                 "required": ["span"],
                 "properties": { "span": { "$ref": "#/$defs/span" } }
               },
-              "disposition": { "enum": ["collision", "no_match"] },
-              "exception": { "type": "null" }
-            }
+              "disposition": { "enum": ["collision", "no_match", "suppressed"] }
+            },
+            "if": { "properties": { "disposition": { "const": "suppressed" } } },
+            "then": {
+              "properties": {
+                "canonical": { "type": "object" },
+                "exception": { "const": "ws03/S15" }
+              }
+            },
+            "else": { "properties": { "exception": { "type": "null" } } }
           }
         }
       },
