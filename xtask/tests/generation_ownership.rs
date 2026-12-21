@@ -310,6 +310,55 @@ fn forged(root: &Path, change: impl FnOnce(&mut Value)) -> String {
     digest(text.as_bytes())
 }
 
+// WG01 joins dependencies before their importer with one LF. Leave the root
+// empty so the merged SDL and emitted product still match the original fixture.
+fn prior_with_import(root: &Path, import: &str) -> String {
+    let source = fs::read_to_string(root.join("source/input.graphql")).unwrap();
+    let imported = source.strip_suffix('\n').unwrap();
+    forged(root, |vector| {
+        vector["inputs"]["documents"] = json!({
+            "input.graphql": {"imports":[import], "sha256":digest(b"")},
+            (import): {"imports":[], "sha256":digest(imported.as_bytes())}
+        });
+        let pairs = json!([["input.graphql", ""], [import, imported]]);
+        vector["sdlDigest"] = json!(digest(format!("{pairs}\n").as_bytes()));
+    })
+}
+
+// RFC 0002 §2 requires a verifiable prior even when all three products agree.
+#[test]
+#[ignore = "WG02 #1176 F-1 until the graph validation fix"]
+fn a_prior_document_used_as_a_directory_cannot_authorize_matching_output() {
+    let dir = fixture();
+    let root = dir.path();
+    let pin = prior_with_import(root, "input.graphql/child");
+    fs::write(root.join("output").join(PRODUCT), bytes(NEW)).unwrap();
+    refused(&plan(root, Some(&pin)), "document path collision");
+}
+
+#[test]
+#[ignore = "WG02 #1176 F-1 until the graph validation fix"]
+fn a_prior_document_used_as_a_directory_is_refused_before_output_access() {
+    let dir = fixture();
+    let root = dir.path();
+    let pin = prior_with_import(root, "input.graphql/child");
+    fs::rename(root.join("output"), root.join("unavailable")).unwrap();
+    refused(&plan(root, Some(&pin)), "document path collision");
+}
+
+#[test]
+fn prior_documents_with_a_shared_filename_prefix_are_valid_siblings() {
+    let dir = fixture();
+    let root = dir.path();
+    let pin = prior_with_import(root, "input.graphql-extra");
+    fs::write(root.join("output").join(PRODUCT), bytes(NEW)).unwrap();
+    let observed = report(&plan(root, Some(&pin)), 0);
+    assert_eq!(
+        observed["paths"],
+        json!([row(PRODUCT, "preserve", Some(NEW), Some(NEW), Some(NEW))])
+    );
+}
+
 #[test]
 fn escaped_prior_paths_are_rejected_before_destination_access() {
     let dir = fixture();
