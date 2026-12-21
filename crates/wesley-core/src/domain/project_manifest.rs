@@ -46,12 +46,18 @@ pub struct ProjectManifest {
 }
 
 impl ProjectManifest {
-    /// Returns schema paths with stable ids and explicit per-schema globs.
+    /// Returns schema paths with stable ids, rebuild globs, and resolved targets.
     pub fn resolved_schema_paths(&self) -> Vec<ResolvedSchemaPath> {
+        let default_targets = self
+            .targets
+            .iter()
+            .filter(|target| target.is_default)
+            .map(|target| target.name.clone())
+            .collect::<Vec<_>>();
         self.schema_paths
             .iter()
             .enumerate()
-            .map(|(index, entry)| entry.resolve(index))
+            .map(|(index, entry)| entry.resolve(index, &default_targets))
             .collect()
     }
 }
@@ -66,7 +72,7 @@ pub enum SchemaPathConfig {
     Detailed(DetailedSchemaPathConfig),
 }
 
-/// Detailed schema path form with a stable id and rebuild globs.
+/// Detailed schema path form with a stable id, rebuild globs, and target bindings.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DetailedSchemaPathConfig {
@@ -78,24 +84,30 @@ pub struct DetailedSchemaPathConfig {
     /// File globs that rebuild this schema set.
     #[serde(default)]
     pub rebuild_on_globs: Vec<String>,
+    /// Optional explicit target names bound to this schema.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub targets: Option<Vec<String>>,
 }
 
 impl SchemaPathConfig {
-    fn resolve(&self, index: usize) -> ResolvedSchemaPath {
+    fn resolve(&self, index: usize, default_targets: &[String]) -> ResolvedSchemaPath {
         match self {
             Self::Path(path) => ResolvedSchemaPath {
                 id: slug_from_path(path, index),
                 path: path.clone(),
                 rebuild_on_globs: Vec::new(),
+                targets: default_targets.to_vec(),
             },
             Self::Detailed(DetailedSchemaPathConfig {
                 id,
                 path,
                 rebuild_on_globs,
+                targets,
             }) => ResolvedSchemaPath {
                 id: id.clone().unwrap_or_else(|| slug_from_path(path, index)),
                 path: path.clone(),
                 rebuild_on_globs: rebuild_on_globs.clone(),
+                targets: targets.clone().unwrap_or_else(|| default_targets.to_vec()),
             },
         }
     }
@@ -111,6 +123,8 @@ pub struct ResolvedSchemaPath {
     pub path: String,
     /// File globs that rebuild this schema set.
     pub rebuild_on_globs: Vec<String>,
+    /// Resolved target names bound to this schema in declared order.
+    pub targets: Vec<String>,
 }
 
 /// Schema selected by changed-file analysis.
@@ -172,6 +186,9 @@ pub struct ManifestTargetConfig {
     /// Optional external module identity that owns target semantics.
     #[serde(default)]
     pub module: Option<String>,
+    /// Optional manifest-relative path to a `wesley.target-descriptor/v1` file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub descriptor: Option<String>,
     /// Whether this target is selected when no explicit target is requested.
     #[serde(default, rename = "default")]
     pub is_default: bool,

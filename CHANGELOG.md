@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- `wesley-core` (`ProjectManifest`, `DetailedSchemaPathConfig`, `ResolvedSchemaPath`, `ManifestTargetConfig`) now supports optional per-schema `schemaPaths[].targets` bindings (inheriting the `default: true` target when omitted, keeping explicit `targets: []` empty, and scoping `exclusiveGroup`/`conflictsWith` per resolved schema target set when any schema declares `targets`) and purely syntactic relative path-safety validation for `targets[].descriptor` (#1203).
+
 - Recorded [ADR 0005](docs/adr/ADR-0005-project-manifest-target-binding.md) specifying backward-compatible `ProjectManifest` per-schema target bindings (`schemaPaths[].targets`, `targets[].descriptor`), rejecting in-file comment hints for v1, and defining the `wesley-target-v1` execution handshake (#1201).
 
 - The opt-in [Rust collision example](docs/rfc/collision-corpus/coverage-report.md) reports parser coverage, exact schema name matches and the verified WS01 binding exclusion (#1182).
