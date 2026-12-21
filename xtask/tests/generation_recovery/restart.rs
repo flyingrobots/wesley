@@ -165,3 +165,64 @@ fn interrupted_witness_retirement_keeps_the_verified_new_set() {
     complete.run(STAGE, 0, "");
     assert_eq!(site.tree(), complete.tree());
 }
+
+#[test]
+fn only_a_precommit_prefix_can_lose_the_unsatisfied_intent_and_restore() {
+    let baseline = Site::new(&[]);
+    let prior = baseline.interrupted(0);
+    for phase in ["cleanup-intent-synced", "renamed", "directory-synced"] {
+        let site = Site::new(&[]);
+        stop_after_vector(&site, phase);
+        let log = site.dir.path().join(LOG);
+        let content = fs::read(&log).unwrap();
+        let rows: Vec<_> = content.split_inclusive(|byte| *byte == b'\n').collect();
+        assert_eq!(rows.len(), 22);
+        fs::write(log, rows[..21].concat()).unwrap();
+        if phase == "cleanup-intent-synced" {
+            check_read(&site);
+            assert_eq!(site.tree(), prior);
+        } else {
+            check_refusal(&site);
+        }
+    }
+}
+
+#[test]
+fn a_foreign_or_modified_witness_never_authorizes_cleanup() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let foreign = Site::new(&[]);
+    stop_after_vector(&foreign, "cleanup-intent-synced");
+    fs::copy(foreign.path("state/vector.json.old"), foreign.path(MARKER)).unwrap();
+    check_refusal(&foreign);
+    let modified = Site::new(&[]);
+    stop_after_vector(&modified, "renamed");
+    fs::set_permissions(modified.path(MARKER), fs::Permissions::from_mode(0o644)).unwrap();
+    check_refusal(&modified);
+    let aliased = Site::new(&[]);
+    stop_after_vector(&aliased, "renamed");
+    fs::hard_link(aliased.path(MARKER), aliased.dir.path().join("alias")).unwrap();
+    let before = aliased.tree();
+    aliased.run(RECOVER, 2, "linked or special output");
+    assert_eq!(aliased.tree(), before);
+}
+
+#[test]
+fn retries_of_a_pending_restore_reuse_the_intent_exactly() {
+    let site = Site::new(&[]);
+    let old = site.interrupted(1);
+    let mut rollback = Paused::start(site.command(RECOVER), "--trace");
+    rollback.until("rollback");
+    rollback.release("record-written").unwrap();
+    rollback.until("record-written");
+    rollback.kill();
+    let before = site.tree();
+    for _ in 0..3 {
+        let mut retry = Paused::start(site.command(RECOVER), "--trace");
+        retry.until("rollback");
+        retry.advance("record-synced");
+        retry.kill();
+        assert_eq!(site.tree(), before);
+    }
+    check_read(&site);
+    assert_eq!(site.tree(), old);
+}
