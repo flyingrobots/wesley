@@ -13,6 +13,7 @@ fn takes_value(flag: &str) -> bool {
             | "--old"
             | "--new"
             | "--out"
+            | "--out-dir"
             | "--metadata-out"
             | "--format"
             | "--profile"
@@ -98,10 +99,28 @@ pub(super) fn declared_inputs(cmd: &str, args: &[String], cwd: &Path) -> Vec<Val
         };
         inputs.push(json!({"role": role, "path": path}));
     }
-    if cmd == "target verify"
-        && let Some(path) = args.iter().skip(2).find(|s| !s.starts_with('-'))
+    if matches!(cmd, "target verify" | "target run")
+        && let Some(path) = first_positional_after_subcommand(args)
     {
         inputs.push(json!({"role":"target descriptor","path":cwd.join(path)}));
     }
     inputs
+}
+
+fn first_positional_after_subcommand(args: &[String]) -> Option<&str> {
+    let mut skip_next = false;
+    for arg in args.iter().skip(2) {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        if takes_value(arg) {
+            skip_next = true;
+            continue;
+        }
+        if !arg.starts_with('-') {
+            return Some(arg.as_str());
+        }
+    }
+    None
 }

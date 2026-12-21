@@ -555,3 +555,49 @@ printf '{"apiVersion":"wesley.target-response/v1","requestId":"%s","status":"err
     assert_eq!(report["ok"], false);
     assert_eq!(report["diagnostics"][0]["code"], "mock.schema.unsupported");
 }
+
+#[cfg(unix)]
+#[test]
+fn target_run_out_alias_overrides_descriptor_default() {
+    let dir = temp_dir("target-run-out-alias");
+    std::fs::write(
+        dir.path().join("schema.graphql"),
+        "type Query { greeting: String! }\n",
+    )
+    .expect("schema should write");
+
+    let payload = "alias out payload\n";
+    let digest = format!("sha256:{}", hex::encode(Sha256::digest(payload.as_bytes())));
+    write_executable(
+        &dir.path().join("targets/mock/bin/mock-target"),
+        &mock_target_script(payload, &digest),
+    );
+    write_descriptor(
+        &dir.path().join("targets/mock/target.json"),
+        "mock-target",
+        "./bin/mock-target",
+        &[],
+        10_000,
+    );
+
+    let output = wesley()
+        .current_dir(&dir)
+        .args([
+            "target",
+            "run",
+            "targets/mock/target.json",
+            "--schema",
+            "schema.graphql",
+            "--out",
+            "alias/out",
+        ])
+        .output()
+        .expect("wesley should run");
+
+    assert_success(&output);
+    let published = dir.path().join("alias/out/hello.txt");
+    assert_eq!(
+        std::fs::read_to_string(&published).expect("artifact should publish to --out"),
+        payload
+    );
+}
