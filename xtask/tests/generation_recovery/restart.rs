@@ -28,9 +28,43 @@ fn check_refusal(site: &Site) {
 }
 
 #[test]
+fn rename_verification_and_its_checkpoint_have_different_last_records() {
+    let site = Site::new(&[]);
+    let mut writer = Paused::start(site.command(STAGE), "--trace");
+    writer.until(VECTOR);
+    writer.advance("record-written");
+    writer.advance("cleanup-intent-synced");
+    writer.advance("renamed");
+    writer.advance("directory-synced");
+    writer.advance("cleanup-verified");
+    let records = || {
+        fs::read_to_string(site.dir.path().join(LOG))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let intent = records();
+    assert_eq!(intent.len(), 22);
+    assert_eq!(intent[21][1][0], serde_json::json!([null, 10]));
+    assert!(intent[21][1][2].is_string());
+    writer.advance("record-written");
+    let written = records();
+    writer.advance("record-synced");
+    let synced = records();
+    assert_eq!(synced, written);
+    assert_eq!(synced.len(), 23);
+    assert_eq!(&synced[..22], intent);
+    assert_eq!(synced[22][1][0], serde_json::json!([null, 11]));
+    assert!(synced[22][1][2].is_null());
+    writer.kill();
+    check_read(&site);
+}
+
+#[test]
 fn losing_the_first_synced_cleanup_intent_cannot_select_rollback() {
     let site = Site::new(&[]);
-    stop_after_vector(&site, "record-synced");
+    stop_after_vector(&site, "cleanup-verified");
     let log = site.dir.path().join(LOG);
     let content = fs::read(&log).unwrap();
     let rows: Vec<_> = content.split_inclusive(|c| *c == b'\n').collect();
@@ -114,6 +148,7 @@ fn the_witness_rename_is_the_commit_boundary() {
         "cleanup-intent-synced",
         "renamed",
         "directory-synced",
+        "cleanup-verified",
         "record-synced",
     ] {
         let site = Site::new(&[]);
@@ -131,7 +166,13 @@ fn the_witness_rename_is_the_commit_boundary() {
 
 #[test]
 fn missing_or_byte_identically_replaced_commit_witness_blocks_restart() {
-    for barrier in ["renamed", "directory-synced", "record-synced", "removed"] {
+    for barrier in [
+        "renamed",
+        "directory-synced",
+        "cleanup-verified",
+        "record-synced",
+        "removed",
+    ] {
         for replace in [false, true] {
             let site = Site::new(&[]);
             stop_after_vector(&site, barrier);

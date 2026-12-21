@@ -336,7 +336,7 @@ impl<'a> Transaction<'a> {
             cursor = cursor.next()?;
             self.verify(&tree, cursor, &route)?;
             if decision {
-                pace.trace("record-synced")?;
+                pace.trace("cleanup-verified")?;
                 self.recheck(trial, &tree)?;
             }
             log.append(exact(cursor, &tree)?, pace)?;

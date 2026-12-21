@@ -15,7 +15,6 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStderr, Command, Output, Stdio},
-    sync::OnceLock,
 };
 
 const XTASK: &str = env!("CARGO_BIN_EXE_xtask");
@@ -26,6 +25,8 @@ const VECTOR: &str = "state/vector.json";
 const STAGE: &str = "generation-stage";
 const RECOVER: &str = "generation-recover";
 
+#[path = "generation_recovery/compiler.rs"]
+mod compiler;
 #[path = "generation_recovery/restart.rs"]
 mod restart;
 
@@ -61,25 +62,10 @@ fn digest(path: &Path) -> String {
     pin
 }
 
-fn build() -> &'static (PathBuf, String) {
-    static COMPILER: OnceLock<(PathBuf, String)> = OnceLock::new();
-    COMPILER.get_or_init(|| {
-        let result = Command::new(XTASK)
-            .arg("built-cli")
-            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-            .env("CARGO_NET_OFFLINE", "true")
-            .output()
-            .unwrap();
-        assert!(result.status.success(), "{result:?}");
-        let binary = PathBuf::from(String::from_utf8(result.stdout).unwrap().trim_end());
-        let pin = digest(&binary);
-        (binary, pin)
-    })
-}
-
 struct Site {
     dir: tempfile::TempDir,
     compiler: tempfile::TempDir,
+    lease: compiler::Lease,
     seed: &'static [&'static str],
 }
 
@@ -90,14 +76,16 @@ impl Site {
         // Cargo can relink its returned path during another built-cli call.
         // Keep a private name for this inode on the same filesystem. Never
         // open an executable for writing while another test can be spawning.
-        let (binary, pin) = build();
-        let compiler = tempfile::tempdir_in(binary.parent().unwrap()).unwrap();
+        let lease = compiler::Lease::acquire();
+        let source = lease.compiler();
+        let compiler = tempfile::tempdir_in(source.path.parent().unwrap()).unwrap();
         let path = compiler.path().join("wesley");
-        fs::hard_link(binary, &path).unwrap();
-        assert_eq!(&digest(&path), pin);
+        fs::hard_link(&source.path, &path).unwrap();
+        assert_eq!(digest(&path), source.pin);
         Self {
             dir,
             compiler,
+            lease,
             seed,
         }
     }
@@ -116,7 +104,7 @@ impl Site {
         if command == "generation-read" {
             child.arg(".");
         } else {
-            let (_, pin) = build();
+            let pin = &self.lease.compiler().pin;
             child
                 .arg(self.compiler.path().join("wesley"))
                 .args([pin.as_str(), REVISION, "Cargo.lock", "."])
@@ -274,7 +262,7 @@ fn rollback_itself_can_be_interrupted_after_each_restoration() {
 
 impl Paused {
     // Closing input also releases a live child paused at an unexpected step.
-    fn failure(&mut self, label: &str) -> String {
+    fn finish_with_diagnostics(&mut self) -> std::process::ExitStatus {
         drop(self.child.stdin.take());
         let mut tail = Vec::new();
         self.signal
@@ -286,7 +274,11 @@ impl Paused {
         if std::io::copy(&mut self.signal, &mut std::io::sink()).unwrap() > 0 {
             self.transcript.push_str("\n[diagnostic truncated]\n");
         }
-        let status = self.child.wait().unwrap();
+        self.child.wait().unwrap()
+    }
+
+    fn failure(&mut self, label: &str) -> String {
+        let status = self.finish_with_diagnostics();
         format!(
             "{} expected {label}, {status}\nstderr:\n{}",
             self.command, self.transcript
@@ -330,6 +322,7 @@ impl Paused {
                             | "record-synced"
                             | "record-file-synced"
                             | "cleanup-intent-synced"
+                            | "cleanup-verified"
                             | "restart-log-synced"
                             | "restart-output-synced"
                             | "restart-state-synced"
@@ -551,16 +544,18 @@ fn an_unexpected_step_reports_the_observed_barrier_and_child_exit() {
 fn distinct_sites_keep_the_compiler_outside_the_fixture_at_distinct_paths() {
     use std::os::unix::fs::MetadataExt as _;
     let first = Site::new(&[]);
+    compiler::barrier("first-site");
     let second = Site::new(&[]);
+    compiler::barrier("second-site");
     let compiler = |site: &Site| {
         let command = site.command(STAGE);
         let path = PathBuf::from(command.get_args().nth(1).unwrap());
         assert!(!path.starts_with(site.dir.path()));
-        assert_ne!(path, build().0);
-        assert_eq!(
-            fs::metadata(&path).unwrap().dev(),
-            fs::metadata(build().0.parent().unwrap()).unwrap().dev()
-        );
+        let source = &site.lease.compiler().path;
+        assert_ne!(&path, source);
+        let linked = fs::metadata(&path).unwrap();
+        let pinned = fs::metadata(source).unwrap();
+        assert_eq!((linked.dev(), linked.ino()), (pinned.dev(), pinned.ino()));
         path
     };
     let owned = compiler(&first);
@@ -568,6 +563,6 @@ fn distinct_sites_keep_the_compiler_outside_the_fixture_at_distinct_paths() {
     assert_ne!(owned, other);
     drop(second);
     assert!(!other.exists());
-    assert_eq!(digest(&owned), build().1);
+    assert_eq!(digest(&owned), first.lease.compiler().pin);
     first.run(STAGE, 0, "");
 }

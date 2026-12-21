@@ -16,7 +16,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - On Unix, contributors can [stage two native outputs in a disposable fixture](docs/generation-stage.md) with `cargo xtask generation-stage`. A conflict at either destination preserves both outputs and the prior vector (#1177).
 
-- On Unix, contributors can [restart interrupted fixture publication](docs/generation-stage.md#restart-or-read-a-fixture) with `cargo xtask generation-recover` and inspect a complete set with `cargo xtask generation-read`. The workspace cleaner refuses recognized generation state before removing outputs (#1178).
+- On Unix, contributors can [restart interrupted fixture publication](docs/generation-stage.md#restart-or-read-a-fixture) with `cargo xtask generation-recover` and inspect a complete set with `cargo xtask generation-read`. The trace distinguishes verification of the cleanup rename from the subsequent checkpoint sync. The workspace cleaner refuses recognized generation state before removing outputs (#1178).
 
 - `wesley-bin` (`wesley build --check [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]`): added read-only CI drift verification over `StagedBuildPlan` without calling `publish()`, comparing every planned built-in and external-target artifact byte-for-byte against `workspaceRoot/<artifact.path>` via `symlink_metadata`, exiting `0` when all artifacts exist as regular files and match or exiting `2` with a deterministic drifted-path report (`missing`, `modified`, `not_regular_file`) in both human text and `--json` / `wesley.build.result` (`checked`, `drifted`), while cleaning up RAII staging directories on both success and failure (#1208).
 
