@@ -1690,6 +1690,7 @@ dependencies = [
  "parley-vous-core",
  "proc-macro2",
  "pulldown-cmark",
+ "rustix",
  "semver",
  "serde",
  "serde_json",

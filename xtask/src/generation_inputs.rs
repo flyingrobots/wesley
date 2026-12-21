@@ -2,6 +2,8 @@
 
 mod closure;
 mod native;
+#[cfg(unix)]
+pub(crate) mod ownership;
 mod recipe;
 
 use crate::Error;
@@ -18,40 +20,69 @@ const RECIPE_LIMIT: u64 = 65_536;
 const LOCK_LIMIT: u64 = 8_388_608;
 
 pub(super) fn run(args: &[OsString]) -> Result<(), Error> {
-    let [root, recipe, executable, pin, revision, lock, scratch] = args else {
-        return Err(Error::Usage(
-            "expected generation-inputs ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH".into(),
-        ));
-    };
-    let root = directory(Path::new(root))?;
-    let scratch = directory(Path::new(scratch))?;
-    if scratch.starts_with(&root) {
-        return Err(Error::Usage(
-            "scratch must be outside the source root".into(),
-        ));
-    }
-    let recipe = recipe::Recipe::parse(&read(Path::new(recipe), RECIPE_LIMIT, "recipe")?)?;
-    let closure = closure::capture(&root, &recipe)?;
-    let generator = native::Generator::pinned(
-        Path::new(executable),
-        hex_id(pin, 64, "generator SHA-256")?,
-        hex_id(revision, 40, "build revision")?,
-        sha256(&read(Path::new(lock), LOCK_LIMIT, "lockfile")?),
-    )?;
-    let staging = tempfile::tempdir_in(scratch)
-        .map_err(|error| Error::with_source("cannot create scratch directory", error))?;
-    let result = generator.observe(staging.path(), &recipe, &closure);
-    staging
-        .close()
-        .map_err(|error| Error::with_source("cannot remove scratch directory", error))?;
-    let mut vector = result?;
-    // Independent of serde_json's map backing and the workspace's feature selection.
-    vector.sort_all_objects();
-    let bytes = canonical_bytes(&vector)?;
+    let vector = Generation::parse(args)?.freeze()?;
     io::stdout()
         .lock()
-        .write_all(&bytes)
+        .write_all(&canonical_bytes(&vector)?)
         .map_err(|error| Error::with_source("cannot write input vector", error))
+}
+
+struct Generation<'a> {
+    root: std::path::PathBuf,
+    scratch: std::path::PathBuf,
+    recipe: recipe::Recipe,
+    executable: &'a Path,
+    pin: &'a OsStr,
+    revision: &'a OsStr,
+    lock: &'a Path,
+}
+
+impl<'a> Generation<'a> {
+    fn parse(args: &'a [OsString]) -> Result<Self, Error> {
+        let [root, recipe, executable, pin, revision, lock, scratch] = args else {
+            return Err(Error::Usage(
+                "expected generation-inputs ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH"
+                    .into(),
+            ));
+        };
+        let root = directory(Path::new(root))?;
+        let scratch = directory(Path::new(scratch))?;
+        if scratch.starts_with(&root) {
+            return Err(Error::Usage(
+                "scratch must be outside the source root".into(),
+            ));
+        }
+        let recipe = recipe::Recipe::parse(&read(Path::new(recipe), RECIPE_LIMIT, "recipe")?)?;
+        Ok(Self {
+            root,
+            scratch,
+            recipe,
+            executable: Path::new(executable),
+            pin,
+            revision,
+            lock: Path::new(lock),
+        })
+    }
+
+    fn freeze(&self) -> Result<Value, Error> {
+        let closure = closure::capture(&self.root, &self.recipe)?;
+        let generator = native::Generator::pinned(
+            self.executable,
+            hex_id(self.pin, 64, "generator SHA-256")?,
+            hex_id(self.revision, 40, "build revision")?,
+            sha256(&read(self.lock, LOCK_LIMIT, "lockfile")?),
+        )?;
+        let staging = tempfile::tempdir_in(&self.scratch)
+            .map_err(|error| Error::with_source("cannot create scratch directory", error))?;
+        let result = generator.observe(staging.path(), &self.recipe, &closure);
+        staging
+            .close()
+            .map_err(|error| Error::with_source("cannot remove scratch directory", error))?;
+        let mut vector = result?;
+        // Independent of serde_json's map backing and the workspace's feature selection.
+        vector.sort_all_objects();
+        Ok(vector)
+    }
 }
 
 fn directory(path: &Path) -> Result<std::path::PathBuf, Error> {

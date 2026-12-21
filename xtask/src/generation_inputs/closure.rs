@@ -44,7 +44,25 @@ fn resolve(recipe: &Recipe) -> Result<Graph<'_>, Error> {
         }
         graph.insert(&doc.path, &doc.imports);
     }
+    check_ancestors(&names)?;
     Ok(graph)
+}
+
+// A prior vector has no source tree to consult. Each document must be able
+// to exist as a regular file beside all the others, in any declaration order.
+fn check_ancestors(names: &BTreeSet<String>) -> Result<(), Error> {
+    for name in names {
+        let mut path = name.as_str();
+        while let Some((parent, _)) = path.rsplit_once('/') {
+            if names.contains(parent) {
+                return Err(Error::Usage(format!(
+                    "document path collision: {parent} is a directory in {name}"
+                )));
+            }
+            path = parent;
+        }
+    }
+    Ok(())
 }
 
 // Depth is bounded by the number of distinct declared nodes. Shared imports
@@ -90,7 +108,7 @@ fn document(root: &Path, name: &str, remaining: u64) -> Result<String, Error> {
     Ok(text)
 }
 
-pub(super) fn capture(root: &Path, recipe: &Recipe) -> Result<Closure, Error> {
+pub(super) fn ordered(recipe: &Recipe) -> Result<(Graph<'_>, Vec<&str>), Error> {
     let graph = resolve(recipe)?;
     let mut order = Vec::new();
     visit(&recipe.root, &graph, &mut BTreeSet::new(), &mut order)?;
@@ -99,6 +117,11 @@ pub(super) fn capture(root: &Path, recipe: &Recipe) -> Result<Closure, Error> {
             "unreachable document in declared graph".into(),
         ));
     }
+    Ok((graph, order))
+}
+
+pub(super) fn capture(root: &Path, recipe: &Recipe) -> Result<Closure, Error> {
+    let (graph, order) = ordered(recipe)?;
     let mut documents = BTreeMap::new();
     let mut normalized = BTreeMap::new();
     let mut remaining = MAX_BYTES;

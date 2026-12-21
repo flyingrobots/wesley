@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/xtask-generation-vector-v1.schema.json",
+  "title": "Advisory native generation vector for ownership comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vectorVersion", "inputs", "sdlDigest", "files"],
+  "properties": {
+    "vectorVersion": { "const": 1 },
+    "sdlDigest": { "$ref": "#/$defs/digest" },
+    "files": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 2,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sha256", "target"],
+        "properties": {
+          "sha256": { "$ref": "#/$defs/digest" },
+          "target": { "$ref": "#/$defs/target" }
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "documents",
+        "mergedSha256",
+        "generator",
+        "emitter",
+        "target",
+        "options",
+        "mode",
+        "profile",
+        "l1",
+        "registryHash",
+        "scalarMappings",
+        "templates",
+        "transforms"
+      ],
+      "properties": {
+        "root": { "type": "string" },
+        "documents": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["imports", "sha256"],
+            "properties": {
+              "imports": { "type": "array", "items": { "type": "string" }, "maxItems": 63 },
+              "sha256": { "$ref": "#/$defs/digest" }
+            }
+          }
+        },
+        "mergedSha256": { "$ref": "#/$defs/digest" },
+        "generator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "revision", "sha256", "lockSha256"],
+          "properties": {
+            "name": { "const": "wesley" },
+            "version": { "$ref": "#/$defs/version" },
+            "revision": { "type": "string", "pattern": "^[0-9a-f]{40}$", "maxLength": 40 },
+            "sha256": { "$ref": "#/$defs/digest" },
+            "lockSha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "emitter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "sha256"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "$ref": "#/$defs/version" },
+            "sha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "target": { "$ref": "#/$defs/target" },
+        "options": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["out", "metadataOut", "codecImport"],
+          "properties": {
+            "out": { "type": "string" },
+            "metadataOut": { "type": ["string", "null"] },
+            "codecImport": { "type": ["string", "null"] }
+          }
+        },
+        "mode": { "const": "rust-native" },
+        "profile": { "const": "wesley-native/v1" },
+        "l1": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "format", "sha256"],
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "format": { "const": "schema lower --json --human" },
+            "sha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "registryHash": { "$ref": "#/$defs/digest" },
+        "scalarMappings": { "$ref": "#/$defs/compiled" },
+        "templates": { "$ref": "#/$defs/compiled" },
+        "transforms": { "const": [] }
+      }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+    "version": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "target": { "enum": ["rust", "typescript", "le-binary-rust", "le-binary-typescript"] },
+    "compiled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "sha256"],
+      "properties": { "kind": { "const": "compiled-in" }, "sha256": { "$ref": "#/$defs/digest" } }
+    }
+  }
+}
