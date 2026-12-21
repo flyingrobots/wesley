@@ -70,8 +70,14 @@ fn directories(command: &mut Command) -> (PathBuf, PathBuf) {
 
 impl Target {
     fn new() -> Self {
-        let (root, cache) = directories(&mut Command::new("cargo"));
-        let output = tempfile::tempdir_in(root).unwrap();
+        // Cargo does not export an outer --target-dir to nested invocations.
+        // Its integration-test scratch directory belongs to the actual build
+        // tree even when a profile or a split target directory moves XTASK.
+        let scratch = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .canonicalize()
+            .unwrap();
+        let output = tempfile::tempdir_in(&scratch).unwrap();
+        let cache = scratch.parent().unwrap().to_path_buf();
         let private = Self { output, cache };
         // A Cargo that ignores build-dir would trigger a cold build. Check
         // both effective paths with the same environment before building.
@@ -112,22 +118,51 @@ enum Gap {
     Second,
 }
 
+const SITE_CONTROL: &str = "distinct_sites_keep_the_compiler_outside_the_fixture_at_distinct_paths";
+
+fn first_site(mut command: Command) -> Paused {
+    command.env(CHILD, "1").args(["--exact", SITE_CONTROL]);
+    let mut worker = Paused::start(command, "--nocapture");
+    worker.expect("first-site");
+    worker
+}
+
+fn finish_sites(mut worker: Paused) {
+    worker.release("resume sites").unwrap();
+    let status = worker.finish_with_diagnostics();
+    assert!(status.success(), "{status}: {}", worker.transcript);
+}
+
+#[test]
+fn an_outer_target_override_never_populates_the_nested_default() {
+    // An outer --target-dir does not propagate to a nested Cargo process.
+    // Reproduce its missing default without depending on the checkout layout.
+    let sandbox = tempfile::tempdir().unwrap();
+    let absent = sandbox.path().join("target");
+    let mut command = Command::new(env::current_exe().unwrap());
+    command
+        .env_remove("CARGO_TARGET_DIR")
+        .env("CARGO_BUILD_TARGET_DIR", &absent);
+    let mut worker = first_site(command);
+    assert!(!absent.try_exists().unwrap());
+    worker.advance("second-site");
+    assert!(!absent.try_exists().unwrap());
+    finish_sites(worker);
+    assert!(!absent.try_exists().unwrap());
+}
+
 fn exercise(gap: Gap) {
     let target = Target::new();
     let shared = target.build();
     let displaced = target.output.path().join("displaced");
     let mut command = Command::new(env::current_exe().unwrap());
-    target.configure(&mut command).env(CHILD, "1").args([
-        "--exact",
-        "distinct_sites_keep_the_compiler_outside_the_fixture_at_distinct_paths",
-    ]);
+    target.configure(&mut command);
     // Hold the gap open across actual first use or later acquisition. Both
     // moves are confined to this test's disposable output, never the cache.
     if matches!(gap, Gap::First) {
         fs::rename(&shared, &displaced).unwrap();
     }
-    let mut worker = Paused::start(command, "--nocapture");
-    worker.expect("first-site");
+    let mut worker = first_site(command);
     if matches!(gap, Gap::Second) {
         fs::rename(&shared, &displaced).unwrap();
     }
@@ -135,9 +170,7 @@ fn exercise(gap: Gap) {
     worker.advance("second-site");
     let still_absent = !shared.try_exists().unwrap();
     assert_eq!(target.build(), shared);
-    worker.release("resume sites").unwrap();
-    let status = worker.finish_with_diagnostics();
-    assert!(status.success(), "{status}: {}", worker.transcript);
+    finish_sites(worker);
     assert!(
         absent && still_absent,
         "acquisition reused the shared Cargo output"
