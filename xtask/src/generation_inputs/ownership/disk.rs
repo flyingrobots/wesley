@@ -272,3 +272,72 @@ impl Snapshot {
         Ok(())
     }
 }
+
+impl Snapshot {
+    pub(super) fn paths(&self) -> impl Iterator<Item = &str> {
+        self.entries.keys().map(String::as_str)
+    }
+
+    pub(super) fn owns(&self, name: &str, file: &File) -> Result<bool, Error> {
+        let meta = file.metadata().map_err(failure)?;
+        Ok(self
+            .entries
+            .get(name)
+            .is_some_and(|entry| entry.device == meta.dev() && entry.inode == meta.ino()))
+    }
+
+    // Project only authorized operations into the last verified snapshot.
+    // A digest match alone cannot identify the file we actually flushed.
+    pub(super) fn created(
+        &mut self,
+        path: String,
+        file: &File,
+        digest: String,
+    ) -> Result<(), Error> {
+        let identity = stamp(&file.metadata().map_err(failure)?);
+        if self.entries.insert(path.clone(), identity).is_some() {
+            return Err(Error::Usage("unexpected staging collision".into()));
+        }
+        self.files.insert(path, digest);
+        Ok(())
+    }
+
+    pub(super) fn renamed(&mut self, from: &str, to: &str) -> Result<(), Error> {
+        let missing = || Error::Usage("missing staged generation entry".into());
+        let identity = self.entries.remove(from).ok_or_else(missing)?;
+        let digest = self.files.remove(from).ok_or_else(missing)?;
+        self.entries.insert(to.to_owned(), identity);
+        self.files.insert(to.to_owned(), digest);
+        Ok(())
+    }
+
+    pub(super) fn removed(&mut self, path: &str) {
+        self.entries.remove(path);
+        self.files.remove(path);
+    }
+
+    // Rename may change the moved inode's ctime. Creating, renaming and
+    // unlinking entries may also change their parent's ctime and length.
+    // Every other stamp, including every empty directory, must still agree.
+    pub(super) fn reflects(
+        &self,
+        observed: &Self,
+        parents: &[&str],
+        renamed: Option<&str>,
+    ) -> bool {
+        observed.files == self.files
+            && self.entries.len() == observed.entries.len()
+            && self.entries.iter().all(|(path, before)| {
+                observed.entries.get(path).is_some_and(|after| {
+                    let parent = parents.contains(&path.as_str());
+                    before.device == after.device
+                        && before.inode == after.inode
+                        && before.mode == after.mode
+                        && (parent || before.length == after.length)
+                        && (parent
+                            || renamed == Some(path.as_str())
+                            || before.change == after.change)
+                })
+            })
+    }
+}

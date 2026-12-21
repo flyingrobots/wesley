@@ -1,6 +1,7 @@
 //! Read-only, three-way native ownership planning (RFC 0002 §2).
 
 mod disk;
+pub(crate) mod stage;
 mod vector;
 pub(crate) mod verify;
 
@@ -8,7 +9,7 @@ use super::{Generation, canonical_bytes};
 use crate::Error;
 use disk::{Names, Snapshot};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
     ffi::OsString,
@@ -63,7 +64,14 @@ impl Reason {
     }
 }
 
-fn report(prior: Option<&Vector>, disk: &Snapshot, proposed: &Vector) -> Result<(), Error> {
+struct Plan {
+    report: Value,
+    blocked: bool,
+    reasons: std::collections::BTreeMap<String, Reason>,
+}
+
+fn plan(prior: Option<&Vector>, disk: &Snapshot, proposed: &Vector) -> Plan {
+    let mut reasons = std::collections::BTreeMap::new();
     let mut paths = Vec::new();
     let mut changed_targets = Vec::new();
     let mut blocked = false;
@@ -82,6 +90,7 @@ fn report(prior: Option<&Vector>, disk: &Snapshot, proposed: &Vector) -> Result<
             changed_targets.push(path);
         }
         blocked |= reason.blocks();
+        reasons.insert(path.clone(), reason);
         paths.push(json!({
             "path":path, "reason":reason, "recorded":m, "diskSha256":d, "regenerated":r
         }));
@@ -94,11 +103,19 @@ fn report(prior: Option<&Vector>, disk: &Snapshot, proposed: &Vector) -> Result<
         "inputChanges":proposed.changes(prior), "targetChanges":changed_targets
     });
     report.sort_all_objects();
+    Plan {
+        report,
+        blocked,
+        reasons,
+    }
+}
+
+fn report(plan: &Plan) -> Result<(), Error> {
     io::stdout()
         .lock()
-        .write_all(&canonical_bytes(&report)?)
+        .write_all(&canonical_bytes(&plan.report)?)
         .map_err(|error| Error::with_source("cannot write ownership report", error))?;
-    if blocked {
+    if plan.blocked {
         return Err(Error::CheckFailed {
             check: "generation ownership".into(),
             failures: vec![],
@@ -142,5 +159,5 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), Error> {
     if before != Snapshot::capture(output, &names, &protected)? {
         return Err(Error::Usage("output tree changed during generation".into()));
     }
-    report(prior.as_ref(), &before, &proposed)
+    report(&plan(prior.as_ref(), &before, &proposed))
 }

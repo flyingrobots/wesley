@@ -103,6 +103,10 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         "generation-ownership" => generation_inputs::ownership::run(rest),
         #[cfg(not(unix))]
         "generation-ownership" => Err(Error::Usage("generation-ownership requires Unix".into())),
+        #[cfg(unix)]
+        "generation-stage" => generation_inputs::ownership::stage::run(rest),
+        #[cfg(not(unix))]
+        "generation-stage" => Err(Error::Usage("generation-stage requires Unix".into())),
         "preflight" | "strict-preflight" => preflight::run(),
         "check" => dev_history::run_check_cli(rest),
         "history" => dev_history::run_history_cli(rest),
@@ -233,6 +237,8 @@ Commands:
                     ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH
   generation-ownership Compare a dedicated output tree with native generation (Unix)
                     ROOT RECIPE WESLEY SHA256 REVISION LOCKFILE SCRATCH OUTPUT [PRIOR PRIOR_SHA256]
+  generation-stage  Exercise staged generation in a fresh disposable fixture (Unix)
+                    WESLEY SHA256 REVISION LOCKFILE SCRATCH [--step] [--dry-run] [--new-metadata]
   docs-check        Run Rust-native documentation hygiene checks
   rust-file-limits   Check Rust source line limits and forbidden file names
   lean-core-check   Lint and test wesley-core without default features and check its dependencies
