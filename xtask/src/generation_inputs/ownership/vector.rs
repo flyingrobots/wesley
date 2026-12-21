@@ -28,7 +28,7 @@ pub(super) struct Record {
 pub(super) struct Vector {
     pub(super) digest: String,
     pub(super) files: BTreeMap<String, Record>,
-    inputs: BTreeMap<String, Value>,
+    pub(super) inputs: BTreeMap<String, Value>,
 }
 
 fn invalid() -> Error {
@@ -43,13 +43,22 @@ impl Vector {
         if digest != expected {
             return Err(Error::Usage("prior digest mismatch".into()));
         }
-        let mut value: Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+        Self::canonical(&bytes, names)
+    }
+
+    // Admission establishes shape and internal consistency only. The ownership
+    // path above separately authenticates the bytes against the prior pin.
+    pub(super) fn canonical(bytes: &[u8], names: &mut Names) -> Result<Self, Error> {
+        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > VECTOR_LIMIT {
+            return Err(invalid());
+        }
+        let mut value: Value = serde_json::from_slice(bytes).map_err(|_| invalid())?;
         value.sort_all_objects();
         // A duplicate member cannot survive re-encoding, even with the same value.
         if canonical_bytes(&value)? != bytes {
             return Err(Error::Usage("noncanonical prior vector".into()));
         }
-        let vector = Self::validate(value, digest)?;
+        let vector = Self::validate(value, sha256(bytes))?;
         for path in vector.files.keys() {
             names.output(path)?;
         }

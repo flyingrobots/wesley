@@ -1,5 +1,7 @@
-//! WS02 opt-in report boundary.
+//! WS02 coverage with optional WS03 exception evidence.
 
+#[path = "exceptions.rs"]
+mod exceptions;
 #[path = "inventory.rs"]
 mod inventory;
 #[path = "syntax.rs"]
@@ -8,12 +10,31 @@ mod syntax;
 mod witness;
 
 use inventory::Candidate;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, io, path::Path};
 use syntax::{Declaration, Spans};
 use witness::Witness;
+
+// Keep identities distinct across syntax inspection, review and serialization.
+#[derive(Deserialize, PartialEq, Serialize)]
+struct SchemaPath(String);
+
+#[derive(Deserialize, PartialEq, Serialize)]
+struct SchemaDigest(String);
+
+#[derive(Deserialize, PartialEq, Serialize)]
+struct Revision(String);
+
+#[derive(Deserialize, PartialEq)]
+struct DeclarationDigest(String);
+
+#[derive(Clone, Deserialize, Serialize)]
+struct ApprovalRef(String);
+
+#[derive(Deserialize, PartialEq, Serialize)]
+struct Symbol(String);
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -93,7 +114,7 @@ fn digest(bytes: &[u8]) -> String {
 fn inspect<'a>(
     root: &Path,
     (path, candidate): (&'a str, &Candidate),
-    witness: &Witness,
+    (witness, mode): (&Witness, ReviewMode),
     spans: &Spans,
     parser: &'a str,
 ) -> Record<'a> {
@@ -133,7 +154,7 @@ fn inspect<'a>(
         }
         Err(reason) => {
             record.reason = reason;
-            record.coverage = syntax::inspect(&bytes, spans);
+            record.coverage = syntax::inspect(&bytes, spans, mode);
         }
     }
     record
@@ -146,6 +167,44 @@ pub(crate) fn report(
     ignored: &[String],
     ownership: Ownership,
 ) -> io::Result<Value> {
+    build(
+        root,
+        schema,
+        revision,
+        ignored,
+        (ownership, ReviewMode::Off),
+    )
+}
+
+pub(crate) fn reviewed_report(
+    root: &Path,
+    schema: &str,
+    revision: &str,
+    ignored: &[String],
+    ownership: Ownership,
+) -> io::Result<Value> {
+    build(
+        root,
+        schema,
+        revision,
+        ignored,
+        (ownership, ReviewMode::Ws03),
+    )
+}
+
+#[derive(Clone, Copy)]
+enum ReviewMode {
+    Off,
+    Ws03,
+}
+
+fn build(
+    root: &Path,
+    schema: &str,
+    revision: &str,
+    ignored: &[String],
+    (ownership, review): (Ownership, ReviewMode),
+) -> io::Result<Value> {
     let inventory = inventory::collect(root, ignored)?;
     let sdl = String::from_utf8(inventory::read(root, schema)?).map_err(io::Error::other)?;
     let spans =
@@ -155,7 +214,7 @@ pub(crate) fn report(
     let mut counts = Counts::default();
     let mut files = Vec::new();
     for (path, candidate) in &inventory.files {
-        let record = inspect(root, (path, candidate), &witness, &spans, &parser);
+        let record = inspect(root, (path, candidate), (&witness, review), &spans, &parser);
         counts.observe(&record.coverage);
         if counts.declarations > 100_000 {
             return Err(io::Error::other("report exceeds 100000 declarations"));
@@ -166,13 +225,26 @@ pub(crate) fn report(
         && counts.failed == 0
         && counts.unsupported == 0
         && !inventory.skipped.values().any(|reason| *reason == "link");
-    Ok(json!({
+    let schema_digest = SchemaDigest(digest(sdl.as_bytes()));
+    let mut report = json!({
         "_schema":{"id":"wesley.domain_collisions","version":"1.0.0"},
         "event":"coverage","root":".","revision":revision,"language":"rust",
-        "source":{"path":schema,"sha256":digest(sdl.as_bytes()),"definitions":spans},
+        "source":{"path":schema,"sha256":schema_digest,"definitions":spans},
         "ignored":inventory.ignores,"skipped_subtrees":inventory.skipped_subtrees(),
-        "ownership_policy":ownership,"syntax_complete":complete,"counts":counts,"files":files,
-    }))
+        "ownership_policy":ownership,"syntax_complete":complete,"counts":counts,
+    });
+    if let ReviewMode::Ws03 = review {
+        let revision = Revision(revision.to_owned());
+        let schema = SchemaPath(schema.to_owned());
+        let subject = exceptions::Subject {
+            schema: &schema,
+            schema_sha256: &schema_digest,
+            revision: &revision,
+        };
+        report["exceptions"] = exceptions::evaluate(root, &subject, &mut files, counts.findings);
+    }
+    report["files"] = serde_json::to_value(files).map_err(io::Error::other)?;
+    Ok(report)
 }
 
 // The workspace currently resolves multiple syn versions. Bind the observation

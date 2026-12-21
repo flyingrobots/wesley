@@ -1,0 +1,14 @@
+# Synthetic decision for the WS03 experiment only. WS01 classification S15/L1
+# supplies evidence about the example, not authority over consumer declarations.
+reviewer = "ws03-fixture-reviewer"
+decision = "suppress"
+revision = "405883dd547d590aa1d47f06719a97831f7cc664"
+schema = "corpus/domain.graphql"
+schema_sha256 = "64b36a6efc7d39e01ed046e97884c80c15a2579eefe16058310dae8976288a62"
+declaration_sha256 = "df00ecd5b5ffde34f39829d8a6d4b277fcdc296bfcbfd5c0a6a966c2e713853e"
+
+[request]
+approval_ref = "ws03/S15"
+path = "corpus/wrapper.rs"
+symbol = "Plan"
+reason = "Delegates storage to generated Plan"

@@ -7,7 +7,7 @@ visibility: public
 audience: Wesley maintainers and downstream tool authors
 authors: [OpenAI Codex]
 created: 2026-12-20T16:03:00-08:00
-updated: 2026-12-20T16:03:00-08:00
+updated: 2026-12-21T10:25:00+00:00
 related: [../0003-domain-symbol-collisions.md]
 ---
 
@@ -50,7 +50,7 @@ The [comparison](review/comparison.tsv) joins both sets of judgments by case and
 
 _Table 2.1. Differences in annotation and confidence leave the eligible cases and scores unchanged._
 
-This comparison covers the development sample only. An independent held-out evaluation and a verified generated-file exclusion remain open.
+This comparison covers the development sample only. The [coverage report](coverage-report.md) demonstrates one verified generated-file exclusion. The [WS04 assessment](adoption.md) reports a separate held-out study and the effects on ordinary generation.
 
 ## 3. Restore the original files
 
