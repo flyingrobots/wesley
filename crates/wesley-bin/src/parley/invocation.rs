@@ -10,6 +10,7 @@ fn takes_value(flag: &str) -> bool {
         "--schema"
             | "--operation"
             | "--config"
+            | "--target"
             | "--old"
             | "--new"
             | "--out"
@@ -84,7 +85,7 @@ pub(super) fn declared_inputs(cmd: &str, args: &[String], cwd: &Path) -> Vec<Val
     let mut inputs = Vec::new();
     for pair in args.windows(2) {
         let role = match canonical_option(&pair[0]) {
-            "--schema" => "schema",
+            "--schema" if cmd != "build" => "schema",
             "--old" => "old schema",
             "--new" => "new schema",
             "--config" => "project manifest",

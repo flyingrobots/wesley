@@ -24,7 +24,7 @@ use wesley_bin::target_protocol::{
     TargetResponseStatus, TargetResponseV1, VerifiedStagedArtifact, parse_and_validate_response,
     verify_staged_manifest,
 };
-use wesley_core::{list_schema_operations_sdl, lower_schema_sdl};
+use wesley_core::{SchemaOperation, WesleyIR, list_schema_operations_sdl, lower_schema_sdl};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 const STDERR_PREVIEW_LIMIT: usize = 512;
@@ -69,6 +69,10 @@ impl StagedTargetExecution {
 
     pub(crate) fn response(&self) -> &TargetResponseV1 {
         &self.response
+    }
+
+    pub(crate) fn verified_artifacts(&self) -> &[VerifiedStagedArtifact] {
+        &self.verified_artifacts
     }
 
     /// Stage 5: atomically publishes every verified staged artifact into `workspace_root`.
@@ -138,10 +142,28 @@ pub(crate) fn execute_external_target(
     descriptor: &ExternalTargetDescriptor,
     spec: &ExternalTargetRunSpec,
 ) -> Result<StagedTargetExecution, TargetExecutionFailure> {
+    let ctx = RunContext::new(descriptor, spec);
+    validate_stage_one(descriptor, spec, &ctx)?;
+    let ir = lower_schema_sdl(&spec.schema_sdl)
+        .map_err(|err| ctx.fail("compiler.invalid", err.to_string(), Some(&spec.schema_path)))?;
+    let operations = list_schema_operations_sdl(&spec.schema_sdl)
+        .map_err(|err| ctx.fail("compiler.invalid", err.to_string(), Some(&spec.schema_path)))?;
+    execute_external_target_with_ir(descriptor, spec, &ir, &operations)
+}
+
+/// Runs Stages 1–4 using pre-lowered IR and operations so multi-target builds
+/// lower each schema once.
+pub(crate) fn execute_external_target_with_ir(
+    descriptor: &ExternalTargetDescriptor,
+    spec: &ExternalTargetRunSpec,
+    ir: &WesleyIR,
+    operations: &[SchemaOperation],
+) -> Result<StagedTargetExecution, TargetExecutionFailure> {
     let mut ctx = RunContext::new(descriptor, spec);
     validate_stage_one(descriptor, spec, &ctx)?;
 
-    let (staging_dir, request, request_json) = build_stage_two_request(descriptor, spec, &mut ctx)?;
+    let (staging_dir, request, request_json) =
+        build_stage_two_request(descriptor, spec, ir, operations, &mut ctx)?;
     let stdout_bytes = run_stage_three_process(descriptor, spec, &ctx, &request_json)?;
     validate_stage_four_response(staging_dir, &ctx, &request, stdout_bytes)
 }
@@ -202,13 +224,10 @@ fn validate_stage_one(
 fn build_stage_two_request(
     descriptor: &ExternalTargetDescriptor,
     spec: &ExternalTargetRunSpec,
+    ir: &WesleyIR,
+    operations: &[SchemaOperation],
     ctx: &mut RunContext,
 ) -> Result<(tempfile::TempDir, TargetRequestV1, String), TargetExecutionFailure> {
-    let ir = lower_schema_sdl(&spec.schema_sdl)
-        .map_err(|err| ctx.fail("compiler.invalid", err.to_string(), Some(&spec.schema_path)))?;
-    let operations = list_schema_operations_sdl(&spec.schema_sdl)
-        .map_err(|err| ctx.fail("compiler.invalid", err.to_string(), Some(&spec.schema_path)))?;
-
     let request_id = generate_request_id()
         .map_err(|err| ctx.fail("target.execution.request_id_failed", err, None))?;
     ctx.request_id = Some(request_id.clone());
@@ -217,11 +236,11 @@ fn build_stage_two_request(
     let workspace_root = canonical_utf8_path(&spec.workspace_root)
         .map_err(|err| ctx.fail("target.execution.workspace_invalid", err, None))?;
 
-    let schema = TargetRequestSchemaInput::from_ir(&spec.schema_id, &spec.schema_path, &ir)
+    let schema = TargetRequestSchemaInput::from_ir(&spec.schema_id, &spec.schema_path, ir)
         .map_err(|err| ctx.fail("target.protocol.invalid_request", err.to_string(), None))?;
-    let request_ir = TargetRequestIr::from_ir(&ir)
+    let request_ir = TargetRequestIr::from_ir(ir)
         .map_err(|err| ctx.fail("target.protocol.invalid_request", err.to_string(), None))?;
-    let request_ops = TargetRequestOperations::from_operations(&operations)
+    let request_ops = TargetRequestOperations::from_operations(operations)
         .map_err(|err| ctx.fail("target.protocol.invalid_request", err.to_string(), None))?;
 
     let request = TargetRequestV1::new(TargetRequestInput {

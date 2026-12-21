@@ -64,9 +64,8 @@ fn write_descriptor(path: &Path, name: &str, program: &str, default_out_dir: &st
 #[cfg(unix)]
 fn mock_target_script(filename: &str, payload: &str, marker: Option<&Path>) -> String {
     let digest = format!("sha256:{}", hex::encode(Sha256::digest(payload.as_bytes())));
-    let touch_line = marker.map_or_else(String::new, |path| {
-        format!("touch '{}'\n", path.display())
-    });
+    let touch_line =
+        marker.map_or_else(String::new, |path| format!("touch '{}'\n", path.display()));
     format!(
         r#"#!/bin/sh
 set -eu
@@ -156,7 +155,12 @@ fn build_compiles_multi_schema_manifest_across_builtin_and_external_targets() {
     assert_eq!(report["schemas"].as_array().expect("schemas").len(), 2);
     assert_eq!(report["targets"].as_array().expect("targets").len(), 2);
     assert_eq!(report["artifacts"].as_array().expect("artifacts").len(), 2);
-    assert!(report["diagnostics"].as_array().expect("diagnostics").is_empty());
+    assert!(
+        report["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .is_empty()
+    );
 
     let rust_file = dir.path().join("generated/rust/users.rs");
     let rust_src = std::fs::read_to_string(&rust_file).expect("generated rust file should exist");
@@ -247,7 +251,14 @@ fn build_schema_and_target_filters_narrow_matrix() {
 
     let output = wesley()
         .current_dir(dir.path())
-        .args(["build", "--schema", "alpha", "--target", "typescript", "--json"])
+        .args([
+            "build",
+            "--schema",
+            "alpha",
+            "--target",
+            "typescript",
+            "--json",
+        ])
         .output()
         .expect("wesley build should run");
 
@@ -507,4 +518,98 @@ fn build_rejects_descriptor_name_mismatch_before_invoking_any_target() {
         "invalid descriptor in later target must abort before invoking earlier targets"
     );
     assert!(!dir.path().join("generated").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn build_rejects_builtin_and_external_output_path_collision_before_writing() {
+    let dir = temp_dir("build-builtin-external-collision");
+    write_file(
+        &dir.path().join("schema/core.graphql"),
+        "type Item { id: ID! }\n",
+    );
+    write_executable(
+        &dir.path().join("targets/ext/bin/run"),
+        &mock_target_script("core.rs", "// external rust\n", None),
+    );
+    write_descriptor(
+        &dir.path().join("targets/ext/target.json"),
+        "ext-rust",
+        "./bin/run",
+        "generated/shared",
+    );
+    write_file(
+        &dir.path().join("wesley.config.json"),
+        r#"{
+  "apiVersion": "wesley.project-manifest/v1",
+  "schemaPaths": [
+    { "id": "core", "path": "schema/core.graphql", "targets": ["rust", "ext-rust"] }
+  ],
+  "targets": [
+    { "name": "rust", "outputDir": "generated/shared" },
+    { "name": "ext-rust", "descriptor": "targets/ext/target.json", "outputDir": "generated/shared" }
+  ]
+}"#,
+    );
+
+    let output = wesley()
+        .current_dir(dir.path())
+        .args(["build", "--json"])
+        .output()
+        .expect("wesley build should run");
+
+    assert!(!output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).expect("json report");
+    assert_eq!(report["ok"], false);
+    assert!(
+        report["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .iter()
+            .any(|diag| diag["code"] == "build.output.collision"),
+        "expected build.output.collision diagnostic, got: {report}"
+    );
+    assert!(
+        !dir.path().join("generated").exists(),
+        "built-in vs external collision must abort before writing any files"
+    );
+}
+
+#[test]
+fn build_rejects_unsupported_target_without_descriptor() {
+    let dir = temp_dir("build-unsupported-target");
+    write_file(
+        &dir.path().join("schema/core.graphql"),
+        "type Item { id: ID! }\n",
+    );
+    write_file(
+        &dir.path().join("wesley.config.json"),
+        r#"{
+  "apiVersion": "wesley.project-manifest/v1",
+  "schemaPaths": [
+    { "id": "core", "path": "schema/core.graphql", "targets": ["custom-unwired"] }
+  ],
+  "targets": [
+    { "name": "custom-unwired" }
+  ]
+}"#,
+    );
+
+    let output = wesley()
+        .current_dir(dir.path())
+        .args(["build", "--json"])
+        .output()
+        .expect("wesley build should run");
+
+    assert!(!output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).expect("json report");
+    assert_eq!(report["ok"], false);
+    assert!(
+        report["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .iter()
+            .any(|diag| diag["code"] == "target.unsupported"),
+        "expected target.unsupported diagnostic, got: {report}"
+    );
 }

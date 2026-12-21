@@ -20,6 +20,42 @@
       }
     }
   },
+  "wesley.build.result": {
+    "type": "object",
+    "required": ["ok", "manifestPath", "schemas", "targets", "artifacts", "diagnostics"],
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      },
+      "manifestPath": {
+        "type": "string"
+      },
+      "schemas": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "targets": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "diagnostics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  },
   "wesley.version.result": {
     "type": "string"
   },
