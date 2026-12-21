@@ -325,7 +325,6 @@ fn the_recipe_excludes_ambient_inputs_and_unpinned_compilers() {
 }
 
 #[test]
-#[ignore = "WG01 review regression checkpoint"]
 fn a_target_must_be_a_string_even_when_the_tag_names_a_known_generator() {
     let dir = fixture();
     let mut input = recipe();

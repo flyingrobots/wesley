@@ -88,6 +88,10 @@ impl Recipe {
                 "expected object for recipe and each document".into(),
             ));
         }
+        // Serde also accepts a unit variant tagged as {"variant": null}.
+        if !shape.get("target").is_some_and(Value::is_string) {
+            return Err(Error::Usage("expected string for target".into()));
+        }
         logical(&recipe.root)?;
         logical(&recipe.out)?;
         if let Some(path) = &recipe.metadata_out {
