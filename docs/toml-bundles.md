@@ -51,6 +51,47 @@ With Neovim 0.12.6 the unmodified starter produced no diagnostics. Adding `extra
 
 Use reviewed local schemas. The checker parses TOML into a JSON value and applies the Rust `jsonschema` validator. Duplicate keys are TOML syntax errors. A consumer must independently check original token kinds, reject native date/time values and integral floats used as integers, and check Gregorian days and years 0001 through 9999. Validate relative paths component by component, including control characters, and check filesystem containment separately. Structural success grants no approval or release authority. [RFC 0004](rfc/0004-toml-contracts.md) separates decoder parity and vendor policy from emission.
 
+## Compare the original text in two decoders
+
+Use TOML 1.0 without a byte order mark. The development suite uses the locked Rust TOML 1.1 parser with a spelling check and Python 3.11–3.14 with `tomllib`. The workspace tests try `python3`, `python3.13`, `python3.14`, `python3.12`, `python3.11` and `python`, in that order. The installed Wesley executable has no Python dependency.
+
+[Python 3.15 introduced TOML 1.1 parsing](https://docs.python.org/3.15/library/tomllib.html). Use an earlier interpreter here to retain an independent TOML 1.0 grammar. A versioned executable can coexist with a different default. If no eligible interpreter imports `tomllib`, the matrix fails before claiming any comparison.
+
+Run this example from the repository root with cached Cargo dependencies and Python 3.13. Use synthetic inputs because a successful result prints all decoded values. For another profile root, pass the two commands the same unmodified `TYPE.toml.schema.json` from `wesley emit toml` and the same original TOML file.
+
+```bash
+set -euo pipefail
+bundle=xtask/tests/toml_bundle
+schema="$bundle/VendorManifest.toml.schema.json"
+input="$bundle/VendorManifest.template.toml"
+cargo xtask toml-decode "$schema" "$input"
+python3.13 -IB xtask/tests/toml_decode/decode.py "$schema" "$input"
+cargo test --locked -p xtask --test toml_decode -- --show-output
+```
+
+_Listing 3. Both readers accept the reviewed starter. The final command prints a matrix row for each reader and original input, plus the result of regenerating the probe schema._
+
+Match each [observation](../schemas/xtask-toml-decode-v1.schema.json) to the raw bytes using `schemaSha256` and `inputSha256`. Compare `result` across readers. Object order has no significance. Keep array order, string contents, integer values and booleans distinct. A structural or semantic error includes an escaped JSON Pointer in `path` and the observed token `kind`. The optional `span` is a zero-based, half-open UTF-8 byte range. A parser can point to an insertion position using equal endpoints. Python exposes positions only for syntax errors. Error locations can differ between parsers.
+
+| Exit | Phase      | Interpretation                                                                                    |
+| ---- | ---------- | ------------------------------------------------------------------------------------------------- |
+| 0    | accepted   | `value` contains the normalized tree.                                                             |
+| 1    | syntax     | The parser or profile spelling check refused the text.                                            |
+| 1    | structural | Check the token kind, integer range, enum, required or unexpected key, or array-of-tables syntax. |
+| 1    | semantic   | Check the calendar, lowercase digest or path components.                                          |
+
+_Table 1. Compare phases for single-fault documents. Treat unsupported schemas, missing reports and operational failures as incomplete comparisons._
+
+Only use reviewed Wesley v1 schemas up to 4 MiB and original TOML up to 256 KiB. This experiment implements the emitted subset with local references, closed objects and exact scalar constraints. It assumes the schema is authentic. Check the generated schema digest separately. Use `[[name]]` for nonempty arrays of objects and `[]` for an empty list. Both readers reject native dates and times, floats and integers outside signed 32-bit range. The string constraints emitted for `IsoDate`, `Sha256` and `RelativePosixPath` select their semantic rules regardless of field name. Even when a schema pattern could reject the same text, the readers classify an invalid custom scalar string as semantic. Filesystem containment belongs to the consumer.
+
+The [test suite](../xtask/tests/toml_decode.rs) compares the [probe schema](../xtask/tests/toml_decode/Probe.toml.schema.json) with fresh compiler output from its [SDL](../xtask/tests/toml_decode/probe.graphql). In the [corpus](../xtask/tests/toml_decode/cases.json), accepted rows pair text with a typed tree. Syntax rows contain only text. Structural rows give text, pointer, kind and reason. Semantic rows omit the invariant string kind. Each reader records its raw parser outcome in `parserPhase`. The matrix preserves both outcomes alongside each expected comparison category. Two matching readers can share a misunderstanding, so review the specified expectations before changing them.
+
+The `extensions` rows capture grammar differences. The Rust parser accepts a leading byte order mark, `\x` and `\e` escapes in basic strings, and multiline or trailing-comma inline tables. The spelling check then refuses them as syntax. Python rejects them during parsing. Literal strings, escaped backslashes and comments retain their meanings.
+
+The two `native` rows pair text with the Rust pointer. For `label=12:34` and `when=0000-01-01`, Rust parses a datetime token and rejects its type. Python fails in the parser. Both must refuse these texts. Only these rows have the common category `native-time-refused`. A changed raw phase still fails the test. This finite comparison establishes no general equivalence between TOML versions.
+
+The workspace runs the comparison in CI. The editor and `toml-check` continue to provide structural checks only. Neither decoder changes release decisions.
+
 ## Track both products
 
 On Unix, [generation verification](generation-verification.md) accepts a dedicated [version 2 vector](../schemas/xtask-generation-vector-v2.schema.json) for the `toml` target. The [recipe](../xtask/tests/toml_bundle/recipe.json) names the SDL entry document in `root` and the exact type in `typeRoot`. Use an ASCII GraphQL identifier up to 238 bytes for the type. Set `out` to `TYPE.toml.schema.json` and `templateOut` to `TYPE.template.toml`, replacing `TYPE` with the selected name. Omit `codecImport` and `metadataOut`. The verifier compares metadata privately and records both product digests, the `wesley.toml/v1` profile and the build and source identities. Version 1 remains the only format for ownership and staged publication.
@@ -79,6 +120,6 @@ cargo xtask generation-verify reproduce "$checkout" "$scratch/trusted" \
   "$example/recipe.json" "$pin" "$version" "$revision" Cargo.lock "$compiler" "$scratch/replay"
 ```
 
-_Listing 3. A clean report has two identical entries in `runs`, each containing the vector digest and both file digests._
+_Listing 4. A clean report has two identical entries in `runs`, each containing the vector digest and both file digests._
 
 Compare the files with the [reviewed schema](../xtask/tests/toml_bundle/VendorManifest.toml.schema.json) and [reviewed starter](../xtask/tests/toml_bundle/VendorManifest.template.toml) before changing either golden. The Unix workspace test also replaces each file together with its digest and requires reproduction to report drift.

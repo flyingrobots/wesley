@@ -30,6 +30,8 @@ You need stable Rust; Node `^22.13.0`, `^24.0.0`, or `>=26.0.0`, the range `pack
 
 `pnpm clean` removes generated state: `out/`, `.wesley-cache/`, coverage, and the contents of `.wesley/`. It keeps `.wesley/config.json`, because `wesley` discovers a project manifest there. If `.wesley/` or its `config.json` is a symbolic link, clean leaves that directory alone, says why, and exits non-zero, because following the link could delete files outside the workspace.
 
+For [TOML conformance](docs/toml-bundles.md#compare-the-original-text-in-two-decoders), put Python 3.11–3.14 with `tomllib` on the test runner’s PATH. Use a versioned name such as `python3.13` when the default interpreter falls outside that range.
+
 The development container installs Rust, Clippy, rustfmt, Node, pnpm and Bats. Open the checkout in the container and run `cargo xtask preflight`. The compiler requires no database credentials or environment file.
 
 ## Make the change

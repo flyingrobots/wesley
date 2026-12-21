@@ -14,6 +14,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
+- Contributors can [compare Rust and Python TOML decoding](docs/toml-bundles.md#compare-the-original-text-in-two-decoders) against the same generated schema and original text. Workspace tests require Python 3.11–3.14 with `tomllib` (#1187).
+
 - On Unix, contributors can [stage two native outputs in a disposable fixture](docs/generation-stage.md) with `cargo xtask generation-stage`. A conflict at either destination preserves both outputs and the prior vector (#1177).
 
 - `wesley-bin` (`wesley build --check [--config <path>] [--schema <id-or-path>] [--target <name>] [--json]`): added read-only CI drift verification over `StagedBuildPlan` without calling `publish()`, comparing every planned built-in and external-target artifact byte-for-byte against `workspaceRoot/<artifact.path>` via `symlink_metadata`, exiting `0` when all artifacts exist as regular files and match or exiting `2` with a deterministic drifted-path report (`missing`, `modified`, `not_regular_file`) in both human text and `--json` / `wesley.build.result` (`checked`, `drifted`), while cleaning up RAII staging directories on both success and failure (#1208).

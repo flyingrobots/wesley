@@ -28,6 +28,7 @@ mod release_manifests;
 mod release_version;
 mod rust_file_limits;
 mod toml_check;
+mod toml_decode;
 
 use crate::docs_check::run_docs_check;
 use crate::package_archives::run_release_artifact_check;
@@ -50,6 +51,7 @@ fn main() -> ExitCode {
             eprintln!("Run `cargo xtask --help` for usage.");
             ExitCode::from(EXIT_USAGE)
         }
+        Err(Error::DecodeRefusal) => ExitCode::from(EXIT_FAILURE),
         Err(Error::TomlInput(error)) => {
             eprintln!("xtask: {error}");
             ExitCode::from(EXIT_USAGE)
@@ -123,6 +125,7 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
         ),
         "docs-check" => run_docs_check(),
         "rust-file-limits" => rust_file_limits::run(),
+        "toml-decode" => toml_decode::run(rest),
         "toml-check" => toml_check::run(rest),
         "lean-core-check" => lean_core::run(),
         "packaged-tests" => packaged_tests::run(),
@@ -250,6 +253,7 @@ Commands:
   lean-core-check   Lint and test wesley-core without default features and check its dependencies
   packaged-tests    Run the wesley-cli-canon tests from its packaged crate, outside the workspace
   built-cli         Build the wesley binary and print the path Cargo gave it
+  toml-decode       Decode original TOML against a reviewed v1 schema (SCHEMA FILE)
   toml-check        Check a TOML file against a trusted generated schema (SCHEMA TEMPLATE)
   docs-replay       Replay the documented CLI sessions and check the generated CLI reference
   preflight         Run the strict pre-PR/release quality gate
@@ -289,6 +293,7 @@ Publish options:
 #[derive(Debug)]
 enum Error {
     Usage(String),
+    DecodeRefusal,
     TomlInput(Box<toml_check::InputError>),
     WithSource {
         message: String,
@@ -320,6 +325,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Usage(message) => f.write_str(message),
+            Self::DecodeRefusal => f.write_str("TOML decode failed"),
             Self::TomlInput(error) => error.fmt(f),
             Self::WithSource { message, source } => write!(f, "{message}: {source}"),
             Self::CommandFailed { command, code } => {
@@ -337,7 +343,10 @@ impl std::error::Error for Error {
         match self {
             Self::WithSource { source, .. } => Some(source.as_ref()),
             Self::TomlInput(error) => Some(error.as_ref()),
-            Self::Usage(_) | Self::CommandFailed { .. } | Self::CheckFailed { .. } => None,
+            Self::Usage(_)
+            | Self::DecodeRefusal
+            | Self::CommandFailed { .. }
+            | Self::CheckFailed { .. } => None,
         }
     }
 }

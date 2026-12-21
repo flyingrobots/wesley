@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wesley.dev/schemas/xtask-toml-decode-v1.schema.json",
+  "title": "Wesley TOML v1 fixture observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_schema",
+    "decoder",
+    "inputSha256",
+    "schemaSha256",
+    "span",
+    "result",
+    "parserPhase"
+  ],
+  "properties": {
+    "_schema": { "const": { "id": "wesley.toml_decode", "version": "1.0.0" } },
+    "decoder": { "enum": ["rust", "tomllib"] },
+    "inputSha256": { "$ref": "#/$defs/digest" },
+    "schemaSha256": { "$ref": "#/$defs/digest" },
+    "span": {
+      "type": ["array", "null"],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["phase", "value"],
+          "properties": { "phase": { "const": "accepted" }, "value": { "type": "object" } }
+        },
+        { "const": { "phase": "syntax" } },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["phase", "kind", "path", "reason"],
+          "properties": {
+            "phase": { "enum": ["structural", "semantic", "unsupported"] },
+            "kind": {
+              "enum": [
+                "string",
+                "datetime",
+                "boolean",
+                "integer",
+                "float",
+                "table",
+                "array",
+                "missing"
+              ]
+            },
+            "path": { "type": "string" },
+            "reason": {
+              "enum": [
+                "type",
+                "unknown",
+                "enum",
+                "required",
+                "range",
+                "array-table",
+                "date",
+                "digest",
+                "path",
+                "schema"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "parserPhase": { "enum": ["syntax", "parsed"] }
+  },
+  "$defs": { "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+}
