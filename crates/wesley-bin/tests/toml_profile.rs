@@ -390,7 +390,6 @@ fn invalid_argument(sdl: &str, expected: Site) {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) argument coordinates pending repair"]
 fn an_argument_diagnostic_cannot_identify_a_sibling_field() {
     invalid_argument(
         r#"type Root { x: Int f(x: String @wes_toml(key: "bad")): String }"#,
@@ -399,7 +398,6 @@ fn an_argument_diagnostic_cannot_identify_a_sibling_field() {
 }
 
 #[test]
-#[ignore = "WT01 (#1185) argument coordinates pending repair"]
 fn a_directive_argument_identifies_its_directive() {
     invalid_argument(
         r#"directive @d(x: String @wes_toml(key: "bad")) on FIELD_DEFINITION
@@ -409,7 +407,6 @@ type Root { x: Int }"#,
 }
 
 #[test]
-#[ignore = "WT01 (#1185) argument coordinates pending repair"]
 fn an_interface_extension_argument_identifies_its_field() {
     invalid_argument(
         r#"type Root { x: Int }

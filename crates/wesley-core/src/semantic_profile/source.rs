@@ -35,7 +35,8 @@ pub struct SourceDirective {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct SourceDeclaration {
-    /// Type or member coordinate, directive name, or enclosing definition for other sites.
+    /// GraphQL coordinate, including `Type.field(arg:)` or `@directive(arg:)`
+    /// for annotated arguments, or the enclosing definition for unnamed sites.
     pub coordinate: String,
     /// UTF-8 offset of the name, or start of an unnamed site.
     pub offset: usize,

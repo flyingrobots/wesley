@@ -97,12 +97,37 @@ fn collect(
         {
             continue;
         }
-        let coordinate = name
-            .as_ref()
-            .map_or_else(|| owner.clone(), |name| format!("{owner}.{}", name.text()));
+        let coordinate = member_coordinate(&node, &owner, name.as_ref())?;
         record(&node, name, coordinate, kind, declarations)?;
     }
     Ok(())
+}
+
+fn member_coordinate(
+    node: &SyntaxNode,
+    owner: &str,
+    name: Option<&cst::Name>,
+) -> Result<String, WesleyError> {
+    let Some(name) = name else {
+        return Ok(owner.to_owned());
+    };
+    let member = name.text();
+    let Some(arguments) = node.parent().and_then(cst::ArgumentsDefinition::cast) else {
+        return Ok(format!("{owner}.{member}"));
+    };
+    // GraphQL arguments belong to the field or directive that declared them.
+    let parent = arguments.syntax().parent();
+    if let Some(field) = parent.clone().and_then(cst::FieldDefinition::cast) {
+        let field = super::schema_types::type_node_name(field.name(), "field missing name")?;
+        return Ok(format!("{owner}.{field}({member}:)"));
+    }
+    if parent.and_then(cst::DirectiveDefinition::cast).is_some() {
+        return Ok(format!("@{owner}({member}:)"));
+    }
+    Err(lowering_error_value(
+        "profile source",
+        format!("no field or directive declares argument '{member}'"),
+    ))
 }
 
 fn member(node: &SyntaxNode) -> (DeclarationKind, Option<cst::Name>) {
