@@ -60,6 +60,10 @@ fn valid_report(observed: &Value, source: &str) -> bool {
 }
 
 fn compare(source: &str, expected: &Value, group: &str) -> bool {
+    compare_retry(source, expected, group, false)
+}
+
+fn compare_retry(source: &str, expected: &Value, group: &str, python_retry: bool) -> bool {
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("sample.toml");
     fs::write(&path, source).unwrap();
@@ -96,9 +100,11 @@ fn compare(source: &str, expected: &Value, group: &str) -> bool {
         } else {
             expected["phase"].clone()
         };
+        let retry = decoder == "tomllib" && python_retry;
         let row = json!({
             "decoder": decoder, "group": group, "input": source,
             "expectedCategory": category, "expectedParser": parser,
+            "expectedIntegerLimitRetry": retry,
             "expected": expected, "expectedExit": code,
             "observed": observed, "exit": output.status.code(),
             "stderr": String::from_utf8_lossy(&output.stderr)
@@ -114,6 +120,7 @@ fn compare(source: &str, expected: &Value, group: &str) -> bool {
             && valid_report(&observed, source)
             && observed["decoder"] == decoder
             && observed["parserPhase"] == parser
+            && observed.get("integerLimitRetry").is_some() == retry
             && observed["result"] == *expected
             && observed["inputSha256"] == digest(source.as_bytes())
             && observed["schemaSha256"] == digest(&original_schema);
@@ -122,8 +129,45 @@ fn compare(source: &str, expected: &Value, group: &str) -> bool {
     matched
 }
 
+// Exercise only the six groups this runner dispatches. Check the entire
+// inventory before either reader runs, even when filtering tests by name.
+fn check_groups(corpus: &Value) -> Result<(), String> {
+    const GROUPS: [&str; 6] = [
+        "accepted",
+        "syntax",
+        "structural",
+        "semantic",
+        "extensions",
+        "native",
+    ];
+    let groups = corpus.as_object().ok_or("expected a corpus object")?;
+    for group in groups.keys() {
+        if !GROUPS.contains(&group.as_str()) {
+            return Err(format!("unexpected corpus group: {group}"));
+        }
+    }
+    for group in GROUPS {
+        if !groups.contains_key(group) {
+            return Err(format!("missing corpus group: {group}"));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_extra_corpus_group_cannot_disappear_from_the_matrix() {
+    let mut corpus: Value = serde_json::from_str(CASES).unwrap();
+    check_groups(&corpus).unwrap();
+    corpus["unexpected_wt03"] = json!(["count=13"]);
+    assert_eq!(
+        check_groups(&corpus).unwrap_err(),
+        "unexpected corpus group: unexpected_wt03"
+    );
+}
+
 fn cases(phase: &str, count: usize) {
     let corpus: Value = serde_json::from_str(CASES).unwrap();
+    check_groups(&corpus).unwrap();
     let rows = corpus[phase].as_array().unwrap();
     assert_eq!(rows.len(), count);
     let mut failed = Vec::new();
@@ -213,84 +257,59 @@ fn native_time_refusals_keep_different_parser_phases() {
     cases("native", 2);
 }
 
-// Temporary active checkpoint for #1187 F-1. Reuse all six original dispatch
-// paths. A newly detected group, a new observation or any other failure must
-// break this checkpoint. The seventh group is only a calibration marker.
+// Generated to keep multi-kilobyte decimal literals out of the reviewed JSON.
+// CPython's default integer conversion boundary is not a profile boundary.
 #[test]
-fn checkpoint_silently_omits_only_the_seventh_group() {
-    let corpus: Value = serde_json::from_str(CASES).unwrap();
-    assert_eq!(corpus.as_object().unwrap().len(), 7);
-    assert_eq!(corpus["unexpected_wt03"], json!(["count=13"]));
-    let child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "valid_text_preserves_exact_typed_values",
-            "malformed_text_fails_before_projection",
-            "tokens_must_match_the_closed_structure",
-            "custom_scalars_check_the_decoded_string",
-            "newer_spelling_is_refused_without_rewriting_strings",
-            "native_time_refusals_keep_different_parser_phases",
-            "--show-output",
-            "--test-threads=1",
-        ])
-        .output()
-        .unwrap();
-    assert!(child.status.success(), "{child:?}");
-    assert!(child.stderr.is_empty());
-    let stdout = String::from_utf8(child.stdout).unwrap();
-    let rows = stdout
-        .lines()
-        .filter_map(|line| line.strip_prefix("matrix "));
-    let mut count = 0;
-    for row in rows {
-        let observed: Value = serde_json::from_str(row).unwrap();
-        assert_ne!(observed["input"], "count=13");
-        assert_ne!(observed["group"], "unexpected_wt03");
-        count += 1;
-    }
-    assert_eq!(count, 142);
-}
-
-// Temporary active checkpoint for F-2. Only the exact operational error on
-// the first digit beyond the CPython default can satisfy this expectation.
-#[test]
-fn checkpoint_python_loses_the_range_refusal_above_4300_digits() {
-    assert!(compare(
+fn large_decimals_preserve_the_token_and_the_full_document() {
+    check_groups(&serde_json::from_str(CASES).unwrap()).unwrap();
+    let nines = "9".repeat(4301);
+    let range = json!({"phase":"structural","kind":"integer","path":"/count","reason":"range"});
+    let syntax = json!({"phase":"syntax"});
+    let mut ok = compare(
         "count = 9\n",
         &json!({"phase":"accepted","value":{"count":9}}),
-        "accepted"
-    ));
-    let range = json!({"phase":"structural","kind":"integer","path":"/count","reason":"range"});
-    assert!(compare(
-        &format!("count = {}\n", "9".repeat(4300)),
-        &range,
-        "structural"
-    ));
-    let scratch = tempfile::tempdir().unwrap();
-    let path = scratch.path().join("sample.toml");
-    let text = format!("count = {}\n", "9".repeat(4301));
-    fs::write(&path, &text).unwrap();
-    let rust = Command::new(XTASK)
-        .env_clear()
-        .args(["toml-decode", SCHEMA])
-        .arg(&path)
-        .output()
-        .unwrap();
-    let value: Value = serde_json::from_slice(&rust.stdout).unwrap();
-    assert_eq!(rust.status.code(), Some(1));
-    assert!(rust.stderr.is_empty());
-    assert!(valid_report(&value, &text));
-    assert_eq!(value["result"], range);
-    assert_eq!(value["inputSha256"], digest(text.as_bytes()));
-    assert_eq!(value["schemaSha256"], digest(&fs::read(SCHEMA).unwrap()));
-    let python = Command::new(python())
-        .env_clear()
-        .args(["-IB", "tests/toml_decode/decode.py", SCHEMA])
-        .arg(&path)
-        .output()
-        .unwrap();
-    assert_eq!(python.status.code(), Some(2));
-    assert!(python.stdout.is_empty());
-    assert_eq!(python.stderr, b"cannot evaluate fixture (ValueError)\n");
-    assert_eq!(fs::read(path).unwrap(), text.as_bytes());
+        "accepted",
+    );
+    for digits in [4300, 4301] {
+        ok &= compare_retry(
+            &format!("count = {}\n", "9".repeat(digits)),
+            &range,
+            "structural",
+            digits > 4300,
+        );
+    }
+    let limited =
+        |text: &str, expected: &Value, group: &str| compare_retry(text, expected, group, true);
+    ok &= limited(
+        &format!("counts = [0,\n# note\n-1_{nines}]"),
+        &json!({"path":"/counts/1","phase":"structural","kind":"integer","reason":"range"}),
+        "structural",
+    );
+    ok &= limited(
+        &format!("label = +{nines}"),
+        &json!({"phase":"structural","kind":"integer","path":"/label","reason":"type"}),
+        "structural",
+    );
+    ok &= limited(&format!("count = {nines}\ncount = 2"), &syntax, "syntax");
+    for suffix in ["_", ".", "e+"] {
+        ok &= limited(&format!("count = {nines}{suffix}"), &syntax, "syntax");
+    }
+    // Saturating a numeric key would hide this duplicate after the first
+    // oversized value. Quoted and unquoted spellings name the same key.
+    ok &= limited(
+        &format!("count={nines}\n{nines}=1\n'{nines}'=2"),
+        &syntax,
+        "syntax",
+    );
+    ok &= compare(
+        &format!("count={nines}.0"),
+        &json!({"phase":"structural","path":"/count","kind":"float","reason":"type"}),
+        "structural",
+    );
+    ok &= compare(
+        &format!("label = '{nines}'"),
+        &json!({"phase":"accepted","value":{"label":nines}}),
+        "accepted",
+    );
+    assert!(ok);
 }

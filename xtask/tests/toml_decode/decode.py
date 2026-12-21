@@ -45,6 +45,48 @@ _TOKENS = re.compile(
 )
 
 
+# tomllib has no parse_int hook. Only after its decimal conversion limit
+# interrupts a parse, locate long integer values for one bounded retry.
+# Consume quoted strings and comments intact. Only '=' and array delimiters
+# introduce values, so even numeric bare keys and table names stay untouched.
+_VALUE_TOKENS = re.compile(
+    _TOKENS.pattern + r"|(?P<number>[+-]?[1-9](?:_?[0-9]){10,})|\S"
+)
+_FLOAT_SUFFIX = re.compile(r"\.[0-9]|[Ee][+-]?[0-9]")
+
+
+def bounded_integers(text: str, limit: int) -> str:
+    parts: list[str] = []
+    start = 0
+    containers: list[str] = []
+    value = False
+    for token in _VALUE_TOKENS.finditer(text):
+        raw = token.group()
+        if token.lastgroup == "header" or raw.startswith("#"):
+            continue
+        if value and token.lastgroup == "number":
+            end = token.end()
+            if len(
+                raw.lstrip("+-").replace("_", "")
+            ) > limit and not _FLOAT_SUFFIX.match(text, end):
+                # Keep sign, type and character offsets. Both values exceed
+                # the signed 32-bit domain, so neither can be returned.
+                sign = raw[:1] if raw.startswith(("+", "-")) else ""
+                parts.extend(
+                    [text[start : token.start()], (sign + "9999999999").rjust(len(raw))]
+                )
+                start = end
+        if value and raw in ("[", "{"):
+            containers.append(raw)
+            value = raw == "["
+        else:
+            if containers and raw in ("]", "}"):
+                containers.pop()
+            value = raw == "=" or (raw == "," and containers[-1:] == ["["])
+    parts.append(text[start:])
+    return "".join(parts)
+
+
 def table_arrays(text: str, root: dict[str, object]) -> dict[int, int]:
     counts: dict[int, int] = {}
     depth = 0
@@ -205,17 +247,34 @@ def syntax_span(text: str, error: tomllib.TOMLDecodeError) -> list[int] | None:
 
 def decode(
     raw: bytes, schema: dict[str, object]
-) -> tuple[dict[str, object], list[int] | None]:
+) -> tuple[dict[str, object], list[int] | None, bool]:
+    retried = False
     try:
         text = raw.decode("utf-8")
-        document = tomllib.loads(text)
+        try:
+            document = tomllib.loads(text)
+        except tomllib.TOMLDecodeError:
+            raise
+        except ValueError as error:
+            limit = sys.get_int_max_str_digits()
+            if not limit or not str(error).startswith(
+                f"Exceeds the limit ({limit} digits) for integer string conversion:"
+            ):
+                raise
+            bounded = bounded_integers(text, limit)
+            if bounded == text:
+                raise
+            retried = True
+            document = tomllib.loads(bounded)
     except UnicodeDecodeError as error:
-        return {"phase": "syntax"}, [error.start, error.end]
+        return {"phase": "syntax"}, [error.start, error.end], False
     except tomllib.TOMLDecodeError as error:
-        return {"phase": "syntax"}, syntax_span(text, error)
+        return {"phase": "syntax"}, syntax_span(text, error), retried
     profile = Profile(schema, table_arrays(text, document))
     error = profile.check(document, schema, "")
-    return error or {"phase": "accepted", "value": document}, None
+    if retried and not error:
+        raise ValueError("an out-of-domain integer cannot yield an accepted tree")
+    return error or {"phase": "accepted", "value": document}, None, retried
 
 
 def main(args: list[str]) -> int:
@@ -236,7 +295,7 @@ def main(args: list[str]) -> int:
         ):
             raise ValueError("expected a Wesley v1 schema")
         raw = read_bytes(args[1], 262_144)
-        result, span = decode(raw, schema)
+        result, span, retried = decode(raw, schema)
     except (TypeError, ValueError, OSError, KeyError, RecursionError) as error:
         print(f"cannot evaluate fixture ({type(error).__name__})", file=sys.stderr)
         return 2
@@ -245,6 +304,7 @@ def main(args: list[str]) -> int:
             {
                 "_schema": {"id": "wesley.toml_decode", "version": "1.0.0"},
                 "decoder": "tomllib",
+                **({"integerLimitRetry": True} if retried else {}),
                 "parserPhase": "syntax" if result["phase"] == "syntax" else "parsed",
                 "result": result,
                 "span": span,
