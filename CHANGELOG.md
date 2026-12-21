@@ -43,6 +43,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - The Rust compiler exposes opt-in semantic profile lowering. A consumer validates its annotations once and shares a versioned `SemanticIrV1` model with targets. Plain GraphQL lowering and its IR and registry hash keep their existing format (#987).
 
+- The experimental Rust API `wesley_bin::lower_toml_schema_sdl` lowers one named object or input object to an in-memory TOML contract. It rejects unsupported shapes and reports both declarations on wire-name collisions. Profiles can inspect source positions and string literals with `wesley_core::ProfileSource` without changing the L1 wire format or registry hash (#1185).
+
 ### Changed
 
 - `wesley schema diff --profile` takes a value only when the next word does not start with `--`. `schema diff --profile --human json-wire` now reads `--human` as the flag it is, so output mode changes for that invocation. The other value-taking options are unchanged.

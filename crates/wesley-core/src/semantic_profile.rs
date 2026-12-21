@@ -7,6 +7,7 @@ use thiserror::Error;
 use wesley_ir::{SemanticIrV1, SemanticProfileId, SemanticShapeError, WesleyIR};
 
 mod references;
+pub(crate) mod source;
 
 use crate::adapters::apollo::lower_schema_and_directives;
 use crate::{SchemaDirectiveApplication, WesleyError};
@@ -87,10 +88,18 @@ pub fn lower_schema_sdl_with_profile<P: SemanticProfile>(
     profile: &P,
 ) -> Result<SemanticIrV1<P::Model>, SemanticLoweringError<P::Error>> {
     let (shape, schema_directives) = lower_schema_and_directives(sdl)?;
+    finish(shape, &schema_directives, profile)
+}
+
+fn finish<P: SemanticProfile>(
+    shape: WesleyIR,
+    schema_directives: &[SchemaDirectiveApplication],
+    profile: &P,
+) -> Result<SemanticIrV1<P::Model>, SemanticLoweringError<P::Error>> {
     references::validate(&shape)?;
     let identity = profile.identity();
     let model = profile
-        .normalize_schema(&shape, &schema_directives)
+        .normalize_schema(&shape, schema_directives)
         .map_err(|source| SemanticLoweringError::Profile {
             profile: identity.clone(),
             source,
