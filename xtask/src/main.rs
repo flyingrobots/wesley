@@ -9,6 +9,7 @@ mod crates_io_verify;
 mod dev_history;
 mod docs_check;
 mod docs_replay;
+mod generation_inputs;
 mod git_checks;
 mod lean_core;
 mod node_retirement;
@@ -93,6 +94,7 @@ fn run(args: Vec<OsString>) -> Result<(), Error> {
             &["test", "--workspace"],
         ),
         "bench-ir" => bench_ir::run(rest),
+        "generation-inputs" => generation_inputs::run(rest),
         "preflight" | "strict-preflight" => preflight::run(),
         "check" => dev_history::run_check_cli(rest),
         "history" => dev_history::run_history_cli(rest),
