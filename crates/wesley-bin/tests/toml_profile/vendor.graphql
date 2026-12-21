@@ -1,0 +1,25 @@
+directive @wes_toml(key: String, value: String) on FIELD_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE
+
+scalar Sha256
+scalar IsoDate
+scalar RelativePosixPath
+
+input VendorManifest {
+  treeDigest: Sha256!
+  HTTPServer: String
+  id: ID! @wes_toml(key: "vendor-id")
+  packages: [Package!]!
+  license: License!
+}
+
+input Package {
+  publishedOn: IsoDate
+  path: RelativePosixPath!
+  enabled: Boolean
+  counts: [Int!]
+}
+
+enum License {
+  APACHE_2 @wes_toml(value: "Apache-2.0")
+  publicDomain
+}
