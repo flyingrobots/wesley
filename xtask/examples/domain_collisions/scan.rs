@@ -10,12 +10,31 @@ mod syntax;
 mod witness;
 
 use inventory::Candidate;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, io, path::Path};
 use syntax::{Declaration, Spans};
 use witness::Witness;
+
+// Keep identities distinct across syntax inspection, review and serialization.
+#[derive(Deserialize, PartialEq, Serialize)]
+struct SchemaPath(String);
+
+#[derive(Deserialize, PartialEq, Serialize)]
+struct SchemaDigest(String);
+
+#[derive(Deserialize, PartialEq, Serialize)]
+struct Revision(String);
+
+#[derive(Deserialize, PartialEq)]
+struct DeclarationDigest(String);
+
+#[derive(Clone, Deserialize, Serialize)]
+struct ApprovalRef(String);
+
+#[derive(Deserialize, PartialEq, Serialize)]
+struct Symbol(String);
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -206,7 +225,7 @@ fn build(
         && counts.failed == 0
         && counts.unsupported == 0
         && !inventory.skipped.values().any(|reason| *reason == "link");
-    let schema_digest = digest(sdl.as_bytes());
+    let schema_digest = SchemaDigest(digest(sdl.as_bytes()));
     let mut report = json!({
         "_schema":{"id":"wesley.domain_collisions","version":"1.0.0"},
         "event":"coverage","root":".","revision":revision,"language":"rust",
@@ -215,12 +234,14 @@ fn build(
         "ownership_policy":ownership,"syntax_complete":complete,"counts":counts,
     });
     if let ReviewMode::Ws03 = review {
-        report["exceptions"] = exceptions::evaluate(
-            root,
-            (schema, &schema_digest, revision),
-            &mut files,
-            counts.findings,
-        );
+        let revision = Revision(revision.to_owned());
+        let schema = SchemaPath(schema.to_owned());
+        let subject = exceptions::Subject {
+            schema: &schema,
+            schema_sha256: &schema_digest,
+            revision: &revision,
+        };
+        report["exceptions"] = exceptions::evaluate(root, &subject, &mut files, counts.findings);
     }
     report["files"] = serde_json::to_value(files).map_err(io::Error::other)?;
     Ok(report)
