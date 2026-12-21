@@ -27,7 +27,8 @@ Read the active request for comments (RFC) alongside its architecture decision r
 | Wesley CLI Canon              | [RFC 0001](rfc/0001-wesley-cli.md)                                                                 | [Accepted design](adr/ADR-0001-adopt-wesley-cli-canon.md) |
 | Generation integrity (WG)     | [RFC 0002](rfc/0002-generation-integrity.md)                                                       | [Proposed](adr/ADR-0002-generation-integrity.md)          |
 | Domain symbol collisions (WS) | [RFC 0003](rfc/0003-domain-symbol-collisions.md) and [WS01 corpus](rfc/collision-corpus/README.md) | [Proposed](adr/ADR-0003-domain-symbol-collisions.md)      |
-| TOML contracts (WT)           | [RFC 0004](rfc/0004-toml-contracts.md)                                                             | [Proposed](adr/ADR-0004-toml-contracts.md)                |
+| TOML contracts (WT)           | [RFC 0004](rfc/0004-toml-contracts.md)                                                             | [Proposed](adr/ADR-0004-toml-contracts.md)                            |
+| ProjectManifest target binding | `wesley.project-manifest/v1` & `wesley-target-*-v1` schemas                                       | [Accepted design](adr/ADR-0005-project-manifest-target-binding.md)    |
 
 _Table 2. The three RC-3 proposals leave the accepted CLI Canon in force._
 
