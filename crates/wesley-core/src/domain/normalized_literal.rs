@@ -70,7 +70,12 @@ pub(super) fn render_graphql_value(
                     let field_type = field_types.and_then(|fields| fields.get(key));
                     format!(
                         "{key}: {}",
-                        render_graphql_value(value, field_type, enum_type_names, input_object_fields)
+                        render_graphql_value(
+                            value,
+                            field_type,
+                            enum_type_names,
+                            input_object_fields
+                        )
                     )
                 })
                 .collect::<Vec<_>>()
