@@ -1,6 +1,6 @@
 [package]
 name = "wesley-cli-canon"
-version = "0.4.0-alpha.2"
+version = "0.4.0-alpha.3"
 edition.workspace = true
 rust-version.workspace = true
 description = "Wesley CLI Canon v1 wire model, strict validator, RFC 8785 JCS canonicalizer, and fingerprint"
