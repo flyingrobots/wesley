@@ -111,7 +111,7 @@ fn render_directives(directives: &[SchemaDirectiveSpelling]) -> String {
 /// A block string is used when it holds the value as written, which is the
 /// spelling type descriptions have. Any other value is written as a quoted
 /// string with escapes, on one line.
-fn render_description(text: &str) -> String {
+pub(super) fn render_description(text: &str) -> String {
     if block_string_holds(text) {
         format!("\"\"\"{text}\"\"\"")
     } else {

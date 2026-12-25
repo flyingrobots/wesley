@@ -3,12 +3,15 @@
 
 use crate::domain::ir::TypeReference;
 use bunny_num::binary64_finite::{Binary64Finite, ConversionPolicy};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(super) type InputObjectFieldTypes = BTreeMap<String, BTreeMap<String, TypeReference>>;
 
 pub(super) fn render_graphql_value(
     value: &serde_json::Value,
     expected_type: Option<&TypeReference>,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     match value {
         serde_json::Value::Null => "null".to_string(),
@@ -39,7 +42,14 @@ pub(super) fn render_graphql_value(
             let item_type = expected_type.and_then(list_item_type_reference);
             let rendered = values
                 .iter()
-                .map(|value| render_graphql_value(value, item_type.as_ref(), enum_type_names))
+                .map(|value| {
+                    render_graphql_value(
+                        value,
+                        item_type.as_ref(),
+                        enum_type_names,
+                        input_object_fields,
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join(", ");
             format!("[{rendered}]")
@@ -49,14 +59,18 @@ pub(super) fn render_graphql_value(
                 return "{}".to_string();
             }
 
+            let field_types = expected_type
+                .filter(|type_reference| !type_reference.is_list)
+                .and_then(|type_reference| input_object_fields.get(&type_reference.base));
             let mut entries = fields.iter().collect::<Vec<_>>();
             entries.sort_by_key(|(key, _)| *key);
             let rendered = entries
                 .into_iter()
                 .map(|(key, value)| {
+                    let field_type = field_types.and_then(|fields| fields.get(key));
                     format!(
                         "{key}: {}",
-                        render_graphql_value(value, None, enum_type_names)
+                        render_graphql_value(value, field_type, enum_type_names, input_object_fields)
                     )
                 })
                 .collect::<Vec<_>>()
