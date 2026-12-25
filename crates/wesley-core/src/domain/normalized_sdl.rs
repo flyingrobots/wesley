@@ -1,5 +1,7 @@
-use super::normalized_literal::render_graphql_value;
-use super::normalized_schema_definition::{SchemaDefinition, render_schema_definition};
+use super::normalized_literal::{InputObjectFieldTypes, render_graphql_value};
+use super::normalized_schema_definition::{
+    SchemaDefinition, render_description, render_schema_definition,
+};
 use crate::domain::ir::{
     DirectiveDefinition, EnumMemberDirectives, Field, FieldArgument, TypeDefinition, TypeKind,
     TypeReference, WesleyIR,
@@ -25,11 +27,29 @@ pub(crate) fn render_normalized_sdl(
         .filter(|definition| definition.kind == TypeKind::Enum)
         .map(|definition| definition.name.clone())
         .collect::<BTreeSet<_>>();
+    let input_object_fields = ir
+        .types
+        .iter()
+        .filter(|definition| definition.kind == TypeKind::InputObject)
+        .map(|definition| {
+            let fields = definition
+                .fields
+                .iter()
+                .map(|field| (field.name.clone(), field.r#type.clone()))
+                .collect::<BTreeMap<_, _>>();
+            (definition.name.clone(), fields)
+        })
+        .collect::<InputObjectFieldTypes>();
 
     render_schema_definition(schema_definition)
         .into_iter()
         .chain(directive_definitions.into_iter().map(|definition| {
-            render_directive_definition(definition, directive_argument_types, &enum_type_names)
+            render_directive_definition(
+                definition,
+                directive_argument_types,
+                &enum_type_names,
+                &input_object_fields,
+            )
         }))
         .chain(types.into_iter().map(|definition| {
             render_type_definition(
@@ -37,6 +57,7 @@ pub(crate) fn render_normalized_sdl(
                 ir.enum_value_directives.get(&definition.name),
                 directive_argument_types,
                 &enum_type_names,
+                &input_object_fields,
             )
         }))
         .collect::<Vec<_>>()
@@ -47,6 +68,7 @@ fn render_directive_definition(
     definition: &DirectiveDefinition,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     let mut lines = Vec::new();
     push_description(&mut lines, "", definition.description.as_deref());
@@ -55,6 +77,7 @@ fn render_directive_definition(
         &definition.arguments,
         directive_argument_types,
         enum_type_names,
+        input_object_fields,
     );
     let repeatable = if definition.repeatable {
         " repeatable"
@@ -82,6 +105,7 @@ fn render_type_definition(
     enum_member_directives: Option<&EnumMemberDirectives>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     let mut lines = Vec::new();
     push_description(&mut lines, "", definition.description.as_deref());
@@ -99,6 +123,7 @@ fn render_type_definition(
         &definition.directives,
         directive_argument_types,
         enum_type_names,
+        input_object_fields,
     );
     match definition.kind {
         TypeKind::Scalar => lines.push(format!("{keyword} {name}{directives}")),
@@ -116,6 +141,7 @@ fn render_type_definition(
                             &application.arguments,
                             directive_argument_types,
                             enum_type_names,
+                            input_object_fields,
                         ));
                     }
                 }
@@ -145,6 +171,7 @@ fn render_type_definition(
                     definition.kind == TypeKind::InputObject,
                     directive_argument_types,
                     enum_type_names,
+                    input_object_fields,
                 ));
             }
             lines.push("}".to_string());
@@ -169,11 +196,17 @@ fn render_field(
     input_field: bool,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     let arguments = if input_field {
         String::new()
     } else {
-        render_arguments(&field.arguments, directive_argument_types, enum_type_names)
+        render_arguments(
+            &field.arguments,
+            directive_argument_types,
+            enum_type_names,
+            input_object_fields,
+        )
     };
     let default_value = field
         .default_value
@@ -181,7 +214,12 @@ fn render_field(
         .map(|value| {
             format!(
                 " = {}",
-                render_graphql_value(value, Some(&field.r#type), enum_type_names)
+                render_graphql_value(
+                    value,
+                    Some(&field.r#type),
+                    enum_type_names,
+                    input_object_fields
+                )
             )
         })
         .unwrap_or_default();
@@ -192,7 +230,12 @@ fn render_field(
         arguments,
         render_type_reference(&field.r#type),
         default_value,
-        render_directives(&field.directives, directive_argument_types, enum_type_names)
+        render_directives(
+            &field.directives,
+            directive_argument_types,
+            enum_type_names,
+            input_object_fields
+        )
     )
 }
 
@@ -200,6 +243,7 @@ fn render_arguments(
     arguments: &[FieldArgument],
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     if arguments.is_empty() {
         return String::new();
@@ -216,19 +260,30 @@ fn render_arguments(
                 .map(|value| {
                     format!(
                         " = {}",
-                        render_graphql_value(value, Some(&argument.r#type), enum_type_names)
+                        render_graphql_value(
+                            value,
+                            Some(&argument.r#type),
+                            enum_type_names,
+                            input_object_fields
+                        )
                     )
                 })
                 .unwrap_or_default();
+            let description = argument
+                .description
+                .as_deref()
+                .map(|text| format!("{} ", render_description(text)))
+                .unwrap_or_default();
             format!(
-                "{}: {}{}{}",
+                "{description}{}: {}{}{}",
                 argument.name,
                 render_type_reference(&argument.r#type),
                 default_value,
                 render_directives(
                     &argument.directives,
                     directive_argument_types,
-                    enum_type_names
+                    enum_type_names,
+                    input_object_fields
                 )
             )
         })
@@ -272,6 +327,7 @@ fn render_directives(
     directives: &IndexMap<String, serde_json::Value>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     if directives.is_empty() {
         return String::new();
@@ -289,6 +345,7 @@ fn render_directives(
                         value,
                         directive_argument_types,
                         enum_type_names,
+                        input_object_fields,
                     ));
                 }
             }
@@ -297,6 +354,7 @@ fn render_directives(
                 value,
                 directive_argument_types,
                 enum_type_names,
+                input_object_fields,
             )),
         }
     }
@@ -309,18 +367,23 @@ fn render_directive(
     value: &serde_json::Value,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     let argument_types = directive_argument_types.get(name);
     match value {
         serde_json::Value::Bool(true) => format!("@{name}"),
-        serde_json::Value::Object(arguments) => {
-            render_applied_directive(name, arguments, directive_argument_types, enum_type_names)
-        }
+        serde_json::Value::Object(arguments) => render_applied_directive(
+            name,
+            arguments,
+            directive_argument_types,
+            enum_type_names,
+            input_object_fields,
+        ),
         value => {
             let expected_type = argument_types.and_then(|types| types.get("value"));
             format!(
                 "@{name}(value: {})",
-                render_graphql_value(value, expected_type, enum_type_names)
+                render_graphql_value(value, expected_type, enum_type_names, input_object_fields)
             )
         }
     }
@@ -331,6 +394,7 @@ fn render_applied_directive(
     arguments: &serde_json::Map<String, serde_json::Value>,
     directive_argument_types: &DirectiveArgumentTypes,
     enum_type_names: &BTreeSet<String>,
+    input_object_fields: &InputObjectFieldTypes,
 ) -> String {
     if arguments.is_empty() {
         return format!("@{name}");
@@ -344,7 +408,7 @@ fn render_applied_directive(
             let expected_type = argument_types.and_then(|types| types.get(key));
             format!(
                 "{key}: {}",
-                render_graphql_value(value, expected_type, enum_type_names)
+                render_graphql_value(value, expected_type, enum_type_names, input_object_fields)
             )
         })
         .collect::<Vec<_>>()
@@ -354,8 +418,7 @@ fn render_applied_directive(
 
 fn push_description(lines: &mut Vec<String>, indent: &str, description: Option<&str>) {
     if let Some(description) = description {
-        let escaped = description.replace("\"\"\"", "\\\"\\\"\\\"");
-        lines.push(format!("{indent}\"\"\"{escaped}\"\"\""));
+        lines.push(format!("{indent}{}", render_description(description)));
     }
 }
 
