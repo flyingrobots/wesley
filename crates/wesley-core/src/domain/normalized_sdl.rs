@@ -269,8 +269,13 @@ fn render_arguments(
                     )
                 })
                 .unwrap_or_default();
+            let description = argument
+                .description
+                .as_deref()
+                .map(|text| format!("{} ", render_description(text)))
+                .unwrap_or_default();
             format!(
-                "{}: {}{}{}",
+                "{description}{}: {}{}{}",
                 argument.name,
                 render_type_reference(&argument.r#type),
                 default_value,

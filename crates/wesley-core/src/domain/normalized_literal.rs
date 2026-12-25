@@ -32,6 +32,7 @@ pub(super) fn render_graphql_value(
                     !type_reference.is_list && enum_type_names.contains(&type_reference.base)
                 })
                 .is_some()
+                && is_graphql_enum_token(text)
             {
                 return text.clone();
             }
@@ -59,8 +60,13 @@ pub(super) fn render_graphql_value(
                 return "{}".to_string();
             }
 
-            let field_types = expected_type
-                .filter(|type_reference| !type_reference.is_list)
+            // A single object is coerced to a one-item list, so unwrap list types.
+            let mut object_type = expected_type.cloned();
+            while let Some(type_reference) = object_type.as_ref().filter(|t| t.is_list) {
+                object_type = list_item_type_reference(type_reference);
+            }
+            let field_types = object_type
+                .as_ref()
                 .and_then(|type_reference| input_object_fields.get(&type_reference.base));
             let mut entries = fields.iter().collect::<Vec<_>>();
             entries.sort_by_key(|(key, _)| *key);
@@ -130,4 +136,16 @@ fn list_item_type_reference(type_reference: &TypeReference) -> Option<TypeRefere
         list_wrappers: remaining_wrappers,
         leaf_nullable: type_reference.leaf_nullable,
     })
+}
+
+fn is_graphql_enum_token(text: &str) -> bool {
+    if text.is_empty() || matches!(text, "true" | "false" | "null") {
+        return false;
+    }
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
