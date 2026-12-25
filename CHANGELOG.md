@@ -6,10 +6,6 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
-### Fixed
-
-- Normalized SDL now round-trips descriptions on types, fields, and directive definitions using `normalized_schema_definition::render_description`, and preserves nested enum token spelling inside input-object directive arguments (#1133). Schemas whose descriptions contain trailing quotes/backslashes, indented later lines, blank edge lines, carriage returns, or `"""` will produce new normalized-SDL digests.
-
 ### Breaking
 
 - **The L1 IR is now version `1.2.0` and records operation roots, and every whole-schema `schema_id` changes** (#1121). Lowering writes `1.2.0` for every schema with a required `operationRoots` object: the object type serving `query`, `mutation` and `subscription` once implicit defaults, `schema` and `extend schema` are resolved. A kind without a root is absent, and `{}` means no roots. `compute_registry_hash` (`schema_id`, `wesley schema hash`'s `schemaHash`) hashes this member, so two schemas that differ only in their roots no longer share an id. Before, `type Query { a: Int } type Mutation { b: Int }` and the same schema with `schema { query: Query }` both hashed to `66ff3d56478efbab77cb84dabafdd373b27223db18529cd78e4d54bf3d2f90e9`; now they hash to `d51f9c5b47bc417c5e7ac92cd9e384686c1bed5f783d9362535539127ac5025a` and `748e93e3775a36af1dfec312ce741a641e07a68b2e98637d3ea315e44e639e91`. Because every lowered IR now carries the member and the new version, every whole-schema hash changes, even for a schema without roots. Per-type hashes from `compute_type_hashes` (`typeHashes`) do not change. This applies the rule decided in #1110: an identifier that claims semantic identity binds the schema's meaning.
@@ -116,6 +112,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Repository hygiene now checks local Markdown heading and explicit-anchor links, including repository-root paths. YAML metadata does not contribute headings.
 
 ### Fixed
+
+- `wesley-core`: normalized SDL now round-trips descriptions on types, fields, and directive definitions using `normalized_schema_definition::render_description`, and preserves nested enum token spelling inside input-object directive arguments (#1133). Schemas whose descriptions contain trailing quotes/backslashes, indented later lines, blank edge lines, carriage returns, or `"""` will produce new normalized-SDL digests.
 
 - `wesley-core`: schema lowering and root resolution (`lower_schema_sdl`, `list_schema_operations_sdl`, `normalize_schema_sdl`, `compile_operation_artifact`, `resolve_operation_selections_with_schema_input`, and the CLI commands that call them) now reject a document with more than one `schema` definition and a `schema` definition that lists no root operation type (such as brace-less `schema @directive`, including when an `extend schema { ... }` also appears in the document) with a `WesleyError::LoweringError` in the `schema` area, sharing one check in `schema_roots.rs` instead of enforcing it only in `normalize_schema_sdl`. Valid GraphQL is unaffected; to attach directives to an implicit-root schema, write `extend schema @directive` (#1128).
 
