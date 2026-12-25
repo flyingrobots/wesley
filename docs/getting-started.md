@@ -18,11 +18,11 @@ _Listing 1.1. Install the checkout and check its components._
 `doctor` checks that the CLI, the lowerer, and the emitters are present:
 
 ```text
-[pass] wesley-bin 0.4.0-alpha.2 (rust-native)
+[pass] wesley-bin 0.4.0-alpha.3 (rust-native)
 [pass] wesley-core lowerer accepts minimal SDL
 [pass] normalized SDL hash evidence is available
-[pass] wesley-emit-rust 0.4.0-alpha.2 available
-[pass] wesley-emit-typescript 0.4.0-alpha.2 available
+[pass] wesley-emit-rust 0.4.0-alpha.3 available
+[pass] wesley-emit-typescript 0.4.0-alpha.3 available
 ```
 
 _Listing 1.2. Doctor reports the compiler and bundled emitters available in this build._
