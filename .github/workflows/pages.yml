@@ -90,7 +90,7 @@ jobs:
           bindings="$RUNNER_TEMP/wesley-rust-web"
           wesley_ir="$(pwd)/crates/wesley-ir"
           wesley_core="$(pwd)/crates/wesley-core"
-          sed -i 's/=0\.4\.0-alpha\.2/=0.4.0/g' \
+          sed -i -E 's/(wesley-(ir|core) *=.*)=0\.4\.0-alpha\.2/\1=0.4.0/g' \
             .external-emitters/rust/crates/wesley-rust-web/Cargo.toml \
             .external-emitters/rust/crates/wesley-emit-rust/Cargo.toml \
             .external-emitters/rust/crates/wesley-emit-codec/Cargo.toml
