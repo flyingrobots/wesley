@@ -10,7 +10,7 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-jsonschema = { version = "0.66", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 parley-vous-core = { git = "https://github.com/flyingrobots/parley-vous", rev = "7007ee0f46297e7b167f7492f0eca37185c2e78a" }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
