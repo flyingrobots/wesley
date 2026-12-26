@@ -114,8 +114,24 @@ if (actionlintChk.error?.code === 'ENOENT') {
 const linkChk = spawnSync(process.execPath, ['scripts/check-doc-links.mjs'], { stdio: 'inherit' });
 if (linkChk.status !== 0) fail('Docs link check failed');
 
-// markdownlint, over the files .markdownlint-cli2.jsonc selects.
-const markdownChk = spawnSync('pnpm', ['exec', 'markdownlint-cli2'], { stdio: 'inherit' });
+// markdownlint over tracked Markdown files only so untracked local notes never fail preflight.
+const trackedMd = spawnSync(
+  'git',
+  ['ls-files', '--', '*.md', ':!test/vendor/**', ':!.github/ISSUE_TEMPLATE/**'],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
+);
+const mdFiles = (trackedMd.stdout || '')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter(Boolean);
+const markdownChk =
+  trackedMd.status !== 0
+    ? { status: trackedMd.status }
+    : mdFiles.length === 0
+      ? { status: 0 }
+      : spawnSync('pnpm', ['exec', 'markdownlint-cli2', '--no-globs', ...mdFiles], {
+          stdio: 'inherit'
+        });
 if (markdownChk.status !== 0) fail('markdownlint failed');
 
 // Forbidden machine-local path literals.

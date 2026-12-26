@@ -17,7 +17,15 @@ if [[ "${WESLEY_SKIP_LOCKFILE_HOOK:-0}" == "1" ]]; then
   exit 0
 fi
 
-# Only act if package manifests are staged
+# Always guard staged content against forbidden machine-local path literals.
+if command -v node >/dev/null 2>&1; then
+  node scripts/check-forbidden-literals.mjs --staged || {
+    echo "❌ Forbidden machine-local path literal found in staged content." >&2
+    exit 1
+  }
+fi
+
+# Only act on lockfile sync if package manifests are staged
 STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
 if ! echo "$STAGED_FILES" | grep -E -q '(^|/)package.json$|(^|/)pnpm-workspace.yaml$'; then
   exit 0
@@ -152,15 +160,6 @@ if ! git diff --quiet -- pnpm-lock.yaml; then
 else
   echo "✅ pnpm-lock.yaml already up to date"
 fi
-
-# ── Private path guard ──────────────────────────────────────────────────────
-
-echo "🔎 Checking staged files for forbidden machine-local path literals..."
-node scripts/check-forbidden-literals.mjs --staged || {
-  echo "❌ Forbidden machine-local path literal found in staged content." >&2
-  exit 1
-}
-echo "✅ No forbidden machine-local path literals in staged files"
 
 # ── Lint guard ──────────────────────────────────────────────────────────────
 # Skip with: WESLEY_SKIP_LINT_HOOK=1
