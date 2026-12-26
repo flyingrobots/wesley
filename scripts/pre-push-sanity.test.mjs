@@ -9,46 +9,31 @@ import {
   resolveCommand
 } from './pre-push-sanity.mjs';
 
-test('pre-push sanity builds argv commands for selected checks', () => {
-  const commands = buildCommands(
-    [
-      'crates/wesley-bin/src/main.rs',
-      'scripts/pre-push-sanity.mjs',
-      ['packages', 'wesley-holmes', 'src', 'cli.mjs'].join('/')
-    ],
-    {}
-  );
+test('pre-push sanity builds fast Rust check commands only', () => {
+  const commands = buildCommands([
+    'crates/wesley-bin/src/main.rs',
+    'scripts/pre-push-sanity.mjs',
+    ['packages', 'wesley-holmes', 'src', 'cli.mjs'].join('/')
+  ]);
 
-  assert.deepEqual(commandByKey(commands, 'preflight'), {
-    key: 'preflight',
-    label: 'Rust product preflight',
+  assert.deepEqual(commandByKey(commands, 'rust-fmt'), {
+    key: 'rust-fmt',
+    label: 'Rust formatting check',
     cmd: 'cargo',
-    args: ['xtask', 'preflight']
+    args: ['fmt', '--check']
   });
-  assert.deepEqual(commandByKey(commands, 'legacy-preflight'), {
-    key: 'legacy-preflight',
-    label: 'JavaScript package preflight',
+  assert.deepEqual(commandByKey(commands, 'rust-check'), {
+    key: 'rust-check',
+    label: 'Rust workspace check',
     cmd: 'cargo',
-    args: ['xtask', 'legacy-preflight']
+    args: ['check', '--workspace', '--all-targets']
   });
-  assert.deepEqual(commandByKey(commands, 'repo-bats'), {
-    key: 'repo-bats',
-    label: 'Repo Bats smoke suite',
-    cmd: 'cargo',
-    args: ['xtask', 'repo-bats']
-  });
-  assert.equal(commands.length, 3);
+  assert.equal(commands.length, 2);
 });
 
-test('pre-push sanity omits repo-bats when SKIP_BATS_PREPUSH=1', () => {
-  const commands = buildCommands(['crates/wesley-bin/src/main.rs', 'scripts/pre-push-sanity.mjs'], {
-    SKIP_BATS_PREPUSH: '1'
-  });
-
-  assert.equal(commandByKey(commands, 'repo-bats'), undefined);
-  assert.ok(commandByKey(commands, 'preflight'));
-  assert.ok(commandByKey(commands, 'legacy-preflight'));
-  assert.equal(commands.length, 2);
+test('pre-push sanity skips Rust checks when only docs or scripts change', () => {
+  const commands = buildCommands(['docs/README.md', 'scripts/pre-push-sanity.mjs']);
+  assert.equal(commands.length, 0);
 });
 
 test('pre-push sanity formats dry-run commands without making them executable input', () => {

@@ -55,7 +55,7 @@ function main() {
   }
 }
 
-function buildCommands(changedFiles, env = process.env) {
+function buildCommands(changedFiles) {
   const commands = [];
   const seen = new Set();
   const addCommand = (key, label, cmd, args) => {
@@ -64,61 +64,27 @@ function buildCommands(changedFiles, env = process.env) {
     commands.push({ key, label, cmd, args });
   };
 
-  if (needsPreflight(changedFiles)) {
-    addCommand('preflight', 'Rust product preflight', 'cargo', ['xtask', 'preflight']);
-  }
-
-  if (needsLegacyPreflight(changedFiles)) {
-    addCommand('legacy-preflight', 'JavaScript package preflight', 'cargo', [
-      'xtask',
-      'legacy-preflight'
+  // Pre-push stays fast (< 30s) so pushes never stall or trip SSH idle timeouts.
+  // Full test suites, clippy, legacy-preflight, docs replay, and Bats run in CI.
+  if (needsRustSanity(changedFiles)) {
+    addCommand('rust-fmt', 'Rust formatting check', 'cargo', ['fmt', '--check']);
+    addCommand('rust-check', 'Rust workspace check', 'cargo', [
+      'check',
+      '--workspace',
+      '--all-targets'
     ]);
-  }
-
-  if (needsRepoBats(changedFiles) && env.SKIP_BATS_PREPUSH !== '1') {
-    addCommand('repo-bats', 'Repo Bats smoke suite', 'cargo', ['xtask', 'repo-bats']);
   }
 
   return commands;
 }
 
-function needsPreflight(changedFiles) {
+function needsRustSanity(changedFiles) {
   return changedFiles.some(
     (file) =>
       file === 'Cargo.lock' ||
       file === 'Cargo.toml' ||
-      file === 'package.json' ||
-      file.startsWith('.github/') ||
-      file.startsWith('.githooks/') ||
       file.startsWith('crates/') ||
-      file.startsWith('docs/') ||
-      file.startsWith('schemas/') ||
-      file.startsWith('scripts/') ||
-      file.startsWith('xtask/') ||
-      file.endsWith('/package.json')
-  );
-}
-
-function needsLegacyPreflight(changedFiles) {
-  return changedFiles.some(
-    (file) =>
-      file === 'package.json' ||
-      file === 'pnpm-lock.yaml' ||
-      file === 'eslint.config.js' ||
-      file.startsWith('scripts/')
-  );
-}
-
-function needsRepoBats(changedFiles) {
-  return changedFiles.some(
-    (file) =>
-      file.startsWith('.github/') ||
-      file.startsWith('.githooks/') ||
-      file.startsWith('scripts/') ||
-      file.startsWith('test/') ||
-      // The replay suite reads these pages.
-      file.startsWith('docs/') ||
-      file === 'README.md'
+      file.startsWith('xtask/')
   );
 }
 

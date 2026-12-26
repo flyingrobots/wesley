@@ -77,6 +77,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Slimmed Git hooks to fast local sanity and parallelized `rust-native.yml` CI: `.githooks/pre-commit` now runs `check-forbidden-literals.mjs --staged` on every commit, `scripts/pre-push-sanity.mjs` runs only `cargo fmt --check` and `cargo check --workspace --all-targets` for Rust/manifest changes, `scripts/preflight.mjs` lints tracked Markdown files only (`git ls-files`), and `repo-bats` and `rust-release-tests` run as parallel CI jobs alongside `rust-product-preflight` (#1238).
+
 - `wesley schema diff --profile` takes a value only when the next word does not start with `--`. `schema diff --profile --human json-wire` now reads `--human` as the flag it is, so output mode changes for that invocation. The other value-taking options are unchanged.
 - Renamed the `wesley-cli` workspace crate to `wesley-bin` (`crates/wesley-bin/`) while keeping the `wesley` executable name (#1089).
 - The README and the `wesley-bin` README now say that `wesley-bin` is the compiler and that the `wesley-cli` crate name will move, with the extension's first crates.io release, to the separate [Wesley CLI](https://github.com/flyingrobots/wesley-cli) extension (#1108).

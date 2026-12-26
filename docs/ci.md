@@ -146,9 +146,11 @@ Prettier does not reformat code inside Markdown here, because an excerpt has to 
 
 ## Git hooks
 
-`scripts/install-hooks.sh` points Git at `.githooks/`. The pre-commit hook keeps the lockfile in step with manifest changes.
+`scripts/install-hooks.sh` points Git at `.githooks/`.
 
-The pre-push hook chooses what to run from the paths a push changes (`scripts/pre-push-sanity.mjs`). Rust, workflow, hook, and documentation paths select `cargo xtask preflight`. `scripts/`, ESLint configuration, the lockfile, and the root manifest select `cargo xtask legacy-preflight`. `.github/`, `.githooks/`, `scripts/`, `test/`, `docs/`, and `README.md` select `cargo xtask repo-bats`. The hook sets `WESLEY_XTASK_TRIGGER=pre-push` so pre-push runs are distinguished from manual and CI runs in development history. A push that touches none of a group's paths skips that group, so the hook is a shortcut, not the gate: CI runs everything.
+The pre-commit hook runs `node scripts/check-forbidden-literals.mjs --staged` on every commit to reject machine-local path literals, and keeps `pnpm-lock.yaml` in step with resolution-affecting manifest changes (running `pnpm lint` after a lockfile update).
+
+The pre-push hook (`scripts/pre-push-sanity.mjs`) runs fast local sanity checks only: when a push changes Rust sources, `Cargo.toml`, or `Cargo.lock`, it runs `cargo fmt --check` and `cargo check --workspace --all-targets`. Full product preflight (`cargo xtask preflight`), `cargo xtask legacy-preflight`, `cargo xtask repo-bats`, and the release test suite run in parallel in CI (`rust-native.yml` and `preflight.yml`), not inside the push hook.
 
 ## Development history
 
