@@ -90,6 +90,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Bats
         uses: ./.github/actions/install-bats
+      - name: Build CLI before timed Bats loop
+        run: cargo xtask built-cli
       - name: Repo Bats tests (every suite)
         env:
           BATS_LIB_PATH: test/vendor

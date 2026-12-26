@@ -117,13 +117,10 @@ if (linkChk.status !== 0) fail('Docs link check failed');
 // markdownlint over tracked Markdown files only so untracked local notes never fail preflight.
 const trackedMd = spawnSync(
   'git',
-  ['ls-files', '--', '*.md', ':!test/vendor/**', ':!.github/ISSUE_TEMPLATE/**'],
+  ['ls-files', '-z', '--', '*.md', ':!test/vendor/**', ':!.github/ISSUE_TEMPLATE/**'],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
 );
-const mdFiles = (trackedMd.stdout || '')
-  .split('\n')
-  .map((line) => line.trim())
-  .filter(Boolean);
+const mdFiles = (trackedMd.stdout || '').split('\0').filter(Boolean);
 const markdownChk =
   trackedMd.status !== 0
     ? { status: trackedMd.status }
