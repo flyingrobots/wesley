@@ -35,7 +35,7 @@ test('the Pages emitter artifact includes upstream licensing and attribution', a
     'rust/LICENSE',
     'rust/NOTICE',
     'rust-dependencies/wasm-bindgen-0.2.130/LICENSE-APACHE',
-    'rust-dependencies/wesley-ir-0.4.0-alpha.2/NOTICE',
+    'rust-dependencies/wesley-ir-0.4.0/NOTICE',
     'rust-dependencies/yaml-rust2-0.13.2/NOTICE',
     'typescript/LICENSE',
     'typescript/NOTICE',

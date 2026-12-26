@@ -7,7 +7,7 @@ Use Rust 1.88 or newer. Create an example project and add the released compiler 
 ```bash
 cargo new wesley-example
 cd wesley-example
-cargo add wesley-core@=0.4.0-alpha.2 --no-default-features
+cargo add wesley-core@=0.4.0 --no-default-features
 ```
 
 _Listing 1. Create the example project and pin its compiler dependency._

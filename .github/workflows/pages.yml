@@ -90,6 +90,10 @@ jobs:
           bindings="$RUNNER_TEMP/wesley-rust-web"
           wesley_ir="$(pwd)/crates/wesley-ir"
           wesley_core="$(pwd)/crates/wesley-core"
+          sed -i -E 's/(wesley-(ir|core) *=.*)=0\.4\.0-alpha\.2/\1=0.4.0/g' \
+            .external-emitters/rust/crates/wesley-rust-web/Cargo.toml \
+            .external-emitters/rust/crates/wesley-emit-rust/Cargo.toml \
+            .external-emitters/rust/crates/wesley-emit-codec/Cargo.toml
           cargo build --release --target wasm32-unknown-unknown \
             --manifest-path .external-emitters/rust/Cargo.toml --target-dir "$rust_target" \
             --config "patch.crates-io.wesley-ir.path=\"$wesley_ir\"" \

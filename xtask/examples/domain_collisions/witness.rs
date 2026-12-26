@@ -35,7 +35,7 @@ impl Witness {
         let regenerate = || wesley_core::lower_schema_sdl(SDL).map(|ir| emit_rust(&ir));
         match (regenerate(), regenerate()) {
             (Ok(first), Ok(second))
-                if GENERATOR_VERSION == "0.4.0-alpha.2"
+                if GENERATOR_VERSION == "0.4.0"
                     && first == second
                     && digest(first.as_bytes()) == OUTPUT =>
             {
