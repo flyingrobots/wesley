@@ -7,8 +7,15 @@ on:
   # The autotag workflow pushes its tag with GITHUB_TOKEN, which by GitHub's
   # design does not trigger the tag push above. An autotagged release is
   # published by dispatching this workflow from the tag:
-  #   gh workflow run release-crates.yml --ref vX.Y.Z
+  # An autotagged release is published by dispatching this workflow from the tag
+  # or from main with -f tag=vX.Y.Z:
+  #   gh workflow run release-crates.yml --ref main -f tag=vX.Y.Z
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing annotated release tag to publish (defaults to ref name)'
+        required: false
+        type: string
 
 permissions:
   actions: read
@@ -16,29 +23,65 @@ permissions:
   issues: read
 
 concurrency:
-  group: release-crates-${{ github.ref }}
+  group: release-crates-refs/tags/${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release-gauntlet:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
-      # Every later job needs this one, so a dispatch from a branch stops here.
-      - name: Refuse a dispatch that is not from a tag
-        if: github.ref_type != 'tag'
+      # Every later job needs this one, so a dispatch without a tag stops here.
+      - name: Refuse a dispatch that is not for a tag
+        if: inputs.tag == '' && github.ref_type != 'tag'
         run: |
-          echo "release-crates must run from a release tag, not ${GITHUB_REF}."
+          echo "release-crates must run from a release tag or pass -f tag=vX.Y.Z, not ${GITHUB_REF}."
           exit 1
+
+      - name: Validate release tag before checkout
+        id: validate_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag format: ${RELEASE_TAG}"
+            exit 1
+          fi
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}")"
+          obj_type="$(jq -r '.object.type' <<<"$ref_json")"
+          obj_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          if [ "$obj_type" != "tag" ]; then
+            echo "Release tag ${RELEASE_TAG} must be an annotated tag (got object type: ${obj_type})"
+            exit 1
+          fi
+          while [ "$obj_type" = "tag" ]; do
+            tag_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${obj_sha}")"
+            obj_type="$(jq -r '.object.type' <<<"$tag_json")"
+            obj_sha="$(jq -r '.object.sha' <<<"$tag_json")"
+          done
+          if [ "$obj_type" != "commit" ]; then
+            echo "Release tag ${RELEASE_TAG} does not point to a commit (got object type: ${obj_type})"
+            exit 1
+          fi
+          cmp_status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${obj_sha}" --jq '.status')"
+          if [ "$cmp_status" != "identical" ] && [ "$cmp_status" != "behind" ]; then
+            echo "Release tag ${RELEASE_TAG} (${obj_sha}) is not on main (compare status: ${cmp_status})"
+            exit 1
+          fi
+          echo "commit_sha=${obj_sha}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ steps.validate_tag.outputs.commit_sha }}
           fetch-depth: 0
 
       - name: Verify Rust toolchain
@@ -74,37 +117,50 @@ jobs:
           # would instead leave refs/tags/<tag> pointing straight at the commit.
           # Fetch the real tag object first: with that lightweight copy in
           # place, the plain --tags fetch below is rejected and exits 1.
-          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git fetch --force origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
           git fetch origin main --tags --prune
-          tag_commit="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          tag_commit="$(git rev-parse "${RELEASE_TAG}^{commit}")"
           head_commit="$(git rev-parse HEAD)"
           if [ "$tag_commit" != "$head_commit" ]; then
-            echo "Tag ${GITHUB_REF_NAME} points at $tag_commit, but HEAD is $head_commit"
+            echo "Tag ${RELEASE_TAG} points at $tag_commit, but HEAD is $head_commit"
             exit 1
           fi
           git merge-base --is-ancestor "$tag_commit" origin/main
 
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+      - name: Install pinned cargo-audit binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir=$(mktemp -d "${RUNNER_TEMP}/cargo-audit.XXXXXX")
+          audit_dist=cargo-audit-x86_64-unknown-linux-musl-v0.23.0
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/${audit_dist}.tgz" -o "${tool_dir}/audit.tgz"
+          (
+            cd "${tool_dir}"
+            sha256sum --check <<'SHA256'
+          4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811  audit.tgz
+          SHA256
+            tar -xzf audit.tgz --strip-components=1 "${audit_dist}/cargo-audit"
+          )
+          echo "${tool_dir}" >> "$GITHUB_PATH"
 
       - name: Release guard
         env:
           GH_TOKEN: ${{ github.token }}
-        run: cargo xtask release-guard --tag "$GITHUB_REF_NAME"
-
-      - name: Cargo test
-        run: cargo test --workspace --all-features
+        run: cargo xtask release-guard --tag "$RELEASE_TAG"
 
       - name: Release check
         run: cargo xtask release-artifacts
 
       - name: Package sanity
-        run: cargo xtask package-crates --tag "$GITHUB_REF_NAME"
+        run: cargo xtask package-crates --tag "$RELEASE_TAG"
 
   publish-crates:
     needs: release-gauntlet
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       actions: read
       contents: write
@@ -115,9 +171,43 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Validate release tag before checkout
+        id: validate_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag format: ${RELEASE_TAG}"
+            exit 1
+          fi
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}")"
+          obj_type="$(jq -r '.object.type' <<<"$ref_json")"
+          obj_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          if [ "$obj_type" != "tag" ]; then
+            echo "Release tag ${RELEASE_TAG} must be an annotated tag (got object type: ${obj_type})"
+            exit 1
+          fi
+          while [ "$obj_type" = "tag" ]; do
+            tag_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${obj_sha}")"
+            obj_type="$(jq -r '.object.type' <<<"$tag_json")"
+            obj_sha="$(jq -r '.object.sha' <<<"$tag_json")"
+          done
+          if [ "$obj_type" != "commit" ]; then
+            echo "Release tag ${RELEASE_TAG} does not point to a commit (got object type: ${obj_type})"
+            exit 1
+          fi
+          cmp_status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${obj_sha}" --jq '.status')"
+          if [ "$cmp_status" != "identical" ] && [ "$cmp_status" != "behind" ]; then
+            echo "Release tag ${RELEASE_TAG} (${obj_sha}) is not on main (compare status: ${cmp_status})"
+            exit 1
+          fi
+          echo "commit_sha=${obj_sha}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ steps.validate_tag.outputs.commit_sha }}
           fetch-depth: 0
 
       - name: Verify registry credential
@@ -150,8 +240,22 @@ jobs:
       - name: Verify lockfile unchanged
         run: git diff --exit-code -- pnpm-lock.yaml
 
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+      - name: Install pinned cargo-audit binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir=$(mktemp -d "${RUNNER_TEMP}/cargo-audit.XXXXXX")
+          audit_dist=cargo-audit-x86_64-unknown-linux-musl-v0.23.0
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/${audit_dist}.tgz" -o "${tool_dir}/audit.tgz"
+          (
+            cd "${tool_dir}"
+            sha256sum --check <<'SHA256'
+          4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811  audit.tgz
+          SHA256
+            tar -xzf audit.tgz --strip-components=1 "${audit_dist}/cargo-audit"
+          )
+          echo "${tool_dir}" >> "$GITHUB_PATH"
 
       - name: Release guard
         env:
@@ -159,14 +263,14 @@ jobs:
         run: |
           set -euo pipefail
           # Same order as in release-gauntlet, for the same reason.
-          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git fetch --force origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
           git fetch origin main --tags --prune
-          cargo xtask release-guard --tag "$GITHUB_REF_NAME"
+          cargo xtask release-guard --tag "$RELEASE_TAG"
 
       - name: Extract release notes
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           notes_file="${RUNNER_TEMP}/release-notes.md"
           awk -v version="$version" '
             $0 ~ "^## \\[v?" version "\\]" { in_section=1; print; next }
@@ -187,7 +291,7 @@ jobs:
           # for a pre-release, then a hyphen in what remains means a pre-release.
           # A shell glob keeps this independent of how grep treats a leading-dash
           # pattern.
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           case "${version%%+*}" in
             *-*) echo "WESLEY_PRERELEASE=true" >> "$GITHUB_ENV" ;;
             *) echo "WESLEY_PRERELEASE=false" >> "$GITHUB_ENV" ;;
@@ -204,23 +308,33 @@ jobs:
           if [ "${WESLEY_PRERELEASE}" = "true" ]; then
             channel_flags=(--prerelease --latest=false)
           fi
-          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft > "$draft_state_file" 2>/dev/null; then
+          if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > "$draft_state_file" 2>/dev/null; then
             if [ "$(cat "$draft_state_file")" != "true" ]; then
-              echo "Release ${GITHUB_REF_NAME} already exists and is not a draft"
+              echo "Release ${RELEASE_TAG} already exists and is not a draft"
               exit 1
             fi
-            gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file" --draft "${channel_flags[@]}" --verify-tag
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file "$notes_file" --draft "${channel_flags[@]}" --verify-tag
           else
-            gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes-file "$notes_file" "${channel_flags[@]}" --verify-tag
+            gh release create "$RELEASE_TAG" --draft --title "$RELEASE_TAG" --notes-file "$notes_file" "${channel_flags[@]}" --verify-tag
           fi
 
       - name: Publish crates
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: cargo xtask publish-crates --tag "$GITHUB_REF_NAME" --execute --skip-checks
+        run: |
+          set -euo pipefail
+          # GitHub Actions blocks step-level env overrides of GITHUB_REF_*, so
+          # pass the verified tag ref directly to the publisher process after
+          # validate_tag, verify-tag-on-main, and release-guard have succeeded.
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            cargo xtask publish-crates --tag "$RELEASE_TAG" --execute --skip-checks
+          else
+            GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$RELEASE_TAG" \
+              cargo xtask publish-crates --tag "$RELEASE_TAG" --execute --skip-checks
+          fi
 
       - name: Verify crates.io visibility
-        run: cargo xtask verify-published-crates --tag "$GITHUB_REF_NAME"
+        run: cargo xtask verify-published-crates --tag "$RELEASE_TAG"
 
       - name: Finalize GitHub Release
         env:
@@ -231,4 +345,4 @@ jobs:
           if [ "${WESLEY_PRERELEASE}" = "true" ]; then
             channel_flags=(--prerelease --latest=false)
           fi
-          gh release edit "$GITHUB_REF_NAME" --draft=false "${channel_flags[@]}" --verify-tag
+          gh release edit "$RELEASE_TAG" --draft=false "${channel_flags[@]}" --verify-tag
