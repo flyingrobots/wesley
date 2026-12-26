@@ -21,12 +21,34 @@ const PREFLIGHT_CHECKS: &[&str] = &[
     "docs-replay",
 ];
 
+const PREFLIGHT_FAST_CHECKS: &[&str] = &[
+    "git-identity",
+    "cargo-fmt",
+    "rust-file-limits",
+    "manifest-lints",
+    "cargo-clippy",
+    "docs-check",
+    "cargo-test-workspace",
+    "cargo-test-xtask-fast",
+    "lean-core-check",
+    "packaged-tests",
+    "wesley-help",
+    "docs-replay",
+];
+
 pub(super) fn run() -> Result<(), Error> {
     let argv: Vec<String> = env::args_os()
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    dev_history::run_scoped("preflight", PREFLIGHT_CHECKS, argv, |session| {
+    let skip_slow_xtask =
+        env::var_os("WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS").is_some_and(|v| v == "1");
+    let checks = if skip_slow_xtask {
+        PREFLIGHT_FAST_CHECKS
+    } else {
+        PREFLIGHT_CHECKS
+    };
+    dev_history::run_scoped("preflight", checks, argv, |session| {
         session.run_in_process("git-identity", check_git_identity_guard)?;
         session.run_command("cargo-fmt", "cargo", &["fmt", "--check"])?;
         session.run_in_process("rust-file-limits", rust_file_limits::run)?;
@@ -45,8 +67,8 @@ pub(super) fn run() -> Result<(), Error> {
         // retired its audit endpoint (HTTP 410), so the call always fails, and the
         // Rust-native compiler preflight should not depend on npm registry health.
         session.run_in_process("docs-check", run_docs_check)?;
-        if env::var_os("WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS").is_some_and(|v| v == "1") {
-            session.run_in_process("cargo-test-workspace", run_fast_workspace_tests)?;
+        if skip_slow_xtask {
+            run_fast_workspace_tests(session)?;
         } else {
             session.run_command("cargo-test-workspace", "cargo", &["test", "--workspace"])?;
         }
@@ -61,8 +83,12 @@ pub(super) fn run() -> Result<(), Error> {
     })
 }
 
-fn run_fast_workspace_tests() -> Result<(), Error> {
-    crate::run_command("cargo", &["test", "--workspace", "--exclude", "xtask"])?;
+fn run_fast_workspace_tests(session: &mut dev_history::Session) -> Result<(), Error> {
+    session.run_command(
+        "cargo-test-workspace",
+        "cargo",
+        &["test", "--workspace", "--exclude", "xtask"],
+    )?;
     let mut stems = Vec::new();
     for entry in std::fs::read_dir(Path::new("xtask/tests"))
         .map_err(|err| Error::Usage(format!("failed to read xtask/tests: {err}")))?
@@ -82,12 +108,12 @@ fn run_fast_workspace_tests() -> Result<(), Error> {
         stems.push(stem.to_string());
     }
     stems.sort();
-    let mut args = vec!["test", "-p", "xtask", "--lib", "--bins", "--doc"];
+    let mut args = vec!["test", "-p", "xtask", "--bins"];
     for stem in &stems {
         args.push("--test");
         args.push(stem);
     }
-    crate::run_command("cargo", &args)
+    session.run_command("cargo-test-xtask-fast", "cargo", &args)
 }
 
 fn check_manifest_lints() -> Result<(), Error> {
