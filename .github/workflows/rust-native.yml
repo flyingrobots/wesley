@@ -67,6 +67,9 @@ jobs:
       - name: Run Rust-native preflight
         env:
           WESLEY_FILE_LIMITS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # generation_recovery and generation_stage are 18x faster in release
+          # mode and run on every PR/push in the parallel rust-release-tests job.
+          WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS: '1'
         run: cargo xtask preflight
 
   repo-bats:

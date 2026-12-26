@@ -8,6 +8,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- `xtask preflight` now accepts `WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS=1` to skip debug execution of `xtask/tests/generation_recovery.rs` and `xtask/tests/generation_stage.rs` in hosted CI (`rust-native.yml` and `release-crates.yml`), where both suites run ~18× faster in release mode (`Rust release tests` and `release-gauntlet`). Local `cargo xtask preflight` remains unchanged. `release-crates.yml` also normalizes `GITHUB_REF_TYPE`/`GITHUB_REF_NAME` when a tag-based dispatch supplies a different `-f tag=` input (#1242).
 - `release-crates.yml` now downloads the pinned SHA-256-verified `cargo-audit` `0.23.0` binary instead of compiling from source, removes the duplicate `Cargo test` step in `release-gauntlet`, raises job timeouts to 60 minutes, normalizes concurrency groups to `release-crates-refs/tags/<tag>`, and accepts an optional `-f tag=vX.Y.Z` `workflow_dispatch` input so an existing annotated release tag can be published from `main` (#1241).
 
 ## [0.4.0] - 2026-12-26

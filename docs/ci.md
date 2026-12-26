@@ -14,6 +14,8 @@ _Listing 1. Run the native checks used by the product job._
 
 Preflight checks the Git identity, runs `cargo fmt --check`, checks Rust file sizes, then runs `cargo clippy --workspace --all-targets -- -D warnings`, the documentation checks, `cargo test --workspace`, `cargo xtask lean-core-check`, `cargo xtask packaged-tests`, a smoke run of the CLI, and `cargo xtask docs-replay`, which replays the documented sessions. It needs Node for that last step. Run it before opening a pull request. The lean core check runs Clippy with warnings denied on all `wesley-core` targets with default features disabled, runs its tests, and checks its normal dependency graph for an async runtime.
 
+In hosted CI (`rust-native.yml` and `release-crates.yml`), preflight runs with `WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS=1` so `xtask/tests/generation_recovery.rs` and `xtask/tests/generation_stage.rs` are skipped in the debug workspace run (`cargo-test-workspace` runs `--exclude xtask` and `cargo-test-xtask-fast` runs every other `xtask` binary/integration target). Both suites are ~18× faster in release mode and still run on every PR and push in the parallel `Rust release tests` job (and explicitly in `release-gauntlet`). Set `WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS=1` locally only when pairing preflight with `cargo test --release -p xtask --test generation_recovery --test generation_stage --locked`.
+
 ## On a pull request
 
 The two required validation workflows cover the product and repository tooling. The security workflows have separate responsibilities.
