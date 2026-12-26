@@ -54,7 +54,7 @@ The [getting-started tutorial](docs/getting-started.md) takes a larger schema th
 > [!IMPORTANT]
 > The `wesley-bin` crate is the Wesley compiler and installs the `wesley` executable. Releases up to `0.4.0-alpha.2` published it as `wesley-cli`. With its first crates.io release, [Wesley CLI](https://github.com/flyingrobots/wesley-cli) will take over the `wesley-cli` name. That is a separate Wesley extension that compiles command-line parsers: TypeScript today, with other languages planned.
 
-The [0.4.0 release](https://github.com/flyingrobots/wesley/releases/tag/v0.4.0) publishes all seven crates below on crates.io (the CLI crate was published as `wesley-cli` through `0.4.0-alpha.2` and is now published as `wesley-bin`). To install the released CLI, run `cargo install --locked wesley-bin --version 0.4.0`.
+The [0.4.0 release](https://github.com/flyingrobots/wesley/releases/tag/v0.4.0) publishes all seven crates below on crates.io (the CLI crate was published as `wesley-cli` through `0.4.0-alpha.2` and is now published as `wesley-bin`). To install the released CLI, run `cargo install --locked wesley-bin --version 0.4.0`. If you already have an older `wesley-cli` install, run `cargo uninstall wesley-cli` first (or pass `--force` to `cargo install`) so Cargo can replace the existing `wesley` binary.
 
 | Crate                                                                             | What it provides                                                         |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
