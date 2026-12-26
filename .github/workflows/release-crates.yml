@@ -147,7 +147,11 @@ jobs:
       - name: Release guard
         env:
           GH_TOKEN: ${{ github.token }}
+          WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS: '1'
         run: cargo xtask release-guard --tag "$RELEASE_TAG"
+
+      - name: Release-mode recovery and stage tests
+        run: cargo test --release -p xtask --test generation_recovery --test generation_stage --locked
 
       - name: Release check
         run: cargo xtask release-artifacts
@@ -260,6 +264,7 @@ jobs:
       - name: Release guard
         env:
           GH_TOKEN: ${{ github.token }}
+          WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS: '1'
         run: |
           set -euo pipefail
           # Same order as in release-gauntlet, for the same reason.
@@ -326,7 +331,7 @@ jobs:
           # GitHub Actions blocks step-level env overrides of GITHUB_REF_*, so
           # pass the verified tag ref directly to the publisher process after
           # validate_tag, verify-tag-on-main, and release-guard have succeeded.
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" = "${RELEASE_TAG}" ]; then
             cargo xtask publish-crates --tag "$RELEASE_TAG" --execute --skip-checks
           else
             GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$RELEASE_TAG" \

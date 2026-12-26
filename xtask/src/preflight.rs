@@ -45,7 +45,11 @@ pub(super) fn run() -> Result<(), Error> {
         // retired its audit endpoint (HTTP 410), so the call always fails, and the
         // Rust-native compiler preflight should not depend on npm registry health.
         session.run_in_process("docs-check", run_docs_check)?;
-        session.run_command("cargo-test-workspace", "cargo", &["test", "--workspace"])?;
+        if env::var_os("WESLEY_PREFLIGHT_SKIP_SLOW_XTASK_TESTS").is_some_and(|v| v == "1") {
+            session.run_in_process("cargo-test-workspace", run_fast_workspace_tests)?;
+        } else {
+            session.run_command("cargo-test-workspace", "cargo", &["test", "--workspace"])?;
+        }
         lean_core::run_with(session)?;
         session.run_in_process("packaged-tests", packaged_tests::run)?;
         session.run_command(
@@ -55,6 +59,35 @@ pub(super) fn run() -> Result<(), Error> {
         )?;
         docs_replay::run_with(session)
     })
+}
+
+fn run_fast_workspace_tests() -> Result<(), Error> {
+    crate::run_command("cargo", &["test", "--workspace", "--exclude", "xtask"])?;
+    let mut stems = Vec::new();
+    for entry in std::fs::read_dir(Path::new("xtask/tests"))
+        .map_err(|err| Error::Usage(format!("failed to read xtask/tests: {err}")))?
+    {
+        let path = entry
+            .map_err(|err| Error::Usage(format!("failed to read xtask/tests entry: {err}")))?
+            .path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if matches!(stem, "generation_recovery" | "generation_stage") {
+            continue;
+        }
+        stems.push(stem.to_string());
+    }
+    stems.sort();
+    let mut args = vec!["test", "-p", "xtask", "--lib", "--bins", "--doc"];
+    for stem in &stems {
+        args.push("--test");
+        args.push(stem);
+    }
+    crate::run_command("cargo", &args)
 }
 
 fn check_manifest_lints() -> Result<(), Error> {
