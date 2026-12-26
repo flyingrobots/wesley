@@ -45,10 +45,43 @@ jobs:
           echo "release-crates must run from a release tag or pass -f tag=vX.Y.Z, not ${GITHUB_REF}."
           exit 1
 
+      - name: Validate release tag before checkout
+        id: validate_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag format: ${RELEASE_TAG}"
+            exit 1
+          fi
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}")"
+          obj_type="$(jq -r '.object.type' <<<"$ref_json")"
+          obj_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          if [ "$obj_type" != "tag" ]; then
+            echo "Release tag ${RELEASE_TAG} must be an annotated tag (got object type: ${obj_type})"
+            exit 1
+          fi
+          while [ "$obj_type" = "tag" ]; do
+            tag_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${obj_sha}")"
+            obj_type="$(jq -r '.object.type' <<<"$tag_json")"
+            obj_sha="$(jq -r '.object.sha' <<<"$tag_json")"
+          done
+          if [ "$obj_type" != "commit" ]; then
+            echo "Release tag ${RELEASE_TAG} does not point to a commit (got object type: ${obj_type})"
+            exit 1
+          fi
+          cmp_status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${obj_sha}" --jq '.status')"
+          if [ "$cmp_status" != "identical" ] && [ "$cmp_status" != "behind" ]; then
+            echo "Release tag ${RELEASE_TAG} (${obj_sha}) is not on main (compare status: ${cmp_status})"
+            exit 1
+          fi
+          echo "commit_sha=${obj_sha}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ steps.validate_tag.outputs.commit_sha }}
           fetch-depth: 0
 
       - name: Verify Rust toolchain
@@ -138,10 +171,43 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Validate release tag before checkout
+        id: validate_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag format: ${RELEASE_TAG}"
+            exit 1
+          fi
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}")"
+          obj_type="$(jq -r '.object.type' <<<"$ref_json")"
+          obj_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          if [ "$obj_type" != "tag" ]; then
+            echo "Release tag ${RELEASE_TAG} must be an annotated tag (got object type: ${obj_type})"
+            exit 1
+          fi
+          while [ "$obj_type" = "tag" ]; do
+            tag_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${obj_sha}")"
+            obj_type="$(jq -r '.object.type' <<<"$tag_json")"
+            obj_sha="$(jq -r '.object.sha' <<<"$tag_json")"
+          done
+          if [ "$obj_type" != "commit" ]; then
+            echo "Release tag ${RELEASE_TAG} does not point to a commit (got object type: ${obj_type})"
+            exit 1
+          fi
+          cmp_status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${obj_sha}" --jq '.status')"
+          if [ "$cmp_status" != "identical" ] && [ "$cmp_status" != "behind" ]; then
+            echo "Release tag ${RELEASE_TAG} (${obj_sha}) is not on main (compare status: ${cmp_status})"
+            exit 1
+          fi
+          echo "commit_sha=${obj_sha}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ steps.validate_tag.outputs.commit_sha }}
           fetch-depth: 0
 
       - name: Verify registry credential
@@ -255,9 +321,17 @@ jobs:
       - name: Publish crates
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-          GITHUB_REF_TYPE: tag
-          GITHUB_REF_NAME: ${{ inputs.tag || github.ref_name }}
-        run: cargo xtask publish-crates --tag "$RELEASE_TAG" --execute --skip-checks
+        run: |
+          set -euo pipefail
+          # GitHub Actions blocks step-level env overrides of GITHUB_REF_*, so
+          # pass the verified tag ref directly to the publisher process after
+          # validate_tag, verify-tag-on-main, and release-guard have succeeded.
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            cargo xtask publish-crates --tag "$RELEASE_TAG" --execute --skip-checks
+          else
+            GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$RELEASE_TAG" \
+              cargo xtask publish-crates --tag "$RELEASE_TAG" --execute --skip-checks
+          fi
 
       - name: Verify crates.io visibility
         run: cargo xtask verify-published-crates --tag "$RELEASE_TAG"
