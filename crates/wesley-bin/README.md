@@ -12,6 +12,8 @@ wesley doctor --human
 
 _Listing 1. Install the pinned prerelease and print its diagnostic report in human-readable form._
 
+If you already have an older `wesley-cli` install, run `cargo uninstall wesley-cli` first (or pass `--force` to `cargo install`) so Cargo can replace the existing `wesley` binary.
+
 In a writable working directory, create a schema, then hash it and generate models with the built-in emitters.
 
 ```bash
