@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+
+- `release-crates.yml` now downloads the pinned SHA-256-verified `cargo-audit` `0.23.0` binary instead of compiling from source, removes the duplicate `Cargo test` step in `release-gauntlet`, raises job timeouts to 60 minutes, normalizes concurrency groups to `release-crates-refs/tags/<tag>`, and accepts an optional `-f tag=vX.Y.Z` `workflow_dispatch` input so an existing annotated release tag can be published from `main` (#1241).
+
 ## [0.4.0] - 2026-12-26
 
 ### Breaking
