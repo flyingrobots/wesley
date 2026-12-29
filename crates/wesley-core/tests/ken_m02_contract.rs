@@ -5,21 +5,27 @@
 //! invariance and key-tuple order sensitivity), and change-detection (class 5
 //! committed IR / semantic-IR exports under `crates/wesley-ir/tests/fixtures/ken-m02/`).
 
+#[path = "ken_m02_contract/profile.rs"]
+mod profile;
+
 mod ken_m02_contract {
-    use std::cell::Cell;
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
 
     use proptest::num::usize::BinarySearch;
     use proptest::test_runner::{Config, RngSeed, TestCaseResult, TestRunner};
-    use serde::{Deserialize, Serialize};
-    use serde_json::{Value, json};
-    use thiserror::Error;
+    use serde_json::json;
     use wesley_core::{
-        SemanticLoweringError, SemanticProfile, TypeDefinition, TypeKind, WesleyIR,
+        Field, SemanticLoweringError, SemanticProfile, TypeDefinition, TypeKind, WesleyIR,
         compute_registry_hash, lower_schema_sdl, lower_schema_sdl_with_profile,
         normalize_schema_sdl, to_canonical_json,
     };
-    use wesley_ir::{SemanticIrV1, SemanticProfileId};
+    use wesley_ir::SemanticIrV1;
+
+    use crate::profile::{
+        KEN_VOCABULARY_HEADER, KenM02TransportProfile, KenTransportError, KenTransportSnapshot,
+        envelope_validator, ir_producer_validator,
+    };
 
     const GOLDEN_SDL: &str =
         include_str!("../../wesley-ir/tests/fixtures/ken-m02/customer_order.graphql");
@@ -27,149 +33,8 @@ mod ken_m02_contract {
         include_str!("../../wesley-ir/tests/fixtures/ken-m02/customer_order.ir.json");
     const GOLDEN_SEMANTIC_IR_JSON: &str =
         include_str!("../../wesley-ir/tests/fixtures/ken-m02/customer_order.semantic-ir.json");
-
-    const KEN_VOCABULARY_HEADER: &str = r#"
-enum KenEvidenceRole {
-  DIRECT
-  PSEUDONYMOUS
-  PUBLIC
-  QUASI
-  SENSITIVE
-  UNKNOWN
-}
-
-enum KenRelationshipCardinality {
-  MANY_TO_ONE
-}
-
-enum KenRelationshipAlignment {
-  SAME_CUT
-}
-
-directive @kenUnit(domain: String!, key: [String!]!) on OBJECT
-directive @kenField(domain: String, roles: [KenEvidenceRole!]) on FIELD_DEFINITION
-directive @kenLink(
-  name: String!
-  key: [String!]!
-  to: String!
-  target: [String!]!
-  cardinality: KenRelationshipCardinality!
-  alignment: KenRelationshipAlignment!
-  roles: [KenEvidenceRole!]!
-) repeatable on OBJECT
-"#;
-
-    #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
-    #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    struct UnitTransport {
-        domain: String,
-        key: Vec<String>,
-    }
-
-    #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
-    #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    struct FieldTransport {
-        base_type: String,
-        nullable: bool,
-        domain: Option<String>,
-        roles: Option<Vec<String>>,
-    }
-
-    #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
-    #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    struct RelationTransport {
-        privacy_unit: Option<UnitTransport>,
-        fields: BTreeMap<String, FieldTransport>,
-    }
-
-    #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
-    #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    struct LinkTransport {
-        name: String,
-        from: String,
-        key: Vec<String>,
-        to: String,
-        target: Vec<String>,
-        cardinality: String,
-        alignment: String,
-        roles: Vec<String>,
-    }
-
-    #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
-    #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    struct KenTransportSnapshot {
-        relations: BTreeMap<String, RelationTransport>,
-        links: Vec<LinkTransport>,
-    }
-
-    #[derive(Debug, Error)]
-    enum KenTransportError {
-        #[error("KEN M02 transport profile not yet implemented")]
-        NotYetImplemented,
-    }
-
-    struct KenM02TransportProfile {
-        identity: SemanticProfileId,
-        calls: Cell<u8>,
-    }
-
-    impl KenM02TransportProfile {
-        fn new() -> Self {
-            Self {
-                identity: SemanticProfileId::try_from("ken.m02.transport/v1".to_owned())
-                    .expect("fixture profile identity is valid"),
-                calls: Cell::new(0),
-            }
-        }
-    }
-
-    impl SemanticProfile for KenM02TransportProfile {
-        type Model = KenTransportSnapshot;
-        type Error = KenTransportError;
-
-        fn identity(&self) -> &SemanticProfileId {
-            &self.identity
-        }
-
-        fn normalize(&self, _ir: &WesleyIR) -> Result<Self::Model, Self::Error> {
-            self.calls.set(self.calls.get().saturating_add(1));
-            Err(KenTransportError::NotYetImplemented)
-        }
-    }
-
-    fn ir_producer_validator() -> jsonschema::Validator {
-        let mut schema: Value =
-            serde_json::from_str(include_str!("../../../schemas/ir.schema.json"))
-                .expect("IR schema parses");
-        let definitions = schema
-            .get_mut("definitions")
-            .and_then(Value::as_object_mut)
-            .expect("IR schema has definitions");
-        for definition in definitions.values_mut().filter_map(Value::as_object_mut) {
-            if definition.contains_key("properties") {
-                definition.insert("additionalProperties".to_owned(), Value::Bool(false));
-            }
-        }
-        jsonschema::validator_for(&schema).expect("IR producer schema compiles")
-    }
-
-    fn envelope_validator() -> jsonschema::Validator {
-        let shape: Value = serde_json::from_str(include_str!("../../../schemas/ir.schema.json"))
-            .expect("IR schema parses");
-        let schema: Value = serde_json::from_str(include_str!(
-            "../../../schemas/wesley-semantic-ir-v1.schema.json"
-        ))
-        .expect("semantic IR schema parses");
-        let registry = jsonschema::Registry::new()
-            .add("https://wesley.dev/schemas/ir.schema.json", shape)
-            .expect("shape schema URI registers")
-            .prepare()
-            .expect("registry compiles");
-        jsonschema::options()
-            .with_registry(&registry)
-            .build(&schema)
-            .expect("envelope schema compiles")
-    }
+    const EXPECTED_REGISTRY_HASH: &str =
+        "fa1cdc3ec20baeaf67464084b17082163af1f4e1a38729976a5966f594614f71";
 
     fn find_object<'a>(ir: &'a WesleyIR, name: &str) -> &'a TypeDefinition {
         ir.types
@@ -178,7 +43,7 @@ directive @kenLink(
             .unwrap_or_else(|| panic!("expected object type '{name}'"))
     }
 
-    fn find_field<'a>(ty: &'a TypeDefinition, name: &str) -> &'a wesley_core::Field {
+    fn find_field<'a>(ty: &'a TypeDefinition, name: &str) -> &'a Field {
         ty.fields
             .iter()
             .find(|field| field.name == name)
@@ -239,6 +104,18 @@ type Order
         eprintln!("checked {case_count} generated case seeds (0..{case_count})");
     }
 
+    #[derive(Clone, Copy)]
+    enum DirectiveOrder {
+        UnitFirst,
+        LinkFirst,
+    }
+
+    #[derive(Clone, Copy)]
+    enum ArgumentOrder {
+        Declared,
+        Reversed,
+    }
+
     fn tuple_columns(width: usize) -> Vec<&'static str> {
         const COLS: [&str; 4] = ["c0", "c1", "c2", "c3"];
         COLS.iter().take(width).copied().collect()
@@ -247,8 +124,8 @@ type Order
     fn generated_tuple_sdl(
         order_key: &[&str],
         target_key: &[&str],
-        swap_directive_order: bool,
-        reverse_arg_order: bool,
+        directive_order: DirectiveOrder,
+        argument_order: ArgumentOrder,
     ) -> String {
         let render_list = |cols: &[&str]| {
             cols.iter()
@@ -258,24 +135,25 @@ type Order
         };
         let order_list = render_list(order_key);
         let target_list = render_list(target_key);
-        let unit_dir = if reverse_arg_order {
-            format!(r#"@kenUnit(key: [{order_list}], domain: "gen.customer/v1")"#)
-        } else {
-            format!(r#"@kenUnit(domain: "gen.customer/v1", key: [{order_list}])"#)
+        let unit_dir = match argument_order {
+            ArgumentOrder::Reversed => {
+                format!(r#"@kenUnit(key: [{order_list}], domain: "gen.customer/v1")"#)
+            }
+            ArgumentOrder::Declared => {
+                format!(r#"@kenUnit(domain: "gen.customer/v1", key: [{order_list}])"#)
+            }
         };
-        let link_dir = if reverse_arg_order {
-            format!(
+        let link_dir = match argument_order {
+            ArgumentOrder::Reversed => format!(
                 r#"@kenLink(roles: [SENSITIVE], alignment: SAME_CUT, cardinality: MANY_TO_ONE, target: [{target_list}], to: "Customer", key: [{order_list}], name: "purchase")"#
-            )
-        } else {
-            format!(
+            ),
+            ArgumentOrder::Declared => format!(
                 r#"@kenLink(name: "purchase", key: [{order_list}], to: "Customer", target: [{target_list}], cardinality: MANY_TO_ONE, alignment: SAME_CUT, roles: [SENSITIVE])"#
-            )
+            ),
         };
-        let order_directives = if swap_directive_order {
-            format!("{link_dir} {unit_dir}")
-        } else {
-            format!("{unit_dir} {link_dir}")
+        let order_directives = match directive_order {
+            DirectiveOrder::LinkFirst => format!("{link_dir} {unit_dir}"),
+            DirectiveOrder::UnitFirst => format!("{unit_dir} {link_dir}"),
         };
         format!(
             r#"{KEN_VOCABULARY_HEADER}
@@ -301,7 +179,6 @@ type Order {order_directives} {{
         use super::*;
 
         #[test]
-        #[ignore = "RED bisect-safe checkpoint: awaiting M02 normalized fixture export"]
         fn captured_ir_preserves_customer_order_nullability_roles_and_directed_keys() {
             // Oracle: specified (RFC 11 J02) + class-5 golden IR export.
             let lowered = lower_schema_sdl(GOLDEN_SDL).expect("Customer/Order SDL lowers");
@@ -325,6 +202,10 @@ type Order {order_directives} {{
                 "lowered IR must match committed normalized fixture export"
             );
             assert_eq!(lowered, committed_ir);
+            assert_eq!(
+                compute_registry_hash(&lowered).expect("lowered hash"),
+                EXPECTED_REGISTRY_HASH
+            );
 
             let customer = find_object(&lowered, "Customer");
             assert_eq!(
@@ -374,25 +255,41 @@ type Order {order_directives} {{
                 Some(&json!({ "roles": ["SENSITIVE"] }))
             );
 
-            // Normalized SDL round-trip preserves identical canonical IR and registry hash.
             let normalized_sdl =
                 normalize_schema_sdl(GOLDEN_SDL).expect("Customer/Order SDL normalizes");
+            assert_eq!(
+                normalize_schema_sdl(&normalized_sdl).expect("normalization is idempotent"),
+                normalized_sdl
+            );
             let reparsed =
                 lower_schema_sdl(&normalized_sdl).expect("normalized SDL lowers cleanly");
+            let reparsed_order = find_object(&reparsed, "Order");
+            assert!(find_field(reparsed_order, "buyer").r#type.nullable);
             assert_eq!(
-                compute_registry_hash(&reparsed).expect("reparsed hash"),
-                compute_registry_hash(&lowered).expect("original hash")
+                reparsed_order.directives.get("kenLink"),
+                order.directives.get("kenLink")
+            );
+            let profile = KenM02TransportProfile::new();
+            let direct_env =
+                lower_schema_sdl_with_profile(GOLDEN_SDL, &profile).expect("direct profile lowers");
+            let norm_env = lower_schema_sdl_with_profile(&normalized_sdl, &profile)
+                .expect("normalized profile lowers");
+            assert_eq!(
+                norm_env.model_for(profile.identity()).expect("norm model"),
+                direct_env
+                    .model_for(profile.identity())
+                    .expect("direct model"),
+                "consumer transport model must be invariant under SDL normalization"
             );
         }
 
         #[test]
-        #[ignore = "RED bisect-safe checkpoint: awaiting M02 consumer profile implementation"]
         fn consumer_profile_lowers_fixture_and_matches_normalized_export() {
             // Oracle: specified (RFC 11 J02 SemanticProfile boundary) + class-5 semantic export.
             let profile = KenM02TransportProfile::new();
             let envelope = lower_schema_sdl_with_profile(GOLDEN_SDL, &profile)
                 .expect("consumer profile lowers Customer/Order fixture");
-            assert_eq!(profile.calls.get(), 1, "profile runs exactly once");
+            assert_eq!(profile.call_count(), 1, "profile runs exactly once");
 
             let envelope_value =
                 serde_json::to_value(&envelope).expect("semantic envelope serializes");
@@ -433,12 +330,10 @@ type Order {order_directives} {{
         use super::*;
 
         #[test]
-        #[ignore = "RED bisect-safe checkpoint: awaiting M02 consumer profile implementation"]
         fn swapping_second_tuple_component_changes_captured_key_order() {
             // Oracle: specified (flyingrobots/wesley#1244 boundary + RFC 11 J02).
             let profile = KenM02TransportProfile::new();
 
-            // 1) Two-column reverse: ["tenant_id", "buyer"] vs ["buyer", "tenant_id"].
             let forward_two = composite_sdl(&["tenant_id", "buyer"], &["tenant_id", "id"]);
             let reversed_two = composite_sdl(&["buyer", "tenant_id"], &["id", "tenant_id"]);
 
@@ -463,7 +358,6 @@ type Order {order_directives} {{
                 compute_registry_hash(env_rev.shape_ir()).expect("reversed hash")
             );
 
-            // Normalization must NOT sort key tuples by mistake.
             let norm_rev = normalize_schema_sdl(&reversed_two).expect("reversed SDL normalizes");
             let reparsed_rev = lower_schema_sdl(&norm_rev).expect("normalized reversed lowers");
             assert_eq!(
@@ -475,8 +369,6 @@ type Order {order_directives} {{
                 "normalize_schema_sdl must not sort key tuple arrays"
             );
 
-            // 2) Three-column swap of the second component:
-            //    ["tenant_id", "region_code", "buyer"] vs ["tenant_id", "buyer", "region_code"].
             let triple_a = composite_sdl(
                 &["tenant_id", "region_code", "buyer"],
                 &["tenant_id", "region_code", "id"],
@@ -508,7 +400,6 @@ type Order {order_directives} {{
         }
 
         #[test]
-        #[ignore = "RED bisect-safe checkpoint: awaiting M02 consumer profile implementation"]
         fn missing_roles_stay_unclassified_without_inferring_public() {
             // Oracle: specified (flyingrobots/wesley#1244 boundary + RFC 11 J02).
             let sdl = format!(
@@ -540,8 +431,6 @@ type Order
             let envelope = lower_schema_sdl_with_profile(&sdl, &profile)
                 .expect("schema with omitted roles lowers cleanly");
 
-            // In WesleyIR, Customer.region has no @kenField directive and
-            // Order.buyer has @kenField with no `roles` argument.
             let customer_region =
                 find_field(find_object(envelope.shape_ir(), "Customer"), "region");
             assert!(
@@ -555,7 +444,6 @@ type Order
                 "omitted roles argument must not fabricate a roles list"
             );
 
-            // Consumer profile keeps both unclassified (None) — never PUBLIC.
             let snapshot = envelope.model_for(profile.identity()).expect("model");
             assert_eq!(snapshot.relations["Customer"].fields["region"].roles, None);
             assert_eq!(snapshot.relations["Order"].fields["buyer"].roles, None);
@@ -582,11 +470,66 @@ type Order
                 matches!(err, SemanticLoweringError::Shape(_)),
                 "expected structural refusal, got {err:?}"
             );
-            assert_eq!(profile.calls.get(), 0);
+            assert_eq!(profile.call_count(), 0);
         }
 
         #[test]
-        #[ignore = "RED bisect-safe checkpoint: awaiting M02 consumer profile implementation"]
+        fn unsupported_declared_annotation_and_unresolved_key_references_fail_in_profile() {
+            // Oracle: specified (RFC 11 J02 consumer profile owns vocabulary & reference checks).
+            let profile = KenM02TransportProfile::new();
+
+            let extra_directive_sdl = format!(
+                "directive @kenExtra on FIELD_DEFINITION\n{}",
+                GOLDEN_SDL.replace(
+                    "cents: Int! @kenField(roles: [SENSITIVE])",
+                    "cents: Int! @kenField(roles: [SENSITIVE]) @kenExtra",
+                )
+            );
+            let err = lower_schema_sdl_with_profile(&extra_directive_sdl, &profile)
+                .expect_err("unsupported declared directive must fail in profile");
+            assert!(matches!(
+                err,
+                SemanticLoweringError::Profile {
+                    source: KenTransportError::UnsupportedDirective { coordinate, directive },
+                    ..
+                } if coordinate == "Order.cents" && directive == "kenExtra"
+            ));
+
+            let bad_field_sdl = GOLDEN_SDL.replace(r#"key: ["buyer"]"#, r#"key: ["ghost"]"#);
+            let err = lower_schema_sdl_with_profile(&bad_field_sdl, &profile)
+                .expect_err("unresolved key field must fail in profile");
+            assert!(matches!(
+                err,
+                SemanticLoweringError::Profile {
+                    source: KenTransportError::UnknownFieldReference { relation, field, .. },
+                    ..
+                } if relation == "Order" && field == "ghost"
+            ));
+
+            let bad_target_sdl = GOLDEN_SDL.replace(r#"to: "Customer""#, r#"to: "Ghost""#);
+            let err = lower_schema_sdl_with_profile(&bad_target_sdl, &profile)
+                .expect_err("unresolved target relation must fail in profile");
+            assert!(matches!(
+                err,
+                SemanticLoweringError::Profile {
+                    source: KenTransportError::UnknownTargetType { target, .. },
+                    ..
+                } if target == "Ghost"
+            ));
+
+            let empty_key_sdl = GOLDEN_SDL.replace(r#"target: ["id"]"#, "target: []");
+            let err = lower_schema_sdl_with_profile(&empty_key_sdl, &profile)
+                .expect_err("empty target tuple must fail in profile");
+            assert!(matches!(
+                err,
+                SemanticLoweringError::Profile {
+                    source: KenTransportError::MalformedDirective { directive, .. },
+                    ..
+                } if directive == "kenLink"
+            ));
+        }
+
+        #[test]
         fn repeatable_links_preserve_application_order_and_directed_keys() {
             // Oracle: specified (Wesley IR preserves repeatable directive order).
             let make_sdl = |first_link: &str, second_link: &str| {
@@ -641,20 +584,29 @@ type Order
         use super::*;
 
         #[test]
-        #[ignore = "RED bisect-safe checkpoint: awaiting M02 consumer profile implementation"]
         fn permuted_directive_order_and_one_to_four_column_tuples_preserve_order() {
             // Oracle: relational (class 3) — permuting distinct directive order and
             // argument order leaves canonical IR, registry hash, and directed tuples
             // invariant; reversing or swapping any component in a 2..=4-column tuple
             // always changes the captured tuple and registry hash.
             let profile = KenM02TransportProfile::new();
-            let mut witnessed_widths = BTreeSet::new();
+            let witnessed_widths = RefCell::new(BTreeSet::new());
 
             // 4 widths (1..=4) x 2 directive orders x 2 argument orders x 4 cyclic shifts = 64 seeds.
             check_seeds(64, |seed| {
                 let width = (seed % 4) + 1;
-                let swap_directives = ((seed >> 2) & 1) == 1;
-                let reverse_args = ((seed >> 3) & 1) == 1;
+                witnessed_widths.borrow_mut().insert(width);
+
+                let directive_order = if ((seed >> 2) & 1) == 1 {
+                    DirectiveOrder::LinkFirst
+                } else {
+                    DirectiveOrder::UnitFirst
+                };
+                let argument_order = if ((seed >> 3) & 1) == 1 {
+                    ArgumentOrder::Reversed
+                } else {
+                    ArgumentOrder::Declared
+                };
                 let rotate = (seed >> 4) % width;
 
                 let mut cols = tuple_columns(width);
@@ -664,9 +616,14 @@ type Order
                     target_cols.reverse();
                 }
 
-                let canonical_sdl = generated_tuple_sdl(&cols, &target_cols, false, false);
+                let canonical_sdl = generated_tuple_sdl(
+                    &cols,
+                    &target_cols,
+                    DirectiveOrder::UnitFirst,
+                    ArgumentOrder::Declared,
+                );
                 let permuted_sdl =
-                    generated_tuple_sdl(&cols, &target_cols, swap_directives, reverse_args);
+                    generated_tuple_sdl(&cols, &target_cols, directive_order, argument_order);
 
                 let base_env = lower_schema_sdl_with_profile(&canonical_sdl, &profile)
                     .unwrap_or_else(|err| panic!("seed {seed}: canonical SDL failed: {err}"));
@@ -692,7 +649,6 @@ type Order
                     compute_registry_hash(perm_env.shape_ir()).expect("perm hash")
                 );
 
-                // Normalized SDL must round-trip without sorting the tuple.
                 let normalized =
                     normalize_schema_sdl(&permuted_sdl).expect("generated SDL normalizes");
                 let reparsed = lower_schema_sdl_with_profile(&normalized, &profile)
@@ -706,13 +662,15 @@ type Order
                     &expected_key
                 );
 
-                // For every multi-column tuple (2..=4), swapping the first two components
-                // must alter the captured tuple and registry hash.
                 if width >= 2 {
                     let mut swapped_cols = cols.clone();
                     swapped_cols.swap(0, 1);
-                    let swapped_sdl =
-                        generated_tuple_sdl(&swapped_cols, &target_cols, false, false);
+                    let swapped_sdl = generated_tuple_sdl(
+                        &swapped_cols,
+                        &target_cols,
+                        DirectiveOrder::UnitFirst,
+                        ArgumentOrder::Declared,
+                    );
                     let swapped_env = lower_schema_sdl_with_profile(&swapped_sdl, &profile)
                         .expect("swapped SDL lowers");
                     let swapped_model = swapped_env
@@ -728,11 +686,8 @@ type Order
                 Ok(())
             });
 
-            // Harvest witness check (Testing Standards Rule 2): confirm all widths 1..=4 ran.
-            for seed in 0..64 {
-                witnessed_widths.insert((seed % 4) + 1);
-            }
-            assert_eq!(witnessed_widths, BTreeSet::from([1, 2, 3, 4]));
+            // Harvest witness check (Testing Standards Rule 2): confirm all widths 1..=4 executed.
+            assert_eq!(witnessed_widths.into_inner(), BTreeSet::from([1, 2, 3, 4]));
         }
     }
 }

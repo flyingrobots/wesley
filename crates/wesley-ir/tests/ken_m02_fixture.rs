@@ -30,7 +30,6 @@ fn find_field<'a>(ty: &'a TypeDefinition, name: &str) -> &'a wesley_ir::Field {
 }
 
 #[test]
-#[ignore = "RED bisect-safe checkpoint: awaiting M02 normalized fixture export"]
 fn standalone_ir_fixture_decodes_and_preserves_customer_order_coordinates() {
     let ir: WesleyIR =
         serde_json::from_str(GOLDEN_IR_JSON).expect("committed M02 IR fixture decodes");
@@ -99,7 +98,6 @@ fn standalone_ir_fixture_decodes_and_preserves_customer_order_coordinates() {
 }
 
 #[test]
-#[ignore = "RED bisect-safe checkpoint: awaiting M02 normalized fixture export"]
 fn standalone_semantic_ir_fixture_decodes_with_expected_profile_identity() {
     let envelope: SemanticIrV1<Value> = serde_json::from_str(GOLDEN_SEMANTIC_IR_JSON)
         .expect("committed M02 semantic IR fixture decodes");
@@ -121,7 +119,6 @@ fn standalone_semantic_ir_fixture_decodes_with_expected_profile_identity() {
 }
 
 #[test]
-#[ignore = "RED bisect-safe checkpoint: awaiting M02 normalized fixture export"]
 fn standalone_ir_wire_round_trip_preserves_swapped_tuple_order_and_missing_roles() {
     let mut base: WesleyIR =
         serde_json::from_str(GOLDEN_IR_JSON).expect("committed M02 IR fixture decodes");
