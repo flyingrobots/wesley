@@ -1,0 +1,13 @@
+{
+  "apiVersion": "wesley.semantic-ir/v1",
+  "profile": "ken.m02.transport/v1",
+  "shapeIr": {
+    "version": "1.2.0",
+    "types": [],
+    "operationRoots": {}
+  },
+  "model": {
+    "relations": {},
+    "links": []
+  }
+}
