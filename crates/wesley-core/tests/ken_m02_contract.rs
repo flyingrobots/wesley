@@ -16,8 +16,8 @@ mod ken_m02_contract {
     use proptest::test_runner::{Config, RngSeed, TestCaseResult, TestRunner};
     use serde_json::json;
     use wesley_core::{
-        Field, SemanticLoweringError, SemanticProfile, TypeDefinition, TypeKind, WesleyIR,
-        compute_registry_hash, lower_schema_sdl, lower_schema_sdl_with_profile,
+        Field, SemanticLoweringError, SemanticProfile, TypeDefinition, TypeKind, WesleyError,
+        WesleyIR, compute_registry_hash, lower_schema_sdl, lower_schema_sdl_with_profile,
         normalize_schema_sdl, to_canonical_json,
     };
     use wesley_ir::SemanticIrV1;
@@ -358,16 +358,39 @@ type Order {order_directives} {{
                 compute_registry_hash(env_rev.shape_ir()).expect("reversed hash")
             );
 
-            let norm_rev = normalize_schema_sdl(&reversed_two).expect("reversed SDL normalizes");
-            let reparsed_rev = lower_schema_sdl(&norm_rev).expect("normalized reversed lowers");
-            assert_eq!(
-                find_object(&reparsed_rev, "Order")
+            for (label, sdl, expected_key, expected_target) in [
+                (
+                    "forward",
+                    &forward_two,
+                    json!(["tenant_id", "buyer"]),
+                    json!(["tenant_id", "id"]),
+                ),
+                (
+                    "reversed",
+                    &reversed_two,
+                    json!(["buyer", "tenant_id"]),
+                    json!(["id", "tenant_id"]),
+                ),
+            ] {
+                let normalized = normalize_schema_sdl(sdl)
+                    .unwrap_or_else(|err| panic!("{label} SDL normalizes: {err}"));
+                let reparsed = lower_schema_sdl(&normalized)
+                    .unwrap_or_else(|err| panic!("normalized {label} SDL lowers: {err}"));
+                let link = find_object(&reparsed, "Order")
                     .directives
                     .get("kenLink")
-                    .and_then(|link| link.get("key")),
-                Some(&json!(["buyer", "tenant_id"])),
-                "normalize_schema_sdl must not sort key tuple arrays"
-            );
+                    .expect("Order.@kenLink present after normalization");
+                assert_eq!(
+                    link.get("key"),
+                    Some(&expected_key),
+                    "normalize_schema_sdl must not sort {label} key tuple"
+                );
+                assert_eq!(
+                    link.get("target"),
+                    Some(&expected_target),
+                    "normalize_schema_sdl must not sort {label} target tuple"
+                );
+            }
 
             let triple_a = composite_sdl(
                 &["tenant_id", "region_code", "buyer"],
@@ -467,8 +490,14 @@ type Order
             let err = lower_schema_sdl_with_profile(&sdl, &profile)
                 .expect_err("undeclared annotation must fail structurally");
             assert!(
-                matches!(err, SemanticLoweringError::Shape(_)),
-                "expected structural refusal, got {err:?}"
+                matches!(
+                    &err,
+                    SemanticLoweringError::Shape(WesleyError::LoweringError { area, message })
+                        if area == "directive"
+                            && message.contains("@kenUnknown")
+                            && message.contains("Order.cents")
+                ),
+                "expected structural directive refusal for @kenUnknown at Order.cents, got {err:?}"
             );
             assert_eq!(profile.call_count(), 0);
         }
@@ -520,13 +549,70 @@ type Order
             let empty_key_sdl = GOLDEN_SDL.replace(r#"target: ["id"]"#, "target: []");
             let err = lower_schema_sdl_with_profile(&empty_key_sdl, &profile)
                 .expect_err("empty target tuple must fail in profile");
-            assert!(matches!(
-                err,
-                SemanticLoweringError::Profile {
-                    source: KenTransportError::MalformedDirective { directive, .. },
-                    ..
-                } if directive == "kenLink"
-            ));
+            assert!(
+                matches!(
+                    &err,
+                    SemanticLoweringError::Profile {
+                        source: KenTransportError::MalformedDirective {
+                            coordinate,
+                            directive,
+                            detail,
+                        },
+                        ..
+                    } if coordinate == "Order.@kenLink"
+                        && directive == "kenLink"
+                        && detail == "list argument 'target' must be non-empty"
+                ),
+                "expected MalformedDirective for empty target at Order.@kenLink, got {err:?}"
+            );
+        }
+
+        #[test]
+        fn unsupported_directive_on_non_object_or_enum_value_fails_closed() {
+            // Oracle: specified (RFC 11 J02 consumer profile fails closed on unknown annotations).
+            let profile = KenM02TransportProfile::new();
+            let cases = [
+                (
+                    "directive @kenExtra on ENUM\n".to_owned()
+                        + &GOLDEN_SDL
+                            .replace("enum KenEvidenceRole {", "enum KenEvidenceRole @kenExtra {"),
+                    "KenEvidenceRole",
+                ),
+                (
+                    "directive @kenExtra on ENUM_VALUE\n".to_owned()
+                        + &GOLDEN_SDL.replace("  QUASI\n", "  QUASI @kenExtra\n"),
+                    "KenEvidenceRole.QUASI",
+                ),
+                (
+                    format!(
+                        "{GOLDEN_SDL}\ndirective @kenExtra on SCALAR\nscalar Money @kenExtra\n"
+                    ),
+                    "Money",
+                ),
+                (
+                    format!(
+                        "{GOLDEN_SDL}\ndirective @kenExtra on INPUT_FIELD_DEFINITION\ninput Filter {{ code: String @kenExtra }}\n"
+                    ),
+                    "Filter.code",
+                ),
+            ];
+            for (sdl, expected_coordinate) in cases {
+                let err = lower_schema_sdl_with_profile(&sdl, &profile)
+                    .expect_err("unsupported non-object directive must fail in profile");
+                assert!(
+                    matches!(
+                        &err,
+                        SemanticLoweringError::Profile {
+                            source: KenTransportError::UnsupportedDirective {
+                                coordinate,
+                                directive,
+                            },
+                            ..
+                        } if coordinate == expected_coordinate && directive == "kenExtra"
+                    ),
+                    "expected UnsupportedDirective at {expected_coordinate}, got {err:?}"
+                );
+            }
         }
 
         #[test]
@@ -653,14 +739,10 @@ type Order
                     normalize_schema_sdl(&permuted_sdl).expect("generated SDL normalizes");
                 let reparsed = lower_schema_sdl_with_profile(&normalized, &profile)
                     .expect("normalized generated SDL lowers");
-                proptest::prop_assert_eq!(
-                    &reparsed
-                        .model_for(profile.identity())
-                        .expect("reparsed")
-                        .links[0]
-                        .key,
-                    &expected_key
-                );
+                let reparsed_model = reparsed.model_for(profile.identity()).expect("reparsed");
+                proptest::prop_assert_eq!(reparsed_model, base_model);
+                proptest::prop_assert_eq!(&reparsed_model.links[0].key, &expected_key);
+                proptest::prop_assert_eq!(&reparsed_model.links[0].target, &expected_target);
 
                 if width >= 2 {
                     let mut swapped_cols = cols.clone();

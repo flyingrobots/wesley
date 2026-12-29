@@ -7,7 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
-use wesley_core::{Field, SemanticProfile, TypeDefinition, TypeKind, WesleyIR};
+use wesley_core::{
+    Field, SchemaDirectiveApplication, SemanticProfile, TypeDefinition, TypeKind, WesleyIR,
+};
 use wesley_ir::SemanticProfileId;
 
 pub(crate) const KEN_VOCABULARY_HEADER: &str = r#"
@@ -137,6 +139,8 @@ impl SemanticProfile for KenM02TransportProfile {
     fn normalize(&self, ir: &WesleyIR) -> Result<Self::Model, Self::Error> {
         self.calls.set(self.calls.get().saturating_add(1));
 
+        reject_unsupported_non_object_directives(ir)?;
+
         let objects: BTreeMap<&str, &TypeDefinition> = ir
             .types
             .iter()
@@ -178,6 +182,62 @@ impl SemanticProfile for KenM02TransportProfile {
 
         Ok(KenTransportSnapshot { relations, links })
     }
+
+    fn normalize_schema(
+        &self,
+        ir: &WesleyIR,
+        schema_directives: &[SchemaDirectiveApplication],
+    ) -> Result<Self::Model, Self::Error> {
+        if let Some(first) = schema_directives.first() {
+            self.calls.set(self.calls.get().saturating_add(1));
+            return Err(KenTransportError::UnsupportedDirective {
+                coordinate: "schema".to_owned(),
+                directive: first.name().to_owned(),
+            });
+        }
+        self.normalize(ir)
+    }
+}
+
+fn reject_unsupported_non_object_directives(ir: &WesleyIR) -> Result<(), KenTransportError> {
+    for ty in &ir.types {
+        if ty.kind == TypeKind::Object {
+            continue;
+        }
+        if let Some(directive) = ty.directives.keys().next() {
+            return Err(KenTransportError::UnsupportedDirective {
+                coordinate: ty.name.clone(),
+                directive: directive.clone(),
+            });
+        }
+        for field in &ty.fields {
+            if let Some(directive) = field.directives.keys().next() {
+                return Err(KenTransportError::UnsupportedDirective {
+                    coordinate: format!("{}.{}", ty.name, field.name),
+                    directive: directive.clone(),
+                });
+            }
+            for arg in &field.arguments {
+                if let Some(directive) = arg.directives.keys().next() {
+                    return Err(KenTransportError::UnsupportedDirective {
+                        coordinate: format!("{}.{}({})", ty.name, field.name, arg.name),
+                        directive: directive.clone(),
+                    });
+                }
+            }
+        }
+    }
+    for (enum_name, members) in &ir.enum_value_directives {
+        for (member_name, apps) in members {
+            if let Some(app) = apps.first() {
+                return Err(KenTransportError::UnsupportedDirective {
+                    coordinate: format!("{enum_name}.{member_name}"),
+                    directive: app.name.clone(),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 fn reject_unsupported_object_directives(
@@ -291,6 +351,14 @@ fn parse_field(type_name: &str, field: &Field) -> Result<FieldTransport, KenTran
             coordinate,
             directive: unknown.clone(),
         });
+    }
+    for arg in &field.arguments {
+        if let Some(directive) = arg.directives.keys().next() {
+            return Err(KenTransportError::UnsupportedDirective {
+                coordinate: format!("{coordinate}({})", arg.name),
+                directive: directive.clone(),
+            });
+        }
     }
     let (domain, roles) = match field.directives.get("kenField") {
         None => (None, None),
