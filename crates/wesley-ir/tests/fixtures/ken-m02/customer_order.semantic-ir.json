@@ -1,0 +1,318 @@
+{
+  "apiVersion": "wesley.semantic-ir/v1",
+  "profile": "ken.m02.transport/v1",
+  "shapeIr": {
+    "version": "1.2.0",
+    "types": [
+      {
+        "name": "Customer",
+        "kind": "OBJECT",
+        "directives": {
+          "kenUnit": {
+            "domain": "storeA.customer/v1",
+            "key": ["id"]
+          }
+        },
+        "fields": [
+          {
+            "name": "id",
+            "type": {
+              "base": "ID",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {
+              "kenField": {
+                "domain": "storeA.customer/v1",
+                "roles": ["PSEUDONYMOUS"]
+              }
+            }
+          },
+          {
+            "name": "region",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {
+              "kenField": {
+                "roles": ["QUASI"]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "KenEvidenceRole",
+        "kind": "ENUM",
+        "directives": {},
+        "enumValues": ["DIRECT", "PSEUDONYMOUS", "PUBLIC", "QUASI", "SENSITIVE", "UNKNOWN"]
+      },
+      {
+        "name": "KenRelationshipAlignment",
+        "kind": "ENUM",
+        "directives": {},
+        "enumValues": ["SAME_CUT"]
+      },
+      {
+        "name": "KenRelationshipCardinality",
+        "kind": "ENUM",
+        "directives": {},
+        "enumValues": ["MANY_TO_ONE"]
+      },
+      {
+        "name": "Order",
+        "kind": "OBJECT",
+        "directives": {
+          "kenUnit": {
+            "domain": "storeA.customer/v1",
+            "key": ["buyer"]
+          },
+          "kenLink": {
+            "name": "purchase",
+            "key": ["buyer"],
+            "to": "Customer",
+            "target": ["id"],
+            "cardinality": "MANY_TO_ONE",
+            "alignment": "SAME_CUT",
+            "roles": ["SENSITIVE"]
+          }
+        },
+        "fields": [
+          {
+            "name": "id",
+            "type": {
+              "base": "ID",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {
+              "kenField": {
+                "domain": "storeA.order/v1",
+                "roles": ["PSEUDONYMOUS"]
+              }
+            }
+          },
+          {
+            "name": "buyer",
+            "type": {
+              "base": "ID",
+              "nullable": true,
+              "isList": false
+            },
+            "directives": {
+              "kenField": {
+                "domain": "storeA.customer/v1",
+                "roles": ["PSEUDONYMOUS"]
+              }
+            }
+          },
+          {
+            "name": "cents",
+            "type": {
+              "base": "Int",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {
+              "kenField": {
+                "roles": ["SENSITIVE"]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "directiveDefinitions": [
+      {
+        "name": "kenField",
+        "arguments": [
+          {
+            "name": "domain",
+            "type": {
+              "base": "String",
+              "nullable": true,
+              "isList": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "roles",
+            "type": {
+              "base": "KenEvidenceRole",
+              "nullable": true,
+              "isList": true,
+              "listItemNullable": false
+            },
+            "directives": {}
+          }
+        ],
+        "locations": ["FIELD_DEFINITION"],
+        "repeatable": false
+      },
+      {
+        "name": "kenLink",
+        "arguments": [
+          {
+            "name": "name",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "key",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": true,
+              "listItemNullable": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "to",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "target",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": true,
+              "listItemNullable": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "cardinality",
+            "type": {
+              "base": "KenRelationshipCardinality",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "alignment",
+            "type": {
+              "base": "KenRelationshipAlignment",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "roles",
+            "type": {
+              "base": "KenEvidenceRole",
+              "nullable": false,
+              "isList": true,
+              "listItemNullable": false
+            },
+            "directives": {}
+          }
+        ],
+        "locations": ["OBJECT"],
+        "repeatable": true
+      },
+      {
+        "name": "kenUnit",
+        "arguments": [
+          {
+            "name": "domain",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": false
+            },
+            "directives": {}
+          },
+          {
+            "name": "key",
+            "type": {
+              "base": "String",
+              "nullable": false,
+              "isList": true,
+              "listItemNullable": false
+            },
+            "directives": {}
+          }
+        ],
+        "locations": ["OBJECT"],
+        "repeatable": false
+      }
+    ],
+    "operationRoots": {}
+  },
+  "model": {
+    "relations": {
+      "Customer": {
+        "privacyUnit": {
+          "domain": "storeA.customer/v1",
+          "key": ["id"]
+        },
+        "fields": {
+          "id": {
+            "baseType": "ID",
+            "nullable": false,
+            "domain": "storeA.customer/v1",
+            "roles": ["PSEUDONYMOUS"]
+          },
+          "region": {
+            "baseType": "String",
+            "nullable": false,
+            "domain": null,
+            "roles": ["QUASI"]
+          }
+        }
+      },
+      "Order": {
+        "privacyUnit": {
+          "domain": "storeA.customer/v1",
+          "key": ["buyer"]
+        },
+        "fields": {
+          "buyer": {
+            "baseType": "ID",
+            "nullable": true,
+            "domain": "storeA.customer/v1",
+            "roles": ["PSEUDONYMOUS"]
+          },
+          "cents": {
+            "baseType": "Int",
+            "nullable": false,
+            "domain": null,
+            "roles": ["SENSITIVE"]
+          },
+          "id": {
+            "baseType": "ID",
+            "nullable": false,
+            "domain": "storeA.order/v1",
+            "roles": ["PSEUDONYMOUS"]
+          }
+        }
+      }
+    },
+    "links": [
+      {
+        "name": "purchase",
+        "from": "Order",
+        "key": ["buyer"],
+        "to": "Customer",
+        "target": ["id"],
+        "cardinality": "MANY_TO_ONE",
+        "alignment": "SAME_CUT",
+        "roles": ["SENSITIVE"]
+      }
+    ]
+  }
+}

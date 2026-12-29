@@ -1,0 +1,49 @@
+enum KenEvidenceRole {
+  DIRECT
+  PSEUDONYMOUS
+  PUBLIC
+  QUASI
+  SENSITIVE
+  UNKNOWN
+}
+
+enum KenRelationshipCardinality {
+  MANY_TO_ONE
+}
+
+enum KenRelationshipAlignment {
+  SAME_CUT
+}
+
+directive @kenUnit(domain: String!, key: [String!]!) on OBJECT
+directive @kenField(domain: String, roles: [KenEvidenceRole!]) on FIELD_DEFINITION
+directive @kenLink(
+  name: String!
+  key: [String!]!
+  to: String!
+  target: [String!]!
+  cardinality: KenRelationshipCardinality!
+  alignment: KenRelationshipAlignment!
+  roles: [KenEvidenceRole!]!
+) repeatable on OBJECT
+
+type Customer @kenUnit(domain: "storeA.customer/v1", key: ["id"]) {
+  id: ID! @kenField(domain: "storeA.customer/v1", roles: [PSEUDONYMOUS])
+  region: String! @kenField(roles: [QUASI])
+}
+
+type Order
+  @kenUnit(domain: "storeA.customer/v1", key: ["buyer"])
+  @kenLink(
+    name: "purchase"
+    key: ["buyer"]
+    to: "Customer"
+    target: ["id"]
+    cardinality: MANY_TO_ONE
+    alignment: SAME_CUT
+    roles: [SENSITIVE]
+  ) {
+  id: ID! @kenField(domain: "storeA.order/v1", roles: [PSEUDONYMOUS])
+  buyer: ID @kenField(domain: "storeA.customer/v1", roles: [PSEUDONYMOUS])
+  cents: Int! @kenField(roles: [SENSITIVE])
+}
